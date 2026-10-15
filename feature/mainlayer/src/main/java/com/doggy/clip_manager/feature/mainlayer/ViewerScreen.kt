@@ -60,7 +60,7 @@ fun ViewerScreen(
         when (current) {
             null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             is ViewerContent.Error -> Text(current.message, modifier = Modifier.align(Alignment.Center))
-            is ViewerContent.Video -> PlayerPane(path = current.path, isFullscreen = false, onToggleFullscreen = {})
+            is ViewerContent.Video -> PlayerPane(path = current.path, isFullscreen = false, onToggleFullscreen = {}, sizeBytes = current.sizeBytes)
             is ViewerContent.Audio -> AudioPlayerPane(path = current.path, modifier = Modifier.fillMaxSize())
             is ViewerContent.ImageUri -> ImageViewerPane(uri = current.uri)
             is ViewerContent.Pdf -> PdfViewerContent(path = current.path)

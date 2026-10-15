@@ -30,7 +30,7 @@ fun classifyViewerKind(name: String): ViewerKind {
 }
 
 sealed interface ViewerContent {
-    data class Video(val path: String) : ViewerContent
+    data class Video(val path: String, val sizeBytes: Long = 0L) : ViewerContent
     data class Audio(val path: String) : ViewerContent
     data class ImageUri(val uri: String) : ViewerContent
     data class Pdf(val path: String) : ViewerContent
@@ -58,7 +58,7 @@ class ViewerViewModel @Inject constructor(
         runCatching {
             val name = sourceDisplayName(source)
             when (classifyViewerKind(name)) {
-                ViewerKind.VIDEO -> ViewerContent.Video(localPath(source, name))
+                ViewerKind.VIDEO -> localPath(source, name).let { ViewerContent.Video(it, File(it).length()) }
                 ViewerKind.AUDIO -> ViewerContent.Audio(localPath(source, name))
                 ViewerKind.PDF -> ViewerContent.Pdf(localPath(source, name))
                 ViewerKind.IMAGE -> ViewerContent.ImageUri(imageUri(source, name))

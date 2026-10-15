@@ -4,7 +4,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Redo
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
@@ -49,4 +54,9 @@ object ClipIcons {
     val MoreVert = Icons.Rounded.MoreVert
     val Edit = Icons.Rounded.Edit
     val Trash = Icons.Rounded.Delete
+    val Bookmark = Icons.Rounded.Bookmark
+    val Favorite = Icons.Rounded.Favorite
+    val FavoriteBorder = Icons.Rounded.FavoriteBorder
+    val HistoryBack = Icons.Rounded.Undo
+    val HistoryForward = Icons.Rounded.Redo
 }

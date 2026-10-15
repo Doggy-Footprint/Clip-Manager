@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,6 +50,10 @@ import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
+import com.doggy.clip_manager.core.ui.MediaThumbnailImage
+import com.doggy.clip_manager.core.ui.ThumbnailLoader
+import com.doggy.clip_manager.core.ui.isImageFileName
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
 
@@ -174,6 +179,7 @@ internal fun BrowserScreen(
     onEntryLongClick: (FileEntry) -> Unit = {},
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
+    thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
 ) {
     val success = uiState as? BrowserUiState.Success
 
@@ -263,6 +269,7 @@ internal fun BrowserScreen(
                                 operations = operations,
                                 source = sourceOf(entry),
                                 onOpenAsFolder = openAsFolder,
+                                thumbnailLoader = thumbnailLoader,
                             )
                             return@items
                         }
@@ -274,6 +281,7 @@ internal fun BrowserScreen(
                             operations = operations,
                             source = sourceOf(entry),
                             onOpenAsFolder = openAsFolder,
+                            thumbnailLoader = thumbnailLoader,
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_sidelayer_divider_inset)))
                     }
@@ -337,6 +345,9 @@ private fun entryIcon(entry: FileEntry): Pair<ImageVector, Color> = when {
     else -> ClipIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
+private fun hasThumbnail(entry: FileEntry): Boolean =
+    !entry.isDirectory && (entry.isVideo || isImageFileName(entry.file.name))
+
 @Composable
 private fun selectionColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
@@ -350,12 +361,26 @@ private fun FileRow(
     operations: OperationViewModel?,
     source: FileOperationSource,
     onOpenAsFolder: (() -> Unit)? = null,
+    thumbnailLoader: ThumbnailLoader,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(entry.file.name, maxLines = 1) },
-        leadingContent = { Icon(icon, contentDescription = null, tint = tint) },
+        leadingContent = {
+            val fallback: @Composable () -> Unit = { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.testTag("entryIcon")) }
+            if (hasThumbnail(entry)) {
+                MediaThumbnailImage(
+                    file = entry.file,
+                    contentDescription = entry.file.name,
+                    fallback = fallback,
+                    loader = thumbnailLoader,
+                    modifier = Modifier.size(dimensionResource(R.dimen.feature_sidelayer_row_thumbnail_size)).testTag("entryThumbnail"),
+                )
+            } else {
+                fallback()
+            }
+        },
         trailingContent = if (operations != null) {
             {
                 Box {
@@ -393,6 +418,7 @@ private fun CompactFileCell(
     operations: OperationViewModel? = null,
     source: FileOperationSource? = null,
     onOpenAsFolder: (() -> Unit)? = null,
+    thumbnailLoader: ThumbnailLoader,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -409,12 +435,21 @@ private fun CompactFileCell(
                 )
                 .padding(dimensionResource(R.dimen.feature_sidelayer_compact_cell_padding)),
         ) {
-            Icon(
-                icon,
-                contentDescription = entry.file.name,
-                tint = tint,
-                modifier = Modifier.size(dimensionResource(R.dimen.feature_sidelayer_compact_icon_size)),
-            )
+            val cellIconModifier = Modifier.size(dimensionResource(R.dimen.feature_sidelayer_compact_icon_size))
+            val fallback: @Composable () -> Unit = {
+                Icon(icon, contentDescription = entry.file.name, tint = tint, modifier = cellIconModifier.testTag("entryIcon"))
+            }
+            if (hasThumbnail(entry)) {
+                MediaThumbnailImage(
+                    file = entry.file,
+                    contentDescription = entry.file.name,
+                    fallback = fallback,
+                    loader = thumbnailLoader,
+                    modifier = cellIconModifier.testTag("entryThumbnail"),
+                )
+            } else {
+                fallback()
+            }
             Text(
                 entry.file.name,
                 style = MaterialTheme.typography.labelSmall,

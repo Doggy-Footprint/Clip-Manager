@@ -1,0 +1,87 @@
+package com.doggy.clip_manager.feature.mainlayer
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.model.Bookmark
+import com.doggy.clip_manager.core.model.MediaKind
+
+/** Binds the tests to the pinned PlayerPaneLayout contract (spec v3). */
+internal object Desc {
+    const val BOOKMARK = "북마크 추가"
+    const val FAVORITE = "좋아요"
+    const val EDIT = "편집"
+    const val MORE = "퀵 메뉴"
+    const val SEEK_BACK = "이전 탐색 위치로"
+    const val SEEK_FORWARD = "다음 탐색 위치로"
+    const val DELETE = "북마크 삭제"
+    const val MARKER_TAG = "bookmarkMarker"
+}
+
+internal fun desc(d: String): SemanticsMatcher = hasContentDescription(d)
+
+internal class Calls {
+    val added = mutableListOf<Long>()
+    val sought = mutableListOf<Long>()
+    val removed = mutableListOf<Long>()
+    var favoriteToggles = 0
+    var backs = 0
+    var forwards = 0
+}
+
+internal val harnessBaseState = PlayerUiState(
+    title = "Test Video",
+    opened = true,
+    videoAspectRatio = 16f / 9f,
+    positionMs = 65_000,
+    durationMs = 185_000,
+    isPlaying = false,
+    controlsVisible = true,
+    sizeBytes = 1_610_612_736L,
+    isFavorite = false,
+    bookmarks = emptyList(),
+    metadataEnabled = true,
+    canSeekBack = false,
+    canSeekForward = false,
+)
+
+internal fun bookmark(id: Long, positionMs: Long) =
+    Bookmark(id = id, fingerprint = "fp", kind = MediaKind.VIDEO, position = positionMs)
+
+internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
+    state: PlayerUiState,
+    calls: Calls,
+    withEdit: Boolean = true,
+) {
+    setContent {
+        ClipTheme(dynamicColor = false) {
+            Surface {
+                PlayerPaneLayout(
+                    uiState = state,
+                    onToggleControls = {},
+                    onTogglePlayback = {},
+                    onSkip = {},
+                    onSeekChange = {},
+                    onSeekFinished = {},
+                    videoContent = { modifier -> Box(modifier.fillMaxSize().background(Color.DarkGray)) },
+                    isFullscreen = false,
+                    onToggleFullscreen = {},
+                    onStartEdit = if (withEdit) ({}) else null,
+                    onToggleFavorite = { calls.favoriteToggles++ },
+                    onAddBookmark = { calls.added += it },
+                    onRemoveBookmark = { calls.removed += it },
+                    onSeekToBookmark = { calls.sought += it },
+                    onSeekBack = { calls.backs++ },
+                    onSeekForward = { calls.forwards++ },
+                )
+            }
+        }
+    }
+}

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.clip.android.library)
+    alias(libs.plugins.clip.hilt)
 }
 
 android {
@@ -13,6 +14,7 @@ android {
 dependencies {
     api(projects.core.model)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    implementation(projects.core.data)
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
     implementation(libs.media3.common)

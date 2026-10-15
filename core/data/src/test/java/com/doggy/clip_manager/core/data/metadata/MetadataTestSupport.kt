@@ -1,0 +1,71 @@
+package com.doggy.clip_manager.core.data.metadata
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
+import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
+import com.doggy.clip_manager.core.database.ClipDatabase
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+
+internal const val CHUNK_BYTES = 65536L
+
+/** Non-periodic deterministic byte source (multiplicative hash) so head and tail never coincide. */
+internal fun patternByte(pos: Long, seed: Int = 1): Byte =
+    (((pos + seed * 1_000_003L) * -7046029254386353131L) ushr 56).toByte()
+
+internal fun patternBytes(size: Int, seed: Int = 1): ByteArray = ByteArray(size) { patternByte(it.toLong(), seed) }
+
+/** Independent oracle of the spec definition: SHA-256(size LE8 || head || tail), lowercase hex. */
+internal fun referenceFingerprint(size: Long, byteAt: (Long) -> Byte): String {
+    val md = MessageDigest.getInstance("SHA-256")
+    md.update(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(size).array())
+    val head = minOf(CHUNK_BYTES, size)
+    for (i in 0 until head) md.update(byteAt(i))
+    if (size > CHUNK_BYTES) {
+        val tail = minOf(CHUNK_BYTES, size - CHUNK_BYTES)
+        for (i in (size - tail) until size) md.update(byteAt(i))
+    }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
+internal fun referenceFingerprint(bytes: ByteArray): String =
+    referenceFingerprint(bytes.size.toLong()) { bytes[it.toInt()] }
+
+internal fun newInMemoryDatabase(): ClipDatabase {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    return Room.inMemoryDatabaseBuilder(context, ClipDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
+}
+
+/** Column-agnostic table dump (sorted) so tests do not depend on unspecified column names. */
+internal fun ClipDatabase.dump(table: String): List<List<String?>> {
+    val rows = mutableListOf<List<String?>>()
+    openHelper.readableDatabase.query("SELECT * FROM $table").use { c ->
+        while (c.moveToNext()) {
+            rows += (0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) }
+        }
+    }
+    return rows.sortedBy { it.toString() }
+}
+
+internal fun ClipDatabase.dumpAll(): Map<String, List<List<String?>>> =
+    listOf("file_identity", "favorite", "bookmark").associateWith { dump(it) }
+
+internal fun File.writeAndStamp(bytes: ByteArray, mtimeMs: Long): File {
+    writeBytes(bytes)
+    check(setLastModified(mtimeMs))
+    return this
+}
+
+internal fun ClipDatabase.identityRepository(openStream: (File) -> InputStream = { FileInputStream(it) }) =
+    OfflineMediaIdentityRepository(fileIdentityDao(), metadataTransactionDao(), openStream)
+
+internal fun ClipDatabase.metadataRepository() =
+    OfflineMediaMetadataRepository(favoriteDao(), bookmarkDao(), metadataTransactionDao())

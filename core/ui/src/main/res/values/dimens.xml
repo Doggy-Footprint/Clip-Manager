@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="core_ui_size_badge_padding_horizontal">6dp</dimen>
+    <dimen name="core_ui_size_badge_padding_vertical">2dp</dimen>
+    <dimen name="core_ui_size_badge_corner_radius">4dp</dimen>
+    <dimen name="core_ui_viewer_top_bar_title_padding_horizontal">8dp</dimen>
+    <dimen name="core_ui_viewer_top_bar_badge_spacing">4dp</dimen>
+    <dimen name="core_ui_thumbnail_decode_size">96dp</dimen>
+</resources>

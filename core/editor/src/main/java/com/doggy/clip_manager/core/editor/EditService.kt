@@ -9,8 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import dagger.hilt.android.EntryPointAccessors
 import com.doggy.clip_manager.core.model.ImageSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +62,7 @@ class EditService : Service() {
         observerJob?.cancel()
         observerJob = serviceScope.launch {
             job.state.collect { state ->
+                if (state is EditState.Completed) copyMetadata(job.spec, state)
                 if (state is EditState.Completed || state is EditState.Failed || state is EditState.Cancelled) {
                     // Leave foreground and remove the progress notification (C41); no point
                     // posting a terminal-state notification just to remove it immediately after.
@@ -76,6 +80,21 @@ class EditService : Service() {
     override fun onDestroy() {
         observerJob?.cancel()
         super.onDestroy()
+    }
+
+    private fun copyMetadata(spec: EditSpec, state: EditState.Completed) {
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                EntryPointAccessors.fromApplication(applicationContext, EditServiceEntryPoint::class.java)
+                    .metadataCopier()
+                    .onStateChanged(spec, state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The edit itself succeeded; losing the metadata copy must not crash the app.
+                Log.w(TAG, "metadata copy to edit output failed", e)
+            }
+        }
     }
 
     private fun buildNotification(state: EditState): Notification {
@@ -124,6 +143,7 @@ class EditService : Service() {
         const val ACTION_CANCEL = "com.doggy.clip_manager.core.editor.action.CANCEL"
         const val NOTIFICATION_ID = 4271
 
+        private const val TAG = "EditService"
         private const val CHANNEL_ID = "editor_progress"
         private const val DEFAULT_FAST_MS_PER_SECOND = 150.0
         private const val DEFAULT_PRECISE_MS_PER_SECOND = 1500.0

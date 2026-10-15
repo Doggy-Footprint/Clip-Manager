@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.ContentResolver
 import android.content.Context
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,6 +15,7 @@ import javax.inject.Inject
 open class FileOperationRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
+    private val identities: MediaIdentityRepository = NoOpMediaIdentityRepository,
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
@@ -50,7 +52,11 @@ open class FileOperationRepository @Inject constructor(
                 destinationFile.deleteRecursively()
                 return OperationOutcome(source, error = "검증 실패")
             }
+            val movedFrom = (source as? FileOperationSource.Local)?.file?.takeIf { move && !it.isDirectory }
             if (move) deleteSource(source)
+            if (movedFrom != null && destinationFile != null) {
+                identities.onMoved(movedFrom.path, destinationFile.path)
+            }
             OperationOutcome(source, destinationName = finalName)
         } catch (e: ConsentRequiredException) {
             throw e
@@ -239,4 +245,10 @@ open class FileOperationRepository @Inject constructor(
         }
         return crc.value
     }
+}
+
+private object NoOpMediaIdentityRepository : MediaIdentityRepository {
+    override suspend fun resolve(path: String): String? = null
+
+    override suspend fun onMoved(from: String, to: String) = Unit
 }

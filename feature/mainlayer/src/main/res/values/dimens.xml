@@ -9,4 +9,9 @@
     <item name="feature_mainlayer_control_spacing_ratio" format="float" type="dimen">0.044</item>
     <dimen name="feature_mainlayer_control_button_size">56dp</dimen>
     <dimen name="feature_mainlayer_control_icon_size">36dp</dimen>
+    <dimen name="feature_mainlayer_action_button_size">48dp</dimen>
+    <dimen name="feature_mainlayer_action_icon_size">24dp</dimen>
+    <dimen name="feature_mainlayer_bookmark_marker_width">2dp</dimen>
+    <dimen name="feature_mainlayer_bookmark_marker_height">12dp</dimen>
+    <dimen name="feature_mainlayer_bookmark_sheet_item_padding">16dp</dimen>
 </resources>
