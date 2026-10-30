@@ -21,3 +21,4 @@ agent-docs/specs/.running/
 agent-docs/specs/.seed/
 /local.properties
 .harness/sessions/progress-*.json
+.harness/sessions/progress-*.d/
