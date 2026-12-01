@@ -22,11 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * VO5 (FR2, FR3, FR7, C8, C9): TabLayer scenario — extension label rendering,
- * clicking an extension tab, clicking the Settings item, extension-tab
- * placement (spec v3 F1/FR2) and Settings-selected state (spec v3 F2/FR7).
- */
+/** TabLayer: tab labels and clicks, tab placement, and the Settings item's selected state. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TabLayerTest {
@@ -41,9 +37,10 @@ class TabLayerTest {
 
         composeTestRule.setContent {
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = { received = it },
-                extensions = listOf(extension),
+                tabs = listOf(extension),
+                actions = emptyList(),
                 compact = false,
             )
         }
@@ -51,7 +48,7 @@ class TabLayerTest {
         composeTestRule.onNodeWithText("ExtA", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("ExtA", useUnmergedTree = true).performClick()
 
-        assertEquals(TabKey.Extension("ext-a"), received)
+        assertEquals(TabKey.Tab("ext-a"), received)
     }
 
     @Test
@@ -60,9 +57,10 @@ class TabLayerTest {
 
         composeTestRule.setContent {
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = { received = it },
-                extensions = emptyList(),
+                tabs = emptyList(),
+                actions = emptyList(),
                 compact = false,
             )
         }
@@ -77,46 +75,44 @@ class TabLayerTest {
     }
 
     @Test
-    fun extensionTab_placedAfterLastBuiltInAndBeforeDividerFollowUp_f1() {
-        val extension = FakeTabExtension(id = "ext-a", order = 0, labelText = "ExtA")
+    fun tabs_keepTheirOrder_aboveTheSettingsItem() {
+        val first = FakeTabExtension(id = "files", order = 0, labelText = "Files")
+        val second = FakeTabExtension(id = "ext-a", order = 1, labelText = "ExtA")
 
         composeTestRule.setContent {
             // Force a tall viewport so every rail item is laid out (and thus has a
             // real, unclipped position) even if the item list scrolls under the
             // Robolectric window's default (short) height.
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = {},
-                extensions = listOf(extension),
+                tabs = listOf(first, second),
+                actions = emptyList(),
                 compact = false,
                 modifier = Modifier.requiredHeight(2000.dp),
             )
         }
 
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val lastBuiltInLabel = context.getString(R.string.tab_images)
         val afterDividerLabel = context.getString(R.string.tab_settings)
 
         // positionInRoot (unlike getBoundsInRoot) is not clamped to the visible
         // viewport, so it stays accurate even for content laid out just below the
         // fold of a scrollable container.
-        val lastBuiltInTop =
-            composeTestRule.onNodeWithText(lastBuiltInLabel, useUnmergedTree = true)
+        val firstTop =
+            composeTestRule.onNodeWithText("Files", useUnmergedTree = true)
                 .fetchSemanticsNode().positionInRoot.y
-        val extensionTop =
+        val secondTop =
             composeTestRule.onNodeWithText("ExtA", useUnmergedTree = true)
                 .fetchSemanticsNode().positionInRoot.y
         val afterDividerTop =
             composeTestRule.onNodeWithText(afterDividerLabel, useUnmergedTree = true)
                 .fetchSemanticsNode().positionInRoot.y
 
+        assertTrue("first tab ($firstTop) should be above the second ($secondTop)", firstTop < secondTop)
         assertTrue(
-            "last built-in ($lastBuiltInTop) should be above the extension tab ($extensionTop)",
-            lastBuiltInTop < extensionTop,
-        )
-        assertTrue(
-            "extension tab ($extensionTop) should be above the item after the divider ($afterDividerTop)",
-            extensionTop < afterDividerTop,
+            "second tab ($secondTop) should be above the item after the divider ($afterDividerTop)",
+            secondTop < afterDividerTop,
         )
     }
 
@@ -126,7 +122,8 @@ class TabLayerTest {
             TabLayer(
                 selected = TabKey.Settings,
                 onSelect = {},
-                extensions = emptyList(),
+                tabs = emptyList(),
+                actions = emptyList(),
                 compact = false,
             )
         }
@@ -143,9 +140,10 @@ class TabLayerTest {
     fun builtInSelected_settingsItemIsNotSelected_f2() {
         composeTestRule.setContent {
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = {},
-                extensions = emptyList(),
+                tabs = emptyList(),
+                actions = emptyList(),
                 compact = false,
             )
         }

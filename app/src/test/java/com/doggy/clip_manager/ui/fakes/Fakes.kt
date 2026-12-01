@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.BuiltInTabOverride
+import com.doggy.clip_manager.core.extension.RailAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 
@@ -61,4 +62,19 @@ class FakeBuiltInTabOverride(
     override fun Content(modifier: Modifier, default: @Composable (Modifier) -> Unit) {
         default(modifier)
     }
+}
+
+class FakeRailAction(
+    override val id: String,
+    override val order: Int,
+    private val labelText: String = id,
+    private val onClick: () -> Unit = {},
+) : RailAction {
+    override val icon: ImageVector = fakeIcon()
+
+    @Composable
+    override fun label(): String = labelText
+
+    @Composable
+    override fun rememberOnClick(): () -> Unit = onClick
 }

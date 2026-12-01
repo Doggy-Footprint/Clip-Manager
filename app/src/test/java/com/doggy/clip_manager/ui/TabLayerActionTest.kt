@@ -4,6 +4,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.doggy.clip_manager.ui.fakes.FakeRailAction
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -11,51 +12,47 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V11 (R11) - part 1/2: the rail's 휴지통 item is positioned directly above 설정, and
- * clicking it invokes `onOpenTrash`. `TabLayer`'s new `onOpenTrash` parameter is from
- * spec v2.
- */
+/** A rail action sits directly above 설정, and clicking it runs the action. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class TabLayerTrashTest {
+class TabLayerActionTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
 
     @Test
-    fun trashIcon_V11_isPositionedAboveSettings() {
+    fun railAction_isPositionedAboveSettings() {
         composeTestRule.setContent {
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = {},
-                extensions = emptyList(),
+                tabs = emptyList(),
+                actions = listOf(FakeRailAction(id = "trash", order = 0, labelText = "휴지통")),
                 compact = false,
-                onOpenTrash = {},
             )
         }
 
-        val trashTop = composeTestRule.onNodeWithText("휴지통").getBoundsInRoot().top
+        val actionTop = composeTestRule.onNodeWithText("휴지통").getBoundsInRoot().top
         val settingsTop = composeTestRule.onNodeWithText("설정").getBoundsInRoot().top
 
-        assertTrue("trash icon must sit above (smaller top offset than) settings", trashTop < settingsTop)
+        assertTrue("the action must sit above (smaller top offset than) settings", actionTop < settingsTop)
     }
 
     @Test
-    fun trashIcon_V11_clickInvokesOnOpenTrash() {
-        var opened = false
+    fun railAction_clickRunsTheAction() {
+        var clicked = false
         composeTestRule.setContent {
             TabLayer(
-                selected = TabKey.BuiltIn(MediaTab.FILES),
+                selected = TabKey.Tab("files"),
                 onSelect = {},
-                extensions = emptyList(),
+                tabs = emptyList(),
+                actions = listOf(FakeRailAction(id = "trash", order = 0, labelText = "휴지통", onClick = { clicked = true })),
                 compact = false,
-                onOpenTrash = { opened = true },
             )
         }
 
         composeTestRule.onNodeWithText("휴지통").performClick()
 
-        assertTrue(opened)
+        assertTrue(clicked)
     }
 }

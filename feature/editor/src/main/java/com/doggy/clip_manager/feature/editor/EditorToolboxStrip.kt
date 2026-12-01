@@ -25,10 +25,9 @@ import com.doggy.clip_manager.core.editor.OverlaySpec
 import com.doggy.clip_manager.core.editor.TextOverlay
 
 /**
- * Bottom row shown while editing (F4): one icon per stowed overlay. Placed in feature/editor so
- * both the editing side layer and the floating panel content (app module) reuse the same strip and
- * drop target. Accepts a plain-text drag carrying an overlay id (started by the overlay row in
- * [EditorToolPanel]) and calls [onStow] with it on drop.
+ * Bottom row of the editing side content, docked or floating: one icon per stowed overlay. Accepts
+ * a plain-text drag carrying an overlay id (started by the overlay row in [EditorToolPanel]) and
+ * calls [onStow] with it on drop.
  */
 @Composable
 fun EditorToolboxStrip(

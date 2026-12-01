@@ -4,7 +4,6 @@ fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorPane.kt	3
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorPersistence.kt	2
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorToolPanel.kt	3
-fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorToolboxStrip.kt	1
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorViewModel.kt	5
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/OverlayPreviewPlayer.kt	1
 fp/spec-ref-comment	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/TextOverlayStyleOptions.kt	2

@@ -3,43 +3,36 @@ package com.doggy.clip_manager.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * VO4 (FR6, C6, C7): resolveTabKey decision table
- * {Extension present, Extension absent, BuiltIn, Settings}.
- */
 class ResolveTabKeyTest {
 
     @Test
-    fun extensionAbsent_fallsBackToBuiltInFiles_c6() {
-        val result = resolveTabKey(TabKey.Extension("gone"), setOf("a"))
+    fun missingTab_fallsBackToFirstTab() {
+        val result = resolveTabKey(TabKey.Tab("gone"), listOf("files", "a"))
 
-        assertEquals(TabKey.BuiltIn(MediaTab.FILES), result)
+        assertEquals(TabKey.Tab("files"), result)
     }
 
     @Test
-    fun extensionPresent_returnsUnchanged_c7() {
-        val key = TabKey.Extension("a")
+    fun presentTab_returnsUnchanged() {
+        val key = TabKey.Tab("a")
 
-        val result = resolveTabKey(key, setOf("a"))
+        val result = resolveTabKey(key, listOf("files", "a"))
 
         assertEquals(key, result)
     }
 
     @Test
-    fun builtIn_returnsUnchanged_c7() {
-        val key = TabKey.BuiltIn(MediaTab.VIDEOS)
-
-        val result = resolveTabKey(key, setOf("a"))
-
-        assertEquals(key, result)
-    }
-
-    @Test
-    fun settings_returnsUnchanged_c7() {
-        val key = TabKey.Settings
-
-        val result = resolveTabKey(key, setOf("a"))
+    fun settings_returnsUnchanged() {
+        val result = resolveTabKey(TabKey.Settings, listOf("files"))
 
         assertEquals(TabKey.Settings, result)
     }
+
+    @Test
+    fun noTabs_fallsBackToSettings() {
+        val result = resolveTabKey(TabKey.Tab("gone"), emptyList())
+
+        assertEquals(TabKey.Settings, result)
+    }
+
 }

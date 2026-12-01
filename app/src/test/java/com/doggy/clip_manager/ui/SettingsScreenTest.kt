@@ -2,11 +2,13 @@ package com.doggy.clip_manager.ui
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.ui.fakes.FakeSettingsSection
@@ -141,5 +143,15 @@ class SettingsScreenTest {
 
         composeTestRule.waitForIdle()
         assertEquals(1, done)
+    }
+
+    @Test
+    fun blankSectionTitle_drawsNoHeading() {
+        composeTestRule.setContent {
+            SettingsScreen(sections = listOf(FakeSettingsSection(id = "debug", order = 0, titleText = "")))
+        }
+
+        composeTestRule.onNodeWithText("content-debug").assertExists()
+        composeTestRule.onAllNodesWithText("").assertCountEquals(0)
     }
 }

@@ -9,6 +9,8 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
         pluginManager.apply("clip.hilt")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         dependencies {
+            // Every feature registers what it contributes through the extension API.
+            add("implementation", project(":core:extension-api"))
             add("implementation", project(":core:ui"))
             add("implementation", project(":core:designsystem"))
             add("implementation", libs.findLibrary("androidx-hilt-navigation-compose").get())

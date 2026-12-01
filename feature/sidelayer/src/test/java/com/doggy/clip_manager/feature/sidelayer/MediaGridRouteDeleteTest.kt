@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.sidelayer
 
+import androidx.lifecycle.SavedStateHandle
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -86,7 +87,7 @@ class MediaGridRouteDeleteTest {
                     it.kind in query.kinds && TestPlainMediaContentProvider.stillPresent(it.uri.substringAfterLast('/'))
                 }
         }
-        val mediaGridViewModel = MediaGridViewModel(mediaRepository)
+        val mediaGridViewModel = MediaGridViewModel(mediaRepository, SavedStateHandle())
         val archives = ArchiveRepository()
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), archives, trash)

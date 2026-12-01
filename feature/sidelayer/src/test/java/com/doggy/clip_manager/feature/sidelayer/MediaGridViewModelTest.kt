@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.sidelayer
 
+import androidx.lifecycle.SavedStateHandle
 import com.doggy.clip_manager.core.data.media.MediaRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
@@ -50,7 +51,7 @@ class MediaGridViewModelTest {
     @Test
     fun setKindThenReload_C3_normal_updatesStateToRepositoryVideoResults() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
-        val viewModel = MediaGridViewModel(repository)
+        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.setKind(MediaKind.VIDEO)
@@ -64,7 +65,7 @@ class MediaGridViewModelTest {
     @Test
     fun setKind_C4_normal_reQueriesWithNewKindAndUpdatesState() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
-        val viewModel = MediaGridViewModel(repository)
+        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         viewModel.setKind(MediaKind.VIDEO)
         viewModel.reload()
@@ -79,7 +80,7 @@ class MediaGridViewModelTest {
     @Test
     fun reload_C14_normal_reQueriesCurrentKindAndPicksUpChangedRepositoryResult() = runTest {
         val repository = MutableMediaRepository(videoEntries)
-        val viewModel = MediaGridViewModel(repository)
+        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         viewModel.setKind(MediaKind.VIDEO)
         assertEquals(videoEntries, (viewModel.uiState.value as MediaGridUiState.Success).entries)

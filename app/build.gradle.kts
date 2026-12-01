@@ -54,15 +54,11 @@ android {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
-    implementation(projects.core.data)
     implementation(projects.core.designsystem)
-    implementation(projects.core.editor)
     implementation(projects.core.extensionApi)
-    implementation(projects.core.model)
     implementation(projects.feature.sidelayer)
     implementation(projects.feature.editor)
     implementation(projects.feature.mainlayer)
-    implementation(libs.media3.common)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -2,6 +2,7 @@ package com.doggy.clip_manager.ui
 
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.ui.fakes.FakeBuiltInTabOverride
+import com.doggy.clip_manager.ui.fakes.FakeRailAction
 import com.doggy.clip_manager.ui.fakes.FakeSettingsSection
 import com.doggy.clip_manager.ui.fakes.FakeTabExtension
 import org.junit.Assert.assertEquals
@@ -80,38 +81,34 @@ class OrderedSettingsSectionsTest {
     }
 }
 
-/**
- * VO3 (FR5, C3, C4, C5): overridesByTarget equivalence partitions
- * {empty, unique targets, duplicate target}.
- */
-class OverridesByTargetTest {
+class OverridesByTabIdTest {
 
     @Test
-    fun empty_returnsEmptyMap_c3() {
-        val result = overridesByTarget(emptySet())
+    fun empty_returnsEmptyMap() {
+        val result = overridesByTabId(emptySet())
 
         assertTrue(result.isEmpty())
     }
 
     @Test
-    fun uniqueTargets_mapsEachTargetToItsInstance_c5() {
+    fun uniqueTargets_mapsEachTargetTabIdToItsInstance() {
         val images = FakeBuiltInTabOverride(target = BuiltInTab.IMAGES)
         val files = FakeBuiltInTabOverride(target = BuiltInTab.FILES)
 
-        val result = overridesByTarget(setOf(images, files))
+        val result = overridesByTabId(setOf(images, files))
 
         assertEquals(2, result.size)
-        assertTrue(result[BuiltInTab.IMAGES] === images)
-        assertTrue(result[BuiltInTab.FILES] === files)
+        assertTrue(result[BuiltInTab.IMAGES.tabId] === images)
+        assertTrue(result[BuiltInTab.FILES.tabId] === files)
     }
 
     @Test
-    fun duplicateTarget_throwsIllegalStateExceptionNamingTarget_c4() {
+    fun duplicateTarget_throwsIllegalStateExceptionNamingTarget() {
         val first = FakeBuiltInTabOverride(target = BuiltInTab.IMAGES)
         val second = FakeBuiltInTabOverride(target = BuiltInTab.IMAGES)
 
         try {
-            overridesByTarget(setOf(first, second))
+            overridesByTabId(setOf(first, second))
             fail("Expected IllegalStateException for duplicate IMAGES override target")
         } catch (e: IllegalStateException) {
             assertTrue(
@@ -119,5 +116,19 @@ class OverridesByTargetTest {
                 e.message?.contains("IMAGES") == true,
             )
         }
+    }
+}
+
+class OrderedRailActionsTest {
+
+    @Test
+    fun sortsByOrderThenId() {
+        val late = FakeRailAction(id = "a", order = 2)
+        val tieB = FakeRailAction(id = "b", order = 1)
+        val tieA = FakeRailAction(id = "a", order = 1)
+
+        val result = orderedRailActions(setOf(late, tieB, tieA))
+
+        assertEquals(listOf(tieA, tieB, late), result)
     }
 }

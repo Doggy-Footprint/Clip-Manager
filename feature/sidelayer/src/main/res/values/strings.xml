@@ -6,4 +6,10 @@
     <string name="feature_sidelayer_empty_title">빈 폴더입니다</string>
     <string name="feature_sidelayer_images_empty">이미지가 없습니다</string>
     <string name="feature_sidelayer_media_empty">표시할 미디어가 없습니다</string>
+    <string name="feature_sidelayer_tab_files">파일</string>
+    <string name="feature_sidelayer_tab_videos">동영상</string>
+    <string name="feature_sidelayer_tab_audio">음성</string>
+    <string name="feature_sidelayer_tab_images">이미지</string>
+    <string name="feature_sidelayer_trash">휴지통</string>
+    <string name="feature_sidelayer_pathless_media_debug_toggle">경로 없는 미디어로 취급</string>
 </resources>

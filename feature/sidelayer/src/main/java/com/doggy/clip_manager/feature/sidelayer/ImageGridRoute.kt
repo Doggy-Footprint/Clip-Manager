@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.repository.ImageRepository
+import com.doggy.clip_manager.core.extension.ImagePicker
 import com.doggy.clip_manager.core.model.ImageAsset
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,7 +33,12 @@ class ImageGridViewModel @Inject constructor(
     }
 }
 
-/** Explorer-side source list for the editor: picking an image hands it back for an image overlay. */
+internal class ImageGridPicker @Inject constructor() : ImagePicker {
+    @Composable
+    override fun Content(onImageSelected: (ImageAsset) -> Unit, modifier: Modifier) = ImageGridRoute(onImageSelected, modifier)
+}
+
+/** The device's images; picking one hands it back, for example to add an image overlay in the editor. */
 @Composable
 fun ImageGridRoute(
     onImageSelected: (ImageAsset) -> Unit,

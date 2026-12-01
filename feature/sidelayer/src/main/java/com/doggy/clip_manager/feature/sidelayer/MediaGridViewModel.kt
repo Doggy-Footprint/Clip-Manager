@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -38,9 +39,19 @@ sealed interface MediaGridUiState {
 @HiltViewModel
 class MediaGridViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val kind = MutableStateFlow(MediaKind.VIDEO)
     private val reloadCount = MutableStateFlow(0)
+
+    /** The entry last opened from any media tab. Its cell stays highlighted while other files open. */
+    val selectedUri: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_SELECTED_URI, null)
+
+    /**
+     * Debug-build aid for checking the URI-only flows on a device: every entry is treated as having
+     * no file path, so copy, move, delete and open all go through its content URI.
+     */
+    val treatAsPathless: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_TREAT_AS_PATHLESS, false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MediaGridUiState> = combine(kind, reloadCount) { kind, _ -> kind }
@@ -56,7 +67,18 @@ class MediaGridViewModel @Inject constructor(
     fun reload() {
         reloadCount.value++
     }
+
+    fun select(uri: String) {
+        savedStateHandle[KEY_SELECTED_URI] = uri
+    }
+
+    fun setTreatAsPathless(enabled: Boolean) {
+        savedStateHandle[KEY_TREAT_AS_PATHLESS] = enabled
+    }
 }
+
+private const val KEY_SELECTED_URI = "mediaGrid.selectedUri"
+private const val KEY_TREAT_AS_PATHLESS = "mediaGrid.treatAsPathless"
 
 @Composable
 fun MediaGridRoute(
@@ -65,8 +87,7 @@ fun MediaGridRoute(
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
     onEntryLongClick: (MediaEntry) -> Unit = {},
-    // R15 debug toggle: when true, every entry is treated as path-less so copy/move/delete/viewer
-    // flows all go through the Content(URI) path instead of Local(File), for device verification.
+    // See MediaGridViewModel.treatAsPathless.
     treatAsPathless: Boolean = false,
     viewModel: MediaGridViewModel = hiltViewModel(),
     operations: OperationViewModel = hiltViewModel(),

@@ -49,7 +49,7 @@ import com.doggy.clip_manager.core.model.MediaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun MediaEntry.toSource(): FileOperationSource =
+internal fun MediaEntry.toSource(): FileOperationSource =
     filePath?.let { FileOperationSource.Local(java.io.File(it)) } ?: FileOperationSource.Content(Uri.parse(uri), displayName)
 
 @Composable
