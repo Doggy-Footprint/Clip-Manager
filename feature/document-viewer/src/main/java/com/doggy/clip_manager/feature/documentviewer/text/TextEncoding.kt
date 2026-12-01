@@ -25,11 +25,6 @@ internal enum class TextEncoding(val charset: Charset, val bomLength: Int) {
     }
 }
 
-internal fun decodeText(bytes: ByteArray): String {
-    val encoding = TextEncoding.detect(bytes)
-    return String(bytes, encoding.bomLength, bytes.size - encoding.bomLength, encoding.charset)
-}
-
 private fun ByteArray.startsWith(length: Int, vararg prefix: Int): Boolean =
     length >= prefix.size && prefix.indices.all { (this[it].toInt() and 0xFF) == prefix[it] }
 

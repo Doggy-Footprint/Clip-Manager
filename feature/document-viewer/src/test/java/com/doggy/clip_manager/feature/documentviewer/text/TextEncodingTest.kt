@@ -7,6 +7,11 @@ import org.junit.Test
 class TextEncodingTest {
     private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 
+    private fun decodeText(bytes: ByteArray): String {
+        val encoding = TextEncoding.detect(bytes)
+        return String(bytes, encoding.bomLength, bytes.size - encoding.bomLength, encoding.charset)
+    }
+
     @Test
     fun utf8WithoutBom_isUtf8() {
         val text = "hello 한글 ✓".toByteArray(Charsets.UTF_8)
