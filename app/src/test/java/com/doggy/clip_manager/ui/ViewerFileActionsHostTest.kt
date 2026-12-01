@@ -26,6 +26,7 @@ import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.ViewerState
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -180,5 +181,19 @@ class ViewerFileActionsHostTest {
 
         assertNull(navigator.openState.overlay)
         composeTestRule.onNodeWithContentDescription("파일 메뉴").assertDoesNotExist()
+    }
+
+    @Test
+    fun delete_ofTheOnlyVideo_closesItAndLeavesFullscreen() {
+        val clip = OpenRequest.Video(tempFolder.newFile("clip.mp4").apply { writeBytes(byteArrayOf(4)) }.absolutePath)
+        navigator.open(clip, listOf(clip))
+        navigator.setFullscreen(true)
+        showOpenViewer()
+
+        choose("삭제")
+        awaitDeleted(File(clip.path))
+
+        assertNull(navigator.openState.video)
+        assertFalse(navigator.isFullscreen)
     }
 }
