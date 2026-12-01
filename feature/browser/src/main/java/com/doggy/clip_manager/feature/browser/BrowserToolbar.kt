@@ -3,9 +3,12 @@ package com.doggy.clip_manager.feature.browser
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.SortKey
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 
 @StringRes
 private fun sortLabel(key: SortKey): Int = when (key) {
@@ -41,6 +45,27 @@ internal fun BrowserActions(
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SortMenu(options, onOptionsChange)
+        MoreMenu(options, onOptionsChange)
+    }
+}
+
+@Composable
+private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(ClipIcons.MoreVert, contentDescription = stringResource(R.string.feature_browser_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.feature_browser_show_hidden)) },
+                trailingIcon = { Checkbox(checked = options.showHidden, onCheckedChange = null) },
+                onClick = {
+                    expanded = false
+                    onOptionsChange(options.copy(showHidden = !options.showHidden))
+                },
+            )
+        }
     }
 }
 

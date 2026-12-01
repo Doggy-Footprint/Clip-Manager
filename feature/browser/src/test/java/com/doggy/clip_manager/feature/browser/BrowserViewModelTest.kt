@@ -32,6 +32,7 @@ class BrowserViewModelTest {
                 FileEntry(File(root, "small.bin"), isDirectory = false, isVideo = false, sizeBytes = 10),
                 FileEntry(File(root, "big.bin"), isDirectory = false, isVideo = false, sizeBytes = 900),
                 FileEntry(movies, isDirectory = true, isVideo = false),
+                FileEntry(File(root, ".secret"), isDirectory = false, isVideo = false, sizeBytes = 1),
             ),
             movies to listOf(FileEntry(File(movies, "a.ts"), isDirectory = false, isVideo = true)),
         ),
@@ -91,5 +92,17 @@ class BrowserViewModelTest {
 
         assertEquals(listOf("Movies", "small.bin", "big.bin"), viewModel.names())
         assertEquals(ListingOptions(sort = SortKey.SIZE), store.stored)
+    }
+
+    @Test
+    fun setOptions_showHidden_revealsDotEntriesAndSavesTheChoice() = runTest {
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        assertFalse(".secret" in viewModel.names())
+
+        viewModel.setOptions(ListingOptions(showHidden = true))
+
+        assertEquals(listOf("Movies", ".secret", "big.bin", "small.bin"), viewModel.names())
+        assertTrue(store.stored.showHidden)
     }
 }

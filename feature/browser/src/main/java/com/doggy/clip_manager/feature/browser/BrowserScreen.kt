@@ -273,6 +273,7 @@ internal fun BrowserScreen(
                             source = sourceOf(entry),
                             onOpenAsFolder = openAsFolder,
                             thumbnailLoader = thumbnailLoader,
+                            showHidden = success.options.showHidden,
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }

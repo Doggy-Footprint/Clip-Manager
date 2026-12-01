@@ -12,4 +12,6 @@
     <string name="feature_browser_sort_type">유형</string>
     <string name="feature_browser_sort_ascending">오름차순</string>
     <string name="feature_browser_sort_descending">내림차순</string>
+    <string name="feature_browser_more">더보기</string>
+    <string name="feature_browser_show_hidden">숨김 파일 표시</string>
 </resources>

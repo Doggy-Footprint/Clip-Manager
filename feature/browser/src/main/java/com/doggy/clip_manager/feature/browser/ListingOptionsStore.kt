@@ -22,6 +22,7 @@ internal class SharedPreferencesListingOptionsStore @Inject constructor(
         return ListingOptions(
             sort = SortKey.entries.firstOrNull { it.name == storedSort } ?: defaults.sort,
             descending = prefs.getBoolean(KEY_DESCENDING, defaults.descending),
+            showHidden = prefs.getBoolean(KEY_SHOW_HIDDEN, defaults.showHidden),
         )
     }
 
@@ -29,6 +30,7 @@ internal class SharedPreferencesListingOptionsStore @Inject constructor(
         prefs.edit()
             .putString(KEY_SORT, options.sort.name)
             .putBoolean(KEY_DESCENDING, options.descending)
+            .putBoolean(KEY_SHOW_HIDDEN, options.showHidden)
             .apply()
     }
 
@@ -36,5 +38,6 @@ internal class SharedPreferencesListingOptionsStore @Inject constructor(
         const val PREFS_NAME = "feature_browser_listing"
         const val KEY_SORT = "sort"
         const val KEY_DESCENDING = "descending"
+        const val KEY_SHOW_HIDDEN = "showHidden"
     }
 }

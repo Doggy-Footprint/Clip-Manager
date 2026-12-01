@@ -51,10 +51,10 @@ private fun hasThumbnail(entry: FileEntry): Boolean =
     !entry.isDirectory && (entry.isVideo || isImageFileName(entry.file.name))
 
 @Composable
-private fun entryDetails(entry: FileEntry): String {
+private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
     val context = LocalContext.current
     val amount = if (entry.isDirectory) {
-        entry.children?.let { stringResource(R.string.feature_browser_item_count, it.visible) }
+        entry.children?.let { stringResource(R.string.feature_browser_item_count, it.shown(showHidden)) }
     } else {
         Formatter.formatShortFileSize(context, entry.sizeBytes)
     }
@@ -76,10 +76,11 @@ internal fun FileRow(
     source: FileOperationSource,
     onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
+    showHidden: Boolean = false,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
-    val details = entryDetails(entry)
+    val details = entryDetails(entry, showHidden)
     ListItem(
         headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
         supportingContent = if (details.isEmpty()) null else {

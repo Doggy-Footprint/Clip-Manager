@@ -23,7 +23,7 @@ class ListingOptionsStoreTest {
 
     @Test
     fun save_thenLoadFromANewStore_returnsSavedOptions() {
-        val saved = ListingOptions(sort = SortKey.SIZE, descending = true)
+        val saved = ListingOptions(sort = SortKey.SIZE, descending = true, showHidden = true)
 
         SharedPreferencesListingOptionsStore(context).save(saved)
 
