@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
@@ -45,9 +46,8 @@ class BrowserScreenSelectionTest {
     private lateinit var operations: OperationViewModel
     private lateinit var entryA: File
     private lateinit var entryB: File
+    private lateinit var document: File
     private lateinit var uiState: BrowserUiState.Success
-
-    private var onEntryLongClick: (FileEntry) -> Unit = {}
 
     @Before
     fun setUp() {
@@ -58,12 +58,14 @@ class BrowserScreenSelectionTest {
         val dir = tempFolder.newFolder("browser-root")
         entryA = File(dir, "a.mp4").apply { writeBytes(ByteArray(1)) }
         entryB = File(dir, "b.mp4").apply { writeBytes(ByteArray(1)) }
+        document = File(dir, "notes.docx").apply { writeBytes(ByteArray(1)) }
         uiState = BrowserUiState.Success(
             currentDir = dir,
             isAtRoot = true,
             entries = listOf(
                 FileEntry(entryA, isDirectory = false, isVideo = true),
                 FileEntry(entryB, isDirectory = false, isVideo = true),
+                FileEntry(document, isDirectory = false, isVideo = false),
             ),
         )
 
@@ -74,7 +76,6 @@ class BrowserScreenSelectionTest {
                 onRequestPermission = {},
                 onEntryClick = {},
                 onNavigateUp = {},
-                onEntryLongClick = { onEntryLongClick(it) },
                 operations = operations,
             )
         }
@@ -144,19 +145,36 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun longClickItem_V1_opensItemActionMenuWithoutEnteringSelectionMode() {
-        var longClicked: FileEntry? = null
-        onEntryLongClick = { longClicked = it }
-
+    fun longClickItem_X8_startsSelectionWithThatRowSelected() {
         composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
 
-        assertEquals(entryA, longClicked?.file)
-        assertTrue("long-press must not enter selection mode", !operations.selectionMode.value)
-        composeTestRule.onNodeWithText("선택").assertIsEnabled()
-        composeTestRule.onNodeWithText("복사").assertIsDisplayed()
-        composeTestRule.onNodeWithText("이동").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ZIP").assertIsDisplayed()
-        composeTestRule.onNodeWithText("삭제").assertIsDisplayed()
+        assertTrue(operations.selectionMode.value)
+        assertEquals(listOf(FileOperationSource.Local(entryA)), operations.selected.value)
+        composeTestRule.onNodeWithText("선택 해제 (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("이름 바꾸기").assertDoesNotExist()
+    }
+
+    @Test
+    fun longClickItem_X8_selectsAFileWithNoViewer() {
+        composeTestRule.onNodeWithText(document.name).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(FileOperationSource.Local(document)), operations.selected.value)
+    }
+
+    @Test
+    fun selectAll_X8_selectsEveryRow() {
+        composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("전체 선택").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            listOf(entryA, entryB, document).map { FileOperationSource.Local(it) },
+            operations.selected.value,
+        )
+        composeTestRule.onNodeWithText("선택 해제 (3)").assertIsDisplayed()
     }
 }

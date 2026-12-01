@@ -122,7 +122,6 @@ fun BrowserScreenRoute(
                     isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
                 }
             },
-            onEntryLongClick = { },
             onOpenAsFolder = { entry -> viewModel.openArchive(entry.file) },
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
@@ -175,7 +174,6 @@ internal fun BrowserScreen(
     modifier: Modifier = Modifier,
     selectedPath: String? = null,
     compact: Boolean = false,
-    onEntryLongClick: (FileEntry) -> Unit = {},
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
@@ -222,6 +220,7 @@ internal fun BrowserScreen(
                     onSelect = { operations.enterSelection() },
                     onExit = { operations.clearSelection() },
                     modifier = Modifier.weight(1f),
+                    onSelectAll = success?.let { listed -> { operations.selectAll(listed.entries.map(::sourceOf)) } },
                 )
             }
         }
@@ -264,7 +263,7 @@ internal fun BrowserScreen(
                         val onClick = {
                             if (operations != null && selectionMode) operations.toggle(sourceOf(entry)) else onEntryClick(entry)
                         }
-                        val onLongClick = { onEntryLongClick(entry) }
+                        val onLongClick = { operations?.beginSelection(sourceOf(entry)) ?: Unit }
                         val openAsFolder: (() -> Unit)? = if (success.archive == null && isArchiveName(entry.file.name)) {
                             { onOpenAsFolder(entry) }
                         } else {
@@ -280,7 +279,6 @@ internal fun BrowserScreen(
                                 entry = entry,
                                 selected = entrySelected,
                                 onClick = onClick,
-                                onLongClick = onLongClick,
                                 operations = operations,
                                 source = sourceOf(entry),
                                 onOpenAsFolder = openAsFolder,

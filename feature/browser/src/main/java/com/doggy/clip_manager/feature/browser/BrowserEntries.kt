@@ -62,6 +62,9 @@ private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
     return listOfNotNull(amount, modified).joinToString(" · ")
 }
 
+private fun opensOnTap(entry: FileEntry): Boolean =
+    entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED
+
 @Composable
 private fun selectionColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
@@ -123,9 +126,9 @@ internal fun FileRow(
         } else null,
         colors = ListItemDefaults.colors(containerColor = selectionColor(selected)),
         modifier = Modifier.combinedClickable(
-            enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
+            enabled = operations != null || opensOnTap(entry),
             onClick = onClick,
-            onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
+            onLongClick = onLongClick,
         ),
     )
 }
@@ -135,7 +138,6 @@ internal fun CompactFileCell(
     entry: FileEntry,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     operations: OperationViewModel? = null,
     source: FileOperationSource? = null,
     onOpenAsFolder: (() -> Unit)? = null,
@@ -151,9 +153,9 @@ internal fun CompactFileCell(
                 .fillMaxWidth()
                 .background(selectionColor(selected))
                 .combinedClickable(
-                    enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
+                    enabled = operations != null || opensOnTap(entry),
                     onClick = onClick,
-                    onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
+                    onLongClick = { if (operations != null) menuExpanded = true },
                 )
                 .padding(dimensionResource(R.dimen.feature_browser_compact_cell_padding)),
         ) {
