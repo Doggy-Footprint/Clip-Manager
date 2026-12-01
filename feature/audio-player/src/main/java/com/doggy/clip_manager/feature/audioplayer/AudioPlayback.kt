@@ -77,6 +77,7 @@ internal fun rememberSnapshot(player: Player): PlayerSnapshot {
             }
         }
         player.addListener(listener)
+        snapshot = player.snapshot()
         onDispose { player.removeListener(listener) }
     }
     return snapshot
