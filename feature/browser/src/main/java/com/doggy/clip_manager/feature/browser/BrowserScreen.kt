@@ -72,6 +72,7 @@ internal fun BrowserScreen(
     onRevealed: () -> Unit = {},
     search: FolderSearch? = null,
     onSearchChange: ((String?) -> Unit)? = null,
+    onPlaceClick: (Place) -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
     val shown = search?.results ?: success?.entries.orEmpty()
@@ -138,15 +139,16 @@ internal fun BrowserScreen(
             }
         } else if (search != null && onSearchChange != null) {
             SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) })
-        } else ClipTopAppBar(
-            title = success?.archive?.let { archive ->
-                if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
-            } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
-                ?: stringResource(R.string.feature_browser_title),
-            subtitle = success?.archive?.archive?.absolutePath?.takeIf { permissionGranted }
-                ?: success?.currentDir?.absolutePath?.takeIf { permissionGranted },
-            onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
-        )
+        } else {
+            ClipTopAppBar(
+                title = success?.archive?.let { archive ->
+                    if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
+                } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
+                    ?: stringResource(R.string.feature_browser_title),
+                onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
+            )
+            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(rootLabel), onCrumbClick = onPlaceClick)
+        }
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {
             when {

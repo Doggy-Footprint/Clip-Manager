@@ -106,6 +106,7 @@ fun BrowserScreenRoute(
             onRevealed = { reveal = emptySet() },
             search = activeSearch,
             onSearchChange = viewModel::setSearch,
+            onPlaceClick = viewModel::goTo,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }

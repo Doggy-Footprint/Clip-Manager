@@ -165,6 +165,16 @@ class BrowserViewModel @Inject constructor(
         return true
     }
 
+    internal fun goTo(place: Place) {
+        when (place) {
+            is Place.Folder -> {
+                archiveState.value = null
+                currentDir.value = place.dir
+            }
+            is Place.InArchive -> archiveState.value = archiveState.value?.copy(path = place.path)
+        }
+    }
+
     fun reload() {
         reloadCount.value++
     }
