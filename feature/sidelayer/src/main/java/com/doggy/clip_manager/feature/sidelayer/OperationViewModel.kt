@@ -3,7 +3,6 @@ package com.doggy.clip_manager.feature.sidelayer
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.ConsentRequiredException
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -28,7 +27,6 @@ private sealed interface PendingConsent {
 @HiltViewModel
 class OperationViewModel @Inject constructor(
     private val fileOperationRepository: FileOperationRepository,
-    private val archiveRepository: ArchiveRepository,
     private val trashRepository: TrashRepository,
 ) : ViewModel() {
 

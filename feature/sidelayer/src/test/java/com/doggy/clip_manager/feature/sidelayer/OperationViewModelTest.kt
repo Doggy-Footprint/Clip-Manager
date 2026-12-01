@@ -71,7 +71,7 @@ class OperationViewModelTest {
 
         val repository = FileOperationRepository(context, archives)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        viewModel = OperationViewModel(repository, archives, trash)
+        viewModel = OperationViewModel(repository, trash)
 
         viewModel.enterSelection()
         sourceFiles.values.forEach { viewModel.toggle(FileOperationSource.Local(it)) }
@@ -171,7 +171,7 @@ class OperationViewModelTest {
     private fun newConsentViewModel(): OperationViewModel {
         val repository = FileOperationRepository(context, archives)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        return OperationViewModel(repository, archives, trash)
+        return OperationViewModel(repository, trash)
     }
 
     @Test

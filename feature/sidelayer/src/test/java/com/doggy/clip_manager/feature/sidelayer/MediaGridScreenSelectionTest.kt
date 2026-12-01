@@ -53,7 +53,7 @@ class MediaGridScreenSelectionTest {
     private fun newOperationsViewModel(): OperationViewModel {
         val archives = ArchiveRepository()
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        return OperationViewModel(FileOperationRepository(context, archives), archives, trash)
+        return OperationViewModel(FileOperationRepository(context, archives), trash)
     }
 
     private fun entriesFor(kind: MediaKind) = listOf(

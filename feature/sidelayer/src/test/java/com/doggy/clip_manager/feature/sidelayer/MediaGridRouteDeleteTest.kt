@@ -90,7 +90,7 @@ class MediaGridRouteDeleteTest {
         val mediaGridViewModel = MediaGridViewModel(mediaRepository, SavedStateHandle())
         val archives = ArchiveRepository()
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        val operations = OperationViewModel(FileOperationRepository(context, archives), archives, trash)
+        val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 
         composeTestRule.setContent {
             MediaGridRoute(

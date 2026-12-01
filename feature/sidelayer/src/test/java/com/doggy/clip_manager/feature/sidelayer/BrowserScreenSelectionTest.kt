@@ -74,7 +74,7 @@ class BrowserScreenSelectionTest {
     fun setUp() {
         val archives = ArchiveRepository()
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        operations = OperationViewModel(FileOperationRepository(context, archives), archives, trash)
+        operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 
         val dir = tempFolder.newFolder("browser-root")
         entryA = File(dir, "a.mp4").apply { writeBytes(ByteArray(1)) }

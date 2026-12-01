@@ -81,7 +81,7 @@ class BrowserScreenRouteDeleteTest {
         val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        val operations = OperationViewModel(FileOperationRepository(context, archives), archives, trash)
+        val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 
         composeTestRule.setContent {
             BrowserScreenRoute(
