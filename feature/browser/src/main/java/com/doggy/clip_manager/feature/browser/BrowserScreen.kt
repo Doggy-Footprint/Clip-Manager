@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ internal fun BrowserScreen(
     search: FolderSearch? = null,
     onSearchChange: ((String?) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
+    scrollMemory: ScrollMemory = remember { ScrollMemory() },
 ) {
     val success = uiState as? BrowserUiState.Success
     val shown = search?.results ?: success?.entries.orEmpty()
@@ -90,10 +92,19 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
-    val folderListState = rememberLazyListState()
+    val location = success?.location
+    val folderListState = remember(location) {
+        val start = location?.let(scrollMemory::startOf) ?: ListPosition()
+        LazyListState(start.index, start.offset)
+    }
+    LaunchedEffect(location, folderListState) {
+        if (location == null) return@LaunchedEffect
+        snapshotFlow { ListPosition(folderListState.firstVisibleItemIndex, folderListState.firstVisibleItemScrollOffset) }
+            .collect { scrollMemory.keep(location, it) }
+    }
     val resultListState = rememberLazyListState()
     val listState = if (search == null) folderListState else resultListState
-    LaunchedEffect(reveal, success?.entries) {
+    LaunchedEffect(reveal, success?.entries, folderListState) {
         val entries = success?.entries.orEmpty()
         val index = entries.indexOfFirst { it.file.absolutePath in reveal }
         if (index < 0) return@LaunchedEffect

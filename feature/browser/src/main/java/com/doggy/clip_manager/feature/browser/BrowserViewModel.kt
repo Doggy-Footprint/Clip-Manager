@@ -25,7 +25,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-data class ArchiveLocation(val archive: File, val path: String, val password: CharArray?, val readOnly: Boolean)
+data class ArchiveLocation(val archive: File, val path: String, val password: CharArray?, val readOnly: Boolean) {
+    val location: File get() = File(archive, path)
+}
 
 sealed interface BrowserUiState {
     data object Loading : BrowserUiState
@@ -38,6 +40,7 @@ sealed interface BrowserUiState {
         val options: ListingOptions = ListingOptions(),
     ) : BrowserUiState {
         val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == root.absolutePath
+        val location: File get() = archive?.location ?: currentDir
     }
 }
 
@@ -52,6 +55,7 @@ class BrowserViewModel @Inject constructor(
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
     private val searchQuery = MutableStateFlow<String?>(null)
+    internal val scrollMemory = ScrollMemory()
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
     val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
@@ -104,14 +108,13 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun open(entry: FileEntry) {
+        if (!entry.isDirectory) return
         val archive = archiveState.value
         if (archive != null) {
-            if (entry.isDirectory) archiveState.value = archive.copy(path = internalPath(entry.file, archive.archive))
-            return
-        }
-        if (entry.isDirectory) {
+            moveTo(currentDir.value, archive.copy(path = internalPath(entry.file, archive.archive)))
+        } else {
             searchQuery.value = null
-            currentDir.value = entry.file
+            moveTo(entry.file, null)
         }
     }
 
@@ -132,8 +135,7 @@ class BrowserViewModel @Inject constructor(
                     _passwordError.value = false
                     _passwordRequest.value = null
                     searchQuery.value = null
-                    file.parentFile?.let { currentDir.value = it }
-                    archiveState.value = ArchiveLocation(file, "", password, listing.readOnly)
+                    moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, "", password, listing.readOnly))
                 }
                 else -> _archiveError.value = reason.name
             }
@@ -167,12 +169,15 @@ class BrowserViewModel @Inject constructor(
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> {
-                archiveState.value = null
-                currentDir.value = place.dir
-            }
-            is Place.InArchive -> archiveState.value = archiveState.value?.copy(path = place.path)
+            is Place.Folder -> moveTo(place.dir, null)
+            is Place.InArchive -> archiveState.value?.let { moveTo(currentDir.value, it.copy(path = place.path)) }
         }
+    }
+
+    private fun moveTo(dir: File, archive: ArchiveLocation?) {
+        scrollMemory.enter(from = archiveState.value?.location ?: currentDir.value, to = archive?.location ?: dir)
+        currentDir.value = dir
+        archiveState.value = archive
     }
 
     fun reload() {
