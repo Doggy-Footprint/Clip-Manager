@@ -234,6 +234,9 @@ class OperationViewModel @Inject constructor(
     suspend fun rename(file: File, newName: String): NameChange =
         fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) bumpRefresh() }
 
+    suspend fun createFolder(parent: File, name: String): NameChange =
+        fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) bumpRefresh() }
+
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty()) return
         viewModelScope.launch {

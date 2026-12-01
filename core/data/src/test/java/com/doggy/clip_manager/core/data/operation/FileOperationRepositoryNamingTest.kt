@@ -146,4 +146,37 @@ class FileOperationRepositoryNamingTest {
 
         assertEquals(listOf(source.path to File(dir, "new.mp4").path), identities.moves)
     }
+
+    @Test
+    fun createFolder_makesAnEmptyFolderInTheParent() = runTest {
+        val dir = tempFolder.newFolder("create")
+
+        val result = repository.createFolder(dir, " Trips ")
+
+        assertEquals(NameChange.Done(File(dir, "Trips")), result)
+        assertTrue(File(dir, "Trips").isDirectory)
+        assertEquals(0, File(dir, "Trips").list()?.size)
+    }
+
+    @Test
+    fun createFolder_overAnExistingFileOrFolder_isRefused() = runTest {
+        val dir = tempFolder.newFolder("create-taken")
+        File(dir, "taken.txt").writeText("keep")
+        File(dir, "folder").mkdir()
+
+        assertEquals(NameChange.AlreadyExists, repository.createFolder(dir, "taken.txt"))
+        assertEquals(NameChange.AlreadyExists, repository.createFolder(dir, "folder"))
+        assertEquals("keep", File(dir, "taken.txt").readText())
+    }
+
+    @Test
+    fun createFolder_withAnInvalidName_reportsTheReasonAndCreatesNothing() = runTest {
+        val dir = tempFolder.newFolder("create-invalid")
+
+        assertEquals(NameChange.InvalidName(InvalidNameReason.EMPTY), repository.createFolder(dir, " "))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.RESERVED), repository.createFolder(dir, ".."))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER), repository.createFolder(dir, "a/b"))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.TOO_LONG), repository.createFolder(dir, "y".repeat(300)))
+        assertEquals(0, dir.list()?.size)
+    }
 }

@@ -96,6 +96,20 @@ open class FileOperationRepository @Inject constructor(
         return false
     }
 
+    suspend fun createFolder(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
+        when (val parsed = parseEntryName(name)) {
+            is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
+            is ParsedName.Valid -> {
+                val target = File(parent, parsed.name)
+                when {
+                    target.exists() -> NameChange.AlreadyExists
+                    target.mkdir() -> NameChange.Done(target)
+                    else -> NameChange.Failed
+                }
+            }
+        }
+    }
+
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
         is OperationDestination.Directory -> destination.directory.list()?.toSet() ?: emptySet()
         is OperationDestination.ArchiveDirectory ->
