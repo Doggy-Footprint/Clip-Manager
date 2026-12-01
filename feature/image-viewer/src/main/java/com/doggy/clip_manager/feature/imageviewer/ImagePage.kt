@@ -11,13 +11,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.ViewerState
 import com.doggy.clip_manager.core.ui.rememberViewerState
 import com.doggy.clip_manager.core.ui.rememberZoomState
 import com.doggy.clip_manager.core.ui.zoomable
 
-internal class LoadedPage(val name: String, val image: StillImage)
+internal class LoadedPage(val name: String, val image: DecodedImage)
 
 @Composable
 internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean) {
@@ -39,10 +43,19 @@ internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurre
 private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean) {
     val zoom = rememberZoomState(page.image.bounds.size)
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
-    Image(
-        bitmap = page.image.bitmap,
-        contentDescription = page.name,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize().zoomable(zoom),
-    )
+    val zoomed = Modifier.fillMaxSize().zoomable(zoom)
+    when (val image = page.image) {
+        is StillImage -> Image(
+            bitmap = image.bitmap,
+            contentDescription = page.name,
+            contentScale = ContentScale.Fit,
+            modifier = zoomed,
+        )
+        is AnimatedImage -> Box(
+            zoomed.animatedDrawable(image.drawable).semantics {
+                contentDescription = page.name
+                role = Role.Image
+            },
+        )
+    }
 }

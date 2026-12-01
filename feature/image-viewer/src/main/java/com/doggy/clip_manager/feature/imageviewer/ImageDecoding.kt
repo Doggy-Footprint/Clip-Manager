@@ -2,7 +2,12 @@ package com.doggy.clip_manager.feature.imageviewer
 
 import android.content.ContentResolver
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -13,10 +18,30 @@ internal data class ImageBounds(val width: Int, val height: Int, val mime: Strin
     val size: Size get() = Size(width.toFloat(), height.toFloat())
 }
 
-internal class StillImage(val bitmap: ImageBitmap, val sample: Int, val bounds: ImageBounds)
+internal sealed interface DecodedImage {
+    val bounds: ImageBounds
+}
 
-internal fun decodeImage(resolver: ContentResolver, uri: String): StillImage {
+internal class StillImage(val bitmap: ImageBitmap, val sample: Int, override val bounds: ImageBounds) : DecodedImage
+
+internal class AnimatedImage(val drawable: Drawable, override val bounds: ImageBounds) : DecodedImage
+
+internal fun decodeImage(resolver: ContentResolver, uri: String): DecodedImage {
     val bounds = readBounds(resolver, uri)
+    val animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && bounds.mime in ANIMATABLE_MIMES) decodeAnimated(resolver, uri, bounds) else null
+    return animated ?: decodeStill(resolver, uri, bounds)
+}
+
+@RequiresApi(Build.VERSION_CODES.P)
+private fun decodeAnimated(resolver: ContentResolver, uri: String, bounds: ImageBounds): AnimatedImage? {
+    val sample = fitSample(bounds.width, bounds.height)
+    val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, Uri.parse(uri))) { decoder, _, _ ->
+        decoder.setTargetSize(bounds.width / sample, bounds.height / sample)
+    }
+    return (drawable as? AnimatedImageDrawable)?.let { AnimatedImage(it, bounds) }
+}
+
+private fun decodeStill(resolver: ContentResolver, uri: String, bounds: ImageBounds): StillImage {
     val sample = fitSample(bounds.width, bounds.height)
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     val bitmap = resolver.read(uri) { BitmapFactory.decodeStream(it, null, options) } ?: throw UndecodableImage(uri)
@@ -42,3 +67,4 @@ internal inline fun <T> ContentResolver.read(uri: String, block: (InputStream) -
 internal class UndecodableImage(uri: String) : IllegalStateException("이미지를 열 수 없습니다: ${Uri.parse(uri).lastPathSegment}")
 
 private const val MAX_FIT_PX = 2048
+private val ANIMATABLE_MIMES = setOf("image/gif", "image/webp")
