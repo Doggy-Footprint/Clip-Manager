@@ -1,0 +1,180 @@
+package com.doggy.clip_manager.core.handoff
+
+import android.app.Activity
+import android.app.Application
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import androidx.core.content.IntentCompat
+import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class FileHandoffTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val activity by lazy { Robolectric.buildActivity(Activity::class.java).setup().get() }
+    private val handoff by lazy { FileHandoff(activity) }
+
+    private fun startedChooser(): Intent {
+        val started = checkNotNull(shadowOf(activity).nextStartedActivity) { "no activity was started" }
+        assertEquals(Intent.ACTION_CHOOSER, started.action)
+        return started
+    }
+
+    private fun Intent.target(): Intent = checkNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_INTENT, Intent::class.java))
+
+    private fun Intent.stream(): Uri = checkNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java))
+
+    private fun Intent.grantsRead(): Boolean = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+
+    private fun Intent.clipUris(): List<Uri> = clipData?.let { clip -> (0 until clip.itemCount).map { clip.getItemAt(it).uri } }.orEmpty()
+
+    private fun read(uri: Uri): ByteArray = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes() }
+
+    private fun displayName(uri: Uri): String? =
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    @Test
+    fun share_oneLocalFile_sendsItsContentUriWithTheExtensionsMimeType_andGrantsRead() = runTest {
+        val clip = tempFolder.newFile("clip.mp4").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        handoff.share(listOf(FileOperationSource.Local(clip)))
+
+        val chooser = startedChooser()
+        val target = chooser.target()
+        assertEquals(Intent.ACTION_SEND, target.action)
+        assertEquals("video/mp4", target.type)
+        val stream = target.stream()
+        assertEquals("content", stream.scheme)
+        assertEquals("${app.packageName}.handoff", stream.authority)
+        assertArrayEquals(byteArrayOf(1, 2, 3), read(stream))
+        assertTrue(target.grantsRead())
+        assertTrue(chooser.grantsRead())
+        assertEquals(listOf(stream), target.clipUris())
+        assertEquals("공유", chooser.getCharSequenceExtra(Intent.EXTRA_TITLE).toString())
+    }
+
+    @Test
+    fun share_severalFiles_sendsThemAllInOneMultipleIntent_typedByWhatTheyShare() = runTest {
+        val photo = tempFolder.newFile("a.jpg").apply { writeBytes(byteArrayOf(1)) }
+        val drawing = tempFolder.newFile("b.png").apply { writeBytes(byteArrayOf(2)) }
+        val song = tempFolder.newFile("c.mp3").apply { writeBytes(byteArrayOf(3)) }
+
+        handoff.share(listOf(FileOperationSource.Local(photo), FileOperationSource.Local(drawing)))
+        val images = startedChooser().target()
+        handoff.share(listOf(FileOperationSource.Local(photo), FileOperationSource.Local(song)))
+        val mixed = startedChooser().target()
+
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, images.action)
+        assertEquals("image/*", images.type)
+        val streams = checkNotNull(IntentCompat.getParcelableArrayListExtra(images, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(listOf(byteArrayOf(1).toList(), byteArrayOf(2).toList()), streams.map { read(it).toList() })
+        assertEquals(streams, images.clipUris())
+        assertTrue(images.grantsRead())
+        assertEquals("*/*", mixed.type)
+    }
+
+    @Test
+    fun share_aMediaStoreUri_passesItThroughUnchanged() = runTest {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "IMG_0042.jpg")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        }
+        val uri = checkNotNull(app.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+
+        handoff.share(listOf(FileOperationSource.Content(uri.toString(), "IMG_0042.jpg")))
+
+        val target = startedChooser().target()
+        assertEquals(uri, target.stream())
+        assertEquals("image/jpeg", target.type)
+        assertTrue(target.grantsRead())
+    }
+
+    @Test
+    fun share_anEntryInsideAnArchive_extractsItUnderItsOwnName() = runTest {
+        val archive = tempFolder.newFile("comics.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("vol1/page.png"))
+            zip.write(byteArrayOf(9, 8, 7))
+            zip.closeEntry()
+        }
+
+        handoff.share(listOf(FileOperationSource.Archived(archive, "vol1/page.png")))
+
+        val target = startedChooser().target()
+        assertEquals("image/png", target.type)
+        assertArrayEquals(byteArrayOf(9, 8, 7), read(target.stream()))
+        assertEquals("page.png", displayName(target.stream()))
+    }
+
+    @Test
+    fun openWith_viewsTheFileThroughAChooser_withReadGranted() = runTest {
+        val book = tempFolder.newFile("manual.pdf").apply { writeBytes(byteArrayOf(5)) }
+
+        handoff.openWith(FileOperationSource.Local(book))
+
+        val chooser = startedChooser()
+        val target = chooser.target()
+        assertEquals(Intent.ACTION_VIEW, target.action)
+        assertEquals("application/pdf", target.type)
+        assertArrayEquals(byteArrayOf(5), read(checkNotNull(target.data)))
+        assertTrue(target.grantsRead())
+        assertTrue(chooser.grantsRead())
+        assertEquals("다른 앱으로 열기", chooser.getCharSequenceExtra(Intent.EXTRA_TITLE).toString())
+    }
+
+    @Test
+    fun openWith_aFileTheDeviceHasNoTypeFor_fallsBackToItsViewerKind() = runTest {
+        val script = tempFolder.newFile("build.gradle")
+
+        handoff.openWith(FileOperationSource.Local(script))
+
+        assertEquals("text/plain", startedChooser().target().type)
+    }
+
+    @Test
+    fun noAppToHandleIt_showsAToastInsteadOfCrashing() = runTest {
+        shadowOf(app).checkActivities(true)
+        val clip = tempFolder.newFile("clip.mp4")
+
+        handoff.openWith(FileOperationSource.Local(clip))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("이 파일을 열 수 있는 앱이 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun anArchiveEntryThatCannotBeRead_showsAToastAndStartsNothing() = runTest {
+        val notAnArchive = File(tempFolder.root, "broken.zip").apply { writeText("not a zip") }
+
+        handoff.share(listOf(FileOperationSource.Archived(notAnArchive, "page.png")))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("파일을 다른 앱에 넘길 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+}
