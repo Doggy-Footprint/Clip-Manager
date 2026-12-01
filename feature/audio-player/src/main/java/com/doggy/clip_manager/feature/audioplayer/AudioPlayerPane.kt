@@ -17,15 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +56,7 @@ import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.formatTime
 import kotlinx.coroutines.delay
+import java.math.BigDecimal
 
 private const val POSITION_POLL_MS = 200L
 
@@ -66,6 +73,7 @@ internal data class AudioPaneState(
     val canNext: Boolean,
     val repeat: RepeatMode,
     val shuffle: Boolean,
+    val speed: Float,
 )
 
 internal interface AudioControls {
@@ -80,6 +88,8 @@ internal interface AudioControls {
     fun cycleRepeat()
 
     fun toggleShuffle()
+
+    fun setSpeed(speed: Float)
 }
 
 @Composable
@@ -122,6 +132,8 @@ internal fun AudioPlayerScreen(
         override fun cycleRepeat() = queue.cycleRepeat()
 
         override fun toggleShuffle() = queue.toggleShuffle(navigator, request)
+
+        override fun setSpeed(speed: Float) = player.setSpeed(speed)
     }
     val state = AudioPaneState(
         fileName = request.source.name,
@@ -132,6 +144,7 @@ internal fun AudioPlayerScreen(
         canNext = queue.neighbor(navigator, request, 1) != null,
         repeat = queue.repeat,
         shuffle = queue.shuffle,
+        speed = player.speed,
     )
     AudioPlayerPane(state, controls, modifier)
 }
@@ -169,6 +182,7 @@ internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, mod
             SeekBar(state.playback, state.positionMs, controls::seekTo)
         }
         Transport(state, controls)
+        SpeedButton(state.speed, controls::setSpeed)
     }
 }
 
@@ -186,6 +200,31 @@ private fun Transport(state: AudioPaneState, controls: AudioControls) {
             Icon(ClipIcons.SkipNext, contentDescription = stringResource(R.string.feature_audio_player_next))
         }
         RepeatButton(state.repeat, controls::cycleRepeat)
+    }
+}
+
+internal fun speedLabel(speed: Float): String = BigDecimal(speed.toString()).stripTrailingZeros().toPlainString()
+
+@Composable
+private fun SpeedButton(speed: Float, onSelect: (Float) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.feature_audio_player_speed)
+    Box {
+        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(speed)))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PLAYBACK_SPEEDS.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(option))) },
+                    leadingIcon = { if (option == speed) Icon(Icons.Rounded.Check, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                )
+            }
+        }
     }
 }
 

@@ -9,4 +9,6 @@
     <string name="feature_audio_player_repeat_off">반복 안 함</string>
     <string name="feature_audio_player_repeat_all">전체 반복</string>
     <string name="feature_audio_player_repeat_one">한 곡 반복</string>
+    <string name="feature_audio_player_speed">재생 속도</string>
+    <string name="feature_audio_player_speed_value">%1$sx</string>
 </resources>

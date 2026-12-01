@@ -23,6 +23,7 @@ internal class RecordingControls : AudioControls {
     var next = 0
     var repeatCycles = 0
     var shuffleToggles = 0
+    val speeds = mutableListOf<Float>()
 
     override fun toggle() {
         toggles++
@@ -47,6 +48,10 @@ internal class RecordingControls : AudioControls {
     override fun toggleShuffle() {
         shuffleToggles++
     }
+
+    override fun setSpeed(speed: Float) {
+        speeds += speed
+    }
 }
 
 internal val pausedPane = AudioPaneState(
@@ -58,6 +63,7 @@ internal val pausedPane = AudioPaneState(
     canNext = false,
     repeat = RepeatMode.OFF,
     shuffle = false,
+    speed = 1f,
 )
 
 internal fun AndroidComposeTestRule<*, ComponentActivity>.setPane(state: AudioPaneState, controls: AudioControls = RecordingControls()) {
@@ -100,6 +106,8 @@ internal class FakeAudioPlayer : AudioPlayer {
     override var state: PlaybackState by mutableStateOf(PlaybackState.Idle)
         private set
     override val positionMs: Long = 0L
+    private var chosenSpeed by mutableStateOf(1f)
+    override val speed: Float get() = chosenSpeed
     val loads = mutableListOf<String>()
     var restarts = 0
     private var onCompleted: () -> Unit = {}
@@ -118,6 +126,10 @@ internal class FakeAudioPlayer : AudioPlayer {
     }
 
     override fun seekTo(positionMs: Long) = Unit
+
+    override fun setSpeed(speed: Float) {
+        chosenSpeed = speed
+    }
 
     fun complete() {
         state = PlaybackState.Completed(185_000)

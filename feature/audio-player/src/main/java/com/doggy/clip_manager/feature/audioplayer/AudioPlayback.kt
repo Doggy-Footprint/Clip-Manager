@@ -1,9 +1,11 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,9 +29,12 @@ internal sealed interface PlaybackState {
     data class Completed(override val durationMs: Long) : Loaded
 }
 
+internal val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
 internal interface AudioPlayer {
     val state: PlaybackState
     val positionMs: Long
+    val speed: Float
 
     fun load(path: String, onCompleted: () -> Unit)
 
@@ -38,6 +43,8 @@ internal interface AudioPlayer {
     fun restart()
 
     fun seekTo(positionMs: Long)
+
+    fun setSpeed(speed: Float)
 }
 
 internal class MediaAudioPlayer : AudioPlayer {
@@ -46,6 +53,10 @@ internal class MediaAudioPlayer : AudioPlayer {
 
     override var state: PlaybackState by mutableStateOf(PlaybackState.Idle)
         private set
+
+    private var chosenSpeed by mutableFloatStateOf(1f)
+
+    override val speed: Float get() = chosenSpeed
 
     override val positionMs: Long
         get() = when (val current = state) {
@@ -104,13 +115,23 @@ internal class MediaAudioPlayer : AudioPlayer {
         if (current is PlaybackState.Completed) state = PlaybackState.Paused(current.durationMs)
     }
 
+    override fun setSpeed(speed: Float) {
+        chosenSpeed = speed
+        if (state is PlaybackState.Playing) applySpeed()
+    }
+
     fun release() {
         player.release()
     }
 
     private fun start(durationMs: Long) {
         player.start()
+        applySpeed()
         state = PlaybackState.Playing(durationMs)
+    }
+
+    private fun applySpeed() {
+        player.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
     }
 
     private fun durationOf(player: MediaPlayer): Long = maxOf(player.duration, 0).toLong()

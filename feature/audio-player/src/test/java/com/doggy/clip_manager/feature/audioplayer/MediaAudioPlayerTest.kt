@@ -90,4 +90,18 @@ class MediaAudioPlayerTest {
         assertEquals(PlaybackState.Error, player.state)
         assertEquals(0, completions)
     }
+
+    @Test
+    fun speed_chosenWhilePaused_staysPausedAndCarriesToTheNextFile() {
+        val player = playingTone()
+        player.toggle()
+
+        player.setSpeed(1.5f)
+        assertEquals(PlaybackState.Paused(3_000), player.state)
+        player.load(tone) {}
+        advance(0)
+
+        assertEquals(PlaybackState.Playing(3_000), player.state)
+        assertEquals(1.5f, player.speed)
+    }
 }
