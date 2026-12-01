@@ -1,0 +1,87 @@
+package com.doggy.clip_manager.core.data.operation
+
+import android.content.Context
+import android.os.Environment
+import android.os.Process
+import android.os.storage.StorageManager
+import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.StorageVolumeBuilder
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TrashRepositoryVolumeTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val repository by lazy { TrashRepository(context, ArchiveRepository()) { 0L } }
+    private lateinit var card: File
+
+    @Before
+    fun mountCard() {
+        card = tempFolder.newFolder("1A2B-3C4D")
+        val volume = StorageVolumeBuilder("public:179,1", card, "SD 카드", Process.myUserHandle(), Environment.MEDIA_MOUNTED)
+            .setIsPrimary(false)
+            .setIsRemovable(true)
+            .build()
+        shadowOf(context.getSystemService(StorageManager::class.java)).addStorageVolume(volume)
+    }
+
+    private fun payloadsIn(root: File): List<String> =
+        File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it != "metadata.json" }
+
+    @Test
+    fun delete_X16_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack() = runTest {
+        val dir = File(card, "DCIM").apply { mkdirs() }
+        val clip = File(dir, "clip.mp4").apply { writeText("card bytes") }
+
+        val outcome = repository.delete(listOf(FileOperationSource.Local(clip))).single() as TrashOutcome.Trashed
+
+        assertFalse(clip.exists())
+        assertEquals(listOf("${outcome.entry.id}_clip.mp4"), payloadsIn(card))
+        assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
+        assertEquals(listOf("clip.mp4"), repository.list().map { it.name })
+
+        val restored = repository.restore(outcome.entry.id).getOrThrow()
+
+        assertEquals(clip, restored)
+        assertEquals("card bytes", restored.readText())
+        assertEquals(emptyList<String>(), payloadsIn(card))
+        assertTrue(repository.list().isEmpty())
+    }
+
+    @Test
+    fun delete_X16_internalAndCardFilesEachGoToTheirOwnVolumesTrash() = runTest {
+        val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
+            parentFile?.mkdirs()
+            writeText("internal")
+        }
+        val onCard = File(card, "song.mp3").apply { writeText("card") }
+
+        repository.delete(listOf(FileOperationSource.Local(internal), FileOperationSource.Local(onCard)))
+
+        assertEquals(listOf("note.txt"), payloadsIn(Environment.getExternalStorageDirectory()).map { it.substringAfter('_') })
+        assertEquals(listOf("song.mp3"), payloadsIn(card).map { it.substringAfter('_') })
+        assertEquals(setOf("note.txt", "song.mp3"), repository.list().map { it.name }.toSet())
+
+        assertTrue(repository.empty().isSuccess)
+
+        assertTrue(repository.list().isEmpty())
+        assertEquals(emptyList<String>(), payloadsIn(card))
+    }
+}

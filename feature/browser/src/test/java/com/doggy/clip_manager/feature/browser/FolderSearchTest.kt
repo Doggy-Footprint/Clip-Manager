@@ -4,9 +4,11 @@ import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
@@ -82,6 +84,7 @@ class FolderSearchTest {
         val walks = AtomicInteger()
         val repository = object : FileRepository {
             override val rootDir = root
+            override val removableVolumes = MutableStateFlow(emptyList<StorageVolume>())
 
             override suspend fun list(dir: File): List<FileEntry> {
                 if (dir == root) walks.incrementAndGet()
@@ -108,6 +111,7 @@ class FolderSearchTest {
         val cancelled = Channel<Unit>(Channel.UNLIMITED)
         val repository = object : FileRepository {
             override val rootDir = root
+            override val removableVolumes = MutableStateFlow(emptyList<StorageVolume>())
 
             override suspend fun list(dir: File): List<FileEntry> {
                 if (dir != trip) return tree[dir].orEmpty()
