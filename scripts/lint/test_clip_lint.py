@@ -203,6 +203,28 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("[guard/baseline-growth]", out)
 
+    def test_moving_a_baselined_file_to_another_module_keeps_its_allowance(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text("# marks the lint as present at HEAD\n")
+        source = '@Suppress("A")\nfun f() = 1\n@Suppress("B")\nfun g() = 2\n' + "".join(f"val v{i} = {i}\n" for i in range(30))
+        self.repo.write(*kt("feature/alpha", "S", source))
+        self.repo.run("--update-baseline")
+        self.repo.commit()
+        old, _ = kt("feature/alpha", "S", source)
+        new, moved = kt("feature/beta", "S", source)
+        (self.repo.root / old).unlink()
+        self.repo.write(new, moved)
+        subprocess.run(["git", "add", "-A"], cwd=self.repo.root, check=True)
+        self.repo.run("--update-baseline")
+        code, out = self.repo.run()
+        self.assertEqual(code, 0, out)
+        self.repo.write(new, moved + '@Suppress("C")\nfun h() = 3\n')
+        self.repo.run("--update-baseline")
+        code, out = self.repo.run()
+        self.assertEqual(code, 1)
+        self.assertIn("allowance grew 2 -> 3", out)
+
 
 if __name__ == "__main__":
     unittest.main()

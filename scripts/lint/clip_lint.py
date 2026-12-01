@@ -258,6 +258,26 @@ def git_show(root: Path, rev: str, path: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
+def baselines_at(root: Path, rev: str) -> Counter:
+    """Every module's baseline at rev, merged, with each file key following renames since rev.
+
+    Merging across modules lets a file carry its allowance when it moves to another module.
+    """
+    renames: dict[str, str] = {}
+    status = subprocess.run(["git", "diff", "-M", "--name-status", rev], cwd=root, capture_output=True, text=True).stdout
+    for line in status.splitlines():
+        parts = line.split("\t")
+        if parts[0].startswith("R") and len(parts) == 3:
+            renames[parts[1]] = parts[2]
+    names = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev], cwd=root, capture_output=True, text=True).stdout
+    merged: Counter = Counter()
+    for path in names.splitlines():
+        if path.endswith("/" + BASELINE_NAME):
+            for (rule, f), n in parse_baseline(git_show(root, rev, path) or "").items():
+                merged[(rule, renames.get(f, f))] += n
+    return merged
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=None)
@@ -280,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
 
     failures: list[str] = []
     lint_existed = git_show(root, args.against, LINT_PATH) is not None
+    baselined: Counter = Counter()
     for m in modules:
         rel = f"{m.path}/{BASELINE_NAME}"
         base_file = root / rel
@@ -297,12 +318,13 @@ def main(argv: list[str] | None = None) -> int:
                     failures.append(f"{f}:{lines[0]}: [{rule}] {RULES[rule]} Baseline allows {base[key]}, found {cur[key]}; the new one is among lines {lines}.")
             elif cur[key] < base[key]:
                 failures.append(f"{rel}: [{rule}] {f} improved {base[key]} -> {cur[key]}; run scripts/lint/clip_lint.py --update-baseline to lock it in")
-        if lint_existed:
-            old_text = git_show(root, args.against, rel)
-            old = parse_baseline(old_text) if old_text is not None else Counter()
-            for key, n in sorted(base.items()):
-                if n > old[key]:
-                    failures.append(f"{rel}: [guard/baseline-growth] FP-4.6: {key[0]} {key[1]} grew {old[key]} -> {n} versus {args.against}. Fix the code; never raise a baseline.")
+        for key, n in base.items():
+            baselined[key] += n
+    if lint_existed:
+        old = baselines_at(root, args.against)
+        for (rule, f), n in sorted(baselined.items()):
+            if n > old[(rule, f)]:
+                failures.append(f"{f}: [guard/baseline-growth] FP-4.6: {rule} allowance grew {old[(rule, f)]} -> {n} versus {args.against}. Fix the code; never raise a baseline.")
 
     for line in failures:
         print(line)
