@@ -291,6 +291,12 @@ abstract class MyTabModule {
 - `openSettings(sectionId)`의 `sectionId`는 `SettingsSection.id`이며, 해당 섹션까지 스크롤합니다. 없는 id면 설정 화면만 엽니다.
 - 확장을 추가하거나 제거하면 앱을 다시 빌드해야 합니다.
 
+## 데이터 저장 위치
+
+파일 지문(fingerprint)에 붙는 메타데이터는 `core/database`의 공유 DB 하나에 둡니다. 지금은 `file_identity`, `favorite`, `bookmark`가 여기에 해당하고, 태그도 여기에 들어갑니다. 파일을 옮기거나 편집해 지문이 바뀌면 `MetadataTransactionDao.rekey()`가 이 테이블들을 한 transaction으로 함께 옮겨야 하기 때문입니다. 지문과 무관한 기능 전용 상태는 그 기능 모듈이 자체 Room DB로 가집니다.
+
+`clip_lint.py`의 `iso/shared-file-metadata` 규칙이 이를 강제합니다. `fingerprint` 컬럼을 가진 `@Entity`가 `core/database` 밖에 있으면 실패합니다.
+
 ## 테스트
 
 ### 자동 테스트

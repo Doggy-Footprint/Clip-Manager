@@ -182,6 +182,30 @@ class RuleTest(unittest.TestCase):
         source = "#!/usr/bin/env bash\n# note\nset -e\n"
         self.assertEqual(comments.strip(source, comments.spans(source, "hash")), "#!/usr/bin/env bash\nset -e\n")
 
+    def test_run_catching_around_a_suspend_call(self):
+        self.repo.write(*kt("feature/alpha", "Repo", "class Repo {\n  suspend fun load(): Int = 1\n}\n"))
+        self.repo.write(*kt("feature/alpha", "Use", (
+            "suspend fun a(r: Repo) = runCatching { r.load() }\n"
+            "suspend fun b() = runCatching<Int> { withContext(io) { 1 } }\n"
+            "suspend fun <T> c(fetch: suspend () -> T) = runCatching { fetch() }\n"
+        )))
+        self.assert_only("fp/run-catching-suspend", 3)
+
+    def test_run_catching_without_suspend_calls_is_allowed(self):
+        self.repo.write(*kt("feature/alpha", "Dao", "interface Dao {\n  suspend fun get(id: Int): Int\n}\n"))
+        self.repo.write(*kt("feature/alpha", "Use", (
+            'fun a(s: String) = runCatching { s.toInt() }\n'
+            'fun b(m: Map<String, Int>) = runCatching { m.get("k") }\n'
+        )))
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_fingerprint_entity_outside_shared_database(self):
+        entity = '@Entity(tableName = "tag")\ndata class TagEntity(\n  @PrimaryKey val id: Long,\n  @ColumnInfo(name = "fingerprint") val fingerprint: String,\n)\n'
+        self.repo.write(*kt("feature/alpha", "TagEntity", entity))
+        self.repo.write(*kt("core/database", "Shared", entity.replace("TagEntity", "SharedEntity")))
+        self.repo.write(*kt("feature/beta", "Own", '@Entity\ndata class PlaybackEntity(@PrimaryKey val path: String, val positionMs: Long)\n'))
+        self.assert_only("iso/shared-file-metadata")
+
     def test_non_null_assert_in_main_only(self):
         self.repo.write(*kt("feature/alpha", "N", "fun f(x: Int?) = x!!\n"))
         self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", "fun t(x: Int?) = x!!\n")
@@ -222,7 +246,7 @@ class BaselineTest(unittest.TestCase):
     def test_raising_a_committed_baseline_fails_the_guard(self):
         lint = self.repo.root / clip_lint.LINT_PATH
         lint.parent.mkdir(parents=True)
-        lint.write_text("PRESENT = True\n")
+        lint.write_text(Path(clip_lint.__file__).read_text())
         self.repo.run("--update-baseline")
         self.repo.commit()
         self.repo.write(*kt("feature/alpha", "T", '@Suppress("C")\nfun h() = 3\n'))
@@ -231,10 +255,18 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("[guard/baseline-growth]", out)
 
+    def test_a_rule_new_since_the_base_may_baseline_what_already_exists(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text(Path(clip_lint.__file__).read_text().replace('    "fp/suppression":', '    "fp/renamed-away":'))
+        self.repo.commit()
+        code, out = self.repo.run("--update-baseline")
+        self.assertEqual(code, 0, out)
+
     def test_moving_a_baselined_file_to_another_module_keeps_its_allowance(self):
         lint = self.repo.root / clip_lint.LINT_PATH
         lint.parent.mkdir(parents=True)
-        lint.write_text("PRESENT = True\n")
+        lint.write_text(Path(clip_lint.__file__).read_text())
         source = '@Suppress("A")\nfun f() = 1\n@Suppress("B")\nfun g() = 2\n' + "".join(f"val v{i} = {i}\n" for i in range(30))
         self.repo.write(*kt("feature/alpha", "S", source))
         self.repo.run("--update-baseline")

@@ -1,1 +1,2 @@
+fp/run-catching-suspend	core/ui/src/main/java/com/doggy/clip_manager/core/ui/ViewerFrame.kt	1
 fp/swallow-generic-catch	core/ui/src/main/java/com/doggy/clip_manager/core/ui/MediaThumbnailImage.kt	1

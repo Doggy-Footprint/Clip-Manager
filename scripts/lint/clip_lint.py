@@ -26,10 +26,12 @@ RULES = {
     "iso/app-names-feature": "app must not name a feature. Features register themselves through Hilt multibinding, so adding one never edits app.",
     "iso/extension-api-scope": "core:extension-api may use only core:model and core:designsystem, because every feature compiles against it. Move the shared type into core:model.",
     "iso/single-consumer-core": "Only one feature uses this core module. Move it under that feature so the feature owns it.",
+    "iso/shared-file-metadata": "A Room entity keyed by a file fingerprint belongs in core/database, so rekey() can move it with the rest of the file's metadata in one transaction. Keep feature-only state in the feature's own database.",
     "iso/res-prefix": "Feature resources must start with feature_<module>_ so parallel features cannot collide in the merged R.",
     "fp/suppression": "FP-4.3: fix the warning instead of suppressing it.",
     "fp/test-skip": "FP-4.2: a skipped or assumed-away test proves nothing. Make the test deterministic or delete it.",
     "fp/stub": "FP-4.5: stubs and TODO markers ship unfinished work. Implement it or remove the call path.",
+    "fp/run-catching-suspend": "FP-1.2: runCatching around a suspend call also catches CancellationException, so a cancelled coroutine turns into a failure. Use try/catch for the specific exception the call throws.",
     "fp/swallow-generic-catch": "FP-1.2: catching Exception/Throwable and returning a default hides bugs and coroutine cancellation. Catch the specific exception at the boundary, or let it propagate.",
     "fp/god-file": f"FP-2.3: file is over {GOD_FILE_LINES} lines (count = excess lines). Split by responsibility instead of appending.",
     "fp/comment": "FP-7.1/7.2: comments are not allowed. Say it in code (names, types, tests) or in the commit message. Run scripts/lint/clip_lint.py --strip-comments.",
@@ -97,14 +99,56 @@ def gradle_project_refs(text: str) -> list[tuple[int, str]]:
 SUPPRESSION = re.compile(r"@(file:)?Suppress(Lint)?\(")
 TEST_SKIP = re.compile(r"@Ignore\b|\bassume(True|False|NotNull|That)\(")
 STUB = re.compile(r"\bTODO\(|NotImplementedError")
+SUSPEND_STDLIB = {
+    "withContext", "delay", "await", "awaitAll", "joinAll", "join", "emit", "collect", "collectLatest",
+    "yield", "withTimeout", "withTimeoutOrNull", "suspendCancellableCoroutine", "suspendCoroutine",
+    "coroutineScope", "supervisorScope", "awaitClose",
+}
+AMBIGUOUS_CALLS = {"get", "set", "put", "add", "remove", "delete", "insert", "update", "clear", "contains", "invoke"}
+SUSPEND_DECL = re.compile(r"\bsuspend\s+fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(|\b(\w+)\s*:\s*suspend\s*(?:[\w.]+\.)?\(")
+
+
+def block_after(text: str, start: int) -> str | None:
+    head = re.match(r"\s*(<(?:[^<>]|<[^<>]*>)*>)?\s*\{", text[start:])
+    if not head:
+        return None
+    open_at = start + head.end() - 1
+    depth = 0
+    for i in range(open_at, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_at + 1 : i]
+    return None
+
+
+def run_catching_suspend(text: str, suspend_names: set[str]) -> list[int]:
+    calls = re.compile(r"\b(" + "|".join(sorted(suspend_names)) + r")\s*[({<]")
+    lines = []
+    for m in re.finditer(r"\brunCatching\b", text):
+        body = block_after(text, m.end())
+        if body is not None and calls.search(body):
+            lines.append(text.count("\n", 0, m.start()) + 1)
+    return lines
+
+
 GENERIC_CATCH = re.compile(
     r"catch\s*\(\s*\w+\s*:\s*(?:java\.lang\.)?(?:Exception|Throwable)\s*\)\s*\{\s*"
     r"(?:return(?:@\w+)?\s+)?(?:null|false|true|Unit|0L?|-1L?|\"\"|empty\w*\(\)|listOf\(\))?\s*\}"
 )
 
 
-def lint_kotlin(mod: Module, f: str, text: str) -> list[Violation]:
+SHARED_METADATA_MODULE = "core/database"
+FINGERPRINT_ENTITY = re.compile(r"@Entity\b[^{]*?\bclass\s+\w+\s*\((?:[^()]|\([^()]*\))*\bfingerprint\b", re.S)
+
+
+def lint_kotlin(mod: Module, f: str, text: str, suspend_names: set[str]) -> list[Violation]:
     out: list[Violation] = []
+    if mod.path != SHARED_METADATA_MODULE and "/src/main/" in f:
+        for m in FINGERPRINT_ENTITY.finditer(text):
+            out.append(Violation("iso/shared-file-metadata", mod.path, f, text.count("\n", 0, m.start()) + 1))
     is_main = "/src/main/" in f
     is_test = "/src/test/" in f or "/src/androidTest/" in f
     for i, code in enumerate(text.splitlines(), 1):
@@ -118,6 +162,8 @@ def lint_kotlin(mod: Module, f: str, text: str) -> list[Violation]:
         if is_main and "!!" in code:
             out.append(Violation("fp/non-null-assert", mod.path, f, i, line.strip()))
     if is_main:
+        for line in run_catching_suspend(text, suspend_names):
+            out.append(Violation("fp/run-catching-suspend", mod.path, f, line))
         for m in GENERIC_CATCH.finditer(text):
             out.append(Violation("fp/swallow-generic-catch", mod.path, f, text.count("\n", 0, m.start()) + 1))
         n = text.count("\n") + (0 if text.endswith("\n") else 1)
@@ -154,6 +200,7 @@ def lint_repo(root: Path) -> tuple[list[Module], list[Violation]]:
             if pkg:
                 m.packages.add(pkg.group(1))
     pkg_owner = {p: m for m in modules for p in m.packages}
+    suspend_names = SUSPEND_STDLIB | {n for f, t in texts.items() if f.endswith(".kt") for pair in SUSPEND_DECL.findall(t) for n in pair if n} - AMBIGUOUS_CALLS
 
     consumers: dict[str, set[str]] = defaultdict(set)
     for m in modules:
@@ -169,7 +216,7 @@ def lint_repo(root: Path) -> tuple[list[Module], list[Violation]]:
                     if dep:
                         out.extend(dependency_violations(m, dep, f, i))
             elif f.endswith(".kt"):
-                out.extend(lint_kotlin(m, f, text))
+                out.extend(lint_kotlin(m, f, text, suspend_names))
                 if "/src/main/" in f:
                     for i, line in enumerate(text.splitlines(), 1):
                         imp = re.match(r"import\s+([\w.]+)", line)
@@ -307,8 +354,9 @@ def main(argv: list[str] | None = None) -> int:
             baselined[key] += n
     if lint_existed:
         old = baselines_at(root, args.against)
+        old_rules = set(re.findall(r'^    "([a-z]+/[a-z-]+)":', git_show(root, args.against, LINT_PATH) or "", re.M))
         for (rule, f), n in sorted(baselined.items()):
-            if n > old[(rule, f)]:
+            if rule in old_rules and n > old[(rule, f)]:
                 failures.append(f"{f}: [guard/baseline-growth] FP-4.6: {rule} allowance grew {old[(rule, f)]} -> {n} versus {args.against}. Fix the code; never raise a baseline.")
 
     for line in failures:
