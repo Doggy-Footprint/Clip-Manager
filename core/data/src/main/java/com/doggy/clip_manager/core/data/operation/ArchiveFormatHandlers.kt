@@ -152,9 +152,7 @@ private fun rejectUnsupportedZipMethod(archive: File) {
         if (methods.any { it !in SUPPORTED_ZIP_METHODS }) {
             throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
         }
-    } catch (e: ArchiveException) {
-        throw e
-    } catch (e: Exception) {
+    } catch (_: java.io.IOException) {
         // Unparseable structure: the zip4j path below reports CORRUPT instead.
     }
 }

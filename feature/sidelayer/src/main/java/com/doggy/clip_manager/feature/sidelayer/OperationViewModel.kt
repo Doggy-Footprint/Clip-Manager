@@ -138,8 +138,8 @@ class OperationViewModel @Inject constructor(
             val outcome = try {
                 fileOperationRepository.copyOrMove(listOf(source), destination, policy, _stagedMove.value).first()
             } catch (e: ConsentRequiredException) {
-                _consentRequest.value = e.intentSender
                 pendingConsent = PendingConsent.PasteRetry
+                _consentRequest.value = e.intentSender
                 _busy.value = false
                 return
             }
@@ -191,8 +191,8 @@ class OperationViewModel @Inject constructor(
             val outcome = try {
                 fileOperationRepository.copyOrMove(listOf(source), destination, policy, _stagedMove.value).first()
             } catch (e: ConsentRequiredException) {
-                _consentRequest.value = e.intentSender
                 pendingConsent = PendingConsent.PasteRetry
+                _consentRequest.value = e.intentSender
                 _busy.value = false
                 return@launch
             }
@@ -223,8 +223,8 @@ class OperationViewModel @Inject constructor(
             val outcome = try {
                 trashRepository.delete(listOf(source)).first()
             } catch (e: ConsentRequiredException) {
-                _consentRequest.value = e.intentSender
                 pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1))
+                _consentRequest.value = e.intentSender
                 _busy.value = false
                 return
             }

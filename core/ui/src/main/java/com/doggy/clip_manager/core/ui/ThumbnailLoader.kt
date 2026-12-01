@@ -34,7 +34,9 @@ object LocalFileThumbnailLoader : ThumbnailLoader {
         cache.get(key)?.let { return@withContext it }
         val bitmap = try {
             if (isImageFileName(file.name)) decodeImage(file, sizePx) else decodeVideo(file, sizePx)
-        } catch (_: Exception) {
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: RuntimeException) {
             // Decoders surface corrupt or unsupported media as IOException and assorted runtime exceptions.
             null
         }

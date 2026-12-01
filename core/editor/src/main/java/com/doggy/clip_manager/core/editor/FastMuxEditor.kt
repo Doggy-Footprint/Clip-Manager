@@ -117,7 +117,7 @@ internal object FastMuxEditor {
             if (muxerStarted) {
                 try {
                     muxer.stop()
-                } catch (_: Exception) {
+                } catch (_: IllegalStateException) {
                     // stop() throws if no samples were written (e.g. an empty range); output is discarded by caller on failure.
                 }
             }
