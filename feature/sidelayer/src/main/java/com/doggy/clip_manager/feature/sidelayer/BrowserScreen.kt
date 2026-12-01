@@ -45,11 +45,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.ViewerFormats
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
-import com.doggy.clip_manager.core.data.operation.FileOperationSource
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader

@@ -5,7 +5,7 @@ import android.net.Uri
 import com.doggy.clip_manager.core.data.FileListing
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.FileOperationSource
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +79,7 @@ class ViewerViewModel @Inject constructor(
         is FileOperationSource.Local -> source.file.absolutePath
         is FileOperationSource.Content -> {
             val target = cacheFile(name)
-            context.contentResolver.openInputStream(source.uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.copyTo(it) } }
                 ?: throw IllegalStateException("URI를 열 수 없습니다")
             target.absolutePath
         }
@@ -92,13 +92,13 @@ class ViewerViewModel @Inject constructor(
 
     private fun imageUri(source: FileOperationSource, name: String): String = when (source) {
         is FileOperationSource.Local -> Uri.fromFile(source.file).toString()
-        is FileOperationSource.Content -> source.uri.toString()
+        is FileOperationSource.Content -> source.uri
         is FileOperationSource.Archived -> Uri.fromFile(File(localPath(source, name))).toString()
     }
 
     private suspend fun textContent(source: FileOperationSource): String = when (source) {
         is FileOperationSource.Local -> source.file.readText(Charsets.UTF_8)
-        is FileOperationSource.Content -> context.contentResolver.openInputStream(source.uri)
+        is FileOperationSource.Content -> context.contentResolver.openInputStream(Uri.parse(source.uri))
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
             ?: throw IllegalStateException("URI를 열 수 없습니다")
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)

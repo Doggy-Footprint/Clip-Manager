@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -120,7 +121,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-denied")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "denied.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "denied.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )
@@ -138,7 +139,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-missing")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "missing.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "missing.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )
@@ -210,7 +211,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-content-copy")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "ok.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "ok.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )

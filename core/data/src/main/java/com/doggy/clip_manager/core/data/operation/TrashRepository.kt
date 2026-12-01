@@ -2,7 +2,9 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import android.os.Environment
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,9 +65,10 @@ class TrashRepository @Inject constructor(
                     source.file.deleteRecursively()
                 }
                 is FileOperationSource.Content -> {
-                    val input = resolver.openInputStream(source.uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
+                    val uri = Uri.parse(source.uri)
+                    val input = resolver.openInputStream(uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
                     input.use { it.copyTo(payload.outputStream()) }
-                    resolver.deleteWithConsent(source.uri)
+                    resolver.deleteWithConsent(uri)
                 }
                 is FileOperationSource.Archived -> {
                     val result = archives.extract(source.archive, source.path, trashDir, source.password)

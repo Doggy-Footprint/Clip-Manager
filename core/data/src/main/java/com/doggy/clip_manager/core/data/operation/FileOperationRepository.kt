@@ -2,7 +2,9 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -118,7 +120,7 @@ open class FileOperationRepository @Inject constructor(
             StagedPayload.SingleFile(source.file.readBytes())
         }
         is FileOperationSource.Content -> {
-            val stream = resolver.openInputStream(source.uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
+            val stream = resolver.openInputStream(Uri.parse(source.uri)) ?: throw IllegalStateException("URI를 열 수 없습니다")
             StagedPayload.SingleFile(stream.use { it.readBytes() })
         }
         is FileOperationSource.Archived -> {
@@ -174,7 +176,7 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun deleteSource(source: FileOperationSource) {
         when (source) {
             is FileOperationSource.Local -> source.file.deleteRecursively()
-            is FileOperationSource.Content -> resolver.deleteWithConsent(source.uri)
+            is FileOperationSource.Content -> resolver.deleteWithConsent(Uri.parse(source.uri))
             is FileOperationSource.Archived -> {
                 val result = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
                 result.exceptionOrNull()?.let { throw it }

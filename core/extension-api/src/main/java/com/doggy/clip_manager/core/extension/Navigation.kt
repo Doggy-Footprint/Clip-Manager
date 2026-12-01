@@ -4,7 +4,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.doggy.clip_manager.core.data.operation.FileOperationSource
+import com.doggy.clip_manager.core.model.FileOperationSource
 
 /** Something a feature asks the main layer to show, through [ExtensionNavigator.open]. */
 sealed interface OpenRequest {

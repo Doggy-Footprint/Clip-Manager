@@ -5,9 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
-import com.doggy.clip_manager.core.data.operation.FileOperationSource
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.After
@@ -181,7 +181,7 @@ class OperationViewModelTest {
         val uri = TestConsentContentProvider.register("granted-1", "consent-payload".toByteArray())
         val consentViewModel = newConsentViewModel()
 
-        consentViewModel.delete(listOf(FileOperationSource.Content(uri, "granted.bin")))
+        consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "granted.bin")))
         awaitUntil { consentViewModel.consentRequest.value != null }
 
         consentViewModel.onConsentResult(granted = true)
@@ -197,7 +197,7 @@ class OperationViewModelTest {
         val uri = TestConsentContentProvider.register("denied-1", "consent-payload".toByteArray())
         val consentViewModel = newConsentViewModel()
 
-        consentViewModel.delete(listOf(FileOperationSource.Content(uri, "denied.bin")))
+        consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "denied.bin")))
         awaitUntil { consentViewModel.consentRequest.value != null }
 
         consentViewModel.onConsentResult(granted = false)

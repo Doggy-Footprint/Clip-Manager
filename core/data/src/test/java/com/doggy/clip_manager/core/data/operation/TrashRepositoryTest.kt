@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals

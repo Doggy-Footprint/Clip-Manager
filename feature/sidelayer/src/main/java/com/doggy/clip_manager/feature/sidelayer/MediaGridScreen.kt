@@ -41,16 +41,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
-import com.doggy.clip_manager.core.data.operation.FileOperationSource
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal fun MediaEntry.toSource(): FileOperationSource =
-    filePath?.let { FileOperationSource.Local(java.io.File(it)) } ?: FileOperationSource.Content(Uri.parse(uri), displayName)
+    filePath?.let { FileOperationSource.Local(java.io.File(it)) } ?: FileOperationSource.Content(uri, displayName)
 
 @Composable
 internal fun MediaGridScreen(
