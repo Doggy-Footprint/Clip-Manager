@@ -12,8 +12,9 @@ public:
     PacketAdmission admit(uint64_t generation, bool keyframe) {
         if (fedGeneration_ == generation) return PacketAdmission::Feed;
         if (!keyframe) return PacketAdmission::Drop;
+        bool freshDecoder = !fedGeneration_.has_value();
         fedGeneration_ = generation;
-        return PacketAdmission::Feed;
+        return freshDecoder ? PacketAdmission::Feed : PacketAdmission::FlushThenFeed;
     }
 
 private:

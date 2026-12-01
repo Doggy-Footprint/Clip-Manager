@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "CodecMap.h"
+#include "DecoderGate.h"
 
 extern "C" {
 #include <libavutil/channel_layout.h>
@@ -262,9 +263,7 @@ void Player::executeSeek(const SeekRequest &request) {
     firstKeyframePts_ = AV_NOPTS_VALUE;
     videoQueue_.flush();
     audioQueue_.flush();
-    flushVideoDecoder_ = true;
     flushAudioDecoder_ = true;
-    needKeyframe_ = true;
     pendingImmediateFrame_ = true;
     LOGI("seek executed generation=%llu positionMs=%lld prepare_ms=%lld",
          static_cast<unsigned long long>(request.generation), static_cast<long long>(request.positionMs),
@@ -387,7 +386,7 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
         }
     };
     while (true) {
-        if (!running_ || surfaceChanged_ || flushVideoDecoder_ || seekController_.isStale(generation)) return;
+        if (!running_ || surfaceChanged_ || seekController_.isStale(generation)) return;
         accountWait();
         if (hwDecoderStalled()) return;
         ssize_t inputIndex = AMediaCodec_dequeueInputBuffer(videoCodec_, 10000);
@@ -432,6 +431,7 @@ void Player::renderHwFrame(AVPacket *packet, uint64_t generation) {
 void Player::videoLoop() {
     AVFrame *frame = av_frame_alloc();
     bool decoderReady = false;
+    DecoderGate gate;
     while (running_) {
         if (surfaceChanged_.exchange(false)) {
             closeVideoDecoder();
@@ -441,16 +441,12 @@ void Player::videoLoop() {
                 hasWindow = window_ != nullptr;
             }
             decoderReady = hasWindow && initVideoDecoder(videoParams_);
-            flushVideoDecoder_ = false;
+            gate = DecoderGate{};
             if (decoderReady) seekController_.requestRestore(positionMs_.load());
         }
         if (!decoderReady) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
-        }
-        if (flushVideoDecoder_.exchange(false)) {
-            if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
-            if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
         if (!playing_ && !pendingImmediateFrame_) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -463,12 +459,14 @@ void Player::videoLoop() {
             av_packet_free(&packet);
             continue;
         }
-        if (needKeyframe_) {
-            if (!(packet->flags & AV_PKT_FLAG_KEY)) {
-                av_packet_free(&packet);
-                continue;
-            }
-            needKeyframe_ = false;
+        PacketAdmission admission = gate.admit(tagged.generation, packet->flags & AV_PKT_FLAG_KEY);
+        if (admission == PacketAdmission::Drop) {
+            av_packet_free(&packet);
+            continue;
+        }
+        if (admission == PacketAdmission::FlushThenFeed) {
+            if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
+            if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
 
         if (useHwDecoder_) {
