@@ -77,6 +77,7 @@ internal fun FileRow(
     onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
     showHidden: Boolean = false,
+    onRename: (() -> Unit)? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -104,7 +105,7 @@ internal fun FileRow(
             {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(ClipIcons.MoreVert, contentDescription = null)
+                        Icon(ClipIcons.MoreVert, contentDescription = stringResource(R.string.feature_browser_item_menu, entry.file.name))
                     }
                     ItemActionsMenu(
                         expanded = menuExpanded,
@@ -115,6 +116,7 @@ internal fun FileRow(
                         onDelete = { operations.delete(listOf(source)) },
                         onInfo = { },
                         onOpenAsFolder = onOpenAsFolder,
+                        onRename = onRename,
                     )
                 }
             }
@@ -138,6 +140,7 @@ internal fun CompactFileCell(
     source: FileOperationSource? = null,
     onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
+    onRename: (() -> Unit)? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -186,6 +189,7 @@ internal fun CompactFileCell(
                 onDelete = { operations.delete(listOf(source)) },
                 onInfo = { },
                 onOpenAsFolder = onOpenAsFolder,
+                onRename = onRename,
             )
         }
     }

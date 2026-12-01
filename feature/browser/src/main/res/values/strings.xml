@@ -14,4 +14,14 @@
     <string name="feature_browser_sort_descending">내림차순</string>
     <string name="feature_browser_more">더보기</string>
     <string name="feature_browser_show_hidden">숨김 파일 표시</string>
+    <string name="feature_browser_item_menu">%1$s 메뉴</string>
+    <string name="feature_browser_rename">이름 바꾸기</string>
+    <string name="feature_browser_confirm">확인</string>
+    <string name="feature_browser_cancel">취소</string>
+    <string name="feature_browser_name_taken">같은 이름의 항목이 이미 있습니다</string>
+    <string name="feature_browser_name_empty">이름을 입력하세요</string>
+    <string name="feature_browser_name_reserved">이 이름은 쓸 수 없습니다</string>
+    <string name="feature_browser_name_illegal_character">이름에 / 를 쓸 수 없습니다</string>
+    <string name="feature_browser_name_too_long">이름이 너무 깁니다</string>
+    <string name="feature_browser_rename_failed">이름을 바꾸지 못했습니다</string>
 </resources>

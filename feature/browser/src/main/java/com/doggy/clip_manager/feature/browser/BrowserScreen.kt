@@ -181,6 +181,7 @@ internal fun BrowserScreen(
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
     fun sourceOf(entry: FileEntry): FileOperationSource {
         val archive = success?.archive
@@ -246,8 +247,13 @@ internal fun BrowserScreen(
                             if (operations != null && selectionMode) operations.toggle(sourceOf(entry)) else onEntryClick(entry)
                         }
                         val onLongClick = { onEntryLongClick(entry) }
-                        val openAsFolder: (() -> Unit)? = if (success?.archive == null && isArchiveName(entry.file.name)) {
+                        val openAsFolder: (() -> Unit)? = if (success.archive == null && isArchiveName(entry.file.name)) {
                             { onOpenAsFolder(entry) }
+                        } else {
+                            null
+                        }
+                        val rename: (() -> Unit)? = if (success.archive == null) {
+                            { nameRequest = NameRequest.Rename(entry) }
                         } else {
                             null
                         }
@@ -261,6 +267,7 @@ internal fun BrowserScreen(
                                 source = sourceOf(entry),
                                 onOpenAsFolder = openAsFolder,
                                 thumbnailLoader = thumbnailLoader,
+                                onRename = rename,
                             )
                             return@items
                         }
@@ -274,6 +281,7 @@ internal fun BrowserScreen(
                             onOpenAsFolder = openAsFolder,
                             thumbnailLoader = thumbnailLoader,
                             showHidden = success.options.showHidden,
+                            onRename = rename,
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }
@@ -307,6 +315,19 @@ internal fun BrowserScreen(
             title = { Text("정보") },
             text = { Text("선택 ${selected.size}건") },
             confirmButton = { TextButton(onClick = { showInfo = false }) { Text("확인") } },
+        )
+    }
+
+    val request = nameRequest
+    if (operations != null && request != null) {
+        NameDialog(
+            request = request,
+            onSubmit = { name ->
+                when (request) {
+                    is NameRequest.Rename -> operations.rename(request.entry.file, name)
+                }
+            },
+            onDismiss = { nameRequest = null },
         )
     }
 
