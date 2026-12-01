@@ -249,7 +249,7 @@ dependencies {
 | `BuiltInTabOverride` | 내장 탭 하나의 side layer 화면 교체. `default(Modifier)`로 원래 화면을 함께 배치할 수 있음 |
 | `RailAction` | 탭 레일의 설정 항목 위에 동작 항목 추가. 누르면 `rememberOnClick()`이 돌려준 동작을 실행함 (예: 휴지통) |
 | `RootContent` | 모든 레이아웃에서 앱 루트에 구성되는 내용. 대화상자와 activity result launcher를 둠 |
-| `ViewerProvider` | main layer에 `OpenRequest`를 표시. `canOpen(null)`은 아무것도 열리지 않았을 때의 화면을 맡는다는 뜻 |
+| `ViewerProvider` | main layer에 `OpenRequest`를 표시. `kinds`에 맡을 `ViewerKind`(VIDEO, AUDIO, IMAGE, PDF, TEXT, CBZ, UNSUPPORTED)를 선언. 아무것도 열리지 않았을 때는 VIDEO를 맡은 뷰어가 표시 |
 | `LayerTakeover` | 켜져 있는 동안 side layer와 main layer를 대신함 (예: 편집기). `mode()`가 `WINDOW`면 `Main`이 창을 채우고 `Side`는 움직일 수 있는 패널에 뜸 |
 | `ImagePicker`, `VideoEditor` | 다른 기능이 쓰는 기능. 집합이 아니라 `@Binds`로 하나만 등록함 (이미지 고르기, 동영상 편집 시작) |
 | `LocalExtensionNavigator` | `open(OpenRequest)`로 main layer에 열기, `closeOverlay()`, `setFullscreen()`, `openSettings(sectionId)`. `openState`와 `isFullscreen`을 읽으면 변경을 따라감 |
@@ -287,7 +287,7 @@ abstract class MyTabModule {
 - 같은 내장 탭에 `BuiltInTabOverride`가 둘 이상 등록되면 앱 실행 시 오류가 납니다.
 - 설정 섹션의 `title()`이 비어 있으면 제목 줄을 그리지 않습니다.
 - `OpenRequest.Video`는 플레이어의 동영상을 바꿉니다. `Image`와 `File`은 동영상 자리에 표시되고, `closeOverlay()`로 닫으면 그 동영상으로 돌아갑니다.
-- `OpenRequest` 하나는 `ViewerProvider` 하나만 맡아야 합니다. 둘 이상이 맡으면 그 요청을 열 때 오류가 납니다. 내장 뷰어가 지금 모든 요청을 맡으므로 `ViewerProvider`를 더하려면 내장 뷰어의 `canOpen`도 함께 바꿔야 합니다.
+- `ViewerKind` 하나는 `ViewerProvider` 하나만 맡을 수 있습니다. 두 뷰어가 같은 kind를 선언하면 앱이 시작할 때 오류가 납니다. 내장 뷰어가 모든 kind를 이미 맡고 있으므로, 새 형식은 `ViewerKind`에 kind를 추가한 뒤 선언하세요.
 - `openSettings(sectionId)`의 `sectionId`는 `SettingsSection.id`이며, 해당 섹션까지 스크롤합니다. 없는 id면 설정 화면만 엽니다.
 - 확장을 추가하거나 제거하면 앱을 다시 빌드해야 합니다.
 
