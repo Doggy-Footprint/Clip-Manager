@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.browser
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity

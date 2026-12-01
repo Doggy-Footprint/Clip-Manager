@@ -21,10 +21,6 @@ import dagger.multibindings.IntoSet
 @InstallIn(SingletonComponent::class)
 internal abstract class SidelayerModule {
     @Binds
-    @IntoSet
-    abstract fun filesTab(tab: FilesTab): TabExtension
-
-    @Binds
     abstract fun imagePicker(picker: ImageGridPicker): ImagePicker
 
     companion object {

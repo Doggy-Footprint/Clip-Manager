@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.browser
 
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry

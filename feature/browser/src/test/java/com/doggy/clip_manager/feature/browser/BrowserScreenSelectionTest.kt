@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.browser
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed

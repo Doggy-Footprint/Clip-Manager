@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.browser
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -206,7 +206,7 @@ internal fun BrowserScreen(
             title = success?.archive?.let { archive ->
                 if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
             } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
-                ?: stringResource(R.string.feature_sidelayer_title),
+                ?: stringResource(R.string.feature_browser_title),
             subtitle = success?.archive?.archive?.absolutePath?.takeIf { permissionGranted }
                 ?: success?.currentDir?.absolutePath?.takeIf { permissionGranted },
             onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
@@ -216,9 +216,9 @@ internal fun BrowserScreen(
                 compact && (!permissionGranted || success == null || success.entries.isEmpty()) -> Unit
                 !permissionGranted -> EmptyState(
                     icon = ClipIcons.Lock,
-                    title = stringResource(R.string.feature_sidelayer_permission_title),
-                    body = stringResource(R.string.feature_sidelayer_permission_body),
-                    actionLabel = stringResource(R.string.feature_sidelayer_permission_action),
+                    title = stringResource(R.string.feature_browser_permission_title),
+                    body = stringResource(R.string.feature_browser_permission_body),
+                    actionLabel = stringResource(R.string.feature_browser_permission_action),
                     onAction = onRequestPermission,
                 )
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -226,7 +226,7 @@ internal fun BrowserScreen(
                 }
                 success.entries.isEmpty() -> EmptyState(
                     icon = ClipIcons.FolderOpen,
-                    title = stringResource(R.string.feature_sidelayer_empty_title),
+                    title = stringResource(R.string.feature_browser_empty_title),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     items(success.entries, key = { it.file.absolutePath }) { entry ->
@@ -264,7 +264,7 @@ internal fun BrowserScreen(
                             onOpenAsFolder = openAsFolder,
                             thumbnailLoader = thumbnailLoader,
                         )
-                        HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_sidelayer_divider_inset)))
+                        HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }
                 }
             }

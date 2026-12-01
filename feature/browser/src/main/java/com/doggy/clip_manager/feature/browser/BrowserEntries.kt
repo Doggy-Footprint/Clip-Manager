@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.browser
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -73,7 +73,7 @@ internal fun FileRow(
                     contentDescription = entry.file.name,
                     fallback = fallback,
                     loader = thumbnailLoader,
-                    modifier = Modifier.size(dimensionResource(R.dimen.feature_sidelayer_row_thumbnail_size)).testTag("entryThumbnail"),
+                    modifier = Modifier.size(dimensionResource(R.dimen.feature_browser_row_thumbnail_size)).testTag("entryThumbnail"),
                 )
             } else {
                 fallback()
@@ -131,9 +131,9 @@ internal fun CompactFileCell(
                     onClick = onClick,
                     onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
                 )
-                .padding(dimensionResource(R.dimen.feature_sidelayer_compact_cell_padding)),
+                .padding(dimensionResource(R.dimen.feature_browser_compact_cell_padding)),
         ) {
-            val cellIconModifier = Modifier.size(dimensionResource(R.dimen.feature_sidelayer_compact_icon_size))
+            val cellIconModifier = Modifier.size(dimensionResource(R.dimen.feature_browser_compact_icon_size))
             val fallback: @Composable () -> Unit = {
                 Icon(icon, contentDescription = entry.file.name, tint = tint, modifier = cellIconModifier.testTag("entryIcon"))
             }
