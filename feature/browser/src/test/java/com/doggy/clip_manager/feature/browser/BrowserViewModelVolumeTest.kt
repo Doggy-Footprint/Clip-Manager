@@ -1,0 +1,101 @@
+package com.doggy.clip_manager.feature.browser
+
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.StorageVolume
+import com.doggy.clip_manager.core.testing.repository.TestFileRepository
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class BrowserViewModelVolumeTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val internal = File("/storage/emulated/0")
+    private val card = StorageVolume("SD 카드", File("/storage/1A2B-3C4D"))
+    private val usb = StorageVolume("USB 드라이브", File("/storage/5E6F-7A8B"))
+    private val dcim = File(card.root, "DCIM")
+    private val volumes = MutableStateFlow(listOf(card, usb))
+    private val repository = TestFileRepository(
+        rootDir = internal,
+        entriesByDir = mapOf(
+            internal to listOf(FileEntry(File(internal, "Music"), isDirectory = true, isVideo = false)),
+            card.root to listOf(FileEntry(dcim, isDirectory = true, isVideo = false)),
+            dcim to listOf(FileEntry(File(dcim, "clip.mp4"), isDirectory = false, isVideo = true)),
+        ),
+        removableVolumes = volumes,
+    )
+
+    private fun TestScope.browse(): BrowserViewModel {
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        return viewModel
+    }
+
+    private val BrowserViewModel.state: BrowserUiState.Success get() = uiState.value as BrowserUiState.Success
+
+    @Test
+    fun volume_X16_aCardIsARootOfItsOwnWithCrumbsFromItsLabel() = runTest {
+        val viewModel = browse()
+
+        viewModel.goTo(Place.Folder(card.root))
+
+        assertEquals(listOf(card, usb), viewModel.state.volumes)
+        assertTrue(viewModel.state.isAtRoot)
+        assertEquals(listOf("SD 카드"), viewModel.state.crumbs("내장 저장소").map { it.label })
+        assertEquals(listOf("DCIM"), viewModel.state.entries.map { it.file.name })
+
+        viewModel.open(FileEntry(dcim, isDirectory = true, isVideo = false))
+
+        assertEquals(listOf("SD 카드", "DCIM"), viewModel.state.crumbs("내장 저장소").map { it.label })
+        assertTrue(viewModel.navigateUp())
+        assertEquals(card.root, viewModel.state.currentDir)
+        assertFalse(viewModel.navigateUp())
+        assertEquals(card.root, viewModel.state.currentDir)
+    }
+
+    @Test
+    fun volume_X16_ejectingTheCardYouAreInReturnsToInternalStorageAndNamesIt() = runTest {
+        val viewModel = browse()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+        viewModel.goTo(Place.Folder(dcim))
+        viewModel.setSearch("")
+        viewModel.search.first { it != null }
+
+        volumes.value = listOf(usb)
+
+        assertEquals(internal, viewModel.state.currentDir)
+        assertEquals(listOf("Music"), viewModel.state.entries.map { it.file.name })
+        assertEquals(listOf(usb), viewModel.state.volumes)
+        assertEquals(card, viewModel.lostVolume.value)
+        assertNull(viewModel.search.value)
+
+        viewModel.consumeLostVolume()
+
+        assertNull(viewModel.lostVolume.value)
+    }
+
+    @Test
+    fun volume_X16_ejectingAnotherVolumeLeavesYouWhereYouAre() = runTest {
+        val viewModel = browse()
+        viewModel.goTo(Place.Folder(dcim))
+
+        volumes.value = listOf(card)
+
+        assertEquals(dcim, viewModel.state.currentDir)
+        assertNull(viewModel.lostVolume.value)
+    }
+}

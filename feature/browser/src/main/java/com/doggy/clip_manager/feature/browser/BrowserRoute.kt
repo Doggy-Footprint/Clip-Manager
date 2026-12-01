@@ -51,6 +51,8 @@ fun BrowserScreenRoute(
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
+    val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
     val activeSearch = search.takeIf { !compact }
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
@@ -69,6 +71,11 @@ fun BrowserScreenRoute(
         val text = message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         operations.consumeMessage()
+    }
+    LaunchedEffect(lostVolumeText) {
+        val text = lostVolumeText ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.consumeLostVolume()
     }
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect

@@ -9,6 +9,8 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.StorageVolume
+import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,8 +44,12 @@ sealed interface BrowserUiState {
         val archive: ArchiveLocation? = null,
         val options: ListingOptions = ListingOptions(),
         val layout: EntryLayout = EntryLayout.LIST,
+        val volumes: List<StorageVolume> = emptyList(),
     ) : BrowserUiState {
-        val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == root.absolutePath
+        val volume: StorageVolume? get() = volumes.holding(currentDir)
+        val volumeRoot: File get() = volume?.root ?: root
+        fun rootLabel(internalLabel: String): String = volume?.label ?: internalLabel
+        val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == volumeRoot.absolutePath
         val location: File get() = archive?.location ?: currentDir
     }
 }
@@ -73,26 +79,33 @@ class BrowserViewModel @Inject constructor(
     private val _archiveError = MutableStateFlow<String?>(null)
     val archiveError: StateFlow<String?> = _archiveError.asStateFlow()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val listing: Flow<BrowserUiState.Success> = combine(currentDir, archiveState, reloadCount) { dir, archive, _ -> dir to archive }
-        .mapLatest { (dir, archive) ->
-            if (archive != null) {
-                BrowserUiState.Success(
-                    currentDir = dir,
-                    root = fileRepository.rootDir,
-                    entries = archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
-                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
-                    },
-                    archive = archive,
-                )
-            } else {
-                BrowserUiState.Success(
-                    currentDir = dir,
-                    root = fileRepository.rootDir,
-                    entries = fileRepository.list(dir),
-                )
+    private val _lostVolume = MutableStateFlow<StorageVolume?>(null)
+    val lostVolume: StateFlow<StorageVolume?> = _lostVolume.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            var mounted = fileRepository.removableVolumes.value
+            fileRepository.removableVolumes.collect { now ->
+                val lost = mounted.holding(currentDir.value)?.takeIf { it !in now }
+                mounted = now
+                if (lost != null) returnHome(lost)
             }
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val listing: Flow<BrowserUiState.Success> =
+        combine(currentDir, archiveState, fileRepository.removableVolumes, reloadCount) { dir, archive, volumes, _ -> Triple(dir, archive, volumes) }
+            .mapLatest { (dir, archive, volumes) ->
+                val entries = if (archive != null) {
+                    archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
+                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
+                    }
+                } else {
+                    fileRepository.list(dir)
+                }
+                BrowserUiState.Success(currentDir = dir, root = fileRepository.rootDir, entries = entries, archive = archive, volumes = volumes)
+            }
 
     val uiState: StateFlow<BrowserUiState> = combine(listing, options, layout) { success, options, layout ->
         success.copy(entries = FileListing.arrange(success.entries, options), options = options, layout = layout)
@@ -182,9 +195,21 @@ class BrowserViewModel @Inject constructor(
             archiveState.value = if (archive.path.isEmpty()) null else archive.copy(path = archive.path.substringBeforeLast('/', ""))
             return true
         }
-        if (currentDir.value.absolutePath == fileRepository.rootDir.absolutePath) return false
-        currentDir.value = currentDir.value.parentFile ?: fileRepository.rootDir
+        val dir = currentDir.value
+        val root = fileRepository.removableVolumes.value.holding(dir)?.root ?: fileRepository.rootDir
+        if (dir.absolutePath == root.absolutePath) return false
+        currentDir.value = dir.parentFile ?: root
         return true
+    }
+
+    fun consumeLostVolume() {
+        _lostVolume.value = null
+    }
+
+    private fun returnHome(lost: StorageVolume) {
+        searchQuery.value = null
+        _lostVolume.value = lost
+        moveTo(fileRepository.rootDir, null)
     }
 
     internal fun goTo(place: Place) {

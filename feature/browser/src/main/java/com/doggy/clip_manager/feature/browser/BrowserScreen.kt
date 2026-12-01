@@ -41,6 +41,7 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PasteBar
@@ -84,7 +85,7 @@ internal fun BrowserScreen(
 ) {
     val success = uiState as? BrowserUiState.Success
     val shown = search?.results ?: success?.entries.orEmpty()
-    val rootLabel = stringResource(R.string.feature_browser_storage_root)
+    val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
     DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
     LaunchedEffect(success?.currentDir, success?.archive?.path) { operations?.leaveScreen() }
@@ -191,9 +192,17 @@ internal fun BrowserScreen(
                     ?: stringResource(R.string.feature_browser_title),
                 onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
             )
-            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(rootLabel), onCrumbClick = onPlaceClick)
-            if (permissionGranted && onToggleBookmark != null && bookmarks.isNotEmpty()) {
-                BookmarkBar(bookmarks, current = success?.location, onOpen = { onPlaceClick(Place.Folder(it)) }, onForget = onToggleBookmark)
+            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
+            val storages = success?.takeIf { it.volumes.isNotEmpty() }?.let { Storages(StorageVolume(internalLabel, it.root), it.volumes, it.volumeRoot) }
+            val pinned = if (onToggleBookmark != null) bookmarks else emptyList()
+            if (permissionGranted && (storages != null || pinned.isNotEmpty())) {
+                PlacesBar(
+                    storages = storages,
+                    bookmarks = pinned,
+                    current = success?.location,
+                    onOpen = { onPlaceClick(Place.Folder(it)) },
+                    onForget = { onToggleBookmark?.invoke(it) },
+                )
             }
         }
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -236,7 +245,7 @@ internal fun BrowserScreen(
                                         operations = operations,
                                         thumbnailLoader = thumbnailLoader,
                                         showHidden = success.options.showHidden,
-                                        location = search?.let { locationOf(entry.file, success.root, rootLabel) },
+                                        location = search?.let { locationOf(entry.file, success.volumeRoot, success.rootLabel(internalLabel)) },
                                     )
                                     HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                                 }
