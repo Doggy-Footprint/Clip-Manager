@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.feature.imageviewer
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -13,8 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -48,28 +46,25 @@ internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurre
 
 @Composable
 private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean) {
-    val zoom = rememberZoomState(page.image.bounds.size)
+    val orientation = page.image.orientation
+    val zoom = rememberZoomState(orientation.displayed(page.image.bounds.size))
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
-    val zoomed = Modifier.fillMaxSize().onSizeChanged { viewport = it }.zoomable(zoom)
+    val zoomed = Modifier.fillMaxSize().onSizeChanged { viewport = it }.zoomable(zoom).semantics {
+        contentDescription = page.name
+        role = Role.Image
+    }
     when (val image = page.image) {
         is StillImage -> {
-            val tile by rememberDetailTile(page.uri, image, zoom, viewport, enabled = isCurrent)
-            Image(
-                bitmap = image.bitmap,
-                contentDescription = page.name,
-                contentScale = ContentScale.Fit,
-                modifier = zoomed.drawWithContent {
-                    drawContent()
-                    tile?.let { drawTile(it, image.bitmap) }
+            val tile by rememberDetailTile(page.uri, image, orientation, zoom, viewport, enabled = isCurrent)
+            Box(
+                zoomed.drawBehind {
+                    val target = fitted(orientation.displayed(image.bounds.size))
+                    drawBitmap(image.bitmap, orientation, target)
+                    tile?.let { drawTile(it, target, orientation) }
                 },
             )
         }
-        is AnimatedImage -> Box(
-            zoomed.animatedDrawable(image.drawable).semantics {
-                contentDescription = page.name
-                role = Role.Image
-            },
-        )
+        is AnimatedImage -> Box(zoomed.animatedDrawable(image.drawable))
     }
 }

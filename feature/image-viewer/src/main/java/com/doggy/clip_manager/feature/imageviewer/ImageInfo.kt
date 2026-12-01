@@ -25,7 +25,6 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.ui.ViewerState
 import com.doggy.clip_manager.core.ui.rememberViewerState
 import java.io.File
-import java.io.IOException
 import java.text.DateFormat
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
@@ -43,8 +42,6 @@ internal data class ImageInfo(
     val camera: String?,
     val orientation: Orientation?,
 )
-
-internal data class Orientation(val degrees: Int, val mirrored: Boolean)
 
 internal fun readInfo(resolver: ContentResolver, request: OpenRequest.Overlay, shown: ShownImage): ImageInfo {
     val bounds = readBounds(resolver, shown.uri)
@@ -66,7 +63,7 @@ internal fun readInfo(resolver: ContentResolver, request: OpenRequest.Overlay, s
         modifiedMillis = stats.modifiedMillis,
         takenAt = exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: exif?.getAttribute(ExifInterface.TAG_DATETIME),
         camera = exif?.camera(),
-        orientation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)?.let(ORIENTATIONS::get),
+        orientation = exif?.orientation(),
     )
 }
 
@@ -84,12 +81,6 @@ private fun ContentResolver.stats(uri: String): FileStats =
 
 private fun Cursor.long(column: String): Long? = getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let(::getLong)
 
-private fun ContentResolver.exif(uri: String): ExifInterface? = try {
-    read(uri) { ExifInterface(it) }
-} catch (e: IOException) {
-    null
-}
-
 private fun ExifInterface.camera(): String? {
     val make = getAttribute(ExifInterface.TAG_MAKE)?.trim().orEmpty()
     val model = getAttribute(ExifInterface.TAG_MODEL)?.trim().orEmpty()
@@ -99,17 +90,6 @@ private fun ExifInterface.camera(): String? {
         else -> "$make $model"
     }
 }
-
-private val ORIENTATIONS = mapOf(
-    ExifInterface.ORIENTATION_NORMAL to Orientation(0, mirrored = false),
-    ExifInterface.ORIENTATION_FLIP_HORIZONTAL to Orientation(0, mirrored = true),
-    ExifInterface.ORIENTATION_ROTATE_180 to Orientation(180, mirrored = false),
-    ExifInterface.ORIENTATION_FLIP_VERTICAL to Orientation(180, mirrored = true),
-    ExifInterface.ORIENTATION_TRANSPOSE to Orientation(90, mirrored = true),
-    ExifInterface.ORIENTATION_ROTATE_90 to Orientation(90, mirrored = false),
-    ExifInterface.ORIENTATION_TRANSVERSE to Orientation(270, mirrored = true),
-    ExifInterface.ORIENTATION_ROTATE_270 to Orientation(270, mirrored = false),
-)
 
 @Composable
 internal fun ImageInfoDialog(shown: ShownImages, request: OpenRequest.Overlay, onDismiss: () -> Unit) {

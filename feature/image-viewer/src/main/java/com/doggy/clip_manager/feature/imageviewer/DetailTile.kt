@@ -11,15 +11,10 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -37,16 +32,18 @@ import kotlinx.coroutines.withContext
 
 internal data class TilePlan(val region: IntRect, val sample: Int)
 
-internal fun planTile(image: ImageBounds, visible: Rect, viewport: IntSize, baseSample: Int): TilePlan? {
+internal fun planTile(image: ImageBounds, orientation: Orientation, visible: Rect, viewport: IntSize, baseSample: Int): TilePlan? {
     if (viewport.width <= 0 || viewport.height <= 0) return null
+    val stored = orientation.toStored(visible)
     val region = IntRect(
-        floor(visible.left * image.width).toInt(),
-        floor(visible.top * image.height).toInt(),
-        ceil(visible.right * image.width).toInt().coerceAtMost(image.width),
-        ceil(visible.bottom * image.height).toInt().coerceAtMost(image.height),
+        floor(stored.left * image.width).toInt(),
+        floor(stored.top * image.height).toInt(),
+        ceil(stored.right * image.width).toInt().coerceAtMost(image.width),
+        ceil(stored.bottom * image.height).toInt().coerceAtMost(image.height),
     )
     if (region.width <= 0 || region.height <= 0) return null
-    val density = max(region.width.toFloat() / viewport.width, region.height.toFloat() / viewport.height)
+    val shown = orientation.displayed(region.size)
+    val density = max(shown.width.toFloat() / viewport.width, shown.height.toFloat() / viewport.height)
     var sample = 1
     while (sample * 2 <= density || region.width / sample > MAX_TILE_EDGE_PX || region.height / sample > MAX_TILE_EDGE_PX) sample *= 2
     return if (sample < baseSample) TilePlan(region, sample) else null
@@ -54,30 +51,28 @@ internal fun planTile(image: ImageBounds, visible: Rect, viewport: IntSize, base
 
 internal class DetailTile(val plan: TilePlan, val bitmap: ImageBitmap, val region: Rect)
 
-internal fun DrawScope.drawTile(tile: DetailTile, base: ImageBitmap) {
-    val fit = ContentScale.Fit.computeScaleFactor(Size(base.width.toFloat(), base.height.toFloat()), size)
-    val width = base.width * fit.scaleX
-    val height = base.height * fit.scaleY
-    val left = (size.width - width) / 2f + tile.region.left * width
-    val top = (size.height - height) / 2f + tile.region.top * height
-    translate(left, top) {
-        scale(tile.region.width * width / tile.bitmap.width, tile.region.height * height / tile.bitmap.height, pivot = Offset.Zero) {
-            drawImage(tile.bitmap)
-        }
-    }
+internal fun DrawScope.drawTile(tile: DetailTile, image: Rect, orientation: Orientation) {
+    val shown = orientation.toDisplayed(tile.region)
+    val target = Rect(
+        image.left + shown.left * image.width,
+        image.top + shown.top * image.height,
+        image.left + shown.right * image.width,
+        image.top + shown.bottom * image.height,
+    )
+    drawBitmap(tile.bitmap, orientation, target)
 }
 
 @Composable
-internal fun rememberDetailTile(uri: String, image: StillImage, zoom: ZoomState, viewport: IntSize, enabled: Boolean): State<DetailTile?> {
+internal fun rememberDetailTile(uri: String, image: StillImage, orientation: Orientation, zoom: ZoomState, viewport: IntSize, enabled: Boolean): State<DetailTile?> {
     val resolver = LocalContext.current.contentResolver
     val tile = remember(uri) { mutableStateOf<DetailTile?>(null) }
-    LaunchedEffect(uri, zoom, viewport, enabled) {
+    LaunchedEffect(uri, orientation, zoom, viewport, enabled) {
         if (!enabled) {
             tile.value = null
             return@LaunchedEffect
         }
         RegionSource(resolver, uri).use { source ->
-            snapshotFlow { if (zoom.isZoomed) planTile(image.bounds, zoom.visibleContent, viewport, image.sample) else null }
+            snapshotFlow { if (zoom.isZoomed) planTile(image.bounds, orientation, zoom.visibleContent, viewport, image.sample) else null }
                 .collectLatest { plan ->
                     when {
                         plan == null -> tile.value = null
