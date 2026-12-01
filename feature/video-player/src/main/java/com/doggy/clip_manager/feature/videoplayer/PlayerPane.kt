@@ -44,6 +44,7 @@ internal fun PlayerPane(
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
+    HideSystemBars(hidden = isFullscreen)
     if (path == null) {
         EmptyState(
             icon = ClipIcons.Video,
