@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
+import com.doggy.clip_manager.core.data.operation.suggestZipName
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -106,6 +107,9 @@ internal fun BrowserScreen(
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
 
+    fun zipRequest(sources: List<FileOperationSource>, parent: File): NameRequest? =
+        success?.let { NameRequest.Zip(sources, parent, suggestZipName(it.zipBase(sources, shown, internalLabel), parent)) }
+
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
         val local = success?.archive == null
@@ -118,7 +122,7 @@ internal fun BrowserScreen(
             onLongClick = { operations?.beginSelection(source) },
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
-            onZip = zipFolder?.let { dir -> { nameRequest = NameRequest.Zip(listOf(source), dir) } },
+            onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
             bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
@@ -263,7 +267,7 @@ internal fun BrowserScreen(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
                     onMove = { operations.stage(move = true) },
-                    onZip = { success?.let { nameRequest = NameRequest.Zip(selected, it.currentDir) } },
+                    onZip = { success?.let { nameRequest = zipRequest(selected, it.currentDir) } },
                     onDelete = { operations.delete(selected, offerUndo = true) },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
