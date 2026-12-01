@@ -15,8 +15,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,7 +77,10 @@ fun BrowserScreenRoute(
     val archiveError by viewModel.archiveError.collectAsStateWithLifecycle()
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
+    val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
+    val undoLabel = stringResource(R.string.feature_browser_undo)
 
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
@@ -87,6 +92,11 @@ fun BrowserScreenRoute(
         val text = message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         operations.consumeMessage()
+    }
+    LaunchedEffect(undoableTrash) {
+        if (undoableTrash.isEmpty()) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) operations.undoTrash(undoableTrash) else operations.consumeUndoableTrash()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     BackHandler(enabled = permission.granted && !isAtRoot) { viewModel.navigateUp() }
@@ -306,7 +316,7 @@ internal fun BrowserScreen(
                         val dir = success?.currentDir ?: File(".")
                         operations.zip(selected, File(dir, "archive_${System.currentTimeMillis()}.zip"))
                     },
-                    onDelete = { operations.delete(selected) },
+                    onDelete = { operations.delete(selected, offerUndo = true) },
                     onInfo = { operations.showProperties(selected) },
                 )
             }

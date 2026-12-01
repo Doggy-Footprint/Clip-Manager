@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -87,5 +89,34 @@ class BrowserScreenRouteDeleteTest {
         assertTrue("selection must be cleared after delete completes", !operations.selectionMode.value)
         assertEquals(0, operations.selected.value.size)
         composeTestRule.onNodeWithText("선택").assertIsEnabled()
+    }
+
+    @Test
+    fun delete_X7_undoFromSnackbar_restoresTheFile() {
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        val dir = tempFolder.newFolder("undo-root")
+        val file = File(dir, "keep.mp4").apply { writeText("clip") }
+        val archives = ArchiveRepository()
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore())
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        composeTestRule.setContent {
+            BrowserScreenRoute(onOpenVideo = {}, viewModel = browserViewModel, operations = operations)
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithContentDescription("keep.mp4 메뉴").performClick()
+        composeTestRule.onNodeWithText("삭제").performClick()
+        awaitUntil { !file.exists() }
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule.onNodeWithText("실행 취소").performClick()
+
+        awaitUntil { file.exists() && !operations.busy.value }
+        assertEquals("clip", file.readText())
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithText("keep.mp4").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }
