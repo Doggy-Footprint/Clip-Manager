@@ -1,0 +1,8 @@
+- You can decide non-critical decisions by yourself.
+- Migrations & deployments are allowed with backup of user data.
+  - Until a backup exists and has been restored once in a test, do not deploy.
+- Periodically review code for pstack 24 principles.
+- Append logs to keep track of progress and later check-ups & reports, under `.wt/<iteration-name>/`.
+- write `.wt/RUN-GUIDE.md` to keep instruction. Do not rely on compaction.
+- A change a guardrail file needs is left as a patch in `.wt/<iteration-name>/patches/` and logged; move on to other work instead of waiting for a person.
+- Stop and log why when the same step fails three times in a row, or when nothing worth doing is left.
