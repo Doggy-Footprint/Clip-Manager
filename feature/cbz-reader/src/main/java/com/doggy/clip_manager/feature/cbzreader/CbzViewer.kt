@@ -96,8 +96,8 @@ internal fun CbzViewerScreen(
     LaunchedEffect(source) { state = loadViewerState { books.open(source, null) } }
 
     val current = state
-    val closable = (current as? ViewerState.Ready)?.value !is CbzContent.Pages
-    ViewerFrame(current, onClose = onClose, modifier = modifier, closable = closable) { content ->
+    val immersive = (current as? ViewerState.Ready)?.value is CbzContent.Pages
+    ViewerFrame(current, onClose = onClose, modifier = modifier, immersive = immersive) { content ->
         when (content) {
             is CbzContent.Pages -> CbzPages(content, books)
             is CbzContent.PasswordRequired -> {
