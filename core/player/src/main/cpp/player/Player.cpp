@@ -264,7 +264,6 @@ void Player::executeSeek(const SeekRequest &request) {
     firstKeyframePts_ = AV_NOPTS_VALUE;
     videoQueue_.flush();
     audioQueue_.flush();
-    flushAudioDecoder_ = true;
     pendingImmediateFrame_ = true;
     LOGI("seek executed generation=%llu positionMs=%lld prepare_ms=%lld",
          static_cast<unsigned long long>(request.generation), static_cast<long long>(request.positionMs),
@@ -521,9 +520,9 @@ void Player::audioLoop() {
     audioOutput_.open(vm_, outSampleRate, 2);
     if (playing_) audioOutput_.start();
 
+    DecoderGate gate;
     AVFrame *frame = av_frame_alloc();
     while (running_) {
-        if (flushAudioDecoder_.exchange(false)) avcodec_flush_buffers(audioCtx_);
         if (!playing_) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
@@ -534,6 +533,9 @@ void Player::audioLoop() {
         if (seekController_.isStale(tagged.generation)) {
             av_packet_free(&packet);
             continue;
+        }
+        if (gate.admitIndependent(tagged.generation) == PacketAdmission::FlushThenFeed) {
+            avcodec_flush_buffers(audioCtx_);
         }
         avcodec_send_packet(audioCtx_, packet);
         av_packet_free(&packet);

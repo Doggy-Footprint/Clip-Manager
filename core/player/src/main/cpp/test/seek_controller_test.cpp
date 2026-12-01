@@ -194,6 +194,32 @@ void test_P15_boundary_freshDecoderDropsLeadingNonKeyframes() {
     assert(gate.admit(1, true) == PacketAdmission::Feed);
 }
 
+void test_P16_normal_freshAudioDecoderTakesItsFirstPacketWithoutFlush() {
+    DecoderGate gate;
+
+    assert(gate.admitIndependent(0) == PacketAdmission::Feed);
+    assert(gate.admitIndependent(0) == PacketAdmission::Feed);
+}
+
+void test_P16_normal_audioFlushesOnTheFirstPacketOfASeekAndNeverAfter() {
+    DecoderGate gate;
+    gate.admitIndependent(1);
+    gate.admitIndependent(1);
+
+    assert(gate.admitIndependent(2) == PacketAdmission::FlushThenFeed);
+    assert(gate.admitIndependent(2) == PacketAdmission::Feed);
+    assert(gate.admitIndependent(2) == PacketAdmission::Feed);
+}
+
+void test_P16_edge_everyBackToBackSeekFlushesOnce() {
+    DecoderGate gate;
+    gate.admitIndependent(1);
+
+    assert(gate.admitIndependent(3) == PacketAdmission::FlushThenFeed);
+    assert(gate.admitIndependent(4) == PacketAdmission::FlushThenFeed);
+    assert(gate.admitIndependent(4) == PacketAdmission::Feed);
+}
+
 }
 
 int main() {
@@ -210,6 +236,9 @@ int main() {
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();
     test_P15_boundary_freshDecoderDropsLeadingNonKeyframes();
+    test_P16_normal_freshAudioDecoderTakesItsFirstPacketWithoutFlush();
+    test_P16_normal_audioFlushesOnTheFirstPacketOfASeekAndNeverAfter();
+    test_P16_edge_everyBackToBackSeekFlushesOnce();
 
     std::printf("SeekController tests: all passed\n");
     return 0;
