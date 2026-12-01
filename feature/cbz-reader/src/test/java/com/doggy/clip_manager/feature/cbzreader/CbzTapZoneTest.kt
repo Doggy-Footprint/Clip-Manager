@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.cbzreader
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

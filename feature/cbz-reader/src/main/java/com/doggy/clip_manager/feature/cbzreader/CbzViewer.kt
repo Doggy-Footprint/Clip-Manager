@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.cbzreader
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
