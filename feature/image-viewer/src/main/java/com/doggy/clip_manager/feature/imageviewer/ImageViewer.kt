@@ -3,12 +3,19 @@ package com.doggy.clip_manager.feature.imageviewer
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -41,11 +48,23 @@ internal class ImageViewer @Inject constructor(private val sources: SourceReader
         val title by produceState("", request) {
             value = (loadViewerState { shown.of(request) } as? ViewerState.Ready)?.value?.name.orEmpty()
         }
-        ViewerFrame(ViewerState.Ready(queue), onClose = navigator::closeOverlay, modifier = modifier, title = title) { pages ->
+        var infoShown by remember { mutableStateOf(false) }
+        ViewerFrame(
+            ViewerState.Ready(queue),
+            onClose = navigator::closeOverlay,
+            modifier = modifier,
+            title = title,
+            actions = {
+                IconButton(onClick = { infoShown = true }) {
+                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.feature_image_viewer_info))
+                }
+            },
+        ) { pages ->
             ImagePager(pages, onSettled = { page -> navigator.openAdjacent(request, page - pages.index) }) { page, isCurrent ->
                 ImagePage(shown, page, isCurrent)
             }
         }
+        if (infoShown) ImageInfoDialog(shown, request, onDismiss = { infoShown = false })
     }
 }
 
