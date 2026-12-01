@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.media_grid
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Environment
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -49,11 +50,12 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal fun MediaEntry.toSource(): FileOperationSource =
-    filePath?.let { FileOperationSource.Local(java.io.File(it)) } ?: FileOperationSource.Content(uri, displayName)
+    filePath?.let { FileOperationSource.Local(File(it)) } ?: FileOperationSource.Content(uri, displayName)
 
 @Composable
 internal fun MediaGridScreen(
@@ -64,6 +66,7 @@ internal fun MediaGridScreen(
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
     operations: OperationViewModel? = null,
+    zipDir: File = Environment.getExternalStorageDirectory(),
 ) {
     val success = uiState as? MediaGridUiState.Success
 
@@ -74,6 +77,9 @@ internal fun MediaGridScreen(
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
+    var zipName by remember { mutableStateOf<String?>(null) }
+    val tabName = stringResource((success?.entries?.firstOrNull()?.kind ?: MediaKind.VIDEO).tabLabel())
+    val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name) } ?: tabName
 
     Column(modifier.fillMaxSize()) {
         if (operations != null) {
@@ -131,18 +137,29 @@ internal fun MediaGridScreen(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
                     onMove = { operations.stage(move = true) },
-                    onZip = {
-                        val dir = android.os.Environment.getExternalStorageDirectory()
-                        operations.zip(selected, java.io.File(dir, "archive_${System.currentTimeMillis()}.zip"))
-                    },
+                    onZip = { zipName = defaultZipName(zipBase, zipDir) },
                     onDelete = { operations.delete(selected) },
                     onInfo = { operations.showProperties(selected) },
+                    share = selected,
                 )
             }
         }
     }
 
     if (operations != null) PropertiesHost(operations)
+
+    val pendingZipName = zipName
+    if (operations != null && pendingZipName != null) {
+        ZipNameDialog(
+            dir = zipDir,
+            initialName = pendingZipName,
+            onConfirm = { target ->
+                zipName = null
+                operations.zip(selected, target)
+            },
+            onDismiss = { zipName = null },
+        )
+    }
 
     val conflictSource = conflict
     if (operations != null && conflictSource != null) {

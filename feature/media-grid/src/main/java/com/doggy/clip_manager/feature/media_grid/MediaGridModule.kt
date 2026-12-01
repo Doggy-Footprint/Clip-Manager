@@ -27,17 +27,17 @@ internal abstract class MediaGridModule {
         @Provides
         @IntoSet
         fun videosTab(): TabExtension =
-            MediaGridTab(BuiltInTab.VIDEOS, MediaKind.VIDEO, ClipIcons.Video, R.string.feature_media_grid_tab_videos)
+            MediaGridTab(BuiltInTab.VIDEOS, MediaKind.VIDEO, ClipIcons.Video)
 
         @Provides
         @IntoSet
         fun audioTab(): TabExtension =
-            MediaGridTab(BuiltInTab.AUDIO, MediaKind.AUDIO, ClipIcons.Audio, R.string.feature_media_grid_tab_audio)
+            MediaGridTab(BuiltInTab.AUDIO, MediaKind.AUDIO, ClipIcons.Audio)
 
         @Provides
         @IntoSet
         fun imagesTab(): TabExtension =
-            MediaGridTab(BuiltInTab.IMAGES, MediaKind.IMAGE, ClipIcons.Image, R.string.feature_media_grid_tab_images)
+            MediaGridTab(BuiltInTab.IMAGES, MediaKind.IMAGE, ClipIcons.Image)
 
         @Provides
         @ElementsIntoSet
