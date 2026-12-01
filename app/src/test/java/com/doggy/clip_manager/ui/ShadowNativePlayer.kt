@@ -11,7 +11,22 @@ class ShadowNativePlayer {
     @Implementation
     fun nativeDurationMs(handle: Long): Long = 10_000L
 
+    @Implementation
+    fun nativePlay(handle: Long) {
+        playing = true
+    }
+
+    @Implementation
+    fun nativePause(handle: Long) {
+        playing = false
+    }
+
+    @Implementation
+    fun nativeIsPlaying(handle: Long): Boolean = playing
+
     companion object {
+        var playing = false
+
         @JvmStatic
         @Implementation
         fun __staticInitializer__() = Unit
