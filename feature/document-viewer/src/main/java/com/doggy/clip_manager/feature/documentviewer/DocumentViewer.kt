@@ -19,6 +19,7 @@ import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.rememberViewerState
 import com.doggy.clip_manager.feature.documentviewer.pdf.PdfViewer
 import com.doggy.clip_manager.feature.documentviewer.pdf.RendererPdfSession
+import com.doggy.clip_manager.feature.documentviewer.text.decodeText
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -55,7 +56,7 @@ internal fun DocumentViewerScreen(
     val state = rememberViewerState(source) {
         when (ViewerKind.of(source.name)) {
             ViewerKind.PDF -> Document.Pdf(sources.localFile(source))
-            ViewerKind.TEXT -> Document.Text(sources.readText(source))
+            ViewerKind.TEXT -> Document.Text(decodeText(sources.localFile(source).readBytes()))
             else -> error("지원하지 않는 형식입니다")
         }
     }

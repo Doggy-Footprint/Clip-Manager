@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
+import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,8 +44,8 @@ class DocumentViewerTest {
 
     private var closed = 0
 
-    private fun openText(text: String) {
-        val txt = File(tempFolder.root, "note.txt").also { it.writeText(text) }
+    private fun openText(text: String, bytes: ByteArray = text.toByteArray()) {
+        val txt = File(tempFolder.root, "note.txt").also { it.writeBytes(bytes) }
         val sources = SourceReader(context, ArchiveRepository())
         composeTestRule.setContent {
             DocumentViewerScreen(source = FileOperationSource.Local(txt), onClose = { closed++ }, sources = sources)
@@ -80,5 +81,20 @@ class DocumentViewerTest {
     fun textSource_closeBarShowsTheFileName() {
         openText("hello")
         composeTestRule.onNodeWithText("note.txt").assertExists()
+    }
+
+    @Test
+    fun eucKrTextFile_showsKorean() {
+        openText("안녕하세요 한글", "안녕하세요 한글".toByteArray(Charset.forName("EUC-KR")))
+    }
+
+    @Test
+    fun unsupportedFile_saysItCannotBeShown() {
+        val bin = File(tempFolder.root, "data.bin").also { it.writeBytes(byteArrayOf(1, 2, 3)) }
+        val sources = SourceReader(context, ArchiveRepository())
+        composeTestRule.setContent {
+            DocumentViewerScreen(source = FileOperationSource.Local(bin), onClose = { closed++ }, sources = sources)
+        }
+        composeTestRule.waitUntilAtLeastOneExists(hasText("지원하지 않는 형식입니다"), 5_000)
     }
 }
