@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import com.doggy.clip_manager.core.data.operation.InvalidNameReason
 import com.doggy.clip_manager.core.data.operation.NameChange
@@ -32,6 +34,12 @@ internal sealed interface NameRequest {
     data class Rename(val entry: FileEntry) : NameRequest
     data class NewFolder(val parent: File) : NameRequest
 }
+
+internal val fileNameKeyboard = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Uri,
+)
 
 @StringRes
 private fun titleOf(request: NameRequest): Int = when (request) {
@@ -99,7 +107,7 @@ internal fun NameDialog(
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { message -> { Text(stringResource(message)) } },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = fileNameKeyboard.copy(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.focusRequester(focus).testTag("nameField"),
             )
