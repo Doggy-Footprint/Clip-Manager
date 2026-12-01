@@ -66,7 +66,8 @@ fun BrowserScreenRoute(
         if (result == SnackbarResult.ActionPerformed) operations.undoTrash(undoableTrash) else operations.consumeUndoableTrash()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
-    BackHandler(enabled = permission.granted && !isAtRoot) { viewModel.navigateUp() }
+    val viewerOpen = navigator.openState.overlay != null
+    BackHandler(enabled = permission.granted && !isAtRoot && !viewerOpen) { viewModel.navigateUp() }
 
     Box(modifier.fillMaxSize()) {
         BrowserScreen(
