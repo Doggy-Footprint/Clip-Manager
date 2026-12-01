@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.audioplayer
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
@@ -25,9 +26,10 @@ internal class AudioViewer @Inject constructor(private val sources: SourceReader
         val navigator = LocalExtensionNavigator.current
         if (request is OpenRequest.File) {
             val player = rememberMediaAudioPlayer()
+            val queue = remember { PlayQueue() }
             val state = rememberViewerState(request.source) { sources.localFile(request.source).absolutePath }
             ViewerFrame(state, onClose = navigator::closeOverlay, modifier = modifier) { path ->
-                AudioPlayerScreen(request = request, path = path, player = player, modifier = Modifier.fillMaxSize())
+                AudioPlayerScreen(request = request, path = path, player = player, queue = queue, modifier = Modifier.fillMaxSize())
             }
         }
     }

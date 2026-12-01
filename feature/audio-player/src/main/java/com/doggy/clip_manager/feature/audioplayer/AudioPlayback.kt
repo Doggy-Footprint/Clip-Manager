@@ -35,6 +35,8 @@ internal interface AudioPlayer {
 
     fun toggle()
 
+    fun restart()
+
     fun seekTo(positionMs: Long)
 }
 
@@ -84,12 +86,15 @@ internal class MediaAudioPlayer : AudioPlayer {
                 state = PlaybackState.Paused(current.durationMs)
             }
             is PlaybackState.Paused -> start(current.durationMs)
-            is PlaybackState.Completed -> {
-                player.seekTo(0)
-                start(current.durationMs)
-            }
+            is PlaybackState.Completed -> restart()
             PlaybackState.Idle, PlaybackState.Preparing, PlaybackState.Error -> Unit
         }
+    }
+
+    override fun restart() {
+        val current = state as? PlaybackState.Loaded ?: return
+        player.seekTo(0)
+        start(current.durationMs)
     }
 
     override fun seekTo(positionMs: Long) {

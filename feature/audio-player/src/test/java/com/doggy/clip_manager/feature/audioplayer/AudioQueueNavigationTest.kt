@@ -3,6 +3,8 @@ package com.doggy.clip_manager.feature.audioplayer
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -91,5 +93,34 @@ class AudioQueueNavigationTest {
 
         assertEquals(third, navigator.openState.current)
         assertEquals(listOf(third.path), player.loads)
+    }
+
+    @Test
+    fun repeatOne_trackEndRestartsInsteadOfAdvancing() {
+        val navigator = FakeNavigator(second, queue)
+        val player = FakeAudioPlayer()
+        rule.setScreen(navigator, player)
+
+        rule.onNodeWithContentDescription("반복 안 함").performClick()
+        rule.onNodeWithContentDescription("전체 반복").performClick()
+        rule.onNodeWithContentDescription("한 곡 반복").assertExists()
+        rule.runOnIdle { player.complete() }
+        rule.waitForIdle()
+
+        assertEquals(second, navigator.current)
+        assertEquals(1, player.restarts)
+        assertEquals(listOf(second.path), player.loads)
+    }
+
+    @Test
+    fun shuffleOn_theLastFileGetsANextFromTheShuffledOrder() {
+        rule.setScreen(FakeNavigator(third, queue), FakeAudioPlayer())
+        rule.onNodeWithContentDescription("다음 파일").assertIsNotEnabled()
+
+        rule.onNodeWithContentDescription("셔플").assertIsOff().performClick()
+
+        rule.onNodeWithContentDescription("셔플").assertIsOn()
+        rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()
     }
 }

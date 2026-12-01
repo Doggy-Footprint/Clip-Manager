@@ -16,8 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -59,6 +64,8 @@ internal data class AudioPaneState(
     val positionMs: Long,
     val canPrevious: Boolean,
     val canNext: Boolean,
+    val repeat: RepeatMode,
+    val shuffle: Boolean,
 )
 
 internal interface AudioControls {
@@ -69,6 +76,10 @@ internal interface AudioControls {
     fun previous()
 
     fun next()
+
+    fun cycleRepeat()
+
+    fun toggleShuffle()
 }
 
 @Composable
@@ -76,14 +87,14 @@ internal fun AudioPlayerScreen(
     request: OpenRequest.File,
     path: String,
     player: AudioPlayer,
+    queue: PlayQueue,
     modifier: Modifier = Modifier,
     readTags: suspend (String) -> AudioTags = ::readAudioTags,
 ) {
     val navigator = LocalExtensionNavigator.current
-    val advance by rememberUpdatedState {
-        if (navigator.adjacent(request, 1) != null) navigator.openAdjacent(request, 1)
-    }
-    LaunchedEffect(player, path) { player.load(path) { advance() } }
+    val onTrackEnd by rememberUpdatedState { queue.onTrackEnd(navigator, request, player::restart) }
+    LaunchedEffect(player, path) { player.load(path) { onTrackEnd() } }
+    LaunchedEffect(queue, request) { queue.follow(navigator, request) }
     val tags by produceState(AudioTags(), path) { value = readTags(path) }
     val playback = player.state
     var currentMs by remember { mutableLongStateOf(0L) }
@@ -104,17 +115,23 @@ internal fun AudioPlayerScreen(
             currentMs = positionMs
         }
 
-        override fun previous() = navigator.openAdjacent(request, -1)
+        override fun previous() = queue.step(navigator, request, -1)
 
-        override fun next() = navigator.openAdjacent(request, 1)
+        override fun next() = queue.step(navigator, request, 1)
+
+        override fun cycleRepeat() = queue.cycleRepeat()
+
+        override fun toggleShuffle() = queue.toggleShuffle(navigator, request)
     }
     val state = AudioPaneState(
         fileName = request.source.name,
         tags = tags,
         playback = playback,
         positionMs = currentMs,
-        canPrevious = navigator.adjacent(request, -1) != null,
-        canNext = navigator.adjacent(request, 1) != null,
+        canPrevious = queue.neighbor(navigator, request, -1) != null,
+        canNext = queue.neighbor(navigator, request, 1) != null,
+        repeat = queue.repeat,
+        shuffle = queue.shuffle,
     )
     AudioPlayerPane(state, controls, modifier)
 }
@@ -158,6 +175,9 @@ internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, mod
 @Composable
 private fun Transport(state: AudioPaneState, controls: AudioControls) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        IconToggleButton(checked = state.shuffle, onCheckedChange = { controls.toggleShuffle() }) {
+            Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.feature_audio_player_shuffle))
+        }
         IconButton(onClick = controls::previous, enabled = state.canPrevious) {
             Icon(ClipIcons.SkipPrevious, contentDescription = stringResource(R.string.feature_audio_player_previous))
         }
@@ -165,6 +185,20 @@ private fun Transport(state: AudioPaneState, controls: AudioControls) {
         IconButton(onClick = controls::next, enabled = state.canNext) {
             Icon(ClipIcons.SkipNext, contentDescription = stringResource(R.string.feature_audio_player_next))
         }
+        RepeatButton(state.repeat, controls::cycleRepeat)
+    }
+}
+
+@Composable
+private fun RepeatButton(repeat: RepeatMode, onClick: () -> Unit) {
+    val (icon, label) = when (repeat) {
+        RepeatMode.OFF -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_off
+        RepeatMode.ALL -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_all
+        RepeatMode.ONE -> Icons.Rounded.RepeatOne to R.string.feature_audio_player_repeat_one
+    }
+    val tint = if (repeat == RepeatMode.OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+    IconButton(onClick = onClick) {
+        Icon(icon, contentDescription = stringResource(label), tint = tint)
     }
 }
 

@@ -14,12 +14,15 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
+import kotlin.random.Random
 
 internal class RecordingControls : AudioControls {
     var toggles = 0
     val seeks = mutableListOf<Long>()
     var previous = 0
     var next = 0
+    var repeatCycles = 0
+    var shuffleToggles = 0
 
     override fun toggle() {
         toggles++
@@ -36,6 +39,14 @@ internal class RecordingControls : AudioControls {
     override fun next() {
         next++
     }
+
+    override fun cycleRepeat() {
+        repeatCycles++
+    }
+
+    override fun toggleShuffle() {
+        shuffleToggles++
+    }
 }
 
 internal val pausedPane = AudioPaneState(
@@ -45,6 +56,8 @@ internal val pausedPane = AudioPaneState(
     positionMs = 65_000,
     canPrevious = false,
     canNext = false,
+    repeat = RepeatMode.OFF,
+    shuffle = false,
 )
 
 internal fun AndroidComposeTestRule<*, ComponentActivity>.setPane(state: AudioPaneState, controls: AudioControls = RecordingControls()) {
@@ -88,6 +101,7 @@ internal class FakeAudioPlayer : AudioPlayer {
         private set
     override val positionMs: Long = 0L
     val loads = mutableListOf<String>()
+    var restarts = 0
     private var onCompleted: () -> Unit = {}
 
     override fun load(path: String, onCompleted: () -> Unit) {
@@ -98,6 +112,11 @@ internal class FakeAudioPlayer : AudioPlayer {
 
     override fun toggle() = Unit
 
+    override fun restart() {
+        restarts++
+        state = PlaybackState.Playing(185_000)
+    }
+
     override fun seekTo(positionMs: Long) = Unit
 
     fun complete() {
@@ -106,12 +125,18 @@ internal class FakeAudioPlayer : AudioPlayer {
     }
 }
 
-internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(navigator: FakeNavigator, player: AudioPlayer) {
+internal val FakeNavigator.current: OpenRequest get() = checkNotNull(openState.current)
+
+internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(
+    navigator: FakeNavigator,
+    player: AudioPlayer,
+    queue: PlayQueue = PlayQueue(Random(7)),
+) {
     setContent {
         ClipTheme(dynamicColor = false) {
             CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
                 val request = navigator.openState.current as OpenRequest.File
-                Surface { AudioPlayerScreen(request, request.path, player, readTags = { AudioTags() }) }
+                Surface { AudioPlayerScreen(request, request.path, player, queue, readTags = { AudioTags() }) }
             }
         }
     }
