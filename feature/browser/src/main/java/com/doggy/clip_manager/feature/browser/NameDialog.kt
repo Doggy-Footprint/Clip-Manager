@@ -38,7 +38,7 @@ internal sealed interface NameRequest {
 internal val fileNameKeyboard = KeyboardOptions(
     capitalization = KeyboardCapitalization.None,
     autoCorrectEnabled = false,
-    keyboardType = KeyboardType.Uri,
+    keyboardType = KeyboardType.Text,
 )
 
 @StringRes
