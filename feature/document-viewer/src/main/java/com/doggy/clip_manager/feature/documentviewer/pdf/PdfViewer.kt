@@ -1,6 +1,6 @@
 package com.doggy.clip_manager.feature.documentviewer.pdf
 
-import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,32 +25,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.doggy.clip_manager.feature.documentviewer.R
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val PAGE_GAP = 8.dp
+private const val TILE_SETTLE_MILLIS = 150L
 
 private sealed interface PdfOpening {
     data object Opening : PdfOpening
 
     data class Ready(val info: PdfInfo) : PdfOpening
 
-    data class Failed(@StringRes val message: Int) : PdfOpening
+    data class Failed(val message: Int) : PdfOpening
 }
 
 @Composable
@@ -73,7 +84,8 @@ internal fun PdfViewer(session: PdfSession, modifier: Modifier = Modifier) {
             is PdfOpening.Failed -> Text(stringResource(state.message), modifier = Modifier.align(Alignment.Center))
             is PdfOpening.Ready -> {
                 val list = rememberLazyListState()
-                PdfPages(remember(state, list) { PdfPagesState(session, state.info, list) })
+                val scope = rememberCoroutineScope()
+                PdfPages(remember(state, list) { PdfPagesState(session, state.info, list, scope) })
             }
         }
     }
@@ -88,15 +100,34 @@ private fun PdfPages(state: PdfPagesState) {
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clipToBounds(),
+            .clipToBounds()
+            .onSizeChanged { state.zoom.onViewportChanged(it.toSize()) }
+            .zoomAndPan(state.zoom),
     ) {
-        val pageWidthPx = with(LocalDensity.current) { (maxWidth - PAGE_GAP * 2).roundToPx() }.coerceAtLeast(1)
-        val renderWidthPx = pageWidthPx.coerceAtMost(MAX_BASE_WIDTH_PX)
+        val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
+        val geometry = PageGeometry(leftPx = gapPx.toFloat(), widthPx = (constraints.maxWidth - gapPx * 2).coerceAtLeast(1))
+        val renderWidthPx = geometry.widthPx.coerceAtMost(MAX_BASE_WIDTH_PX)
+        LaunchedEffect(state, geometry) {
+            snapshotFlow { state.tileTrigger(geometry) }.collectLatest {
+                delay(TILE_SETTLE_MILLIS)
+                state.refreshTiles(geometry)
+            }
+        }
         LazyColumn(
             state = state.list,
             contentPadding = PaddingValues(PAGE_GAP),
             verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
-            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = false,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val transform = state.zoom.zoom
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = transform.scale
+                    scaleY = transform.scale
+                    translationX = transform.offset.x
+                    translationY = transform.offset.y
+                },
         ) {
             items(count = pageCount, key = { it }) { page ->
                 PdfPage(state, page, renderWidthPx)
@@ -145,6 +176,16 @@ private fun PdfPage(state: PdfPagesState, page: Int, renderWidthPx: Int) {
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val tile = state.tiles[page]
+            if (tile != null && tile.scale == state.zoom.zoom.scale) {
+                drawImage(
+                    image = tile.image,
+                    dstOffset = IntOffset((tile.region.left * size.width).roundToInt(), (tile.region.top * size.height).roundToInt()),
+                    dstSize = IntSize((tile.region.width * size.width).roundToInt(), (tile.region.height * size.height).roundToInt()),
+                )
+            }
         }
     }
 }

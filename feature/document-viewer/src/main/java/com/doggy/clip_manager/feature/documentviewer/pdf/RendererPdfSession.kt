@@ -8,10 +8,12 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 internal class RendererPdfSession(private val file: File) : PdfSession {
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val renderThread = Dispatchers.IO.limitedParallelism(1)
 
     @Volatile

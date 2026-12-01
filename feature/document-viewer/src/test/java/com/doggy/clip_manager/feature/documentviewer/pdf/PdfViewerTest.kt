@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.IOException
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -105,5 +108,36 @@ class PdfViewerTest {
         show(locked)
         composeTestRule.waitUntilAtLeastOneExists(hasText("암호로 보호된 PDF는 열 수 없습니다"), 5_000)
         assertTrue(locked.renders.isEmpty())
+    }
+
+    @Test
+    fun doubleTap_zoomsAroundTheTapAndDoubleTapAgainZoomsBackOut() {
+        show(fivePages)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
+        val page = composeTestRule.onNodeWithContentDescription("1페이지")
+        val before = page.fetchSemanticsNode().positionInRoot
+        val tap = Offset(160f, 200f)
+        composeTestRule.onRoot().performTouchInput { doubleClick(tap) }
+        composeTestRule.waitForIdle()
+        val zoomed = page.fetchSemanticsNode().positionInRoot
+        assertEquals(tap.x - (tap.x - before.x) * DOUBLE_TAP_ZOOM, zoomed.x, 1f)
+        assertEquals(tap.y - (tap.y - before.y) * DOUBLE_TAP_ZOOM, zoomed.y, 1f)
+        composeTestRule.onRoot().performTouchInput { doubleClick(tap) }
+        composeTestRule.waitForIdle()
+        val restored = page.fetchSemanticsNode().positionInRoot
+        assertEquals(before.x, restored.x, 1f)
+        assertEquals(before.y, restored.y, 1f)
+    }
+
+    @Test
+    fun afterZoomSettles_theVisiblePartRendersAtScreenResolution() {
+        show(fivePages)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
+        val pageWidthPx = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().size.width
+        composeTestRule.onRoot().performTouchInput { doubleClick(Offset(160f, 200f)) }
+        composeTestRule.waitUntil(5_000) { fivePages.renders.any { it.region != PageRegion.FULL } }
+        val tile = fivePages.renders.last { it.region != PageRegion.FULL }
+        assertEquals((pageWidthPx * DOUBLE_TAP_ZOOM).roundToInt(), tile.pageWidthPx)
+        assertTrue(tile.region.width < 1f && tile.region.height < 1f)
     }
 }
