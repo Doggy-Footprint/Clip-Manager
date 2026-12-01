@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.feature.media_grid
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
@@ -15,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -26,56 +26,34 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import com.doggy.clip_manager.core.data.operation.NameChange
+import com.doggy.clip_manager.core.data.operation.zipStemLength
+import com.doggy.clip_manager.core.operation.nameChangeMessage
+import kotlinx.coroutines.launch
 import java.io.File
 
 internal const val ZIP_NAME_FIELD_TAG = "zipNameField"
-private const val ZIP_SUFFIX = ".zip"
-private const val MAX_NAME_BYTES = 255
-
-internal sealed interface ZipName {
-    data class Valid(val target: File) : ZipName
-    data class Invalid(@param:StringRes val message: Int) : ZipName
-}
-
-internal fun parseZipName(raw: String, dir: File): ZipName {
-    val trimmed = raw.trim()
-    val name = if (trimmed.endsWith(ZIP_SUFFIX, ignoreCase = true)) trimmed else trimmed + ZIP_SUFFIX
-    val message = when {
-        name.length == ZIP_SUFFIX.length -> R.string.feature_media_grid_zip_name_empty
-        '/' in name || '\u0000' in name -> R.string.feature_media_grid_zip_name_illegal_character
-        name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> R.string.feature_media_grid_zip_name_too_long
-        File(dir, name).exists() -> R.string.feature_media_grid_zip_name_taken
-        else -> return ZipName.Valid(File(dir, name))
-    }
-    return ZipName.Invalid(message)
-}
-
-internal fun defaultZipName(base: String, dir: File): String =
-    generateSequence(1) { it + 1 }
-        .map { n -> if (n == 1) "$base$ZIP_SUFFIX" else "$base ($n)$ZIP_SUFFIX" }
-        .first { !File(dir, it).exists() }
-
-internal fun zipBaseOf(fileName: String): String {
-    val dot = fileName.lastIndexOf('.')
-    return if (dot > 0) fileName.substring(0, dot) else fileName
-}
 
 @Composable
 internal fun ZipNameDialog(
     dir: File,
     initialName: String,
-    onConfirm: (File) -> Unit,
+    onSubmit: suspend (String) -> NameChange,
     onDismiss: () -> Unit,
 ) {
-    var input by remember(initialName) {
-        mutableStateOf(TextFieldValue(initialName, TextRange(0, initialName.length - ZIP_SUFFIX.length)))
-    }
+    val scope = rememberCoroutineScope()
+    var input by remember(initialName) { mutableStateOf(TextFieldValue(initialName, TextRange(0, zipStemLength(initialName)))) }
     var error by remember(initialName) { mutableStateOf<Int?>(null) }
+    var busy by remember(initialName) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val submit: () -> Unit = {
-        when (val parsed = parseZipName(input.text, dir)) {
-            is ZipName.Valid -> onConfirm(parsed.target)
-            is ZipName.Invalid -> error = parsed.message
+        if (!busy) {
+            busy = true
+            scope.launch {
+                val message = nameChangeMessage(onSubmit(input.text), R.string.feature_media_grid_zip_failed)
+                busy = false
+                if (message == null) onDismiss() else error = message
+            }
         }
     }
     AlertDialog(
@@ -109,7 +87,7 @@ internal fun ZipNameDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = submit) { Text(stringResource(R.string.feature_media_grid_zip_confirm)) }
+            TextButton(onClick = submit, enabled = !busy) { Text(stringResource(R.string.feature_media_grid_zip_confirm)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.feature_media_grid_zip_cancel)) }

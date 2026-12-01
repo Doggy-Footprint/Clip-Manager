@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,24 +128,23 @@ class MediaGridSelectionShareZipTest {
         composeTestRule.onNodeWithText("beach.zip").assertIsDisplayed()
     }
 
+    private fun submitShows(name: String, message: String) {
+        composeTestRule.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement(name)
+        composeTestRule.onNodeWithText("만들기").performClick()
+        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test
-    fun zip_X14_rejectsInvalidNamesAndKeepsTheDialogOpen() {
+    fun zip_X14_rejectsWhatTheBrowserRejectsWithTheSameMessage() {
         File(zipDir, "taken.zip").writeBytes(ByteArray(1))
         selectBoth()
         composeTestRule.onNodeWithText("ZIP").performClick()
 
-        val field = composeTestRule.onNodeWithTag(ZIP_NAME_FIELD_TAG)
-        field.performTextReplacement("  ")
-        composeTestRule.onNodeWithText("만들기").performClick()
-        composeTestRule.onNodeWithText("이름을 입력하세요").assertIsDisplayed()
-
-        field.performTextReplacement("a/b")
-        composeTestRule.onNodeWithText("만들기").performClick()
-        composeTestRule.onNodeWithText("이름에 / 를 쓸 수 없습니다").assertIsDisplayed()
-
-        field.performTextReplacement("taken")
-        composeTestRule.onNodeWithText("만들기").performClick()
-        composeTestRule.onNodeWithText("같은 이름의 파일이 이미 있습니다").assertIsDisplayed()
+        submitShows("  ", "이름을 입력하세요")
+        submitShows(".zip", "이름을 입력하세요")
+        submitShows("a/b", "이름에 / 를 쓸 수 없습니다")
+        submitShows("가".repeat(84), "이름이 너무 깁니다")
+        submitShows("taken", "같은 이름의 항목이 이미 있습니다")
 
         composeTestRule.onNodeWithText("ZIP 만들기").assertIsDisplayed()
         assertEquals(listOf("taken.zip"), zipDir.list()?.toList())

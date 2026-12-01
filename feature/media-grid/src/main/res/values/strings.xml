@@ -13,8 +13,5 @@
     <string name="feature_media_grid_zip_name_label">파일 이름</string>
     <string name="feature_media_grid_zip_confirm">만들기</string>
     <string name="feature_media_grid_zip_cancel">취소</string>
-    <string name="feature_media_grid_zip_name_empty">이름을 입력하세요</string>
-    <string name="feature_media_grid_zip_name_illegal_character">이름에 / 를 쓸 수 없습니다</string>
-    <string name="feature_media_grid_zip_name_too_long">이름이 너무 깁니다</string>
-    <string name="feature_media_grid_zip_name_taken">같은 이름의 파일이 이미 있습니다</string>
+    <string name="feature_media_grid_zip_failed">ZIP 파일을 만들지 못했습니다</string>
 </resources>

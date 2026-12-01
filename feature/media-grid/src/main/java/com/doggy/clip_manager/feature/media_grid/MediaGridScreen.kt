@@ -40,6 +40,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
+import com.doggy.clip_manager.core.data.operation.suggestZipName
+import com.doggy.clip_manager.core.data.operation.zipBaseOf
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileOperationSource
@@ -79,7 +81,7 @@ internal fun MediaGridScreen(
     var applyRemaining by remember { mutableStateOf(false) }
     var zipName by remember { mutableStateOf<String?>(null) }
     val tabName = stringResource((success?.entries?.firstOrNull()?.kind ?: MediaKind.VIDEO).tabLabel())
-    val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name) } ?: tabName
+    val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name, isDirectory = false) } ?: tabName
 
     Column(modifier.fillMaxSize()) {
         if (operations != null) {
@@ -137,7 +139,7 @@ internal fun MediaGridScreen(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
                     onMove = { operations.stage(move = true) },
-                    onZip = { zipName = defaultZipName(zipBase, zipDir) },
+                    onZip = { zipName = suggestZipName(zipBase, zipDir) },
                     onDelete = { operations.delete(selected) },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
@@ -153,10 +155,7 @@ internal fun MediaGridScreen(
         ZipNameDialog(
             dir = zipDir,
             initialName = pendingZipName,
-            onConfirm = { target ->
-                zipName = null
-                operations.zip(selected, target)
-            },
+            onSubmit = { name -> operations.zip(selected, zipDir, name) },
             onDismiss = { zipName = null },
         )
     }

@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
+import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -30,7 +31,7 @@ class ZipNameDialogScreenshotTest {
                     ZipNameDialog(
                         dir = File("/storage/emulated/0"),
                         initialName = "동영상.zip",
-                        onConfirm = {},
+                        onSubmit = { NameChange.AlreadyExists },
                         onDismiss = {},
                     )
                 }
