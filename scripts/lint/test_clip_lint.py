@@ -80,6 +80,27 @@ class RuleTest(unittest.TestCase):
         self.repo.write(*kt("core/model", "Back", "import com.doggy.clip_manager.feature.alpha.Alpha\n"))
         self.assert_only("iso/core-to-feature")
 
+    def test_extension_api_reaches_only_model_and_designsystem(self):
+        cases = [
+            # (case, extension-api build script, extension-api imports, expected rules)
+            ("model and designsystem", "dependencies {\n api(projects.core.model)\n api(projects.core.designsystem)\n}\n",
+             "import com.doggy.clip_manager.core.model.Entry\nimport com.doggy.clip_manager.core.designsystem.Theme\n", []),
+            ("gradle dependency on core:data", "dependencies { api(projects.core.data) }\n", "", ["iso/extension-api-scope"]),
+            ("import from core:database", "", "import com.doggy.clip_manager.core.database.Db\n", ["iso/extension-api-scope"]),
+        ]
+        for case, gradle, imports, expected in cases:
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                repo = Repo(tmp)
+                repo.write("core/designsystem/build.gradle.kts", "")
+                repo.write(f"core/designsystem/src/main/java/{PKG}/core/designsystem/Theme.kt",
+                           "package com.doggy.clip_manager.core.designsystem\nclass Theme\n")
+                repo.write("core/data/build.gradle.kts", "")
+                repo.write(f"core/data/src/main/java/{PKG}/core/data/Repo.kt", "package com.doggy.clip_manager.core.data\nclass Repo\n")
+                repo.write("core/extension-api/build.gradle.kts", gradle)
+                repo.write(f"core/extension-api/src/main/java/{PKG}/core/extension/Api.kt",
+                           "package com.doggy.clip_manager.core.extension\n" + imports + "interface Api\n")
+                self.assertEqual(repo.rules(), expected)
+
     def test_feature_reaching_database(self):
         self.repo.write(*kt("feature/beta", "Dao", "import com.doggy.clip_manager.core.database.Db\n"))
         self.assertIn("iso/feature-to-database", self.repo.rules())

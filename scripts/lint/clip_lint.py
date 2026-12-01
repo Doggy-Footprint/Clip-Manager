@@ -23,12 +23,15 @@ ROOT_PACKAGE = "com.doggy.clip_manager"
 GOD_FILE_LINES = 400
 BASELINE_NAME = "lint-baseline.txt"
 LINT_PATH = "scripts/lint/clip_lint.py"
+EXTENSION_API ="core/extension-api"
+EXTENSION_API_DEPS = {"core/model", "core/designsystem"}
 
 RULES = {
     "iso/feature-to-feature": "A feature must not depend on another feature. Put the shared contract in a core module, or hand off through a registry entry.",
     "iso/core-to-feature": "Core must not depend on a feature. Move the code into the feature, or move the contract down into core.",
     "iso/feature-to-database": "A feature must not reach the database layer. Go through a repository in core:data or the feature's own data package.",
     "iso/app-names-feature": "app must not name a feature. Features register themselves through Hilt multibinding, so adding one never edits app.",
+    "iso/extension-api-scope": "core:extension-api may use only core:model and core:designsystem, because every feature compiles against it. Move the shared type into core:model.",
     "iso/single-consumer-core": "Only one feature uses this core module. Move it under that feature so the feature owns it.",
     "iso/res-prefix": "Feature resources must start with feature_<module>_ so parallel features cannot collide in the merged R.",
     "fp/suppression": "FP-4.3: fix the warning instead of suppressing it.",
@@ -224,6 +227,8 @@ def dependency_violations(src: Module, dep: Module, f: str, line: int) -> list[V
         rule = "iso/feature-to-database"
     elif src.kind == "app" and dep.kind == "feature":
         rule = "iso/app-names-feature"
+    elif src.path == EXTENSION_API and dep.kind == "core" and dep.path not in EXTENSION_API_DEPS:
+        rule = "iso/extension-api-scope"
     return [Violation(rule, src.path, f, line, dep.gradle_path)] if rule else []
 
 
