@@ -137,7 +137,7 @@ class ClipAppTest {
         click(listItem(IMAGE))
 
         compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
-        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
+        compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
         clickRail("동영상")
         assertEquals(unselected, backgroundOf(listItem(GRID_VIDEO)))
