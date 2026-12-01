@@ -7,41 +7,105 @@ import tokenize
 from pathlib import PurePosixPath
 
 C_LIKE = {".kt", ".kts", ".cpp", ".h", ".c", ".hpp", ".java"}
-HASH = {".sh", ".properties", ".yml", ".yaml", ".toml", ".keep", ".pro", ".gitignore", ".worktreeinclude"}
-HASH_NAMES = {"CMakeLists.txt", ".gitignore", ".worktreeinclude"}
-EXCLUDED_PREFIXES = (".idea/", "gradle/wrapper/")
-EXCLUDED_NAMES = {"gradlew", "gradlew.bat"}
+HASH = {".sh", ".properties", ".yml", ".yaml", ".toml", ".keep", ".pro", ".cfg", ".ini", ".gitignore", ".worktreeinclude"}
+HASH_NAMES = {
+    "CMakeLists.txt", ".gitignore", ".worktreeinclude", ".gitattributes", ".editorconfig", "gradlew",
+}
+BATCH = {".bat", ".cmd"}
+
+SUFFIX_LANG = {
+    **{s: "c" for s in C_LIKE},
+    **{s: "hash" for s in HASH},
+    **{s: "batch" for s in BATCH},
+    ".xml": "xml",
+    ".py": "py",
+    ".md": "md",
+}
+NAME_LANG = {n: "hash" for n in HASH_NAMES}
 
 
 def language(path: str) -> str | None:
     p = PurePosixPath(path)
-    if path.startswith(EXCLUDED_PREFIXES) or p.name in EXCLUDED_NAMES:
-        return None
-    if p.suffix in C_LIKE:
-        return "c"
-    if p.suffix == ".xml":
-        return "xml"
-    if p.suffix == ".py":
-        return "py"
-    if p.suffix in HASH or p.name in HASH_NAMES:
-        return "hash"
-    return None
+    return SUFFIX_LANG.get(p.suffix) or NAME_LANG.get(p.name)
 
 
 def spans(text: str, lang: str) -> list[tuple[int, int]]:
-    if lang == "c":
-        return _c_spans(text)
-    if lang == "xml":
-        return [(m.start(), m.end()) for m in re.finditer(r"<!--.*?-->", text, re.S)]
-    if lang == "hash":
-        out = []
-        for m in re.finditer(r"^[ \t]*#.*$", text, re.M):
-            if not (m.start() == 0 and text.startswith("#!")):
-                out.append((m.start() + len(m.group(0)) - len(m.group(0).lstrip()), m.end()))
-        return out
-    if lang == "py":
-        return _py_spans(text)
-    raise ValueError(lang)
+    if lang not in SPANS:
+        raise ValueError(lang)
+    return SPANS[lang](text)
+
+
+def _xml_spans(text: str) -> list[tuple[int, int]]:
+    return [(m.start(), m.end()) for m in re.finditer(r"<!--.*?-->", text, re.S)]
+
+
+HASH_LINE = re.compile(r"^[ \t]*#[^\r\n]*", re.M)
+
+
+def _hash_spans(text: str) -> list[tuple[int, int]]:
+    out = []
+    for m in HASH_LINE.finditer(text):
+        if not (m.start() == 0 and text.startswith("#!")):
+            out.append((m.start() + len(m.group(0)) - len(m.group(0).lstrip()), m.end()))
+    return out
+
+
+BATCH_LINE = re.compile(r"^[ \t]*(?:@?rem(?=[ \t\r\n]|$)|::)[^\r\n]*", re.M | re.I)
+
+
+def _batch_spans(text: str) -> list[tuple[int, int]]:
+    out = []
+    for m in BATCH_LINE.finditer(text):
+        out.append((m.start() + len(m.group(0)) - len(m.group(0).lstrip()), m.end()))
+    return out
+
+
+FENCE = re.compile(r"(`{3,}|~{3,})")
+TICKS = re.compile(r"`+")
+
+
+def _md_protected(text: str) -> bytearray:
+    mask = bytearray(len(text))
+    fence = ""
+    pos = 0
+    for line in text.split("\n"):
+        end = pos + len(line)
+        body = line.lstrip(" ")
+        marker = FENCE.match(body) if len(line) - len(body) <= 3 else None
+        if not fence:
+            if marker:
+                fence = marker.group(1)
+                mask[pos : end + 1] = b"\1" * len(mask[pos : end + 1])
+        else:
+            mask[pos : end + 1] = b"\1" * len(mask[pos : end + 1])
+            closes = (
+                marker
+                and marker.group(1)[0] == fence[0]
+                and len(marker.group(1)) >= len(fence)
+                and not body[marker.end() :].strip()
+            )
+            if closes:
+                fence = ""
+        pos = end + 1
+    runs = [(m.start(), m.end()) for m in TICKS.finditer(text) if not mask[m.start()]]
+    i = 0
+    while i < len(runs):
+        open_at, open_end = runs[i]
+        i += 1
+        for j in range(i, len(runs)):
+            close_at, close_end = runs[j]
+            if "\n\n" in text[open_end:close_at]:
+                break
+            if close_end - close_at == open_end - open_at:
+                mask[open_at:close_end] = b"\1" * (close_end - open_at)
+                i = j + 1
+                break
+    return mask
+
+
+def _md_spans(text: str) -> list[tuple[int, int]]:
+    mask = _md_protected(text)
+    return [(m.start(), m.end()) for m in re.finditer(r"<!--.*?-->", text, re.S) if not mask[m.start()]]
 
 
 def _c_spans(text: str) -> list[tuple[int, int]]:
@@ -164,3 +228,13 @@ def strip(text: str, found: list[tuple[int, int]]) -> str:
     while out and not out[0].strip() and len(out) > 1:
         out.pop(0)
     return "\n".join(out)
+
+
+SPANS = {
+    "c": _c_spans,
+    "xml": _xml_spans,
+    "hash": _hash_spans,
+    "batch": _batch_spans,
+    "md": _md_spans,
+    "py": _py_spans,
+}

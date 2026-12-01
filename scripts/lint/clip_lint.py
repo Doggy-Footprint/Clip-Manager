@@ -15,6 +15,7 @@ import comments
 ROOT_PACKAGE = "com.doggy.clip_manager"
 GOD_FILE_LINES = 400
 BASELINE_NAME = "lint-baseline.txt"
+NEVER_BASELINED = {"fp/comment"}
 LINT_PATH = "scripts/lint/clip_lint.py"
 EXTENSION_API = "core/extension-api"
 EXTENSION_API_DEPS = {"core/model", "core/designsystem"}
@@ -271,7 +272,7 @@ def parse_baseline(text: str) -> Counter:
 
 
 def render_baseline(c: Counter) -> str:
-    return "".join(f"{r}\t{f}\t{n}\n" for (r, f), n in sorted(c.items()) if n > 0)
+    return "".join(f"{r}\t{f}\t{n}\n" for (r, f), n in sorted(c.items()) if n > 0 and r not in NEVER_BASELINED)
 
 
 def git_show(root: Path, rev: str, path: str) -> str | None:
@@ -322,13 +323,16 @@ def main(argv: list[str] | None = None) -> int:
     current = count(violations)
 
     if args.update_baseline:
+        written = 0
         for m in modules:
             path = root / m.path / BASELINE_NAME
-            if current.get(m.path):
-                path.write_text(render_baseline(current[m.path]), encoding="utf-8")
+            body = render_baseline(current.get(m.path, Counter()))
+            if body:
+                path.write_text(body, encoding="utf-8")
+                written += 1
             elif path.exists():
                 path.unlink()
-        print(f"clip-lint: wrote baselines for {sum(1 for m in modules if current.get(m.path))} modules")
+        print(f"clip-lint: wrote baselines for {written} modules")
 
     failures: list[str] = []
     lint_existed = git_show(root, args.against, LINT_PATH) is not None
@@ -340,6 +344,10 @@ def main(argv: list[str] | None = None) -> int:
         cur = current.get(m.path, Counter())
         for key in sorted(set(cur) | set(base)):
             rule, f = key
+            if rule in NEVER_BASELINED:
+                for v in (v for v in violations if (v.rule, v.file) == key):
+                    failures.append(f"{v.file}:{v.line}: [{rule}] {RULES[rule]}" + (f" ({v.detail})" if v.detail else ""))
+                continue
             if cur[key] > base[key]:
                 hits = [v for v in violations if (v.rule, v.file) == key]
                 if base[key] == 0 and rule != "fp/god-file":
@@ -351,7 +359,8 @@ def main(argv: list[str] | None = None) -> int:
             elif cur[key] < base[key]:
                 failures.append(f"{rel}: [{rule}] {f} improved {base[key]} -> {cur[key]}; run scripts/lint/clip_lint.py --update-baseline to lock it in")
         for key, n in base.items():
-            baselined[key] += n
+            if key[0] not in NEVER_BASELINED:
+                baselined[key] += n
     if lint_existed:
         old = baselines_at(root, args.against)
         old_rules = set(re.findall(r'^    "([a-z]+/[a-z-]+)":', git_show(root, args.against, LINT_PATH) or "", re.M))

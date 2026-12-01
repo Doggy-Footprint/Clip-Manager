@@ -149,6 +149,38 @@ class RuleTest(unittest.TestCase):
         self.repo.write("scripts/tool.py", '"""doc"""\nx = 1  # note\n')
         self.assertEqual(self.repo.rules(), ["fp/comment"] * 7)
 
+    def test_comments_in_the_newly_covered_languages(self):
+        self.repo.write("gradlew", "#!/bin/sh\n# note\nexec java\n")
+        self.repo.write("scripts/win.bat", "@echo off\nrem note\n@REM other\n:: third\necho rem x\n")
+        self.repo.write("docs/guide.md", "# Title\n<!-- note -->\ntext\n")
+        self.repo.write(".editorconfig", "# note\nroot = true\n")
+        self.repo.write(".gitattributes", "# note\n* text=auto\n")
+        self.assertEqual(self.repo.rules(), ["fp/comment"] * 7)
+
+    def test_batch_keeps_echo_and_labels_that_merely_contain_rem(self):
+        self.repo.write("scripts/win.bat", "@echo off\necho rem x\nset REMOTE=1\n:label\nremote.exe\n")
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_markdown_code_is_not_a_comment(self):
+        self.repo.write("docs/fence.md", "```html\n<!-- in a fence -->\n```\n~~~\n<!-- tilde fence -->\n~~~\nuse `<!-- inline -->` here\n")
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_markdown_comment_after_a_closed_fence_is_a_comment(self):
+        self.repo.write("docs/fence.md", "```\n<!-- hidden -->\n```\n<!-- real -->\n")
+        self.assert_only("fp/comment")
+
+    def test_strip_keeps_batch_structure(self):
+        source = "@echo off\nrem note\n:: more\necho rem x\n"
+        self.assertEqual(comments.strip(source, comments.spans(source, "batch")), "@echo off\necho rem x\n")
+
+    def test_strip_keeps_markdown_fences(self):
+        source = "# Title\n\n<!-- note -->\n\n```\n<!-- kept -->\n```\n"
+        self.assertEqual(comments.strip(source, comments.spans(source, "md")), "# Title\n\n```\n<!-- kept -->\n```\n")
+
+    def test_strip_keeps_the_gradlew_shebang(self):
+        source = "#!/bin/sh\n# note\nexec java\n"
+        self.assertEqual(comments.strip(source, comments.spans(source, comments.language("gradlew"))), "#!/bin/sh\nexec java\n")
+
     def test_comment_markers_inside_strings_are_code(self):
         body = (
             'val u = "https://example.com/*x*/"\n'
@@ -242,6 +274,37 @@ class BaselineTest(unittest.TestCase):
         code, out = self.repo.run()
         self.assertEqual(code, 1)
         self.assertIn("T.kt:2: [fp/suppression]", out)
+
+    def test_comments_are_never_baselined(self):
+        self.repo.write(*kt("feature/beta", "C", "val x = 1 // note\n"))
+        code, out = self.repo.run("--update-baseline")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fp/comment]", out)
+        self.assertIn("--strip-comments", out)
+        self.assertFalse((self.repo.root / "feature/beta/lint-baseline.txt").exists())
+        code, out = self.repo.run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fp/comment]", out)
+
+    def test_a_stale_comment_baseline_entry_cannot_trip_the_growth_guard(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text(Path(clip_lint.__file__).read_text())
+        self.repo.run("--update-baseline")
+        self.repo.write("feature/beta/lint-baseline.txt", "fp/comment\tfeature/beta/gone.kt\t1\n")
+        self.repo.commit()
+        self.repo.write("feature/beta/lint-baseline.txt", "fp/comment\tfeature/beta/gone.kt\t2\n")
+        code, out = self.repo.run()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("guard/baseline-growth", out)
+
+    def test_a_handwritten_comment_baseline_does_not_excuse_the_comment(self):
+        path, body = kt("feature/beta", "C", "val x = 1 // note\n")
+        self.repo.write(path, body)
+        self.repo.write("feature/beta/lint-baseline.txt", f"fp/comment\t{path}\t1\n")
+        code, out = self.repo.run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fp/comment]", out)
 
     def test_raising_a_committed_baseline_fails_the_guard(self):
         lint = self.repo.root / clip_lint.LINT_PATH
