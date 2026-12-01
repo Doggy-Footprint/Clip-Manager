@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.audioplayer
 
+import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,13 +33,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +53,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.formatTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
 private const val POSITION_POLL_MS = 200L
@@ -93,59 +99,63 @@ internal interface AudioControls {
     fun setSpeed(speed: Float)
 }
 
+@OptIn(UnstableApi::class)
 @Composable
-internal fun AudioPlayerScreen(
-    request: OpenRequest.File,
-    path: String,
-    player: AudioPlayer,
-    queue: PlayQueue,
-    modifier: Modifier = Modifier,
-    readTags: suspend (String) -> AudioTags = ::readAudioTags,
-) {
+internal fun AudioPlayerScreen(request: OpenRequest.File, player: Player, modifier: Modifier = Modifier) {
     val navigator = LocalExtensionNavigator.current
-    val onTrackEnd by rememberUpdatedState { queue.onTrackEnd(navigator, request, player::restart) }
-    LaunchedEffect(player, path) { player.load(path) { onTrackEnd() } }
-    LaunchedEffect(queue, request) { queue.follow(navigator, request) }
-    val tags by produceState(AudioTags(), path) { value = readTags(path) }
-    val playback = player.state
+    LaunchedEffect(player, request) { player.show(navigator.audioQueue(request), request) }
+    DisposableEffect(player, navigator) {
+        val follower = NavigatorFollowsPlayer(navigator)
+        player.addListener(follower)
+        onDispose { player.removeListener(follower) }
+    }
+    val snapshot = rememberSnapshot(player)
+    val tags by produceState(AudioTags(), snapshot.metadata) {
+        value = withContext(Dispatchers.Default) { audioTags(snapshot.metadata) }
+    }
     var currentMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(player, playback) {
-        currentMs = player.positionMs
-        if (playback is PlaybackState.Playing) {
-            while (true) {
-                delay(POSITION_POLL_MS)
-                currentMs = player.positionMs
-            }
+    LaunchedEffect(player, snapshot) {
+        currentMs = player.currentPosition
+        while (snapshot.playback is PlaybackState.Playing) {
+            delay(POSITION_POLL_MS)
+            currentMs = player.currentPosition
         }
     }
     val controls = object : AudioControls {
-        override fun toggle() = player.toggle()
+        override fun toggle() {
+            Util.handlePlayPauseButtonAction(player)
+        }
 
         override fun seekTo(positionMs: Long) {
+            if (player.playbackState == Player.STATE_ENDED) player.pause()
             player.seekTo(positionMs)
             currentMs = positionMs
         }
 
-        override fun previous() = queue.step(navigator, request, -1)
+        override fun previous() = player.seekToPrevious()
 
-        override fun next() = queue.step(navigator, request, 1)
+        override fun next() = player.seekToNext()
 
-        override fun cycleRepeat() = queue.cycleRepeat()
+        override fun cycleRepeat() {
+            player.repeatMode = RepeatMode.of(player.repeatMode).next().playerMode
+        }
 
-        override fun toggleShuffle() = queue.toggleShuffle(navigator, request)
+        override fun toggleShuffle() {
+            player.shuffleModeEnabled = !player.shuffleModeEnabled
+        }
 
-        override fun setSpeed(speed: Float) = player.setSpeed(speed)
+        override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
     }
     val state = AudioPaneState(
         fileName = request.source.name,
         tags = tags,
-        playback = playback,
+        playback = snapshot.playback,
         positionMs = currentMs,
-        canPrevious = queue.neighbor(navigator, request, -1) != null,
-        canNext = queue.neighbor(navigator, request, 1) != null,
-        repeat = queue.repeat,
-        shuffle = queue.shuffle,
-        speed = player.speed,
+        canPrevious = snapshot.canPrevious,
+        canNext = snapshot.canNext,
+        repeat = snapshot.repeat,
+        shuffle = snapshot.shuffle,
+        speed = snapshot.speed,
     )
     AudioPlayerPane(state, controls, modifier)
 }

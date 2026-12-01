@@ -9,6 +9,8 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
     testImplementation(libs.androidx.activity.compose)
     testImplementation(libs.androidx.test.core)
 }

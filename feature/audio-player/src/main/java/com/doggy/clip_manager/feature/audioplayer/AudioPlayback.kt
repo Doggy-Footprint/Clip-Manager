@@ -1,15 +1,19 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import android.media.MediaPlayer
-import android.media.PlaybackParams
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import java.io.IOException
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.C
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
+import androidx.media3.exoplayer.ExoPlayer
 
 internal sealed interface PlaybackState {
     data object Idle : PlaybackState
@@ -31,115 +35,60 @@ internal sealed interface PlaybackState {
 
 internal val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
-internal interface AudioPlayer {
-    val state: PlaybackState
-    val positionMs: Long
-    val speed: Float
-
-    fun load(path: String, onCompleted: () -> Unit)
-
-    fun toggle()
-
-    fun restart()
-
-    fun seekTo(positionMs: Long)
-
-    fun setSpeed(speed: Float)
+@OptIn(UnstableApi::class)
+internal fun Player.playback(): PlaybackState {
+    val durationMs = duration
+    return when {
+        playerError != null -> PlaybackState.Error
+        playbackState == Player.STATE_ENDED -> PlaybackState.Completed(durationMs.coerceAtLeast(0))
+        durationMs == C.TIME_UNSET -> if (playbackState == Player.STATE_IDLE) PlaybackState.Idle else PlaybackState.Preparing
+        Util.shouldShowPlayButton(this) -> PlaybackState.Paused(durationMs)
+        else -> PlaybackState.Playing(durationMs)
+    }
 }
 
-internal class MediaAudioPlayer : AudioPlayer {
-    private val player = MediaPlayer()
-    private var onCompleted: () -> Unit = {}
+internal data class PlayerSnapshot(
+    val playback: PlaybackState,
+    val canPrevious: Boolean,
+    val canNext: Boolean,
+    val repeat: RepeatMode,
+    val shuffle: Boolean,
+    val speed: Float,
+    val metadata: MediaMetadata,
+)
 
-    override var state: PlaybackState by mutableStateOf(PlaybackState.Idle)
-        private set
+private fun Player.snapshot() = PlayerSnapshot(
+    playback = playback(),
+    canPrevious = hasPreviousMediaItem(),
+    canNext = hasNextMediaItem(),
+    repeat = RepeatMode.of(repeatMode),
+    shuffle = shuffleModeEnabled,
+    speed = playbackParameters.speed,
+    metadata = mediaMetadata,
+)
 
-    private var chosenSpeed by mutableFloatStateOf(1f)
-
-    override val speed: Float get() = chosenSpeed
-
-    override val positionMs: Long
-        get() = when (val current = state) {
-            is PlaybackState.Completed -> current.durationMs
-            is PlaybackState.Loaded -> player.currentPosition.toLong()
-            PlaybackState.Idle, PlaybackState.Preparing, PlaybackState.Error -> 0L
-        }
-
-    init {
-        player.setOnPreparedListener { start(durationOf(it)) }
-        player.setOnCompletionListener {
-            state = PlaybackState.Completed(durationOf(it))
-            onCompleted()
-        }
-        player.setOnErrorListener { _, _, _ ->
-            state = PlaybackState.Error
-            true
-        }
-    }
-
-    override fun load(path: String, onCompleted: () -> Unit) {
-        this.onCompleted = onCompleted
-        player.reset()
-        state = PlaybackState.Preparing
-        try {
-            player.setDataSource(path)
-        } catch (e: IOException) {
-            state = PlaybackState.Error
-            return
-        }
-        player.prepareAsync()
-    }
-
-    override fun toggle() {
-        when (val current = state) {
-            is PlaybackState.Playing -> {
-                player.pause()
-                state = PlaybackState.Paused(current.durationMs)
+@Composable
+internal fun rememberSnapshot(player: Player): PlayerSnapshot {
+    var snapshot by remember(player) { mutableStateOf(player.snapshot()) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                snapshot = player.snapshot()
             }
-            is PlaybackState.Paused -> start(current.durationMs)
-            is PlaybackState.Completed -> restart()
-            PlaybackState.Idle, PlaybackState.Preparing, PlaybackState.Error -> Unit
         }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
     }
-
-    override fun restart() {
-        val current = state as? PlaybackState.Loaded ?: return
-        player.seekTo(0)
-        start(current.durationMs)
-    }
-
-    override fun seekTo(positionMs: Long) {
-        val current = state
-        if (current !is PlaybackState.Loaded) return
-        player.seekTo(positionMs.toInt())
-        if (current is PlaybackState.Completed) state = PlaybackState.Paused(current.durationMs)
-    }
-
-    override fun setSpeed(speed: Float) {
-        chosenSpeed = speed
-        if (state is PlaybackState.Playing) applySpeed()
-    }
-
-    fun release() {
-        player.release()
-    }
-
-    private fun start(durationMs: Long) {
-        player.start()
-        applySpeed()
-        state = PlaybackState.Playing(durationMs)
-    }
-
-    private fun applySpeed() {
-        player.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
-    }
-
-    private fun durationOf(player: MediaPlayer): Long = maxOf(player.duration, 0).toLong()
+    return snapshot
 }
 
 @Composable
-internal fun rememberMediaAudioPlayer(): MediaAudioPlayer {
-    val player = remember { MediaAudioPlayer() }
-    DisposableEffect(player) { onDispose { player.release() } }
+internal fun rememberAudioPlayer(extract: Extract): ExoPlayer {
+    val context = LocalContext.current.applicationContext
+    val player = remember { queuePlayer(context, extract) }
+    DisposableEffect(player) {
+        NowPlaying.start(context, player)
+        onDispose { NowPlaying.end(player) }
+    }
     return player
 }

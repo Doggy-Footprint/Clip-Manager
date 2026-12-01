@@ -1,0 +1,91 @@
+package com.doggy.clip_manager.feature.audioplayer
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.FileDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import com.doggy.clip_manager.core.model.FileOperationSource
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.random.Random
+
+internal typealias Extract = suspend (FileOperationSource) -> File
+
+private val MUSIC = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+
+@OptIn(UnstableApi::class)
+internal fun queuePlayer(context: Context, extract: Extract, random: Random = Random.Default): ExoPlayer {
+    val player = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(ArchiveAwareSourceFactory(DefaultMediaSourceFactory(context), extract))
+        .setAudioAttributes(MUSIC, true)
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_LOCAL)
+        .setMaxSeekToPreviousPositionMs(Long.MAX_VALUE)
+        .build()
+    player.addListener(QueueRules(player, random))
+    return player
+}
+
+@OptIn(UnstableApi::class)
+private class QueueRules(private val player: ExoPlayer, private val random: Random) : Player.Listener {
+    override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+        if (shuffleModeEnabled) startOrderAtCurrent()
+    }
+
+    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && player.shuffleModeEnabled) startOrderAtCurrent()
+    }
+
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        val timeline = player.currentTimeline
+        val wrapped = oldPosition.mediaItemIndex == timeline.getLastWindowIndex(true) &&
+            newPosition.mediaItemIndex == timeline.getFirstWindowIndex(true) &&
+            oldPosition.mediaItemIndex != newPosition.mediaItemIndex
+        if (player.shuffleModeEnabled && wrapped) shuffleFrom(newPosition.mediaItemIndex)
+    }
+
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) return
+        if (player.playerError != null) player.prepare()
+        player.play()
+    }
+
+    private fun startOrderAtCurrent() {
+        val timeline = player.currentTimeline
+        if (!timeline.isEmpty && timeline.getFirstWindowIndex(true) != player.currentMediaItemIndex) shuffleFrom(player.currentMediaItemIndex)
+    }
+
+    private fun shuffleFrom(first: Int) {
+        val rest = (0 until player.mediaItemCount).filter { it != first }.shuffled(random)
+        player.setShuffleOrder(DefaultShuffleOrder((listOf(first) + rest).toIntArray(), random.nextLong()))
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class ArchiveAwareSourceFactory(
+    private val default: MediaSource.Factory,
+    private val extract: Extract,
+) : MediaSource.Factory by default {
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        val archived = mediaItem.localConfiguration?.tag as? FileOperationSource.Archived
+            ?: return default.createMediaSource(mediaItem)
+        val file = lazy { runBlocking { extract(archived) } }
+        val dataSource = DataSource.Factory {
+            ResolvingDataSource(FileDataSource()) { spec -> spec.withUri(Uri.fromFile(file.value)) }
+        }
+        return ProgressiveMediaSource.Factory(dataSource).createMediaSource(mediaItem)
+    }
+}

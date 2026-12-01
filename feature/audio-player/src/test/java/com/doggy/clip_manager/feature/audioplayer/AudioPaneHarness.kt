@@ -1,5 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
+import android.content.Context
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -9,13 +11,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 internal class RecordingControls : AudioControls {
@@ -78,8 +88,6 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPane(state: AudioPa
 
 internal fun audio(name: String) = OpenRequest.File(FileOperationSource.Local(File("/sdcard/test/audio/$name")))
 
-internal val OpenRequest.File.path: String get() = (source as FileOperationSource.Local).file.path
-
 internal class FakeNavigator(current: OpenRequest, queue: List<OpenRequest> = emptyList()) : ExtensionNavigator {
     override var openState: OpenState by mutableStateOf(OpenState().open(current, queue))
         private set
@@ -104,53 +112,57 @@ internal class FakeNavigator(current: OpenRequest, queue: List<OpenRequest> = em
     override fun openSettings(sectionId: String?) = Unit
 }
 
-internal class FakeAudioPlayer : AudioPlayer {
-    override var state: PlaybackState by mutableStateOf(PlaybackState.Idle)
-        private set
-    override val positionMs: Long = 0L
-    private var chosenSpeed by mutableStateOf(1f)
-    override val speed: Float get() = chosenSpeed
-    val loads = mutableListOf<String>()
-    var restarts = 0
-    private var onCompleted: () -> Unit = {}
+internal val FakeNavigator.current: OpenRequest get() = checkNotNull(openState.current)
 
-    override fun load(path: String, onCompleted: () -> Unit) {
-        loads += path
-        this.onCompleted = onCompleted
-        state = PlaybackState.Playing(185_000)
+internal class FakePlayer(request: OpenRequest.File, durationMs: Long = 185_000) : SimpleBasePlayer(Looper.getMainLooper()) {
+    private var state = State.Builder()
+        .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
+        .setPlaylist(listOf(MediaItemData.Builder(request.mediaId).setMediaItem(request.mediaItem()).setDurationUs(durationMs * 1000).build()))
+        .setPlaybackState(Player.STATE_READY)
+        .build()
+
+    fun update(change: State.Builder.() -> Unit) {
+        state = state.buildUpon().apply(change).build()
+        invalidateState()
     }
 
-    override fun toggle() = Unit
+    override fun getState(): State = state
 
-    override fun restart() {
-        restarts++
-        state = PlaybackState.Playing(185_000)
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean) = done {
+        setPlayWhenReady(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
     }
 
-    override fun seekTo(positionMs: Long) = Unit
-
-    override fun setSpeed(speed: Float) {
-        chosenSpeed = speed
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int) = done {
+        setCurrentMediaItemIndex(mediaItemIndex)
+        setContentPositionMs(positionMs.coerceAtLeast(0))
+        setPlaybackState(Player.STATE_READY)
     }
 
-    fun complete() {
-        state = PlaybackState.Completed(185_000)
-        onCompleted()
+    private fun done(change: State.Builder.() -> Unit): ListenableFuture<*> {
+        state = state.buildUpon().apply(change).build()
+        return Futures.immediateVoidFuture()
     }
 }
 
-internal val FakeNavigator.current: OpenRequest get() = checkNotNull(openState.current)
+internal val appContext: Context get() = ApplicationProvider.getApplicationContext()
 
-internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(
-    navigator: FakeNavigator,
-    player: AudioPlayer,
-    queue: PlayQueue = PlayQueue(Random(7)),
-) {
+internal fun testPlayer(seed: Int = 7, extract: Extract = { error("not archived: $it") }): ExoPlayer =
+    queuePlayer(appContext, extract, Random(seed))
+
+internal fun awaitUntil(condition: () -> Boolean) {
+    repeat(500) {
+        if (condition()) return
+        ShadowLooper.idleMainLooper(10, TimeUnit.MILLISECONDS)
+        Thread.sleep(2)
+    }
+    check(condition()) { "condition not met" }
+}
+
+internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(navigator: FakeNavigator, player: Player) {
     setContent {
         ClipTheme(dynamicColor = false) {
             CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-                val request = navigator.openState.current as OpenRequest.File
-                Surface { AudioPlayerScreen(request, request.path, player, queue, readTags = { AudioTags() }) }
+                Surface { AudioPlayerScreen(navigator.openState.current as OpenRequest.File, player) }
             }
         }
     }

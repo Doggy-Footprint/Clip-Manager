@@ -1,0 +1,182 @@
+package com.doggy.clip_manager.feature.audioplayer
+
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Looper
+import androidx.media3.common.C
+import androidx.media3.exoplayer.ExoPlayer
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.model.FileOperationSource
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class QueuePlayerTest {
+    private val a = audio("a.mp3")
+    private val clip = OpenRequest.File(FileOperationSource.Local(File("/sdcard/test/video/clip.mp4")))
+    private val b = audio("b.ogg")
+    private val c = audio("c.flac")
+    private val d = audio("d.wav")
+    private val audios = listOf(a, b, c, d)
+    private val players = mutableListOf<ExoPlayer>()
+
+    @After
+    fun release() = players.forEach(ExoPlayer::release)
+
+    private fun at(current: OpenRequest.File, repeat: RepeatMode = RepeatMode.OFF, seed: Int = 7, queue: List<OpenRequest.File> = audios) =
+        testPlayer(seed).also {
+            players += it
+            it.repeatMode = repeat.playerMode
+            it.setMediaItems(queue.map(OpenRequest.File::mediaItem), queue.indexOf(current), C.TIME_UNSET)
+        }
+
+    private fun ExoPlayer.current(queue: List<OpenRequest.File> = audios) = queue.first { it.mediaId == currentMediaItem?.mediaId }
+
+    private fun ExoPlayer.walk(steps: Int) = listOf(current()) + List(steps) { seekToNext().let { current() } }
+
+    @Test
+    fun queueAround_listsTheSameKindInQueueOrder() {
+        assertEquals(listOf(a, b, c, d), FakeNavigator(c, listOf(a, clip, b, c, d)).queueAround(c))
+        assertEquals(listOf(b), FakeNavigator(b).queueAround(b))
+    }
+
+    @Test
+    fun repeatOff_nextStopsAtTheLastFile() {
+        val player = at(c)
+
+        assertEquals(listOf(c, d, d), player.walk(2))
+        assertFalse(player.hasNextMediaItem())
+    }
+
+    @Test
+    fun repeatAll_nextWrapsFromTheLastToTheFirst() {
+        assertEquals(listOf(d, a), at(d, RepeatMode.ALL).walk(1))
+    }
+
+    @Test
+    fun repeatOne_nextStillMovesToTheNeighbor() {
+        assertEquals(listOf(b, c), at(b, RepeatMode.ONE).walk(1))
+    }
+
+    @Test
+    fun previous_goesToThePreviousFileEvenLateInTheTrack() {
+        val player = at(c)
+        player.seekTo(player.currentMediaItemIndex, 60_000)
+
+        player.seekToPrevious()
+
+        assertEquals(b, player.current())
+    }
+
+    @Test
+    fun skippingWhilePaused_startsPlayingTheNextFile() {
+        val player = at(b)
+        player.pause()
+
+        player.seekToNext()
+
+        assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun shuffle_playsEveryFileOnceFromTheCurrentThenStops() {
+        val player = at(b, seed = 3)
+        player.shuffleModeEnabled = true
+
+        val played = player.walk(3)
+
+        assertEquals(b, played.first())
+        assertEquals(audios.toSet(), played.toSet())
+        assertFalse(player.hasNextMediaItem())
+    }
+
+    @Test
+    fun shuffle_buttonsWalkTheShuffledOrderBothWays() {
+        val player = at(a, seed = 11)
+        player.shuffleModeEnabled = true
+        assertFalse(player.hasPreviousMediaItem())
+
+        player.seekToNext()
+        val target = player.current()
+        player.seekToPrevious()
+
+        assertNotEquals(a, target)
+        assertEquals(a, player.current())
+    }
+
+    @Test
+    fun shuffleOff_returnsToQueueOrder() {
+        val player = at(b, seed = 11)
+        player.shuffleModeEnabled = true
+
+        player.shuffleModeEnabled = false
+
+        assertEquals(a, audios[player.previousMediaItemIndex])
+        assertEquals(c, audios[player.nextMediaItemIndex])
+    }
+
+    @Test
+    fun shuffleWithRepeatAll_reshufflesEachRoundWithoutAnImmediateRepeat() {
+        val player = at(b, RepeatMode.ALL, seed = 5)
+        player.shuffleModeEnabled = true
+
+        val rounds = player.walk(15).chunked(4)
+
+        rounds.forEach { assertEquals(audios.toSet(), it.toSet()) }
+        rounds.zipWithNext().forEach { (before, after) -> assertNotEquals(before.last(), after.first()) }
+        assertTrue(rounds.distinct().size > 1)
+    }
+
+    @Test
+    fun aNewPlaylistWhileShuffled_startsItsOrderAtItsCurrentFile() {
+        val player = at(a, seed = 2)
+        player.shuffleModeEnabled = true
+        val other = listOf(audio("x.mp3"), audio("y.mp3"), audio("z.mp3"))
+
+        player.setMediaItems(other.map(OpenRequest.File::mediaItem), 1, C.TIME_UNSET)
+
+        assertFalse(player.hasPreviousMediaItem())
+        assertEquals(other.toSet(), (listOf(player.current(other)) + List(2) { player.seekToNext().let { player.current(other) } }).toSet())
+    }
+
+    @Test
+    fun headphonesUnplugged_pausesPlayback() {
+        val player = at(b)
+        player.play()
+        shadowOf(player.playbackLooper).idle()
+
+        appContext.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(player.playWhenReady)
+    }
+
+    @Test
+    fun archivedFiles_areExtractedOnlyWhenThePlayerLoadsThem() {
+        val extracted = CopyOnWriteArrayList<String>()
+        val album = File(appContext.cacheDir, "album.zip")
+        val tracks = listOf("1.mp3", "2.mp3").map { OpenRequest.File(FileOperationSource.Archived(album, it)) }
+        val player = testPlayer { source ->
+            extracted += (source as FileOperationSource.Archived).path
+            File(appContext.cacheDir, "extracted.mp3").apply { writeBytes(ByteArray(1)) }
+        }.also { players += it }
+        player.setMediaItems(tracks.map(OpenRequest.File::mediaItem))
+        assertEquals(emptyList<String>(), extracted)
+
+        player.prepare()
+        awaitUntil { player.playerError != null }
+
+        assertEquals(listOf("1.mp3"), extracted)
+    }
+}
