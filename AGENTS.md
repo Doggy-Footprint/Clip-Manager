@@ -30,7 +30,7 @@ Parallel work:
 
 Unit and Roborazzi tests do not cover playback, gestures, permissions or real file I/O. After a change that users can see, install the app on the AVD and check the flows it touches. README.md explains how to set up the AVD, the FFmpeg `.so` files and the storage permission.
 
-- Run only one heavy job at a time: a Gradle build or the emulator. Running both, or several builds, has crashed a 16 GiB machine.
+- Run only one heavy job at a time: a Gradle build or the emulator.
 - Build and install with `./gradlew :app:installDebug`. Push test files under `/sdcard/test/`. Generate them with `ffmpeg` (video, audio, images) and small scripts (pdf, zip, cbz), never with real user files.
 - Drive the app from scripts so every run can be repeated: `adb shell uiautomator dump` to find nodes, `adb shell input tap|swipe|keyevent` to act, `adb exec-out screencap -p` to capture.
 - Each flow passes when it shows the expected screen and `adb logcat -b crash` and the ANR traces stay empty.
