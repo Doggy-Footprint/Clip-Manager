@@ -17,3 +17,4 @@ keystore.properties
 
 /.claude/worktrees/
 __pycache__/
+.kotlin/
