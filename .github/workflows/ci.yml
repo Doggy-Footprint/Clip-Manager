@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # clip_lint --against reads baselines at an older revision, so history must be present.
+          fetch-depth: 0
+
+      - name: Resolve the revision whose baselines may not grow
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            rev="$(git merge-base HEAD "origin/$PR_BASE_REF")"
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            # The push created the branch, so there is no previous tip; compare with the parent.
+            if git rev-parse --verify -q HEAD^ >/dev/null; then rev="$(git rev-parse HEAD^)"; else rev="$(git rev-parse HEAD)"; fi
+          else
+            # A force push can leave the previous tip unreachable from any branch.
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags origin "$BEFORE"
+            rev="$BEFORE"
+          fi
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+          echo "Baselines may not grow versus $rev"
+
+      - name: clip-lint
+        env:
+          BASE: ${{ steps.base.outputs.rev }}
+        run: python3 -I scripts/lint/clip_lint.py --against "$BASE"
+
+      - name: clip-lint unit tests
+        run: python3 -I -m unittest discover -s scripts/lint -p 'test_*.py'
+
+      - name: Screenshot verify mode is committed
+        run: scripts/check-screenshot-config.sh
+
+      - name: Native host tests
+        run: scripts/test-native.sh
+
+  gradle:
+    name: Unit and screenshot tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          # gradle/gradle-daemon-jvm.properties asks for a JetBrains JDK 21.
+          distribution: jetbrains
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # :app:assembleDebug is not run: it links core/player against FFmpeg .so files that are not in
+      # git and no longer downloadable (README "CI").
+      - name: Unit and screenshot tests
+        run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+
+      - name: Upload test reports and screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            **/build/outputs/roborazzi/
+            **/build/reports/tests/
+          if-no-files-found: ignore
