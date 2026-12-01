@@ -25,12 +25,6 @@ sealed interface ViewerContent {
     data class Error(val message: String) : ViewerContent
 }
 
-private fun sourceDisplayName(source: FileOperationSource): String = when (source) {
-    is FileOperationSource.Local -> source.file.name
-    is FileOperationSource.Content -> source.name
-    is FileOperationSource.Archived -> source.path.trimEnd('/').substringAfterLast('/')
-}
-
 @HiltViewModel
 class ViewerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -41,7 +35,7 @@ class ViewerViewModel @Inject constructor(
 
     suspend fun resolve(source: FileOperationSource, cbzPassword: CharArray? = null): ViewerContent = withContext(Dispatchers.IO) {
         runCatching {
-            val name = sourceDisplayName(source)
+            val name = source.name
             when (ViewerKind.of(name)) {
                 ViewerKind.VIDEO -> localPath(source, name).let { ViewerContent.Video(it, File(it).length()) }
                 ViewerKind.AUDIO -> ViewerContent.Audio(localPath(source, name))

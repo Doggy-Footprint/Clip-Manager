@@ -36,7 +36,7 @@ open class FileOperationRepository @Inject constructor(
         conflictPolicy: ConflictPolicy,
         move: Boolean,
     ): OperationOutcome {
-        val baseName = sourceName(source) ?: return OperationOutcome(source, error = "이름을 확인할 수 없습니다")
+        val baseName = source.name
         val existingNames = existingNamesAt(destination)
         var finalName = baseName
         if (existingNames.contains(baseName)) {
@@ -65,12 +65,6 @@ open class FileOperationRepository @Inject constructor(
         } catch (e: Exception) {
             OperationOutcome(source, error = e.message ?: "작업 실패")
         }
-    }
-
-    private fun sourceName(source: FileOperationSource): String? = when (source) {
-        is FileOperationSource.Local -> source.file.name
-        is FileOperationSource.Content -> source.name
-        is FileOperationSource.Archived -> source.path.trimEnd('/').substringAfterLast('/')
     }
 
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
@@ -188,7 +182,7 @@ open class FileOperationRepository @Inject constructor(
         runCatching {
             val entries = mutableListOf<WritableArchiveEntry>()
             for (source in sources) {
-                val name = sourceName(source) ?: throw IllegalArgumentException("이름을 확인할 수 없습니다")
+                val name = source.name
                 when (val payload = readSource(source)) {
                     is StagedPayload.SingleFile -> entries += WritableArchiveEntry(name, false, payload.bytes)
                     is StagedPayload.Directory -> {

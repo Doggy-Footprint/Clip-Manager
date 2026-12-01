@@ -51,11 +51,7 @@ class TrashRepository @Inject constructor(
     }
 
     private suspend fun deleteOne(source: FileOperationSource, metadata: MutableList<TrashEntry>): OperationOutcome {
-        val name = when (source) {
-            is FileOperationSource.Local -> source.file.name
-            is FileOperationSource.Content -> source.name
-            is FileOperationSource.Archived -> source.path.trimEnd('/').substringAfterLast('/')
-        }
+        val name = source.name
         val id = UUID.randomUUID().toString()
         val payload = File(trashDir, "${id}_$name")
         return try {
