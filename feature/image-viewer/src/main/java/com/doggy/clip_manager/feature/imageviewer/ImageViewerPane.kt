@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.imageviewer
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

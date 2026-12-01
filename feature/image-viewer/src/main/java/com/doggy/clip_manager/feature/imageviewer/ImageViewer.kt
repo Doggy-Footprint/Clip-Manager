@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.imageviewer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
