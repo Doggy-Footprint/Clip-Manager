@@ -7,6 +7,10 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -152,6 +156,30 @@ class FileOperationRepositoryStreamingTest {
 
         assertEquals(emptyList<String>(), destination.list().orEmpty().toList())
         assertTrue("the move must stop when cancelled", cancelled)
+        assertArrayEquals(bytes, source.readBytes())
+    }
+
+    @Test
+    fun moveAcrossVolumes_cancelledWhileVerifying_keepsTheSource() = runTest {
+        val bytes = payload(1024)
+        val source = tempFolder.newFile("clip.mp4").apply { writeBytes(bytes) }
+        val destination = tempFolder.newFolder("sdcard")
+        lateinit var job: Job
+        val cancelsWhileVerifying = object : FileOperationRepository(context, archives) {
+            override fun moveWithinVolume(from: File, to: File): Boolean = false
+            public override fun verify(source: FileOperationSource, destination: File): Boolean = true.also { job.cancel() }
+        }
+
+        job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            cancelsWhileVerifying.copyOrMove(
+                listOf(FileOperationSource.Local(source)),
+                OperationDestination.Directory(destination),
+                move = true,
+            )
+        }
+        job.start()
+        job.join()
+
         assertArrayEquals(bytes, source.readBytes())
     }
 

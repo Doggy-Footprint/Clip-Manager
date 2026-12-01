@@ -89,7 +89,8 @@ class ArchiveRepositoryEditTest {
         listing = repository.list(archive)
         assertFalse(listing.entries.any { it.path == "copy.txt" })
 
-        result = repository.edit(archive, listOf(ArchiveEdit.Paste("", "pasted.txt", pastedBytes)))
+        val pasted = tempFolder.newFile("pasted-${archive.name}.txt").apply { writeBytes(pastedBytes) }
+        result = repository.edit(archive, listOf(ArchiveEdit.Paste("", "pasted.txt", pasted)))
         assertTrue("paste failed: ${result.exceptionOrNull()}", result.isSuccess)
         assertArrayEquals(pastedBytes, repository.open(archive, "pasted.txt"))
 
