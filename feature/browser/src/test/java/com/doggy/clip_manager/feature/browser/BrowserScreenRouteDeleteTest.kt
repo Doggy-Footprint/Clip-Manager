@@ -7,11 +7,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -151,6 +153,38 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText(restored.name).fetchSemanticsNodes().isNotEmpty() &&
                 composeTestRule.onNodeWithText(restored.name).isDisplayed()
+        }
+    }
+
+    @Test
+    fun undo_X15_scrollsARestoredRowOfCellsIntoView() {
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        val dir = tempFolder.newFolder("undo-grid")
+        val names = (0 until 40).map { "f%02d.txt".format(it) }
+        names.forEach { File(dir, it).writeText(it) }
+        val restored = listOf(File(dir, names[20]), File(dir, names[21]))
+        val archives = ArchiveRepository()
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(layout = EntryLayout.GRID))
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        composeTestRule.setContent {
+            BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
+        }
+        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(names[0]).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+
+        composeTestRule.onNodeWithText(restored[0].name).performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(restored[1].name).performClick()
+        composeTestRule.onNodeWithText("삭제").performClick()
+        awaitUntil { restored.none { it.exists() } }
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithText("2개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("실행 취소").performClick()
+        awaitUntil { restored.all { it.exists() } && !operations.busy.value }
+
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithText(restored[0].name).fetchSemanticsNodes().isNotEmpty() &&
+                composeTestRule.onNodeWithText(restored[0].name).isDisplayed()
         }
     }
 }

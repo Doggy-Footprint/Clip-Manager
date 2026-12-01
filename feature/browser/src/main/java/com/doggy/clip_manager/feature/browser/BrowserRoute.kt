@@ -102,6 +102,7 @@ fun BrowserScreenRoute(
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
             onOptionsChange = viewModel::setOptions,
+            onLayoutChange = viewModel::setLayout,
             reveal = reveal,
             onRevealed = { reveal = emptySet() },
             search = activeSearch,

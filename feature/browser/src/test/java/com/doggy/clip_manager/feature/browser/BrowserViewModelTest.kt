@@ -95,6 +95,17 @@ class BrowserViewModelTest {
     }
 
     @Test
+    fun setLayout_X15_reachesTheUiStateAndIsSaved() = runTest {
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+
+        viewModel.setLayout(EntryLayout.GRID)
+
+        assertEquals(EntryLayout.GRID, (viewModel.uiState.value as BrowserUiState.Success).layout)
+        assertEquals(EntryLayout.GRID, store.layout)
+    }
+
+    @Test
     fun setOptions_showHidden_revealsDotEntriesAndSavesTheChoice() = runTest {
         val viewModel = BrowserViewModel(repository, archiveRepository, store)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }

@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.ChildCount
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Before
@@ -92,6 +94,30 @@ class BrowserScreenScreenshotTest {
                 onNavigateUp = {},
                 operations = operations,
                 onOptionsChange = {},
+                onSearchChange = {},
+            )
+        }
+    }
+
+    @Test
+    fun grid() {
+        val archives = ArchiveRepository()
+        val context = composeTestRule.activity
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        val thumbnails = ThumbnailLoader { file, _ ->
+            Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).also { it.eraseColor(if (file.name == "clip.ts") 0xFF3F7FBF.toInt() else 0xFFBF7F3F.toInt()) }
+        }
+        capture("grid") {
+            BrowserScreen(
+                uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries, layout = EntryLayout.GRID),
+                permissionGranted = true,
+                onRequestPermission = {},
+                onEntryClick = {},
+                onNavigateUp = {},
+                operations = operations,
+                thumbnailLoader = thumbnails,
+                onOptionsChange = {},
+                onLayoutChange = {},
                 onSearchChange = {},
             )
         }

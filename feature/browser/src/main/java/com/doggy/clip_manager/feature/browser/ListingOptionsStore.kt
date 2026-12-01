@@ -6,9 +6,13 @@ import com.doggy.clip_manager.core.data.SortKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
+enum class EntryLayout { LIST, GRID }
+
 interface ListingOptionsStore {
     fun load(): ListingOptions
     fun save(options: ListingOptions)
+    fun loadLayout(): EntryLayout
+    fun saveLayout(layout: EntryLayout)
 }
 
 internal class SharedPreferencesListingOptionsStore @Inject constructor(
@@ -34,10 +38,20 @@ internal class SharedPreferencesListingOptionsStore @Inject constructor(
             .apply()
     }
 
+    override fun loadLayout(): EntryLayout {
+        val stored = prefs.getString(KEY_LAYOUT, null)
+        return EntryLayout.entries.firstOrNull { it.name == stored } ?: EntryLayout.LIST
+    }
+
+    override fun saveLayout(layout: EntryLayout) {
+        prefs.edit().putString(KEY_LAYOUT, layout.name).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "feature_browser_listing"
         const val KEY_SORT = "sort"
         const val KEY_DESCENDING = "descending"
         const val KEY_SHOW_HIDDEN = "showHidden"
+        const val KEY_LAYOUT = "layout"
     }
 }

@@ -33,4 +33,6 @@
     <string name="feature_browser_search_close">검색 닫기</string>
     <string name="feature_browser_search_empty">일치하는 항목이 없습니다</string>
     <string name="feature_browser_storage_root">내장 저장소</string>
+    <string name="feature_browser_layout_grid">격자로 보기</string>
+    <string name="feature_browser_layout_list">목록으로 보기</string>
 </resources>

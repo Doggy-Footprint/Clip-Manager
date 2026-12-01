@@ -38,6 +38,7 @@ sealed interface BrowserUiState {
         val entries: List<FileEntry>,
         val archive: ArchiveLocation? = null,
         val options: ListingOptions = ListingOptions(),
+        val layout: EntryLayout = EntryLayout.LIST,
     ) : BrowserUiState {
         val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == root.absolutePath
         val location: File get() = archive?.location ?: currentDir
@@ -54,6 +55,7 @@ class BrowserViewModel @Inject constructor(
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
+    private val layout = MutableStateFlow(optionsStore.loadLayout())
     private val searchQuery = MutableStateFlow<String?>(null)
     internal val scrollMemory = ScrollMemory()
 
@@ -87,8 +89,8 @@ class BrowserViewModel @Inject constructor(
             }
         }
 
-    val uiState: StateFlow<BrowserUiState> = combine(listing, options) { success, options ->
-        success.copy(entries = FileListing.arrange(success.entries, options), options = options)
+    val uiState: StateFlow<BrowserUiState> = combine(listing, options, layout) { success, options, layout ->
+        success.copy(entries = FileListing.arrange(success.entries, options), options = options, layout = layout)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,6 +107,11 @@ class BrowserViewModel @Inject constructor(
     fun setOptions(next: ListingOptions) {
         options.value = next
         optionsStore.save(next)
+    }
+
+    fun setLayout(next: EntryLayout) {
+        layout.value = next
+        optionsStore.saveLayout(next)
     }
 
     fun open(entry: FileEntry) {

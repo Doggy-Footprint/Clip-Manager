@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +69,7 @@ internal fun BrowserScreen(
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
     onOptionsChange: ((ListingOptions) -> Unit)? = null,
+    onLayoutChange: ((EntryLayout) -> Unit)? = null,
     reveal: Set<String> = emptySet(),
     onRevealed: () -> Unit = {},
     search: FolderSearch? = null,
@@ -92,24 +93,36 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
-    val location = success?.location
-    val folderListState = remember(location) {
-        val start = location?.let(scrollMemory::startOf) ?: ListPosition()
-        LazyListState(start.index, start.offset)
+    fun actionsOf(entry: FileEntry): EntryActions {
+        val source = sourceOf(entry)
+        val local = success?.archive == null
+        return EntryActions(
+            source = source,
+            selected = entry.file.absolutePath == selectedPath || (operations != null && selected.contains(source)),
+            onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
+            onLongClick = { operations?.beginSelection(source) },
+            onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
+            onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
+        )
     }
-    LaunchedEffect(location, folderListState) {
+
+    val location = success?.location
+    val folderState = remember(location) {
+        val start = location?.let(scrollMemory::startOf) ?: ListPosition()
+        LazyGridState(start.index, start.offset)
+    }
+    LaunchedEffect(location, folderState) {
         if (location == null) return@LaunchedEffect
-        snapshotFlow { ListPosition(folderListState.firstVisibleItemIndex, folderListState.firstVisibleItemScrollOffset) }
+        snapshotFlow { ListPosition(folderState.firstVisibleItemIndex, folderState.firstVisibleItemScrollOffset) }
             .collect { scrollMemory.keep(location, it) }
     }
-    val resultListState = rememberLazyListState()
-    val listState = if (search == null) folderListState else resultListState
-    LaunchedEffect(reveal, success?.entries, folderListState) {
+    val resultState = rememberLazyGridState()
+    LaunchedEffect(reveal, success?.entries, folderState) {
         val entries = success?.entries.orEmpty()
         val index = entries.indexOfFirst { it.file.absolutePath in reveal }
         if (index < 0) return@LaunchedEffect
         withFrameNanos {}
-        if (!folderListState.fullyShows(entries[index].file.absolutePath)) folderListState.animateScrollToItem(index)
+        if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(index)
         onRevealed()
     }
 
@@ -129,6 +142,8 @@ internal fun BrowserScreen(
                     } else {
                         null
                     },
+                    layout = success.layout,
+                    onLayoutChange = onLayoutChange,
                 )
             }
             if (operations != null) {
@@ -181,51 +196,31 @@ internal fun BrowserScreen(
                     icon = ClipIcons.FolderOpen,
                     title = stringResource(R.string.feature_browser_empty_title),
                 )
-                else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                    items(shown, key = { it.file.absolutePath }) { entry ->
-                        val entrySelected = entry.file.absolutePath == selectedPath ||
-                            (operations != null && selected.contains(sourceOf(entry)))
-                        val onClick = {
-                            if (operations != null && selectionMode) operations.toggle(sourceOf(entry)) else onEntryClick(entry)
+                else -> {
+                    val grid = !compact && success.layout == EntryLayout.GRID
+                    LazyVerticalGrid(
+                        columns = if (grid) GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_grid_cell_min_width)) else GridCells.Fixed(1),
+                        modifier = Modifier.fillMaxSize(),
+                        state = if (search == null) folderState else resultState,
+                    ) {
+                        items(shown, key = { it.file.absolutePath }) { entry ->
+                            val actions = actionsOf(entry)
+                            when {
+                                compact -> CompactFileCell(entry, actions, operations, thumbnailLoader)
+                                grid -> EntryCell(entry, actions, operations, thumbnailLoader)
+                                else -> Column {
+                                    FileRow(
+                                        entry = entry,
+                                        actions = actions,
+                                        operations = operations,
+                                        thumbnailLoader = thumbnailLoader,
+                                        showHidden = success.options.showHidden,
+                                        location = search?.let { locationOf(entry.file, success.root, rootLabel) },
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
+                                }
+                            }
                         }
-                        val onLongClick = { operations?.beginSelection(sourceOf(entry)) ?: Unit }
-                        val openAsFolder: (() -> Unit)? = if (success.archive == null && isArchiveName(entry.file.name)) {
-                            { onOpenAsFolder(entry) }
-                        } else {
-                            null
-                        }
-                        val rename: (() -> Unit)? = if (success.archive == null) {
-                            { nameRequest = NameRequest.Rename(entry) }
-                        } else {
-                            null
-                        }
-                        if (compact) {
-                            CompactFileCell(
-                                entry = entry,
-                                selected = entrySelected,
-                                onClick = onClick,
-                                operations = operations,
-                                source = sourceOf(entry),
-                                onOpenAsFolder = openAsFolder,
-                                thumbnailLoader = thumbnailLoader,
-                                onRename = rename,
-                            )
-                            return@items
-                        }
-                        FileRow(
-                            entry = entry,
-                            selected = entrySelected,
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                            operations = operations,
-                            source = sourceOf(entry),
-                            onOpenAsFolder = openAsFolder,
-                            thumbnailLoader = thumbnailLoader,
-                            showHidden = success.options.showHidden,
-                            onRename = rename,
-                            location = search?.let { locationOf(entry.file, success.root, rootLabel) },
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }
                 }
             }
@@ -281,8 +276,8 @@ internal fun BrowserScreen(
     }
 }
 
-private fun LazyListState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
-    it.key == key && it.offset >= layoutInfo.viewportStartOffset && it.offset + it.size <= layoutInfo.viewportEndOffset
+private fun LazyGridState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
+    it.key == key && it.offset.y >= layoutInfo.viewportStartOffset && it.offset.y + it.size.height <= layoutInfo.viewportEndOffset
 }
 
 private fun conflictName(source: FileOperationSource): String = when (source) {

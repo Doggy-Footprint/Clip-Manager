@@ -9,4 +9,8 @@
     <dimen name="feature_browser_crumb_separator_size">16dp</dimen>
     <dimen name="feature_browser_crumb_padding_horizontal">6dp</dimen>
     <dimen name="feature_browser_crumb_padding_vertical">8dp</dimen>
+    <dimen name="feature_browser_grid_cell_min_width">112dp</dimen>
+    <dimen name="feature_browser_grid_cell_padding">4dp</dimen>
+    <dimen name="feature_browser_grid_icon_size">48dp</dimen>
+    <dimen name="feature_browser_grid_name_padding">4dp</dimen>
 </resources>
