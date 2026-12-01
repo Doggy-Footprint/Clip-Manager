@@ -16,6 +16,7 @@ extern "C" {
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 
 namespace clip {
 
@@ -331,7 +332,11 @@ void Player::renderSwFrame(AVFrame *frame) {
     if (!window_) return;
     ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
     ANativeWindow_Buffer buffer;
-    if (ANativeWindow_lock(window_, &buffer, nullptr) != 0) return;
+    int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
+    if (locked != 0) {
+        LOGW("ANativeWindow_lock failed rc=%d frame=%dx%d", locked, frame->width, frame->height);
+        return;
+    }
     sws_ = sws_getCachedContext(sws_, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format),
                                  frame->width, frame->height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
     uint8_t *dst[4] = {static_cast<uint8_t *>(buffer.bits), nullptr, nullptr, nullptr};
