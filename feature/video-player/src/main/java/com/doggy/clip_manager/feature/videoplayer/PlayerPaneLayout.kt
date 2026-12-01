@@ -4,26 +4,29 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun PlayerPaneLayout(
@@ -47,6 +50,23 @@ internal fun PlayerPaneLayout(
     onNext: () -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
+    var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback == null) return@LaunchedEffect
+        delay(SEEK_FEEDBACK_MS)
+        seekFeedback = null
+    }
+    val onTap by rememberUpdatedState(onToggleControls)
+    val onDoubleTap by rememberUpdatedState { zone: DoubleTapZone ->
+        if (uiState.opened) {
+            when (zone) {
+                DoubleTapZone.BACK -> onSkip(-DOUBLE_TAP_SEEK_MS)
+                DoubleTapZone.FORWARD -> onSkip(DOUBLE_TAP_SEEK_MS)
+                DoubleTapZone.TOGGLE -> onTogglePlayback()
+            }
+            if (zone != DoubleTapZone.TOGGLE) seekFeedback = seekFeedback.then(forward = zone == DoubleTapZone.FORWARD)
+        }
+    }
     val backgroundColor = colorResource(R.color.feature_video_player_background)
     val contentColor = colorResource(R.color.feature_video_player_content)
 
@@ -55,10 +75,7 @@ internal fun PlayerPaneLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onToggleControls() },
+                .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) }),
             contentAlignment = Alignment.Center,
         ) {
             val paneWidth = maxWidth
@@ -75,6 +92,15 @@ internal fun PlayerPaneLayout(
                 videoContent(videoModifier)
             } else {
                 Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
+            }
+
+            seekFeedback?.let { feedback ->
+                SeekFeedbackBadge(
+                    feedback = feedback,
+                    modifier = Modifier
+                        .align(if (feedback.forward) Alignment.CenterEnd else Alignment.CenterStart)
+                        .padding(horizontal = dimensionResource(R.dimen.feature_video_player_seek_feedback_margin)),
+                )
             }
 
             AnimatedVisibility(

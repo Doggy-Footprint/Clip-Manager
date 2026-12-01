@@ -20,4 +20,6 @@
     <string name="feature_video_player_favorite">좋아요</string>
     <string name="feature_video_player_history_back">이전 탐색 위치로</string>
     <string name="feature_video_player_history_forward">다음 탐색 위치로</string>
+    <string name="feature_video_player_double_tap_back">−%d초</string>
+    <string name="feature_video_player_double_tap_forward">+%d초</string>
 </resources>

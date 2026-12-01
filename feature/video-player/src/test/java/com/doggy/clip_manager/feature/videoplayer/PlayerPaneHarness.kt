@@ -37,6 +37,9 @@ internal class Calls {
     var forwards = 0
     var previous = 0
     var next = 0
+    val skips = mutableListOf<Long>()
+    var controlToggles = 0
+    var playbackToggles = 0
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -68,9 +71,9 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
             Surface {
                 PlayerPaneLayout(
                     uiState = state,
-                    onToggleControls = {},
-                    onTogglePlayback = {},
-                    onSkip = {},
+                    onToggleControls = { calls.controlToggles++ },
+                    onTogglePlayback = { calls.playbackToggles++ },
+                    onSkip = { calls.skips += it },
                     onSeekChange = {},
                     onSeekFinished = {},
                     videoContent = { modifier -> Box(modifier.fillMaxSize().background(Color.DarkGray)) },
