@@ -106,6 +106,11 @@ class CbzReaderTest {
 
     private fun tapAt(x: Float, y: Float) {
         root().performTouchInput { click(Offset(x, y)) }
+        settleTap()
+    }
+
+    private fun settleTap() {
+        composeTestRule.mainClock.advanceTimeBy(DOUBLE_TAP_WINDOW_MS)
         composeTestRule.waitForIdle()
     }
 
@@ -424,7 +429,7 @@ class CbzReaderTest {
         composeTestRule.onAllNodes(navLabelMatcher, useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
         root().performTouchInput { click(center) }
-        composeTestRule.waitForIdle()
+        settleTap()
         composeTestRule.onNode(hasTestTag(TOP_BAR) and (hasText("my.book") or hasAnyDescendant(hasText("my.book")))).assertExists()
         composeTestRule.onAllNodes(hasText("my.book.cbz"), useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
@@ -597,5 +602,6 @@ class CbzReaderTest {
         const val SHADE = "cbz_preview_strip_shade"
         const val PREVIEW = "cbz_preview"
         const val CLOSE = "뒤로"
+        const val DOUBLE_TAP_WINDOW_MS = 500L
     }
 }
