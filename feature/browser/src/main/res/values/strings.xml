@@ -5,4 +5,5 @@
     <string name="feature_browser_permission_action">권한 허용</string>
     <string name="feature_browser_empty_title">빈 폴더입니다</string>
     <string name="feature_browser_tab_files">파일</string>
+    <string name="feature_browser_item_count">항목 %1$d개</string>
 </resources>

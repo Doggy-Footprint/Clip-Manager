@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
@@ -31,6 +34,7 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ItemActionsMenu
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.formatTimestamp
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.doggy.clip_manager.core.ui.isImageFileName
@@ -45,6 +49,18 @@ private fun entryIcon(entry: FileEntry): Pair<ImageVector, Color> = when {
 
 private fun hasThumbnail(entry: FileEntry): Boolean =
     !entry.isDirectory && (entry.isVideo || isImageFileName(entry.file.name))
+
+@Composable
+private fun entryDetails(entry: FileEntry): String {
+    val context = LocalContext.current
+    val amount = if (entry.isDirectory) {
+        entry.children?.let { stringResource(R.string.feature_browser_item_count, it.visible) }
+    } else {
+        Formatter.formatShortFileSize(context, entry.sizeBytes)
+    }
+    val modified = entry.modifiedMillis?.let { formatTimestamp(context, it) }
+    return listOfNotNull(amount, modified).joinToString(" · ")
+}
 
 @Composable
 private fun selectionColor(selected: Boolean): Color =
@@ -63,8 +79,12 @@ internal fun FileRow(
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
+    val details = entryDetails(entry)
     ListItem(
-        headlineContent = { Text(entry.file.name, maxLines = 1) },
+        headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+        supportingContent = if (details.isEmpty()) null else {
+            { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
         leadingContent = {
             val fallback: @Composable () -> Unit = { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.testTag("entryIcon")) }
             if (hasThumbnail(entry)) {

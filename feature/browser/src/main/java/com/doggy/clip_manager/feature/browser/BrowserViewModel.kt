@@ -59,7 +59,7 @@ class BrowserViewModel @Inject constructor(
                     currentDir = dir,
                     isAtRoot = false,
                     entries = archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
-                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false)
+                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
                     },
                     archive = archive,
                 )
