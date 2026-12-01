@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ internal fun averageBitrateMbps(sizeBytes: Long?, durationMs: Long): Double? =
 internal fun QuickMenuSheet(
     uiState: PlayerUiState,
     onRepeatModeChange: (RepeatMode) -> Unit,
+    onSubtitlesEnabledChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
@@ -51,6 +54,8 @@ internal fun QuickMenuSheet(
                     RepeatOption(mode, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
                 }
             }
+            SectionTitle(R.string.feature_video_player_subtitles_title)
+            SubtitlesSwitch(uiState.subtitles, onSubtitlesEnabledChange)
             SectionTitle(R.string.feature_video_player_info_title)
             videoInfoRows(uiState).forEach { (label, value) ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = padding / 4)) {
@@ -102,6 +107,31 @@ private fun RepeatOption(mode: RepeatMode, selected: Boolean, onClick: () -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun SubtitlesSwitch(subtitles: Subtitles, onEnabledChange: (Boolean) -> Unit) {
+    val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
+    val shown = subtitles == Subtitles.SHOWN
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = shown, enabled = subtitles != Subtitles.NONE, role = Role.Switch, onValueChange = onEnabledChange)
+            .padding(horizontal = padding),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.feature_video_player_subtitles_show), style = MaterialTheme.typography.bodyLarge)
+            if (subtitles == Subtitles.NONE) {
+                Text(
+                    text = stringResource(R.string.feature_video_player_subtitles_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(checked = shown, onCheckedChange = null, enabled = subtitles != Subtitles.NONE)
     }
 }
 

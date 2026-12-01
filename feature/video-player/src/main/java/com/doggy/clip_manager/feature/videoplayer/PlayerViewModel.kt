@@ -10,9 +10,11 @@ import com.doggy.clip_manager.core.model.RecentPlayback
 import com.doggy.clip_manager.core.model.SeekMode
 import com.doggy.clip_manager.core.player.NativePlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 private const val RESUME_LOOKUP_LIMIT = 500
@@ -32,12 +34,17 @@ class PlayerViewModel @Inject constructor(private val recents: RecentPlaybackRep
     var resumedAtMs: Long? by mutableStateOf(null)
         private set
     internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
+    internal var subtitles: SubtitleTrack? by mutableStateOf(null)
+        private set
+    internal var subtitlesEnabled: Boolean by mutableStateOf(true)
     private var startJob: Job? = null
+    private var subtitleJob: Job? = null
 
     fun open(newPath: String) {
         if (newPath == path) return
         saveProgress()
         startJob?.cancel()
+        subtitleJob?.cancel()
         player.release()
         val next = NativePlayer()
         val ok = next.open(newPath)
@@ -51,7 +58,10 @@ class PlayerViewModel @Inject constructor(private val recents: RecentPlaybackRep
             null
         }
         resumedAtMs = null
-        if (ok) startJob = viewModelScope.launch { start(next, newPath) }
+        subtitles = null
+        if (!ok) return
+        startJob = viewModelScope.launch { start(next, newPath) }
+        subtitleJob = viewModelScope.launch { subtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } }
     }
 
     fun saveProgress() {

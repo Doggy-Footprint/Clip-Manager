@@ -29,6 +29,9 @@
     <string name="feature_video_player_repeat_one_summary">이 파일을 계속 재생합니다</string>
     <string name="feature_video_player_repeat_all">전체 반복</string>
     <string name="feature_video_player_repeat_all_summary">목록이 끝나면 처음부터 다시 재생합니다</string>
+    <string name="feature_video_player_subtitles_title">자막</string>
+    <string name="feature_video_player_subtitles_show">자막 표시</string>
+    <string name="feature_video_player_subtitles_none">같은 이름의 .srt 파일이 없습니다</string>
     <string name="feature_video_player_info_title">동영상 정보</string>
     <string name="feature_video_player_info_name">파일 이름</string>
     <string name="feature_video_player_info_folder">위치</string>

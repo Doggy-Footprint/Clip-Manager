@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 
 private const val CONTROLS_AUTO_HIDE_MS = 5_000L
+private const val SUBTITLE_POLL_MS = 50L
 
 @Composable
 internal fun PlayerPane(
@@ -117,6 +118,18 @@ private fun PlayerContent(
         }
     }
 
+    val subtitleTrack = viewModel.subtitles
+    val subtitlesEnabled = viewModel.subtitlesEnabled
+    var subtitleText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(subtitleTrack, subtitlesEnabled) {
+        subtitleText = null
+        if (subtitleTrack == null || !subtitlesEnabled) return@LaunchedEffect
+        while (true) {
+            subtitleText = subtitleTrack.textAt(player.positionMs())
+            delay(SUBTITLE_POLL_MS)
+        }
+    }
+
     LaunchedEffect(controlsVisible, isPlaying, isDragging, interactionCount) {
         if (shouldAutoHide(controlsVisible, isPlaying, isDragging)) {
             delay(CONTROLS_AUTO_HIDE_MS)
@@ -141,6 +154,12 @@ private fun PlayerContent(
         hasPrevious = queue?.has(-1) == true,
         hasNext = queue?.has(1) == true,
         repeatMode = viewModel.repeatMode,
+        subtitles = when {
+            subtitleTrack == null -> Subtitles.NONE
+            subtitlesEnabled -> Subtitles.SHOWN
+            else -> Subtitles.HIDDEN
+        },
+        subtitleText = subtitleText,
         info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
     )
 
@@ -150,6 +169,7 @@ private fun PlayerContent(
         onPrevious = { queue?.move(-1) },
         onNext = { queue?.move(1) },
         onRepeatModeChange = { viewModel.repeatMode = it },
+        onSubtitlesEnabledChange = { viewModel.subtitlesEnabled = it },
         onTogglePlayback = {
             if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs)) player.seekTo(0, SeekMode.KEYFRAME)
             if (player.isPlaying()) player.pause() else player.play()

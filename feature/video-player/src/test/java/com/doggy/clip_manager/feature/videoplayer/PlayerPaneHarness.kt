@@ -41,6 +41,7 @@ internal class Calls {
     var controlToggles = 0
     var playbackToggles = 0
     val repeatModes = mutableListOf<RepeatMode>()
+    val subtitleToggles = mutableListOf<Boolean>()
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -91,6 +92,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onPrevious = { calls.previous++ },
                     onNext = { calls.next++ },
                     onRepeatModeChange = { calls.repeatModes += it },
+                    onSubtitlesEnabledChange = { calls.subtitleToggles += it },
                 )
             }
         }

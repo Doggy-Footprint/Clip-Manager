@@ -6,4 +6,5 @@
     <color name="feature_video_player_seek_inactive">#66FFFFFF</color>
     <color name="feature_video_player_bookmark_marker">#FFFFB951</color>
     <color name="feature_video_player_favorite">#FFFF4D5E</color>
+    <color name="feature_video_player_subtitle_shadow">#FF000000</color>
 </resources>

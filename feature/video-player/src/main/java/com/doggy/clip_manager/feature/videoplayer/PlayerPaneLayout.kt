@@ -49,6 +49,7 @@ internal fun PlayerPaneLayout(
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
     onRepeatModeChange: (RepeatMode) -> Unit = {},
+    onSubtitlesEnabledChange: (Boolean) -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     var quickMenuVisible by remember { mutableStateOf(false) }
@@ -95,6 +96,10 @@ internal fun PlayerPaneLayout(
                 videoContent(videoModifier)
             } else {
                 Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
+            }
+
+            uiState.subtitleText?.let { text ->
+                SubtitleText(text, uiState.controlsVisible, Modifier.align(Alignment.BottomCenter))
             }
 
             seekFeedback?.let { feedback ->
@@ -151,6 +156,7 @@ internal fun PlayerPaneLayout(
             QuickMenuSheet(
                 uiState = uiState,
                 onRepeatModeChange = onRepeatModeChange,
+                onSubtitlesEnabledChange = onSubtitlesEnabledChange,
                 onDismiss = { quickMenuVisible = false },
             )
         }
