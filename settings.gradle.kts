@@ -34,9 +34,12 @@ include(":core:model")
 include(":core:player")
 include(":core:testing")
 include(":core:ui")
-include(":feature:sidelayer")
-include(":feature:editor")
-include(":feature:mainlayer")
+// Every directory under feature/ with a build script is a feature module, so adding a feature never
+// edits this file. app depends on all of them the same way (see app/build.gradle.kts).
+rootDir.resolve("feature").listFiles { file -> file.isDirectory && file.resolve("build.gradle.kts").exists() }
+    .orEmpty()
+    .sortedBy { it.name }
+    .forEach { include(":feature:${it.name}") }
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 run {

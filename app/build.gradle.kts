@@ -56,19 +56,18 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(projects.core.designsystem)
     implementation(projects.core.extensionApi)
-    implementation(projects.feature.sidelayer)
-    implementation(projects.feature.editor)
-    implementation(projects.feature.mainlayer)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
 
-    // Optional extension modules discovered from `extensionModules.dir` in local.properties (see settings.gradle.kts).
+    // Feature modules and the optional extension modules from `extensionModules.dir` are discovered by
+    // settings.gradle.kts. Each registers itself through core:extension-api, so app includes them all
+    // without naming any.
     rootProject.subprojects
-        .filter { it.path.startsWith(":ext:") }
-        .forEach { extModule -> implementation(project(extModule.path)) }
+        .filter { it.path.startsWith(":feature:") || it.path.startsWith(":ext:") }
+        .forEach { module -> implementation(project(module.path)) }
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

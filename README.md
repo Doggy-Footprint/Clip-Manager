@@ -207,7 +207,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 앱 저장소를 수정하지 않고 탭 추가, 설정 섹션 추가, 내장 탭(파일/비디오/오디오/이미지) 화면 교체를 빌드에 포함할 수 있습니다.
 
-내장 기능도 아래와 같은 확장 지점으로 등록합니다. `app`은 탭 레일, side layer, main layer를 배치할 뿐 어떤 기능도 이름으로 참조하지 않습니다.
+내장 기능도 아래와 같은 확장 지점으로 등록합니다. `app`은 탭 레일, side layer, main layer를 배치할 뿐 어떤 기능도 이름으로 참조하지 않습니다. `feature/` 아래에서 `build.gradle.kts`가 있는 디렉터리는 `:feature:<디렉터리명>` 모듈로 자동 include되고 `:app`에 포함되므로, 기능을 추가할 때 `settings.gradle.kts`와 `app`은 고치지 않습니다.
 
 ### 1. 연결
 
