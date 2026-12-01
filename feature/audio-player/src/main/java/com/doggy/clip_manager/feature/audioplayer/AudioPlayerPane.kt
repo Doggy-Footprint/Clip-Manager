@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,14 +32,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.ui.formatTime
 import kotlinx.coroutines.delay
 
 private const val POSITION_POLL_MS = 200L
+
+internal const val SEEK_SLIDER_TAG = "audio_seek_slider"
+internal const val ELAPSED_TIME_TAG = "audio_elapsed_time"
+internal const val TOTAL_TIME_TAG = "audio_total_time"
 
 internal data class AudioPaneState(
     val fileName: String,
@@ -64,13 +71,13 @@ internal fun AudioPlayerScreen(
     LaunchedEffect(player, path) { player.load(path) }
     val tags by produceState(AudioTags(), path) { value = readTags(path) }
     val playback = player.state
-    var positionMs by remember { mutableLongStateOf(0L) }
+    var currentMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(player, playback) {
-        positionMs = player.positionMs
+        currentMs = player.positionMs
         if (playback is PlaybackState.Playing) {
             while (true) {
                 delay(POSITION_POLL_MS)
-                positionMs = player.positionMs
+                currentMs = player.positionMs
             }
         }
     }
@@ -78,10 +85,13 @@ internal fun AudioPlayerScreen(
         object : AudioControls {
             override fun toggle() = player.toggle()
 
-            override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+            override fun seekTo(positionMs: Long) {
+                player.seekTo(positionMs)
+                currentMs = positionMs
+            }
         }
     }
-    AudioPlayerPane(AudioPaneState(fileName, tags, playback, positionMs), controls, modifier)
+    AudioPlayerPane(AudioPaneState(fileName, tags, playback, currentMs), controls, modifier)
 }
 
 @Composable
@@ -150,16 +160,33 @@ private fun ColumnScope.Artwork(artwork: ImageBitmap?) {
 private fun SeekBar(playback: PlaybackState, positionMs: Long, onSeek: (Long) -> Unit) {
     val durationMs = (playback as? PlaybackState.Loaded)?.durationMs ?: 0L
     var dragTargetMs by remember { mutableStateOf<Long?>(null) }
-    Slider(
-        value = (dragTargetMs ?: positionMs).coerceIn(0L, durationMs).toFloat(),
-        valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
-        enabled = playback is PlaybackState.Loaded,
-        onValueChange = { dragTargetMs = it.toLong() },
-        onValueChangeFinished = {
-            dragTargetMs?.let(onSeek)
-            dragTargetMs = null
-        },
-        modifier = Modifier.fillMaxWidth(),
+    val shownMs = (dragTargetMs ?: positionMs).coerceIn(0L, durationMs)
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = shownMs.toFloat(),
+            valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
+            enabled = playback is PlaybackState.Loaded,
+            onValueChange = { dragTargetMs = it.toLong() },
+            onValueChangeFinished = {
+                dragTargetMs?.let(onSeek)
+                dragTargetMs = null
+            },
+            modifier = Modifier.fillMaxWidth().testTag(SEEK_SLIDER_TAG),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TimeLabel(shownMs, ELAPSED_TIME_TAG)
+            TimeLabel(durationMs, TOTAL_TIME_TAG)
+        }
+    }
+}
+
+@Composable
+private fun TimeLabel(ms: Long, tag: String) {
+    Text(
+        formatTime(ms),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(tag),
     )
 }
 
