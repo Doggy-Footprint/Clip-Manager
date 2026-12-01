@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +47,7 @@ import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.ItemActionsMenu
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +76,6 @@ internal fun MediaGridScreen(
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize()) {
         if (operations != null) {
@@ -141,20 +139,13 @@ internal fun MediaGridScreen(
                         operations.zip(selected, java.io.File(dir, "archive_${System.currentTimeMillis()}.zip"))
                     },
                     onDelete = { operations.delete(selected) },
-                    onInfo = { showInfo = true },
+                    onInfo = { operations.showProperties(selected) },
                 )
             }
         }
     }
 
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            title = { Text("정보") },
-            text = { Text("선택 ${selected.size}건") },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("확인") } },
-        )
-    }
+    if (operations != null) PropertiesHost(operations)
 
     val conflictSource = conflict
     if (operations != null && conflictSource != null) {
@@ -213,7 +204,7 @@ private fun MediaGridCell(
                     operations.zip(listOf(source), java.io.File(dir, "archive_${System.currentTimeMillis()}.zip"))
                 },
                 onDelete = { operations.delete(listOf(source)) },
-                onInfo = { },
+                onInfo = { operations.showProperties(listOf(source)) },
             )
         }
     }
