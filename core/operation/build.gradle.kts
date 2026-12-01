@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.clip.android.library.compose)
     alias(libs.plugins.clip.hilt)
+    alias(libs.plugins.clip.roborazzi)
 }
 
 android {
@@ -11,6 +12,7 @@ dependencies {
     api(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.extensionApi)
+    implementation(projects.core.handoff)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
