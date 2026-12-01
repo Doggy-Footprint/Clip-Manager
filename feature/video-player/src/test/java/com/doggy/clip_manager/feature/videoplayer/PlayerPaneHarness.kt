@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.player.MediaTrack
 import com.doggy.clip_manager.core.player.TrackKind
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
@@ -45,6 +46,10 @@ internal class Calls {
     val repeatModes = mutableListOf<RepeatMode>()
     val audioTracks = mutableListOf<Int>()
     val subtitleChoices = mutableListOf<SubtitleChoice>()
+    var shares = 0
+    var openWiths = 0
+    var deletes = 0
+    val fileActions = ViewerFileActions(onShare = { shares++ }, onOpenWith = { openWiths++ }, onDelete = { deletes++ })
     val aspectModes = mutableListOf<AspectMode>()
     val speeds = mutableListOf<Float>()
 }
@@ -87,6 +92,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
     state: PlayerUiState,
     calls: Calls,
     withEdit: Boolean = true,
+    withFileActions: Boolean = false,
 ) {
     setContent {
         ClipTheme(dynamicColor = false) {
@@ -113,6 +119,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onRepeatModeChange = { calls.repeatModes += it },
                     onAudioTrackChange = { calls.audioTracks += it },
                     onSubtitleChange = { calls.subtitleChoices += it },
+                    fileActions = if (withFileActions) calls.fileActions else null,
                     onAspectModeChange = { calls.aspectModes += it },
                     onSpeedChange = { calls.speeds += it },
                 )

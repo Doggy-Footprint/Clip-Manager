@@ -28,6 +28,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.doggy.clip_manager.core.ui.SizeUnit
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 import com.doggy.clip_manager.core.ui.formatSize
 import com.doggy.clip_manager.core.ui.formatTime
 import java.io.File
@@ -45,6 +46,7 @@ internal fun averageBitrateMbps(sizeBytes: Long?, durationMs: Long): Double? =
 @Composable
 internal fun QuickMenuSheet(
     uiState: PlayerUiState,
+    fileActions: ViewerFileActions?,
     onRepeatModeChange: (RepeatMode) -> Unit,
     onAudioTrackChange: (streamIndex: Int) -> Unit,
     onSubtitleChange: (SubtitleChoice) -> Unit,
@@ -55,6 +57,7 @@ internal fun QuickMenuSheet(
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = padding)) {
+            fileActions?.let { FileActionsRow(it, onDismiss) }
             SectionTitle(R.string.feature_video_player_speed_title)
             SpeedChoices(uiState.speed, onSpeedChange)
             AudioTrackSection(uiState.tracks, onAudioTrackChange)

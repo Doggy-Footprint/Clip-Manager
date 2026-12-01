@@ -28,6 +28,7 @@ import com.doggy.clip_manager.core.model.SeekMode
 import com.doggy.clip_manager.core.player.NativePlayer
 import com.doggy.clip_manager.core.player.ScrubThrottle
 import com.doggy.clip_manager.core.player.SeekHistory
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -43,6 +44,7 @@ internal fun PlayerPane(
     onStartEdit: ((durationUs: Long) -> Unit)? = null,
     sizeBytes: Long? = null,
     queue: PlayQueue? = null,
+    fileActions: ViewerFileActions? = null,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
@@ -63,7 +65,9 @@ internal fun PlayerPane(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveProgress() }
     val currentPath = viewModel.path ?: return
     key(currentPath) {
-        Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, isFullscreen, onToggleFullscreen, onStartEdit) }
+        Box(modifier) {
+            PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onStartEdit)
+        }
     }
 }
 
@@ -73,6 +77,7 @@ private fun PlayerContent(
     metadataViewModel: MediaMetadataViewModel,
     sizeBytes: Long?,
     queue: PlayQueue?,
+    fileActions: ViewerFileActions?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onStartEdit: ((durationUs: Long) -> Unit)?,
@@ -172,6 +177,14 @@ private fun PlayerContent(
         onRepeatModeChange = { viewModel.repeatMode = it },
         onAudioTrackChange = viewModel::selectAudioTrack,
         onSubtitleChange = { viewModel.subtitleChoice = it },
+        fileActions = fileActions?.let { actions ->
+            actions.copy(
+                onDelete = {
+                    player.pause()
+                    actions.onDelete()
+                },
+            )
+        },
         onSpeedChange = viewModel::changeSpeed,
         onAspectModeChange = { mode ->
             aspectMode = mode

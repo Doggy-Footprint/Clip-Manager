@@ -83,7 +83,9 @@ class PlayerQuickMenuTest {
 
     @Test
     fun screenshot_quickMenu() {
-        openMenu(harnessBaseState.copy(repeatMode = RepeatMode.ONE, tracks = fixtureTracks))
+        rule.setPlayer(harnessBaseState.copy(repeatMode = RepeatMode.ONE, tracks = fixtureTracks), Calls(), withFileActions = true)
+        rule.onNode(desc(Desc.MORE)).performClick()
+        rule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/PlayerPaneLayout_P7_quickMenu.png")
     }
 }

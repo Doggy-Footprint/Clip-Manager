@@ -14,8 +14,10 @@ import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -49,13 +51,14 @@ class PlayerTracksTest {
         return video
     }
 
-    private fun show(video: File) {
+    private fun show(video: File, fileActions: ViewerFileActions? = null) {
         rule.setContent {
             ClipTheme(dynamicColor = false) {
                 PlayerPane(
                     path = video.path,
                     isFullscreen = false,
                     onToggleFullscreen = {},
+                    fileActions = fileActions,
                     viewModel = playerViewModel,
                     metadataViewModel = metadataViewModel,
                 )
@@ -105,5 +108,20 @@ class PlayerTracksTest {
 
         awaitText("내장 자막 3")
         rule.onNodeWithText("외부 자막 줄", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun delete_pausesPlaybackAndHandsTheFileToTheHost() {
+        var deletes = 0
+        show(video(), ViewerFileActions(onShare = {}, onOpenWith = {}, onDelete = { deletes++ }))
+        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+
+        rule.onNode(desc(Desc.MORE)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("삭제").performClick()
+        rule.waitForIdle()
+
+        assertEquals(1, deletes)
+        assertTrue("playback must pause on delete", !ShadowTrackPlayer.playing)
     }
 }
