@@ -301,6 +301,28 @@ abstract class MyTabModule {
 ./scripts/test-native.sh          # 호스트 C++: SeekController
 ```
 
+### CI
+
+pull request와 `master` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 아래를 실행합니다. 로컬 pre-commit 훅은 `--no-verify`로 건너뛸 수 있으므로, 같은 검사를 CI에서 다시 돌립니다.
+
+| job | 명령 |
+|---|---|
+| `checks` | `python3 -I scripts/lint/clip_lint.py --against <기준>`, `python3 -I -m unittest discover -s scripts/lint -p 'test_*.py'`, `scripts/check-screenshot-config.sh`, `scripts/test-native.sh` |
+| `gradle` | `./gradlew testDebugUnitTest verifyRoborazziDebug --continue` |
+
+`<기준>`은 PR이면 base 브랜치와의 merge-base, push면 push 이전의 `master` 커밋입니다. 그래서 baseline 숫자를 올린 커밋은 훅을 건너뛰어도 CI에서 `guard/baseline-growth`로 실패합니다.
+
+`:app:assembleDebug`는 CI에서 돌리지 않습니다. FFmpeg `.so`가 git에 없고, ffmpeg-kit `6.0-2.LTS` aar는 Maven Central과 GitHub 릴리스에서 모두 내려가 CI가 받을 곳이 없습니다. `.so` 없이 빌드하면 `buildCMakeDebug`가 링크 단계에서 실패합니다. 네이티브 코드를 고쳤다면 로컬에서 빌드하세요.
+
+실패한 job은 같은 명령을 로컬에서 실행해 재현합니다. lint는 기준 커밋을 직접 지정합니다.
+
+```bash
+python3 -I scripts/lint/clip_lint.py --against "$(git merge-base HEAD origin/master)"
+./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+```
+
+스크린샷이 실패하면 job의 `test-reports` artifact에 비교 이미지(`build/outputs/roborazzi/`)가 올라갑니다.
+
 ### 실기기 seek 측정
 
 네이티브 플레이어 동작(HW/SW 디코딩, A/V sync, seek latency)은 자동 테스트가 없어서 실기기에서 확인합니다.
