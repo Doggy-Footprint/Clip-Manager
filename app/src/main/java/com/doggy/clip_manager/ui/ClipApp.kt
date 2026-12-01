@@ -1,19 +1,19 @@
 package com.doggy.clip_manager.ui
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -32,12 +32,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
@@ -48,7 +55,9 @@ import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.extension.TakeoverMode
 import kotlin.math.roundToInt
 
-private enum class LayerLayout { WIDE, THIN, PORTRAIT }
+private enum class LayerLayout { WIDE, THIN, PORTRAIT, FULLSCREEN }
+
+private enum class LayerSlot { SIDE, DIVIDER, MAIN }
 
 @Composable
 fun ClipApp() {
@@ -72,14 +81,6 @@ fun ClipApp() {
     Surface(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
             BoxWithConstraints(Modifier.safeDrawingPadding()) {
-                val mainLayer = @Composable { modifier: Modifier ->
-                    if (takeover != null) {
-                        takeover.Main(modifier)
-                    } else {
-                        val request = openState.value.current
-                        ViewerFileActionsHost(request) { registry.viewerFor(request)?.Content(request, modifier) }
-                    }
-                }
                 if (takeover != null && takeoverMode == TakeoverMode.WINDOW) {
                     val outerMaxWidth = maxWidth
                     val outerMaxHeight = maxHeight
@@ -140,55 +141,60 @@ fun ClipApp() {
                     }
                     return@BoxWithConstraints
                 }
-                if (fullscreen.value) {
-                    mainLayer(Modifier.fillMaxSize())
-                    return@BoxWithConstraints
-                }
                 val layout = when {
+                    fullscreen.value -> LayerLayout.FULLSCREEN
                     maxHeight > maxWidth -> LayerLayout.PORTRAIT
                     maxHeight < dimensionResource(R.dimen.thin_layout_max_height) -> LayerLayout.THIN
                     else -> LayerLayout.WIDE
                 }
+                val settingsShown = layout != LayerLayout.FULLSCREEN && effectiveTab == TabKey.Settings
                 Row(Modifier.fillMaxSize()) {
-                    TabLayer(
-                        selected = effectiveTab,
-                        onSelect = { tab.value = it },
-                        tabs = registry.tabs,
-                        actions = registry.railActions,
-                        compact = layout != LayerLayout.WIDE,
-                    )
-                    VerticalDivider()
-                    if (effectiveTab == TabKey.Settings) {
-                        SettingsScreen(
-                            sections = registry.sections,
-                            modifier = Modifier.weight(1f),
-                            scrollToSectionId = settingsTarget.value,
-                            onScrolledToSection = { settingsTarget.value = null },
+                    if (layout != LayerLayout.FULLSCREEN) {
+                        TabLayer(
+                            selected = effectiveTab,
+                            onSelect = { tab.value = it },
+                            tabs = registry.tabs,
+                            actions = registry.railActions,
+                            compact = layout != LayerLayout.WIDE,
                         )
-                    } else {
-                        val sideLayer = @Composable { modifier: Modifier ->
-                            CompositionLocalProvider(LocalCompactSideLayer provides (layout == LayerLayout.THIN)) {
-                                if (takeover != null) {
-                                    takeover.Side(modifier)
-                                } else {
-                                    val selected = registry.tabs.firstOrNull { TabKey.Tab(it.id) == effectiveTab }
-                                    if (selected != null) key(selected.id) {
-                                        val override = registry.overrides[selected.id]
-                                        if (override != null) override.Content(modifier) { selected.Content(it) } else selected.Content(modifier)
+                        VerticalDivider()
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Layers(layout) {
+                            if (layout != LayerLayout.FULLSCREEN && !settingsShown) {
+                                Box(Modifier.layoutId(LayerSlot.SIDE)) {
+                                    CompositionLocalProvider(LocalCompactSideLayer provides (layout == LayerLayout.THIN)) {
+                                        if (takeover != null) {
+                                            takeover.Side(Modifier.fillMaxSize())
+                                        } else {
+                                            val selected = registry.tabs.firstOrNull { TabKey.Tab(it.id) == effectiveTab }
+                                            if (selected != null) key(selected.id) {
+                                                val override = registry.overrides[selected.id]
+                                                val modifier = Modifier.fillMaxSize()
+                                                if (override != null) override.Content(modifier) { selected.Content(it) } else selected.Content(modifier)
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                        when (layout) {
-                            LayerLayout.PORTRAIT -> Column(Modifier.weight(1f)) {
-                                sideLayer(Modifier.weight(1f))
-                                mainLayer(Modifier.weight(1f))
+                            if (layout == LayerLayout.WIDE || layout == LayerLayout.THIN) VerticalDivider(Modifier.layoutId(LayerSlot.DIVIDER))
+                            CoveredWhen(settingsShown, Modifier.layoutId(LayerSlot.MAIN)) {
+                                if (takeover != null) {
+                                    takeover.Main(Modifier.fillMaxSize())
+                                } else {
+                                    val request = openState.value.current
+                                    ViewerFileActionsHost(request) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
+                                }
                             }
-                            else -> {
-                                val sideLayerWidth = if (layout == LayerLayout.THIN) R.dimen.side_layer_thin_width else R.dimen.side_layer_width
-                                sideLayer(Modifier.width(dimensionResource(sideLayerWidth)).fillMaxHeight())
-                                VerticalDivider()
-                                mainLayer(Modifier.weight(1f))
+                        }
+                        if (settingsShown) {
+                            Surface(Modifier.fillMaxSize()) {
+                                SettingsScreen(
+                                    sections = registry.sections,
+                                    modifier = Modifier.fillMaxSize(),
+                                    scrollToSectionId = settingsTarget.value,
+                                    onScrolledToSection = { settingsTarget.value = null },
+                                )
                             }
                         }
                     }
@@ -197,6 +203,52 @@ fun ClipApp() {
             registry.rootContents.forEach { it.Content() }
         }
     }
+}
+
+@Composable
+private fun Layers(layerLayout: LayerLayout, content: @Composable () -> Unit) {
+    val sideWidth = dimensionResource(if (layerLayout == LayerLayout.THIN) R.dimen.side_layer_thin_width else R.dimen.side_layer_width)
+    Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        fun slot(id: LayerSlot) = measurables.firstOrNull { it.layoutId == id }
+        val divider = slot(LayerSlot.DIVIDER)?.measure(Constraints.fixedHeight(height))
+        val sideSize = when (layerLayout) {
+            LayerLayout.FULLSCREEN -> IntSize.Zero
+            LayerLayout.PORTRAIT -> IntSize(width, height / 2)
+            LayerLayout.WIDE, LayerLayout.THIN -> IntSize(sideWidth.roundToPx().coerceAtMost(width), height)
+        }
+        val mainOffset = when (layerLayout) {
+            LayerLayout.PORTRAIT -> IntOffset(0, sideSize.height)
+            else -> IntOffset(sideSize.width + (divider?.width ?: 0), 0)
+        }
+        val side = slot(LayerSlot.SIDE)?.measure(Constraints.fixed(sideSize.width, sideSize.height))
+        val main = slot(LayerSlot.MAIN)?.measure(
+            Constraints.fixed((width - mainOffset.x).coerceAtLeast(0), (height - mainOffset.y).coerceAtLeast(0)),
+        )
+        layout(width, height) {
+            side?.place(0, 0)
+            divider?.place(sideSize.width, 0)
+            main?.place(mainOffset)
+        }
+    }
+}
+
+@Composable
+private fun CoveredWhen(covered: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    val back = LocalOnBackPressedDispatcherOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val unheard = remember(lifecycleOwner) { UnheardBack(lifecycleOwner) }
+    Box(if (covered) modifier.clearAndSetSemantics {} else modifier) {
+        CompositionLocalProvider(
+            LocalOnBackPressedDispatcherOwner provides (if (covered || back == null) unheard else back),
+            content = content,
+        )
+    }
+}
+
+private class UnheardBack(lifecycleOwner: LifecycleOwner) : OnBackPressedDispatcherOwner, LifecycleOwner by lifecycleOwner {
+    override val onBackPressedDispatcher = OnBackPressedDispatcher()
 }
 
 internal class ShellNavigator(
