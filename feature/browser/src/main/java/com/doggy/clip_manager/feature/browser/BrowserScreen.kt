@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -37,6 +38,7 @@ import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ConflictDialog
@@ -48,6 +50,7 @@ import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import java.io.File
+import kotlinx.coroutines.launch
 
 internal fun isArchiveName(name: String): Boolean {
     val lower = name.lowercase()
@@ -99,9 +102,13 @@ internal fun BrowserScreen(
 
     fun bookmarkOf(dir: File): BookmarkAction? = onToggleBookmark?.let { toggle -> BookmarkAction(dir in bookmarked) { toggle(dir) } }
 
+    val handoff = rememberFileHandoff()
+    val scope = rememberCoroutineScope()
+
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
         val local = success?.archive == null
+        val file = !entry.isDirectory
         return EntryActions(
             source = source,
             selected = entry.file.absolutePath == selectedPath || (operations != null && selected.contains(source)),
@@ -110,6 +117,8 @@ internal fun BrowserScreen(
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
+            onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
+            onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
         )
     }
 

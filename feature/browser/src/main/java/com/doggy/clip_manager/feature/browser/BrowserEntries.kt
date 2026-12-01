@@ -45,6 +45,8 @@ internal class EntryActions(
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
     val bookmark: BookmarkAction?,
+    val onOpenWith: (() -> Unit)?,
+    val onShare: (() -> Unit)?,
 )
 
 @Composable
