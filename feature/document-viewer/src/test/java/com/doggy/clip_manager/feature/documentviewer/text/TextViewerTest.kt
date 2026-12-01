@@ -1,14 +1,27 @@
 package com.doggy.clip_manager.feature.documentviewer.text
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,5 +68,63 @@ class TextViewerTest {
         open("utf16.txt", byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + "가나\nabc".toByteArray(Charsets.UTF_16LE))
         composeTestRule.waitUntilAtLeastOneExists(hasText("가나"), 5_000)
         composeTestRule.onNodeWithText("abc").assertExists()
+    }
+
+    private fun fontSizeOf(text: String): TextUnit {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val getLayout = composeTestRule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+        getLayout.action?.invoke(layouts)
+        return layouts.single().layoutInput.style.fontSize
+    }
+
+    @Test
+    fun find_countsMatchesAndStepsThroughThemWithWraparound() {
+        open("notes.txt", (0 until 400).joinToString("\n") { if (it in setOf(10, 200, 350)) "needle at $it" else "line $it" }.toByteArray())
+        composeTestRule.waitUntilAtLeastOneExists(hasText("line 0"), 5_000)
+        composeTestRule.onNodeWithContentDescription("찾기").performClick()
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("NEEDLE")
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+        composeTestRule.onNodeWithText("needle at 10").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("2/3"), 5_000)
+        composeTestRule.onNodeWithText("needle at 200").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("3/3"), 5_000)
+        composeTestRule.onNodeWithText("needle at 350").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+        composeTestRule.onNodeWithText("needle at 10").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("이전 결과").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("3/3"), 5_000)
+    }
+
+    @Test
+    fun find_withNoMatches_saysZero() {
+        open("notes.txt", "alpha\nbeta".toByteArray())
+        composeTestRule.waitUntilAtLeastOneExists(hasText("alpha"), 5_000)
+        composeTestRule.onNodeWithContentDescription("찾기").performClick()
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("gamma")
+        composeTestRule.waitUntilAtLeastOneExists(hasText("0/0"), 5_000)
+    }
+
+    @Test
+    fun largerText_isKeptWhenTheViewerOpensAgain() {
+        val file = File(tempFolder.root, "notes.txt").also { it.writeText("hello\nworld") }
+        var shown by mutableStateOf(true)
+        composeTestRule.setContent { if (shown) TextViewer(file, detectEncoding(file)) }
+        composeTestRule.waitUntilAtLeastOneExists(hasText("hello"), 5_000)
+        assertEquals(DEFAULT_TEXT_SP.sp, fontSizeOf("hello"))
+        composeTestRule.onNodeWithText("A+").performClick()
+        composeTestRule.onNodeWithText("A+").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals((DEFAULT_TEXT_SP + 2 * TEXT_SP_STEP).sp, fontSizeOf("hello"))
+        shown = false
+        composeTestRule.waitForIdle()
+        shown = true
+        composeTestRule.waitUntilAtLeastOneExists(hasText("hello"), 5_000)
+        assertEquals((DEFAULT_TEXT_SP + 2 * TEXT_SP_STEP).sp, fontSizeOf("hello"))
+        composeTestRule.onNodeWithText("A-").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals((DEFAULT_TEXT_SP + TEXT_SP_STEP).sp, fontSizeOf("hello"))
     }
 }

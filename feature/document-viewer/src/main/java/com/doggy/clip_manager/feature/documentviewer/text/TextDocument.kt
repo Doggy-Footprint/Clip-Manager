@@ -74,7 +74,7 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
         val range = index.blockBytes(block)
         scope.launch {
             try {
-                val lines = withContext(Dispatchers.IO) { readLines(file, range, encoding) }
+                val lines = withContext(Dispatchers.IO) { RandomAccessFile(file, "r").use { readLines(it, range, encoding) } }
                 blocks[block] = lines
                 recency += block
                 trim()
@@ -86,6 +86,27 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
         }
     }
 
+    suspend fun search(query: String): TextMatches = try {
+        withContext(Dispatchers.IO) {
+            val snapshot = index
+            val found = ArrayList<TextMatch>()
+            val blockCount = (snapshot.lineCount + snapshot.linesPerBlock - 1) / snapshot.linesPerBlock
+            RandomAccessFile(file, "r").use { input ->
+                for (block in 0 until blockCount) {
+                    if (found.size >= MAX_MATCHES) break
+                    ensureActive()
+                    readLines(input, snapshot.blockBytes(block), encoding).forEachIndexed { i, text ->
+                        findInLine(text, block * snapshot.linesPerBlock + i, query, found, MAX_MATCHES)
+                    }
+                }
+            }
+            TextMatches(found, truncated = found.size >= MAX_MATCHES)
+        }
+    } catch (e: IOException) {
+        unreadable = true
+        TextMatches.NONE
+    }
+
     private fun trim() {
         while (recency.size > MAX_CACHED_BLOCKS) {
             val oldest = recency.first()
@@ -95,11 +116,9 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
     }
 }
 
-internal fun readLines(file: File, range: LongRange, encoding: TextEncoding): List<String> {
+internal fun readLines(input: RandomAccessFile, range: LongRange, encoding: TextEncoding): List<String> {
     val bytes = ByteArray((range.last - range.first + 1).toInt())
-    RandomAccessFile(file, "r").use { input ->
-        input.seek(range.first)
-        input.readFully(bytes)
-    }
+    input.seek(range.first)
+    input.readFully(bytes)
     return splitLines(bytes, bytes.size, encoding, MAX_LINE_BYTES)
 }
