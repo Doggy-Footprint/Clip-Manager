@@ -184,7 +184,7 @@ fun ClipApp() {
                                     takeover.Main(Modifier.fillMaxSize())
                                 } else {
                                     val request = openState.value.current
-                                    ViewerFileActionsHost(request) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
+                                    ViewerFileActionsHost(request, navigator) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
                                 }
                             }
                         }
@@ -286,6 +286,11 @@ internal class ShellNavigator(
 
     override fun closeOverlay() {
         open.value = open.value.closeOverlay()
+    }
+
+    fun closeVideo() {
+        open.value = open.value.copy(videoSlot = null)
+        fullscreen.value = false
     }
 
     override fun setFullscreen(fullscreen: Boolean) {
