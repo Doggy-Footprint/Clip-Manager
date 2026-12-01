@@ -51,4 +51,8 @@
     <string name="feature_editor_background_none">배경 없음</string>
     <string name="feature_editor_swatch_color">%1$d번 글자색</string>
     <string name="feature_editor_swatch_background">%1$d번 배경색</string>
+    <string name="feature_editor_notification_channel_name">Video editing</string>
+    <string name="feature_editor_notification_title">Editing video</string>
+    <string name="feature_editor_notification_progress">Progress: %1$d%%</string>
+    <string name="feature_editor_notification_cancel">Cancel</string>
 </resources>

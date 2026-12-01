@@ -2,10 +2,10 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

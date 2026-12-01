@@ -21,8 +21,8 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.editor.OverlaySpec
-import com.doggy.clip_manager.core.editor.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 
 @Composable
 fun EditorToolboxStrip(

@@ -1,3 +1,0 @@
-fp/suppression	core/editor/src/main/java/com/doggy/clip_manager/core/editor/EditService.kt	1
-fp/swallow-generic-catch	core/editor/src/main/java/com/doggy/clip_manager/core/editor/FastMuxEditor.kt	1
-iso/single-consumer-core	core/editor/build.gradle.kts	1

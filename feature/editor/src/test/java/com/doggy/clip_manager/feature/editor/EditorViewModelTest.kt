@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

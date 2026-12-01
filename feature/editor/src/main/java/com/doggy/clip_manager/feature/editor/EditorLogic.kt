@@ -1,19 +1,19 @@
 package com.doggy.clip_manager.feature.editor
 
-import com.doggy.clip_manager.core.editor.ConcatStrategy
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.EditEffects
-import com.doggy.clip_manager.core.editor.EditSpec
-import com.doggy.clip_manager.core.editor.EditState
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameLayout
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.NormalizedPoint
-import com.doggy.clip_manager.core.editor.OverlaySpec
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.ConcatStrategy
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.EditEffects
+import com.doggy.clip_manager.feature.editor.engine.EditSpec
+import com.doggy.clip_manager.feature.editor.engine.EditState
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameLayout
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.NormalizedPoint
+import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 
 internal const val MIN_SELECTION_US = 100_000L
 

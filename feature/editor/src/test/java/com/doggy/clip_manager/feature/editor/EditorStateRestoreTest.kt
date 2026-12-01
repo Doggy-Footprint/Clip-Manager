@@ -2,12 +2,12 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.OverlayTransform
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TextOverlayStyle
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.OverlayTransform
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TextOverlayStyle
 import com.doggy.clip_manager.core.model.ImageAsset
 import com.doggy.clip_manager.core.model.ImageSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule

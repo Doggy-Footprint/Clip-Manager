@@ -54,17 +54,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.util.UnstableApi
 import androidx.compose.ui.platform.LocalContext
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.EditService
-import com.doggy.clip_manager.core.editor.EditState
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.OverlaySpec
-import com.doggy.clip_manager.core.editor.SlowState
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.EditService
+import com.doggy.clip_manager.feature.editor.engine.EditState
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.SlowState
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.ui.formatTime
 
 private const val US_PER_MS = 1_000L

@@ -8,8 +8,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.EditedMediaItemSequence
-import com.doggy.clip_manager.core.editor.EditSpec
-import com.doggy.clip_manager.core.editor.EditedMediaItemFactory
+import com.doggy.clip_manager.feature.editor.engine.EditSpec
+import com.doggy.clip_manager.feature.editor.engine.EditedMediaItemFactory
 import java.io.File
 
 @UnstableApi

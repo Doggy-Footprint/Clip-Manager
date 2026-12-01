@@ -1,16 +1,16 @@
 package com.doggy.clip_manager.feature.editor
 
-import com.doggy.clip_manager.core.editor.ConcatStrategy
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameLayout
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.NormalizedPoint
+import com.doggy.clip_manager.feature.editor.engine.ConcatStrategy
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameLayout
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.NormalizedPoint
 import com.doggy.clip_manager.core.model.ImageSource
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -3,7 +3,7 @@ set -euo pipefail
 
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ASSET_DIR="$REPO_ROOT/core/editor/src/androidTest/assets"
+ASSET_DIR="$REPO_ROOT/feature/editor/src/androidTest/assets"
 mkdir -p "$ASSET_DIR"
 
 FIXTURE_A="$ASSET_DIR/fixture_a.mp4"
