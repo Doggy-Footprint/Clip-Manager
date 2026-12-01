@@ -1,9 +1,6 @@
 package com.doggy.clip_manager.ui
 
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -20,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +41,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -236,19 +237,32 @@ private fun Layers(layerLayout: LayerLayout, content: @Composable () -> Unit) {
 
 @Composable
 private fun CoveredWhen(covered: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
-    val back = LocalOnBackPressedDispatcherOwner.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val unheard = remember(lifecycleOwner) { UnheardBack(lifecycleOwner) }
+    val host = LocalLifecycleOwner.current.lifecycle
+    val owner = remember(host) { CoverableLifecycleOwner(host, covered) }
+    DisposableEffect(owner) {
+        host.addObserver(owner)
+        onDispose { host.removeObserver(owner) }
+    }
+    SideEffect { owner.covered = covered }
     Box(if (covered) modifier.clearAndSetSemantics {} else modifier) {
-        CompositionLocalProvider(
-            LocalOnBackPressedDispatcherOwner provides (if (covered || back == null) unheard else back),
-            content = content,
-        )
+        CompositionLocalProvider(LocalLifecycleOwner provides owner, content = content)
     }
 }
 
-private class UnheardBack(lifecycleOwner: LifecycleOwner) : OnBackPressedDispatcherOwner, LifecycleOwner by lifecycleOwner {
-    override val onBackPressedDispatcher = OnBackPressedDispatcher()
+private class CoverableLifecycleOwner(private val host: Lifecycle, covered: Boolean) : LifecycleOwner, LifecycleEventObserver {
+    override val lifecycle = LifecycleRegistry(this)
+
+    var covered = covered
+        set(value) {
+            field = value
+            follow()
+        }
+
+    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) = follow()
+
+    private fun follow() {
+        lifecycle.currentState = if (covered) minOf(host.currentState, Lifecycle.State.CREATED) else host.currentState
+    }
 }
 
 internal class ShellNavigator(
