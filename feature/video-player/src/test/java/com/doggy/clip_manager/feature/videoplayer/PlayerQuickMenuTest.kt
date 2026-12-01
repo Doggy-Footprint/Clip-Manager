@@ -83,7 +83,7 @@ class PlayerQuickMenuTest {
 
     @Test
     fun screenshot_quickMenu() {
-        openMenu(harnessBaseState.copy(repeatMode = RepeatMode.ONE))
+        openMenu(harnessBaseState.copy(repeatMode = RepeatMode.ONE, tracks = fixtureTracks))
         captureScreenRoboImage("src/test/screenshots/PlayerPaneLayout_P7_quickMenu.png")
     }
 }

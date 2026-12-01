@@ -122,14 +122,13 @@ private fun PlayerContent(
         }
     }
 
-    val subtitleTrack = viewModel.subtitles
-    val subtitlesEnabled = viewModel.subtitlesEnabled
+    val trackChoices = viewModel.trackChoices
     var subtitleText by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(subtitleTrack, subtitlesEnabled) {
+    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitle) {
         subtitleText = null
-        if (subtitleTrack == null || !subtitlesEnabled) return@LaunchedEffect
+        if (trackChoices.subtitle == SubtitleChoice.Off) return@LaunchedEffect
         while (true) {
-            subtitleText = subtitleTrack.textAt(player.positionMs())
+            subtitleText = viewModel.subtitleAt(player.positionMs())
             delay(SUBTITLE_POLL_MS)
         }
     }
@@ -159,11 +158,7 @@ private fun PlayerContent(
         hasPrevious = queue?.has(-1) == true,
         hasNext = queue?.has(1) == true,
         repeatMode = viewModel.repeatMode,
-        subtitles = when {
-            subtitleTrack == null -> Subtitles.NONE
-            subtitlesEnabled -> Subtitles.SHOWN
-            else -> Subtitles.HIDDEN
-        },
+        tracks = trackChoices,
         subtitleText = subtitleText,
         speed = viewModel.speed,
         info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
@@ -175,7 +170,8 @@ private fun PlayerContent(
         onPrevious = { queue?.move(-1) },
         onNext = { queue?.move(1) },
         onRepeatModeChange = { viewModel.repeatMode = it },
-        onSubtitlesEnabledChange = { viewModel.subtitlesEnabled = it },
+        onAudioTrackChange = viewModel::selectAudioTrack,
+        onSubtitleChange = { viewModel.subtitleChoice = it },
         onSpeedChange = viewModel::changeSpeed,
         onAspectModeChange = { mode ->
             aspectMode = mode

@@ -49,7 +49,8 @@ internal fun PlayerPaneLayout(
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
     onRepeatModeChange: (RepeatMode) -> Unit = {},
-    onSubtitlesEnabledChange: (Boolean) -> Unit = {},
+    onAudioTrackChange: (streamIndex: Int) -> Unit = {},
+    onSubtitleChange: (SubtitleChoice) -> Unit = {},
     onAspectModeChange: (AspectMode) -> Unit = {},
     onSpeedChange: (Float) -> Unit = {},
 ) {
@@ -171,7 +172,8 @@ internal fun PlayerPaneLayout(
             QuickMenuSheet(
                 uiState = uiState,
                 onRepeatModeChange = onRepeatModeChange,
-                onSubtitlesEnabledChange = onSubtitlesEnabledChange,
+                onAudioTrackChange = onAudioTrackChange,
+                onSubtitleChange = onSubtitleChange,
                 onAspectModeChange = onAspectModeChange,
                 onSpeedChange = onSpeedChange,
                 onDismiss = { quickMenuVisible = false },

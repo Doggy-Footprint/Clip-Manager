@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.model.RecentPlayback
 import com.doggy.clip_manager.core.model.SeekMode
+import com.doggy.clip_manager.core.player.MediaTrack
 import com.doggy.clip_manager.core.player.NativePlayer
+import com.doggy.clip_manager.core.player.TrackKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,9 +39,18 @@ class PlayerViewModel @Inject internal constructor(
     var resumedAtMs: Long? by mutableStateOf(null)
         private set
     internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
-    internal var subtitles: SubtitleTrack? by mutableStateOf(null)
-        private set
-    internal var subtitlesEnabled: Boolean by mutableStateOf(true)
+    private var tracks: List<MediaTrack> by mutableStateOf(emptyList())
+    private var audioTrack: Int? by mutableStateOf(null)
+    private var externalSubtitles: ExternalSubtitles? by mutableStateOf(null)
+    internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
+    internal val trackChoices: TrackChoices
+        get() = TrackChoices(
+            audio = tracks.filter { it.kind == TrackKind.AUDIO },
+            selectedAudio = audioTrack,
+            subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
+            externalSubtitle = externalSubtitles?.fileName,
+            subtitle = subtitleChoice,
+        )
     internal val speed: Float get() = speedSession.speed
     private var startJob: Job? = null
     private var subtitleJob: Job? = null
@@ -62,11 +73,27 @@ class PlayerViewModel @Inject internal constructor(
             null
         }
         resumedAtMs = null
-        subtitles = null
+        tracks = if (ok) next.tracks() else emptyList()
+        audioTrack = if (ok) next.audioTrack() else null
+        externalSubtitles = null
+        subtitleChoice = firstEmbeddedSubtitle(trackChoices.subtitles)
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
-        subtitleJob = viewModelScope.launch { subtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } }
+        subtitleJob = viewModelScope.launch {
+            externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } ?: return@launch
+            subtitleChoice = SubtitleChoice.External
+        }
+    }
+
+    internal fun selectAudioTrack(streamIndex: Int) {
+        if (player.selectAudioTrack(streamIndex)) audioTrack = streamIndex
+    }
+
+    internal fun subtitleAt(positionMs: Long): String? = when (val choice = subtitleChoice) {
+        SubtitleChoice.Off -> null
+        SubtitleChoice.External -> externalSubtitles?.track?.textAt(positionMs)
+        is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, positionMs)
     }
 
     internal fun changeSpeed(value: Float) {
