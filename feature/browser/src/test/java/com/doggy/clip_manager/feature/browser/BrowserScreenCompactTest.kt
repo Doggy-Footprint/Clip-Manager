@@ -42,7 +42,7 @@ class BrowserScreenCompactTest {
             BrowserScreen(
                 uiState = BrowserUiState.Success(
                     currentDir = dir,
-                    isAtRoot = true,
+                    root = dir,
                     entries = listOf(FileEntry(File(dir, "notes.txt"), isDirectory = false, isVideo = false)),
                 ),
                 permissionGranted = true,

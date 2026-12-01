@@ -50,7 +50,7 @@ class BrowserScreenPropertiesTest {
         val entries = FileListing.arrange(FileListing.list(dir), ListingOptions())
         composeTestRule.setContent {
             BrowserScreen(
-                uiState = BrowserUiState.Success(currentDir = dir, isAtRoot = true, entries = entries),
+                uiState = BrowserUiState.Success(currentDir = dir, root = dir, entries = entries),
                 permissionGranted = true,
                 onRequestPermission = {},
                 onEntryClick = {},

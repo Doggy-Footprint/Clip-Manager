@@ -35,7 +35,8 @@ class BrowserScreenScreenshotTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val movies = File("/storage/emulated/0/Movies")
+    private val storage = File("/storage/emulated/0")
+    private val movies = File(storage, "Movies")
     private val defaultZone = TimeZone.getDefault()
 
     @Before
@@ -64,7 +65,7 @@ class BrowserScreenScreenshotTest {
     @Test
     fun entries() = capture("entries") {
         BrowserScreen(
-            uiState = BrowserUiState.Success(currentDir = movies, isAtRoot = false, entries = entries),
+            uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
             permissionGranted = true,
             onRequestPermission = {},
             onEntryClick = {},
@@ -81,7 +82,7 @@ class BrowserScreenScreenshotTest {
             BrowserScreen(
                 uiState = BrowserUiState.Success(
                     currentDir = movies,
-                    isAtRoot = false,
+                    root = storage,
                     entries = entries,
                     options = ListingOptions(sort = SortKey.DATE, descending = true),
                 ),
@@ -98,7 +99,7 @@ class BrowserScreenScreenshotTest {
     @Test
     fun emptyFolder() = capture("empty") {
         BrowserScreen(
-            uiState = BrowserUiState.Success(movies, isAtRoot = false, entries = emptyList()),
+            uiState = BrowserUiState.Success(movies, root = storage, entries = emptyList()),
             permissionGranted = true,
             onRequestPermission = {},
             onEntryClick = {},

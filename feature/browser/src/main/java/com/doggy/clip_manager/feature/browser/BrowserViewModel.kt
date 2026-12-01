@@ -30,11 +30,13 @@ sealed interface BrowserUiState {
 
     data class Success(
         val currentDir: File,
-        val isAtRoot: Boolean,
+        val root: File,
         val entries: List<FileEntry>,
         val archive: ArchiveLocation? = null,
         val options: ListingOptions = ListingOptions(),
-    ) : BrowserUiState
+    ) : BrowserUiState {
+        val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == root.absolutePath
+    }
 }
 
 @HiltViewModel
@@ -63,7 +65,7 @@ class BrowserViewModel @Inject constructor(
             if (archive != null) {
                 BrowserUiState.Success(
                     currentDir = dir,
-                    isAtRoot = false,
+                    root = fileRepository.rootDir,
                     entries = archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
                         FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
                     },
@@ -72,7 +74,7 @@ class BrowserViewModel @Inject constructor(
             } else {
                 BrowserUiState.Success(
                     currentDir = dir,
-                    isAtRoot = dir.absolutePath == fileRepository.rootDir.absolutePath,
+                    root = fileRepository.rootDir,
                     entries = fileRepository.list(dir),
                 )
             }

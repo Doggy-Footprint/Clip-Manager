@@ -35,7 +35,7 @@ class BrowserScreenThumbnailTest {
             ClipTheme(dynamicColor = false) {
                 Surface {
                     BrowserScreen(
-                        uiState = BrowserUiState.Success(dir, isAtRoot = false, entries = listOf(entry)),
+                        uiState = BrowserUiState.Success(dir, root = File("/storage/emulated/0"), entries = listOf(entry)),
                         permissionGranted = true,
                         compact = compact,
                         onRequestPermission = {},
