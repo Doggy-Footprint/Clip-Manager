@@ -199,7 +199,7 @@ fun ClipApp() {
     }
 }
 
-private class ShellNavigator(
+internal class ShellNavigator(
     private val tab: MutableState<TabKey>,
     private val settingsTarget: MutableState<String?>,
     private val open: MutableState<OpenState>,
@@ -208,8 +208,14 @@ private class ShellNavigator(
     override val openState: OpenState get() = open.value
     override val isFullscreen: Boolean get() = fullscreen.value
 
-    override fun open(request: OpenRequest) {
-        open.value = open.value.open(request)
+    override fun open(request: OpenRequest, queue: List<OpenRequest>) {
+        open.value = open.value.open(request, queue)
+    }
+
+    override fun adjacent(from: OpenRequest, offset: Int): OpenRequest? = open.value.adjacent(from, offset)
+
+    override fun openAdjacent(from: OpenRequest, offset: Int) {
+        open.value = open.value.openAdjacent(from, offset)
     }
 
     override fun closeOverlay() {
