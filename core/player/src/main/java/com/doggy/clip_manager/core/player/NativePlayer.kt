@@ -30,6 +30,10 @@ class NativePlayer {
         if (handle != 0L) nativeSeekTo(handle, positionMs, mode.nativeValue)
     }
 
+    fun setSpeed(speed: Float) {
+        if (handle != 0L) nativeSetSpeed(handle, speed)
+    }
+
     fun positionMs(): Long = if (handle != 0L) nativePositionMs(handle) else 0L
 
     fun durationMs(): Long = if (handle != 0L) nativeDurationMs(handle) else 0L
@@ -51,6 +55,7 @@ class NativePlayer {
     private external fun nativePause(handle: Long)
     private external fun nativeIsPlaying(handle: Long): Boolean
     private external fun nativeSeekTo(handle: Long, positionMs: Long, mode: Int)
+    private external fun nativeSetSpeed(handle: Long, speed: Float)
     private external fun nativePositionMs(handle: Long): Long
     private external fun nativeDurationMs(handle: Long): Long
     private external fun nativeVideoWidth(handle: Long): Int

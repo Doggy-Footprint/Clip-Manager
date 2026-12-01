@@ -4,11 +4,14 @@
 #include <android/native_window_jni.h>
 
 #include <algorithm>
-#include <iterator>
+#include <cmath>
 #include <cstring>
+#include <iterator>
+#include <vector>
 
 #include "CodecMap.h"
 #include "DecoderGate.h"
+#include "TimeStretch.h"
 
 extern "C" {
 #include <libavutil/channel_layout.h>
@@ -23,6 +26,9 @@ namespace clip {
 namespace {
 constexpr size_t kMaxQueuedPackets = 256;
 constexpr std::chrono::milliseconds kHwFirstOutputTimeout{1000};
+constexpr double kMinSpeed = 0.25;
+constexpr double kMaxSpeed = 2.0;
+constexpr int kStretchLogSeconds = 5;
 }
 
 Player::Player(JavaVM *vm) : vm_(vm) {}
@@ -75,7 +81,7 @@ bool Player::open(const std::string &path) {
     }
 
     durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
-    clock_.reset(0.0);
+    clock_.set(0.0);
     opened_ = true;
     running_ = true;
     demuxThread_ = std::thread(&Player::demuxLoop, this);
@@ -163,12 +169,14 @@ void Player::setSurface(JNIEnv *env, jobject surface) {
 void Player::play() {
     if (!opened_) return;
     playing_ = true;
+    clock_.resume();
     audioOutput_.start();
 }
 
 void Player::pause() {
     if (!opened_) return;
     playing_ = false;
+    clock_.pause();
     audioOutput_.stop();
 }
 
@@ -179,6 +187,13 @@ void Player::seekTo(int64_t positionMs, int mode) {
     uint64_t generation = seekController_.request(positionMs, mode);
     LOGI("seek request generation=%llu positionMs=%lld mode=%d",
          static_cast<unsigned long long>(generation), static_cast<long long>(positionMs), mode);
+}
+
+void Player::setSpeed(double speed) {
+    if (!std::isfinite(speed)) return;
+    double clamped = std::clamp(speed, kMinSpeed, kMaxSpeed);
+    clock_.setRate(clamped);
+    LOGI("playback speed set speed=%.2f", clamped);
 }
 
 int64_t Player::positionMs() const { return opened_ ? positionMs_.load() : 0; }
@@ -320,9 +335,9 @@ void Player::demuxLoop() {
 
 void Player::pacePresentation(double ptsSeconds) {
     while (running_ && playing_) {
-        double diff = ptsSeconds - clock_.get();
-        if (diff <= 0.005) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(static_cast<int64_t>(diff * 1000), 20)));
+        double wait = clock_.wallSecondsUntil(ptsSeconds);
+        if (wait <= 0.005) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(static_cast<int64_t>(wait * 1000), 20)));
     }
 }
 
@@ -361,7 +376,7 @@ void Player::drainHwOutput(uint64_t generation) {
     double pts = info.presentationTimeUs / 1000000.0;
     bool render = !seekController_.isStale(generation);
     if (render && pendingImmediateFrame_) {
-        clock_.reset(pts);
+        clock_.set(pts);
         positionMs_ = static_cast<int64_t>(pts * 1000);
         seekController_.markRendered(generation);
         pendingImmediateFrame_ = false;
@@ -374,7 +389,6 @@ void Player::drainHwOutput(uint64_t generation) {
         if (render) {
             positionMs_ = static_cast<int64_t>(pts * 1000);
             seekController_.markRendered(generation);
-            if (!hasAudio_) clock_.set(pts);
         }
     }
     AMediaCodec_releaseOutputBuffer(videoCodec_, outputIndex, render);
@@ -488,7 +502,7 @@ void Player::videoLoop() {
             double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : frame->pts * av_q2d(videoTimeBase_);
             if (pendingImmediateFrame_) {
                 renderSwFrame(frame);
-                clock_.reset(pts);
+                clock_.set(pts);
                 positionMs_ = static_cast<int64_t>(pts * 1000);
                 seekController_.markRendered(tagged.generation);
                 pendingImmediateFrame_ = false;
@@ -501,7 +515,6 @@ void Player::videoLoop() {
                     renderSwFrame(frame);
                     positionMs_ = static_cast<int64_t>(pts * 1000);
                     seekController_.markRendered(tagged.generation);
-                    if (!hasAudio_) clock_.set(pts);
                 }
             }
             av_frame_unref(frame);
@@ -521,6 +534,11 @@ void Player::audioLoop() {
     if (playing_) audioOutput_.start();
 
     DecoderGate gate;
+    TimeStretch stretch(outSampleRate, 2);
+    std::vector<int16_t> stretched;
+    double loggedSpeed = 0.0;
+    int64_t loggedIn = 0;
+    int64_t loggedOut = 0;
     AVFrame *frame = av_frame_alloc();
     while (running_) {
         if (!playing_) {
@@ -536,6 +554,7 @@ void Player::audioLoop() {
         }
         if (gate.admitIndependent(tagged.generation) == PacketAdmission::FlushThenFeed) {
             avcodec_flush_buffers(audioCtx_);
+            stretch.reset();
         }
         avcodec_send_packet(audioCtx_, packet);
         av_packet_free(&packet);
@@ -551,8 +570,30 @@ void Player::audioLoop() {
                                          const_cast<const uint8_t **>(frame->extended_data), frame->nb_samples);
             double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : frame->pts * av_q2d(audioTimeBase_);
             if (converted > 0 && playing_) {
-                clock_.set(pts);
-                audioOutput_.write(reinterpret_cast<int16_t *>(outBuffer), converted);
+                double speed = clock_.rate();
+                if (speed != loggedSpeed) {
+                    stretch.setSpeed(speed);
+                    loggedSpeed = speed;
+                    loggedIn = 0;
+                    loggedOut = 0;
+                }
+                double mediaStart = pts - stretch.bufferedSeconds();
+                stretched.clear();
+                stretch.process(reinterpret_cast<int16_t *>(outBuffer), converted, &stretched);
+                int outFrames = static_cast<int>(stretched.size() / 2);
+                if (outFrames > 0) {
+                    clock_.set(mediaStart);
+                    audioOutput_.write(stretched.data(), outFrames);
+                }
+                loggedIn += converted;
+                loggedOut += outFrames;
+                if (loggedIn >= kStretchLogSeconds * outSampleRate) {
+                    LOGI("audio stretch speed=%.2f in_frames=%lld out_frames=%lld out_per_in=%.3f", speed,
+                         static_cast<long long>(loggedIn), static_cast<long long>(loggedOut),
+                         static_cast<double>(loggedOut) / loggedIn);
+                    loggedIn = 0;
+                    loggedOut = 0;
+                }
             }
             av_freep(&outBuffer);
             av_frame_unref(frame);
