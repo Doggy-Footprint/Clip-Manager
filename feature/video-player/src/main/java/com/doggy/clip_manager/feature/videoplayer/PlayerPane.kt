@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.videoplayer
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -102,7 +102,7 @@ fun PlayerPane(
     if (path == null) {
         EmptyState(
             icon = ClipIcons.Video,
-            title = stringResource(R.string.feature_mainlayer_empty_title),
+            title = stringResource(R.string.feature_video_player_empty_title),
             modifier = modifier,
         )
         return
@@ -290,12 +290,12 @@ internal fun PlayerPaneLayout(
     onSeekForward: () -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
-    val markerColor = colorResource(R.color.feature_mainlayer_bookmark_marker)
-    val favoriteColor = colorResource(R.color.feature_mainlayer_favorite)
-    val backgroundColor = colorResource(R.color.feature_mainlayer_background)
-    val contentColor = colorResource(R.color.feature_mainlayer_content)
-    val scrimColor = colorResource(R.color.feature_mainlayer_scrim)
-    val seekInactiveColor = colorResource(R.color.feature_mainlayer_seek_inactive)
+    val markerColor = colorResource(R.color.feature_video_player_bookmark_marker)
+    val favoriteColor = colorResource(R.color.feature_video_player_favorite)
+    val backgroundColor = colorResource(R.color.feature_video_player_background)
+    val contentColor = colorResource(R.color.feature_video_player_content)
+    val scrimColor = colorResource(R.color.feature_video_player_scrim)
+    val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
     val iconColors = IconButtonDefaults.iconButtonColors(
         contentColor = contentColor,
         disabledContentColor = seekInactiveColor,
@@ -314,7 +314,7 @@ internal fun PlayerPaneLayout(
         ) {
             val controlSpacingRatio = ResourcesCompat.getFloat(
                 LocalContext.current.resources,
-                R.dimen.feature_mainlayer_control_spacing_ratio,
+                R.dimen.feature_video_player_control_spacing_ratio,
             )
             val paneWidth = maxWidth
             val controlSpacing = paneWidth * controlSpacingRatio
@@ -330,7 +330,7 @@ internal fun PlayerPaneLayout(
                 }
                 videoContent(videoModifier)
             } else {
-                Text(stringResource(R.string.feature_mainlayer_open_failed), color = contentColor)
+                Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
             }
 
             AnimatedVisibility(
@@ -361,25 +361,25 @@ internal fun PlayerPaneLayout(
                             ) {
                                 Icon(
                                     imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
-                                    contentDescription = stringResource(R.string.feature_mainlayer_favorite),
+                                    contentDescription = stringResource(R.string.feature_video_player_favorite),
                                     tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
                                 )
                             }
                             if (onStartEdit != null) {
                                 IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
-                                    Icon(ClipIcons.Edit, stringResource(R.string.feature_mainlayer_edit))
+                                    Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
                                 }
                             }
                             IconButton(onClick = {}, colors = iconColors) {
-                                Icon(ClipIcons.MoreVert, stringResource(R.string.feature_mainlayer_quick_menu))
+                                Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(scrimColor, Color.Transparent)))
                             .padding(
-                                horizontal = dimensionResource(R.dimen.feature_mainlayer_overlay_padding_horizontal),
-                                vertical = dimensionResource(R.dimen.feature_mainlayer_overlay_padding_vertical),
+                                horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
+                                vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
                             ),
                     )
 
@@ -390,8 +390,8 @@ internal fun PlayerPaneLayout(
                             .fillMaxWidth()
                             .background(Brush.verticalGradient(listOf(Color.Transparent, scrimColor)))
                             .padding(
-                                horizontal = dimensionResource(R.dimen.feature_mainlayer_overlay_padding_horizontal),
-                                vertical = dimensionResource(R.dimen.feature_mainlayer_overlay_padding_vertical),
+                                horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
+                                vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
                             ),
                     ) {
                         Row(
@@ -403,12 +403,12 @@ internal fun PlayerPaneLayout(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = contentColor,
                             )
-                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_mainlayer_seek_time_spacing)))
+                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
                             val valueMax = if (uiState.durationMs > 0) uiState.durationMs.toFloat() else 1f
-                            val thumbSize = dimensionResource(R.dimen.feature_mainlayer_seek_thumb_size)
-                            val trackHeight = dimensionResource(R.dimen.feature_mainlayer_seek_track_height)
-                            val markerWidth = dimensionResource(R.dimen.feature_mainlayer_bookmark_marker_width)
-                            val markerHeight = dimensionResource(R.dimen.feature_mainlayer_bookmark_marker_height)
+                            val thumbSize = dimensionResource(R.dimen.feature_video_player_seek_thumb_size)
+                            val trackHeight = dimensionResource(R.dimen.feature_video_player_seek_track_height)
+                            val markerWidth = dimensionResource(R.dimen.feature_video_player_bookmark_marker_width)
+                            val markerHeight = dimensionResource(R.dimen.feature_video_player_bookmark_marker_height)
                             Slider(
                                 value = uiState.positionMs.toFloat(),
                                 valueRange = 0f..valueMax,
@@ -445,17 +445,17 @@ internal fun PlayerPaneLayout(
                                 },
                                 modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_mainlayer_seek_time_spacing)))
+                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
                             Text(
                                 text = formatTime(uiState.durationMs),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = contentColor,
                             )
                         }
-                        val buttonSize = dimensionResource(R.dimen.feature_mainlayer_control_button_size)
-                        val iconSize = dimensionResource(R.dimen.feature_mainlayer_control_icon_size)
-                        val fullscreenSize = dimensionResource(R.dimen.feature_mainlayer_action_button_size)
-                        val rowWidth = paneWidth - dimensionResource(R.dimen.feature_mainlayer_overlay_padding_horizontal) * 2
+                        val buttonSize = dimensionResource(R.dimen.feature_video_player_control_button_size)
+                        val iconSize = dimensionResource(R.dimen.feature_video_player_control_icon_size)
+                        val fullscreenSize = dimensionResource(R.dimen.feature_video_player_action_button_size)
+                        val rowWidth = paneWidth - dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal) * 2
                         val fitsCentered = rowWidth >= buttonSize * CONTROL_BUTTON_COUNT +
                             controlSpacing * (CONTROL_BUTTON_COUNT - 1) + fullscreenSize * 2
                         val density = LocalDensity.current
@@ -464,29 +464,29 @@ internal fun PlayerPaneLayout(
                         val shrunkSpacing = ((rowWidth - fullscreenSize - shrunkSize * CONTROL_BUTTON_COUNT) /
                             (CONTROL_BUTTON_COUNT - 1)).coerceIn(0.dp, controlSpacing).floorToPx()
                         val controls: @Composable (Dp, Dp) -> Unit = { size, icon ->
-                            PlayerControlButton(ClipIcons.SkipPrevious, R.string.feature_mainlayer_previous, false, iconColors, size, icon) {}
-                            PlayerControlButton(ClipIcons.Replay5, R.string.feature_mainlayer_rewind, uiState.opened, iconColors, size, icon) {
+                            PlayerControlButton(ClipIcons.SkipPrevious, R.string.feature_video_player_previous, false, iconColors, size, icon) {}
+                            PlayerControlButton(ClipIcons.Replay5, R.string.feature_video_player_rewind, uiState.opened, iconColors, size, icon) {
                                 onSkip(-SKIP_STEP_MS)
                             }
                             PlayerControlButton(
                                 icon = if (uiState.isPlaying) ClipIcons.Pause else ClipIcons.Play,
-                                description = if (uiState.isPlaying) R.string.feature_mainlayer_pause else R.string.feature_mainlayer_play,
+                                description = if (uiState.isPlaying) R.string.feature_video_player_pause else R.string.feature_video_player_play,
                                 enabled = uiState.opened,
                                 colors = iconColors,
                                 buttonSize = size,
                                 iconSize = icon,
                                 onClick = onTogglePlayback,
                             )
-                            PlayerControlButton(ClipIcons.Forward5, R.string.feature_mainlayer_forward, uiState.opened, iconColors, size, icon) {
+                            PlayerControlButton(ClipIcons.Forward5, R.string.feature_video_player_forward, uiState.opened, iconColors, size, icon) {
                                 onSkip(SKIP_STEP_MS)
                             }
-                            PlayerControlButton(ClipIcons.SkipNext, R.string.feature_mainlayer_next, false, iconColors, size, icon) {}
+                            PlayerControlButton(ClipIcons.SkipNext, R.string.feature_video_player_next, false, iconColors, size, icon) {}
                             PlayerControlButton(
-                                ClipIcons.HistoryBack, R.string.feature_mainlayer_history_back, uiState.canSeekBack, iconColors,
+                                ClipIcons.HistoryBack, R.string.feature_video_player_history_back, uiState.canSeekBack, iconColors,
                                 size, icon, onSeekBack,
                             )
                             PlayerControlButton(
-                                ClipIcons.HistoryForward, R.string.feature_mainlayer_history_forward, uiState.canSeekForward,
+                                ClipIcons.HistoryForward, R.string.feature_video_player_history_forward, uiState.canSeekForward,
                                 iconColors, size, icon, onSeekForward,
                             )
                         }
@@ -495,7 +495,7 @@ internal fun PlayerPaneLayout(
                                 Icon(
                                     imageVector = if (isFullscreen) ClipIcons.FullscreenExit else ClipIcons.Fullscreen,
                                     contentDescription = stringResource(
-                                        if (isFullscreen) R.string.feature_mainlayer_exit_fullscreen else R.string.feature_mainlayer_fullscreen,
+                                        if (isFullscreen) R.string.feature_video_player_exit_fullscreen else R.string.feature_video_player_fullscreen,
                                     ),
                                 )
                             }
@@ -545,21 +545,21 @@ private fun BookmarkButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(dimensionResource(R.dimen.feature_mainlayer_action_button_size))
+            .size(dimensionResource(R.dimen.feature_video_player_action_button_size))
             .combinedClickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = stringResource(R.string.feature_mainlayer_bookmark_add),
-                onLongClickLabel = stringResource(R.string.feature_mainlayer_bookmark_open_list),
+                onClickLabel = stringResource(R.string.feature_video_player_bookmark_add),
+                onLongClickLabel = stringResource(R.string.feature_video_player_bookmark_open_list),
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
     ) {
         Icon(
             imageVector = ClipIcons.Bookmark,
-            contentDescription = stringResource(R.string.feature_mainlayer_bookmark_add),
+            contentDescription = stringResource(R.string.feature_video_player_bookmark_add),
             tint = color,
-            modifier = Modifier.size(dimensionResource(R.dimen.feature_mainlayer_action_icon_size)),
+            modifier = Modifier.size(dimensionResource(R.dimen.feature_video_player_action_icon_size)),
         )
     }
 }
@@ -572,16 +572,16 @@ private fun BookmarkSheet(
     onRemove: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val itemPadding = dimensionResource(R.dimen.feature_mainlayer_bookmark_sheet_item_padding)
+    val itemPadding = dimensionResource(R.dimen.feature_video_player_bookmark_sheet_item_padding)
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
-            text = stringResource(R.string.feature_mainlayer_bookmark_list_title),
+            text = stringResource(R.string.feature_video_player_bookmark_list_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = itemPadding),
         )
         if (bookmarks.isEmpty()) {
             Text(
-                text = stringResource(R.string.feature_mainlayer_bookmark_empty),
+                text = stringResource(R.string.feature_video_player_bookmark_empty),
                 modifier = Modifier.padding(itemPadding),
             )
         }
@@ -599,7 +599,7 @@ private fun BookmarkSheet(
                 ) {
                     Text(text = formatTime(bookmark.position), modifier = Modifier.weight(1f))
                     IconButton(onClick = { onRemove(bookmark.id) }) {
-                        Icon(ClipIcons.Trash, stringResource(R.string.feature_mainlayer_bookmark_delete))
+                        Icon(ClipIcons.Trash, stringResource(R.string.feature_video_player_bookmark_delete))
                     }
                 }
             }

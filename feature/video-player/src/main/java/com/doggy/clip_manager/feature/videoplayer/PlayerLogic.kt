@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.videoplayer
 
 import com.doggy.clip_manager.core.model.Bookmark
 

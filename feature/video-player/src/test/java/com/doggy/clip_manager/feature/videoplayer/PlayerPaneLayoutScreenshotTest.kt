@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -124,7 +124,7 @@ class PlayerPaneLayoutScreenshotTest {
         capture("P7_edge_openFailed", state, trackedContent)
 
         assertEquals(0, videoContentInvocations)
-        val openFailedText = composeTestRule.activity.getString(R.string.feature_mainlayer_open_failed)
+        val openFailedText = composeTestRule.activity.getString(R.string.feature_video_player_open_failed)
         composeTestRule.onNodeWithText(openFailedText, substring = true).assertExists()
     }
 
