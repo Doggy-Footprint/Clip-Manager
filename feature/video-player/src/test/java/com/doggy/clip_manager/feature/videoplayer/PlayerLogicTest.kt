@@ -6,44 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerLogicTest {
-
-    @Test
-    fun matchHeightFirst_F1_normal_widerContainerThanVideoReturnsFalse() {
-        val result = matchHeightFirst(containerWidth = 1280f, containerHeight = 800f, videoAspectRatio = 16f / 9f)
-
-        assertFalse(result)
-    }
-
-    @Test
-    fun matchHeightFirst_F2_normal_tallerContainerThanVideoReturnsTrue() {
-        val result = matchHeightFirst(containerWidth = 1280f, containerHeight = 720f, videoAspectRatio = 4f / 3f)
-
-        assertTrue(result)
-    }
-
-    @Test
-    fun matchHeightFirst_F3_boundary_equalRatiosReturnsFalse() {
-        val result = matchHeightFirst(containerWidth = 1600f, containerHeight = 900f, videoAspectRatio = 16f / 9f)
-
-        assertFalse(result)
-    }
-
-    @Test
-    fun matchHeightFirst_F4_edge_zeroContainerHeightReturnsFalse() {
-        val result = matchHeightFirst(containerWidth = 1280f, containerHeight = 0f, videoAspectRatio = 1f)
-
-        assertFalse(result)
-    }
-
-    @Test
-    fun matchHeightFirst_F4_edge_nonPositiveVideoAspectRatioReturnsFalse() {
-        val zeroRatio = matchHeightFirst(containerWidth = 1280f, containerHeight = 800f, videoAspectRatio = 0f)
-        val negativeRatio = matchHeightFirst(containerWidth = 1280f, containerHeight = 800f, videoAspectRatio = -1f)
-
-        assertFalse(zeroRatio)
-        assertFalse(negativeRatio)
-    }
-
     @Test
     fun skipTargetMs_S1_normal_forwardSkipAddsDelta() {
         val result = skipTargetMs(positionMs = 10_000, deltaMs = 5_000, durationMs = 60_000)

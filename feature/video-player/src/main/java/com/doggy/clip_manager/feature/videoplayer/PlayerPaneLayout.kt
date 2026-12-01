@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButtonColors
@@ -22,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +50,7 @@ internal fun PlayerPaneLayout(
     onNext: () -> Unit = {},
     onRepeatModeChange: (RepeatMode) -> Unit = {},
     onSubtitlesEnabledChange: (Boolean) -> Unit = {},
+    onAspectModeChange: (AspectMode) -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     var quickMenuVisible by remember { mutableStateOf(false) }
@@ -95,22 +96,14 @@ internal fun PlayerPaneLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
+                .clipToBounds()
                 .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) })
                 .playerSwipeGestures(enabled = uiState.opened, onSwipe = { onSwipe(it) }, onSwipeEnd = { onSwipeEnd() }),
             contentAlignment = Alignment.Center,
         ) {
             val paneWidth = maxWidth
             if (uiState.opened) {
-                val aspectRatio = uiState.videoAspectRatio
-                val videoModifier = if (aspectRatio != null) {
-                    Modifier.aspectRatio(
-                        aspectRatio,
-                        matchHeightConstraintsFirst = matchHeightFirst(maxWidth.value, maxHeight.value, aspectRatio),
-                    )
-                } else {
-                    Modifier.fillMaxSize()
-                }
-                videoContent(videoModifier)
+                videoContent(Modifier.videoFrame(uiState.aspectMode, uiState.videoAspectRatio))
             } else {
                 Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
             }
@@ -178,6 +171,7 @@ internal fun PlayerPaneLayout(
                 uiState = uiState,
                 onRepeatModeChange = onRepeatModeChange,
                 onSubtitlesEnabledChange = onSubtitlesEnabledChange,
+                onAspectModeChange = onAspectModeChange,
                 onDismiss = { quickMenuVisible = false },
             )
         }

@@ -43,6 +43,7 @@ internal fun QuickMenuSheet(
     uiState: PlayerUiState,
     onRepeatModeChange: (RepeatMode) -> Unit,
     onSubtitlesEnabledChange: (Boolean) -> Unit,
+    onAspectModeChange: (AspectMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
@@ -51,7 +52,15 @@ internal fun QuickMenuSheet(
             SectionTitle(R.string.feature_video_player_repeat_title)
             Column(Modifier.selectableGroup()) {
                 RepeatMode.entries.forEach { mode ->
-                    RepeatOption(mode, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
+                    val (title, summary) = repeatLabels(mode)
+                    ChoiceRow(title, summary, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
+                }
+            }
+            SectionTitle(R.string.feature_video_player_aspect_title)
+            Column(Modifier.selectableGroup()) {
+                AspectMode.entries.forEach { mode ->
+                    val (title, summary) = aspectLabels(mode)
+                    ChoiceRow(title, summary, selected = uiState.aspectMode == mode) { onAspectModeChange(mode) }
                 }
             }
             SectionTitle(R.string.feature_video_player_subtitles_title)
@@ -82,13 +91,22 @@ private fun SectionTitle(@StringRes title: Int) {
     )
 }
 
+private fun repeatLabels(mode: RepeatMode): Pair<Int, Int?> = when (mode) {
+    RepeatMode.OFF -> R.string.feature_video_player_repeat_off to R.string.feature_video_player_repeat_off_summary
+    RepeatMode.ONE -> R.string.feature_video_player_repeat_one to R.string.feature_video_player_repeat_one_summary
+    RepeatMode.ALL -> R.string.feature_video_player_repeat_all to R.string.feature_video_player_repeat_all_summary
+}
+
+private fun aspectLabels(mode: AspectMode): Pair<Int, Int?> = when (mode) {
+    AspectMode.FIT -> R.string.feature_video_player_aspect_fit to R.string.feature_video_player_aspect_fit_summary
+    AspectMode.FILL -> R.string.feature_video_player_aspect_fill to R.string.feature_video_player_aspect_fill_summary
+    AspectMode.STRETCH -> R.string.feature_video_player_aspect_stretch to R.string.feature_video_player_aspect_stretch_summary
+    AspectMode.RATIO_16_9 -> R.string.feature_video_player_aspect_16_9 to null
+    AspectMode.RATIO_4_3 -> R.string.feature_video_player_aspect_4_3 to null
+}
+
 @Composable
-private fun RepeatOption(mode: RepeatMode, selected: Boolean, onClick: () -> Unit) {
-    val (title, summary) = when (mode) {
-        RepeatMode.OFF -> R.string.feature_video_player_repeat_off to R.string.feature_video_player_repeat_off_summary
-        RepeatMode.ONE -> R.string.feature_video_player_repeat_one to R.string.feature_video_player_repeat_one_summary
-        RepeatMode.ALL -> R.string.feature_video_player_repeat_all to R.string.feature_video_player_repeat_all_summary
-    }
+private fun ChoiceRow(@StringRes title: Int, @StringRes summary: Int?, selected: Boolean, onClick: () -> Unit) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -101,11 +119,13 @@ private fun RepeatOption(mode: RepeatMode, selected: Boolean, onClick: () -> Uni
         Spacer(Modifier.width(padding))
         Column {
             Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = stringResource(summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (summary != null) {
+                Text(
+                    text = stringResource(summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
