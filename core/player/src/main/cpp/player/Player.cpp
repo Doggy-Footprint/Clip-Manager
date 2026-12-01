@@ -360,6 +360,7 @@ void Player::drainHwOutput(uint64_t generation) {
     if (render && pendingImmediateFrame_) {
         clock_.reset(pts);
         positionMs_ = static_cast<int64_t>(pts * 1000);
+        seekController_.markRendered(generation);
         pendingImmediateFrame_ = false;
         LOGI("first frame after seek latency_ms=%lld",
              static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -369,6 +370,7 @@ void Player::drainHwOutput(uint64_t generation) {
         render = !seekController_.isStale(generation);
         if (render) {
             positionMs_ = static_cast<int64_t>(pts * 1000);
+            seekController_.markRendered(generation);
             if (!hasAudio_) clock_.set(pts);
         }
     }
@@ -440,7 +442,7 @@ void Player::videoLoop() {
             }
             decoderReady = hasWindow && initVideoDecoder(videoParams_);
             flushVideoDecoder_ = false;
-            if (decoderReady) seekController_.request(positionMs_.load(), 0);
+            if (decoderReady) seekController_.requestRestore(positionMs_.load());
         }
         if (!decoderReady) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -486,6 +488,7 @@ void Player::videoLoop() {
                 renderSwFrame(frame);
                 clock_.reset(pts);
                 positionMs_ = static_cast<int64_t>(pts * 1000);
+                seekController_.markRendered(tagged.generation);
                 pendingImmediateFrame_ = false;
                 LOGI("first frame after seek latency_ms=%lld",
                      static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -495,6 +498,7 @@ void Player::videoLoop() {
                 if (!seekController_.isStale(tagged.generation)) {
                     renderSwFrame(frame);
                     positionMs_ = static_cast<int64_t>(pts * 1000);
+                    seekController_.markRendered(tagged.generation);
                     if (!hasAudio_) clock_.set(pts);
                 }
             }

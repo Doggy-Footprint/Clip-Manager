@@ -101,6 +101,63 @@ void test_C16_edge_concurrentRequestsLeaveConsistentFinalState() {
     }
 }
 
+void test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget() {
+    SeekController controller;
+
+    controller.request(11366, 0);
+    controller.take();
+
+    controller.requestRestore(0);
+    std::optional<SeekRequest> afterSurfaceAttach = controller.take();
+    assert(afterSurfaceAttach.has_value());
+    assert(afterSurfaceAttach->positionMs == 11366);
+
+    controller.requestRestore(0);
+    std::optional<SeekRequest> afterSoftwareFallback = controller.take();
+    assert(afterSoftwareFallback.has_value());
+    assert(afterSoftwareFallback->positionMs == 11366);
+}
+
+void test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition() {
+    SeekController controller;
+
+    controller.request(11366, 0);
+    controller.take();
+    uint64_t restored = controller.requestRestore(0);
+    controller.take();
+    controller.markRendered(restored);
+
+    controller.requestRestore(12000);
+    std::optional<SeekRequest> req = controller.take();
+    assert(req.has_value());
+    assert(req->positionMs == 12000);
+}
+
+void test_C19_edge_staleRenderDoesNotSettleNewerTarget() {
+    SeekController controller;
+
+    uint64_t g1 = controller.request(1000, -1);
+    controller.take();
+    controller.request(2000, -1);
+    controller.markRendered(g1);
+
+    controller.requestRestore(1000);
+    std::optional<SeekRequest> req = controller.take();
+    assert(req.has_value());
+    assert(req->positionMs == 2000);
+    assert(req->mode == -1);
+}
+
+void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
+    SeekController controller;
+
+    controller.requestRestore(0);
+    std::optional<SeekRequest> req = controller.take();
+    assert(req.has_value());
+    assert(req->positionMs == 0);
+    assert(req->mode == 0);
+}
+
 }
 
 int main() {
@@ -109,6 +166,10 @@ int main() {
     test_C14_normal_isStaleReflectsWhetherGenerationIsLatest();
     test_C15_boundary_freshControllerHasZeroGenerationAndNoRequest();
     test_C16_edge_concurrentRequestsLeaveConsistentFinalState();
+    test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget();
+    test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
+    test_C19_edge_staleRenderDoesNotSettleNewerTarget();
+    test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
 
     std::printf("SeekController tests: all passed\n");
     return 0;
