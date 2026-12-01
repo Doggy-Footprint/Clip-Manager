@@ -35,4 +35,13 @@
     <string name="feature_browser_storage_root">내장 저장소</string>
     <string name="feature_browser_layout_grid">격자로 보기</string>
     <string name="feature_browser_layout_list">목록으로 보기</string>
+    <string name="feature_browser_open_as_folder">폴더로 열기</string>
+    <string name="feature_browser_copy">복사</string>
+    <string name="feature_browser_move">이동</string>
+    <string name="feature_browser_zip">ZIP</string>
+    <string name="feature_browser_delete">삭제</string>
+    <string name="feature_browser_info">정보</string>
+    <string name="feature_browser_bookmark_add">즐겨찾기에 추가</string>
+    <string name="feature_browser_bookmark_remove">즐겨찾기에서 삭제</string>
+    <string name="feature_browser_bookmark_missing">%1$s 폴더가 없습니다. 눌러서 즐겨찾기에서 삭제</string>
 </resources>

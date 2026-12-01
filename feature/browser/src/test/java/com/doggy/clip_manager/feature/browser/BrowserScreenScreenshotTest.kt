@@ -124,6 +124,23 @@ class BrowserScreenScreenshotTest {
     }
 
     @Test
+    fun bookmarks() = capture("bookmarks") {
+        BrowserScreen(
+            uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
+            permissionGranted = true,
+            onRequestPermission = {},
+            onEntryClick = {},
+            onNavigateUp = {},
+            bookmarks = listOf(
+                Bookmark(movies, missing = false),
+                Bookmark(File(storage, "DCIM"), missing = false),
+                Bookmark(File(storage, "Old trip"), missing = true),
+            ),
+            onToggleBookmark = {},
+        )
+    }
+
+    @Test
     fun searchResults() = capture("search_results") {
         BrowserScreen(
             uiState = BrowserUiState.Success(currentDir = storage, root = storage, entries = entries),

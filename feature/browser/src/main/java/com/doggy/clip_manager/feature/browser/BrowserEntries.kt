@@ -44,6 +44,7 @@ internal class EntryActions(
     val onLongClick: () -> Unit,
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
+    val bookmark: BookmarkAction?,
 )
 
 @Composable

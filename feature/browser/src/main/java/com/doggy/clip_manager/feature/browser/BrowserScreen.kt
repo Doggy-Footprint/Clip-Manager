@@ -76,6 +76,8 @@ internal fun BrowserScreen(
     onSearchChange: ((String?) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
+    bookmarks: List<Bookmark> = emptyList(),
+    onToggleBookmark: ((File) -> Unit)? = null,
 ) {
     val success = uiState as? BrowserUiState.Success
     val shown = search?.results ?: success?.entries.orEmpty()
@@ -93,6 +95,10 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
+    val bookmarked = bookmarks.mapTo(HashSet()) { it.dir }
+
+    fun bookmarkOf(dir: File): BookmarkAction? = onToggleBookmark?.let { toggle -> BookmarkAction(dir in bookmarked) { toggle(dir) } }
+
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
         val local = success?.archive == null
@@ -103,6 +109,7 @@ internal fun BrowserScreen(
             onLongClick = { operations?.beginSelection(source) },
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
+            bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
         )
     }
 
@@ -144,6 +151,7 @@ internal fun BrowserScreen(
                     },
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
+                    bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
                 )
             }
             if (operations != null) {
@@ -174,6 +182,9 @@ internal fun BrowserScreen(
                 onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
             )
             if (permissionGranted && success != null) Breadcrumbs(success.crumbs(rootLabel), onCrumbClick = onPlaceClick)
+            if (permissionGranted && onToggleBookmark != null && bookmarks.isNotEmpty()) {
+                BookmarkBar(bookmarks, current = success?.location, onOpen = { onPlaceClick(Place.Folder(it)) }, onForget = onToggleBookmark)
+            }
         }
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {

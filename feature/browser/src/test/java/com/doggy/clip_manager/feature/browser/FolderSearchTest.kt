@@ -84,7 +84,7 @@ class FolderSearchTest {
                 }
             }
         }
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore())
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
 
         viewModel.setSearch("trip")

@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,9 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -50,6 +53,7 @@ class BrowserViewModel @Inject constructor(
     private val fileRepository: FileRepository,
     private val archiveRepository: ArchiveRepository,
     private val optionsStore: ListingOptionsStore,
+    private val bookmarkStore: BookmarkStore,
 ) : ViewModel() {
     private val currentDir = MutableStateFlow(fileRepository.rootDir)
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
@@ -58,6 +62,7 @@ class BrowserViewModel @Inject constructor(
     private val layout = MutableStateFlow(optionsStore.loadLayout())
     private val searchQuery = MutableStateFlow<String?>(null)
     internal val scrollMemory = ScrollMemory()
+    private val bookmarkDirs = MutableStateFlow(bookmarkStore.load())
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
     val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
@@ -99,6 +104,14 @@ class BrowserViewModel @Inject constructor(
     }.flatMapLatest { request ->
         request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, reloadCount) { dirs, _ ->
+        dirs.map { Bookmark(it, missing = !it.isDirectory) }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun toggleBookmark(dir: File) {
+        bookmarkStore.save(bookmarkDirs.updateAndGet { dirs -> if (dir in dirs) dirs - dir else dirs + dir })
+    }
 
     fun setSearch(query: String?) {
         searchQuery.value = query

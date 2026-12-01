@@ -38,4 +38,7 @@ internal interface BrowserModule {
 
     @Binds
     fun listingOptionsStore(store: SharedPreferencesListingOptionsStore): ListingOptionsStore
+
+    @Binds
+    fun bookmarkStore(store: SharedPreferencesBookmarkStore): BookmarkStore
 }

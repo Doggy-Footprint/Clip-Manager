@@ -49,6 +49,7 @@ internal fun BrowserActions(
     onSearch: (() -> Unit)?,
     layout: EntryLayout,
     onLayoutChange: ((EntryLayout) -> Unit)?,
+    bookmark: BookmarkAction?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -59,7 +60,7 @@ internal fun BrowserActions(
         }
         if (onLayoutChange != null) LayoutToggle(layout, onLayoutChange)
         SortMenu(options, onOptionsChange)
-        MoreMenu(options, onOptionsChange, onNewFolder)
+        MoreMenu(options, onOptionsChange, onNewFolder, bookmark)
     }
 }
 
@@ -78,7 +79,12 @@ private fun LayoutToggle(layout: EntryLayout, onLayoutChange: (EntryLayout) -> U
 }
 
 @Composable
-private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) -> Unit, onNewFolder: (() -> Unit)?) {
+private fun MoreMenu(
+    options: ListingOptions,
+    onOptionsChange: (ListingOptions) -> Unit,
+    onNewFolder: (() -> Unit)?,
+    bookmark: BookmarkAction?,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -91,6 +97,15 @@ private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) 
                     onClick = {
                         expanded = false
                         onNewFolder()
+                    },
+                )
+            }
+            if (bookmark != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(bookmarkLabel(bookmark.bookmarked))) },
+                    onClick = {
+                        expanded = false
+                        bookmark.toggle()
                     },
                 )
             }
