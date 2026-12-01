@@ -44,4 +44,7 @@ internal interface BrowserModule {
     @Binds
     @IntoSet
     fun filesTab(tab: FilesTab): TabExtension
+
+    @Binds
+    fun listingOptionsStore(store: SharedPreferencesListingOptionsStore): ListingOptionsStore
 }

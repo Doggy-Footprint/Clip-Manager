@@ -56,7 +56,7 @@ class BrowserScreenRouteDeleteTest {
         val fileB = File(dir, "b.mp4").apply { writeBytes(ByteArray(1)) }
 
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore())
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 

@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.browser
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
@@ -113,6 +115,7 @@ fun BrowserScreenRoute(
             onOpenAsFolder = { entry -> viewModel.openArchive(entry.file) },
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
+            onOptionsChange = viewModel::setOptions,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -165,6 +168,7 @@ internal fun BrowserScreen(
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
+    onOptionsChange: ((ListingOptions) -> Unit)? = null,
 ) {
     val success = uiState as? BrowserUiState.Success
 
@@ -188,13 +192,19 @@ internal fun BrowserScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        if (operations != null) {
-            SelectionTopBar(
-                selectionMode = selectionMode,
-                count = selected.size,
-                onSelect = { operations.enterSelection() },
-                onExit = { operations.clearSelection() },
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onOptionsChange != null && success != null && permissionGranted && !compact && !selectionMode) {
+                BrowserActions(options = success.options, onOptionsChange = onOptionsChange)
+            }
+            if (operations != null) {
+                SelectionTopBar(
+                    selectionMode = selectionMode,
+                    count = selected.size,
+                    onSelect = { operations.enterSelection() },
+                    onExit = { operations.clearSelection() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         if (compact) {
             if (permissionGranted && success != null && !success.isAtRoot) {
