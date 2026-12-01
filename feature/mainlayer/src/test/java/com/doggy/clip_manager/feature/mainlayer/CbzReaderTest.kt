@@ -53,12 +53,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * Obligations O2-O5 (and ViewerScreen halves of O4/O5) of spec 513e8e0ad28ee777 v1.
- * Geometry: the reader is hosted in a fixed 300x440dp box; all tap coordinates are derived from
- * the measured `cbz_reader` node size and the spec zone formulas (square side = min(w,h)/3
- * around the center; strip = bottom 24dp, with no window insets in a plain test activity).
- */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -77,7 +71,6 @@ class CbzReaderTest {
 
     private var density: Density = Density(1f)
 
-    /** (index, maxSidePx) per loadPage invocation. */
     private val calls = CopyOnWriteArrayList<Pair<Int, Int?>>()
 
     private fun bitmap(): Bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
@@ -125,7 +118,6 @@ class CbzReaderTest {
         composeTestRule.waitForIdle()
     }
 
-    /** Finger moves left by [dp]; spec R7: left movement means next. */
     private fun swipeLeft(dp: Float = 100f) = swipe(250f, -dp)
     private fun swipeRight(dp: Float = 100f) = swipe(40f, dp)
 
@@ -163,9 +155,6 @@ class CbzReaderTest {
         return composeTestRule.onNode(m)
     }
 
-    // ---------------------------------------------------------------- O2
-
-    /** O2 Off-center -> On (C1). */
     @Test
     fun o2_offCenter_toOn_showsTopBarWithTitle_badgeUnchanged() {
         setReader(3, title = "My Title")
@@ -176,7 +165,6 @@ class CbzReaderTest {
         assertBadge("2/3")
     }
 
-    /** O2 On-center -> Off (C2). */
     @Test
     fun o2_onCenter_toOff_hidesTopBar() {
         setReader(3)
@@ -187,7 +175,6 @@ class CbzReaderTest {
         assertBadge("1/3")
     }
 
-    /** O2 Off-strip -> Preview. */
     @Test
     fun o2_offStrip_opensPreview() {
         setReader(5)
@@ -196,7 +183,6 @@ class CbzReaderTest {
         assertPreview(true)
     }
 
-    /** O2 On-strip -> Preview. */
     @Test
     fun o2_onStrip_opensPreview() {
         setReader(5)
@@ -206,7 +192,6 @@ class CbzReaderTest {
         assertPreview(true)
     }
 
-    /** O2 Preview-thumb -> prior UI state + page (C4), for prior UI off and on. */
     @Test
     fun o2_previewThumb_fromUiOff_goesToPage_closesPreview_uiStaysOff() {
         setReader(8)
@@ -230,7 +215,6 @@ class CbzReaderTest {
         assertTopBar(true)
     }
 
-    /** O2 Preview-outside/center -> prior UI state (R9, C14): {center,left,right} x {ui off,on}. */
     private fun previewDismiss(uiOn: Boolean, tap: () -> Unit) {
         setReader(5)
         goToPage(3)
@@ -250,7 +234,6 @@ class CbzReaderTest {
     @Test fun o2_previewRightTap_uiOff_onlyCloses() = previewDismiss(false) { tapRight() }
     @Test fun o2_previewRightTap_uiOn_onlyCloses() = previewDismiss(true) { tapRight() }
 
-    /** R4: preview opens scrolled to the current page. */
     @Test
     fun o2_previewOpen_scrollsToCurrentPage() {
         setReader(40)
@@ -259,8 +242,6 @@ class CbzReaderTest {
         composeTestRule.onNodeWithTag("cbz_thumb_29").assertIsDisplayed()
         composeTestRule.onAllNodes(hasTestTag("cbz_thumb_0")).assertCountEquals(0)
     }
-
-    // ---------------------------------------------------------------- O3
 
     private fun atPage(n: Int, total: Int = 3, action: () -> Unit, expected: String) {
         setReader(total)
@@ -301,8 +282,6 @@ class CbzReaderTest {
         composeTestRule.waitForIdle()
         assertTrue(calls.toString(), calls.contains(1 to null))
     }
-
-    // ---------------------------------------------------------------- O4
 
     @Test
     fun o4_badge_boundsEqualOnAndOff_andTopLeft() {
@@ -364,7 +343,6 @@ class CbzReaderTest {
         assertTrue("main page never requested bounded: $calls", calls.filter { it.second == null }.all { it.first == 0 })
     }
 
-    /** Supplementary to RV1: thumbnails load lazily, not all pages at once. */
     @Test
     fun o4_thumbnails_loadedLazily() {
         setReader(300)
@@ -373,8 +351,6 @@ class CbzReaderTest {
         val distinct = calls.filter { it.second != null }.map { it.first }.toSet()
         assertTrue("distinct thumb loads=${distinct.size}", distinct.isNotEmpty() && distinct.size < 300)
     }
-
-    // ---- ViewerScreen halves (R10, R8) -------------------------------------------------
 
     private fun pngBytes(): ByteArray = ByteArrayOutputStream().also {
         bitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -408,8 +384,6 @@ class CbzReaderTest {
         composeTestRule.onAllNodes(hasText("my.book.cbz"), useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
     }
-
-    // ---------------------------------------------------------------- O5
 
     @Test
     fun o5_loadPageReturnsNull_badgeAndNavigationWork() {
@@ -466,14 +440,12 @@ class CbzReaderTest {
     @Test
     fun o5_viewerScreen_zeroEntryArchive_showsEmptyMessage() {
         val f = File(tempFolder.root, "zero.cbz")
-        // End-of-central-directory record only: a valid ZIP with 0 entries.
         f.writeBytes(byteArrayOf(0x50, 0x4B, 0x05, 0x06) + ByteArray(18))
         openViewer(f)
         composeTestRule.waitUntilAtLeastOneExists(hasText("이미지가 없습니다"), 5_000)
         composeTestRule.onNodeWithTag(READER).assertDoesNotExist()
     }
 
-    /** R4 (v2): thumbnail cells keep at least 48dp width before load completes. */
     @Test
     fun o2_thumbnailCell_minWidth48dp_whileLoading() {
         setReader(5, loader = { i, m -> calls.add(i to m); if (m == null) bitmap() else kotlinx.coroutines.awaitCancellation() })
@@ -485,8 +457,6 @@ class CbzReaderTest {
         }
     }
 
-    // ---------------------------------------------------------------- O7 (density 2)
-
     private fun assertXhdpi() = assertEquals("test must run at density 2", 2f, density.density, 0f)
 
     private fun heightPx(n: SemanticsNodeInteraction): Float =
@@ -495,7 +465,6 @@ class CbzReaderTest {
     private fun assertNear(label: String, expectedPx: Float, actualPx: Float) =
         assertTrue("$label expected ${expectedPx}px (+-1) but was ${actualPx}px", kotlin.math.abs(expectedPx - actualPx) <= 1f)
 
-    /** R3/Q3: strip top is h - 24dp = h - 48px at density 2 (bottom inset 0 in a plain activity). */
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
     fun o7_stripTop_2pxAbove_doesNotOpenPreview() {
@@ -574,7 +543,6 @@ class CbzReaderTest {
         assertTrue("maxSidePx must be in 1..192: $thumbs", thumbs.all { it.second!! in 1..192 })
     }
 
-    /** R8: other viewers keep a clickable back control (paired with the CBZ negative test above). */
     @Test
     fun o7_viewerScreen_textSource_backButtonInvokesOnClose() {
         val txt = File(tempFolder.root, "note.txt").also { it.writeText("hello") }

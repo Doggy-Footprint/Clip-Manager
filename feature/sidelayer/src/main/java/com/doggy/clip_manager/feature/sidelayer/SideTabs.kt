@@ -75,17 +75,12 @@ internal class MediaGridTab(
     }
 }
 
-/**
- * The native player opens videos by path and plays no audio-only streams, so audio and videos
- * without a path open in the file viewer instead.
- */
 internal fun MediaEntry.openRequest(): OpenRequest = when (kind) {
     MediaKind.IMAGE -> OpenRequest.Image(uri)
     MediaKind.AUDIO -> OpenRequest.File(toSource())
     MediaKind.VIDEO -> filePath?.let(OpenRequest::Video) ?: OpenRequest.File(toSource())
 }
 
-/** The switch for [MediaGridViewModel.treatAsPathless], bound only in debug builds. */
 internal class PathlessMediaDebugSection @Inject constructor() : SettingsSection {
     override val id = "sidelayer.pathless-media-debug"
     override val order = Int.MIN_VALUE

@@ -7,10 +7,6 @@
 
 namespace clip {
 
-// Plays interleaved S16 stereo PCM. Prefers AAudio (API 26+) resolved via
-// dlopen so the .so still loads on API<26 devices, which lack libaaudio.so
-// entirely and would fail DT_NEEDED resolution if it were link-time linked.
-// Falls back to android.media.AudioTrack through JNI otherwise.
 class AudioOutput {
 public:
     bool open(JavaVM *vm, int sampleRate, int channels);
@@ -26,12 +22,10 @@ private:
 
     JavaVM *vm_ = nullptr;
 
-    // AAudio backend, resolved dynamically.
     void *aaudioLib_ = nullptr;
     AAudioStreamBuilder *builder_ = nullptr;
     AAudioStream *stream_ = nullptr;
 
-    // AudioTrack (JNI) backend.
     jobject track_ = nullptr;
     jmethodID writeMethod_ = nullptr;
     jmethodID playMethod_ = nullptr;
@@ -41,4 +35,4 @@ private:
     bool usingAAudio_ = false;
 };
 
-} // namespace clip
+}

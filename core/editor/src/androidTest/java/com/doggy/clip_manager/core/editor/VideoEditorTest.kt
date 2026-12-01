@@ -19,7 +19,6 @@ import org.junit.runner.RunWith
 
 private const val SEC = 1_000_000L
 
-// One video frame at 30fps: PRECISE/FAST length tolerance from I1/C29/C30 ("길이 오차 ±1프레임").
 private const val FRAME_TOLERANCE_US = 33_400L
 
 private class CountingCoefficientStore : CoefficientStore {
@@ -62,7 +61,6 @@ class VideoEditorTest {
         return dest
     }
 
-    /** Collects every emitted [EditState] up to and including the first terminal one. */
     private fun awaitStates(job: EditJob, timeoutMs: Long = 120_000): List<EditState> = runBlocking {
         val states = mutableListOf<EditState>()
         withTimeout(timeoutMs) {
@@ -78,16 +76,12 @@ class VideoEditorTest {
         Log.i("EditorBench", "strategy=$strategy mode=$mode elapsedMs=$elapsedMs")
     }
 
-    /** Relative paths of every file under [dir], recursively. */
     private fun snapshotFiles(dir: File): Set<String> =
         dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.toSet()
 
-    /** Blocks until [job] emits at least one Running state. */
     private fun awaitRunning(job: EditJob, timeoutMs: Long = 30_000) = runBlocking {
         withTimeout(timeoutMs) { job.state.first { it is EditState.Running } }
     }
-
-    // --- C29: PRECISE, both concat strategies -------------------------------------------------
 
     @Test
     fun start_C29_normal_preciseSingleCompositionProducesTrimmedConcatenatedOutput() {
@@ -134,8 +128,6 @@ class VideoEditorTest {
         assertTrue(kotlin.math.abs(audioDurationUs - durationUs) <= 100_000)
     }
 
-    // --- C30: FAST, both concat strategies, keyframe snapping ---------------------------------
-
     @Test
     fun start_C30_normal_fastSingleCompositionSnapsToKeyframesAndPreservesInputBytes() {
         assertFastSnapAndInputUntouched(ConcatStrategy.SINGLE_COMPOSITION)
@@ -166,7 +158,6 @@ class VideoEditorTest {
         val completed = states.last() as EditState.Completed
         val output = File(completed.outputPath)
 
-        // snap([(1.5s,3s),(5s,10s)], keyframes every 1s) => [(1s,3s),(5s,10s)] => 7s total.
         val durationUs = containerDurationUs(output.absolutePath)
         assertTrue(
             "expected ~7s, got ${durationUs}us",
@@ -177,8 +168,6 @@ class VideoEditorTest {
 
         assertEquals(inputHashBefore, input.readBytes().contentHashCode())
     }
-
-    // --- C31: clip (single keep range) ---------------------------------------------------------
 
     @Test
     fun start_C31_normal_clippingSingleRangeKeepsOnlyThatSegment() {
@@ -199,8 +188,6 @@ class VideoEditorTest {
         assertTrue(kotlin.math.abs(durationUs - 2 * SEC) <= FRAME_TOLERANCE_US)
         assertColorClose(FixtureAssets.SEGMENT_COLORS[3], frameColorAt(output.absolutePath, 0))
     }
-
-    // --- C32: Running progress observed before Completed ---------------------------------------
 
     @Test
     fun start_C32_normal_progressIsMonotonicAndEndsCompleted() {
@@ -231,8 +218,6 @@ class VideoEditorTest {
         assertEquals(progressValues.sorted(), progressValues)
     }
 
-    // --- C33: cancel while running --------------------------------------------------------------
-
     @Test
     fun cancel_C33_normal_runningJobCancelsAndLeavesNoOutputOrTempFiles() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
@@ -252,12 +237,9 @@ class VideoEditorTest {
         assertTrue(states.last() is EditState.Cancelled)
 
         val cacheEntriesAfter = snapshotFiles(context.cacheDir)
-        // Only the input fixture we copied ourselves may remain; the job must not leave anything else.
         val newEntries = cacheEntriesAfter - cacheEntriesBefore
         assertTrue("unexpected leftover cache entries: $newEntries", newEntries.isEmpty())
     }
-
-    // --- C42: cancel immediately after start, before Running is ever observed ---------------------
 
     @Test
     fun cancel_C42_edge_cancelImmediatelyAfterStartEndsCancelledNotStuckIdle() {
@@ -283,8 +265,6 @@ class VideoEditorTest {
         assertTrue(store.puts.isEmpty())
     }
 
-    // --- C34: cancel after completion is a no-op -------------------------------------------------
-
     @Test
     fun cancel_C34_edge_cancelAfterCompletionKeepsCompletedStateAndOutput() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
@@ -304,8 +284,6 @@ class VideoEditorTest {
         assertEquals(completed, job.state.value)
         assertTrue(File(completed.outputPath).exists())
     }
-
-    // --- C35: unreadable input -------------------------------------------------------------------
 
     @Test
     fun start_C35_error_missingInputFailsWithInputNotReadable() {
@@ -327,8 +305,6 @@ class VideoEditorTest {
         assertEquals(entriesBefore, entriesAfter)
     }
 
-    // --- C36: FAST with a track that cannot be stream-copied into mp4 ----------------------------
-
     @Test
     fun start_C36_error_fastModeWithVorbisAudioFailsWithUnsupportedStreamCopy() {
         val input = copyFixture(FixtureAssets.FIXTURE_B)
@@ -349,8 +325,6 @@ class VideoEditorTest {
         assertEquals(entriesBefore, entriesAfter)
     }
 
-    // --- C7: invalid range is rejected synchronously without touching state ----------------------
-
     @Test
     fun start_C7_error_zeroLengthRangeThrowsSynchronouslyWithoutChangingJobsCurrent() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
@@ -370,9 +344,6 @@ class VideoEditorTest {
         assertEquals(entriesBefore, entriesAfter)
     }
 
-    // --- C40: ExpectedTimeModel.record is invoked exactly once, with exact arguments, on completion;
-    //          failed/cancelled jobs must not call it at all. ---------------------------------------
-
     @Test
     fun start_C40_edge_completedJobRecordsExactArguments() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
@@ -381,8 +352,6 @@ class VideoEditorTest {
         val editor = VideoEditor(context, ExpectedTimeModel(store = store, defaults = defaults))
         val spec = EditSpec(
             inputPath = input.absolutePath,
-            // A single, already-keyframe-aligned range: PRECISE never snaps, so
-            // outputDurationUs is exactly (5s - 3s) = 2_000_000.
             keepRanges = listOf(TimeRange(3 * SEC, 5 * SEC)),
             cutMode = CutMode.PRECISE,
         )
@@ -394,13 +363,8 @@ class VideoEditorTest {
         assertEquals(1, store.puts.size)
         val put = store.puts.single()
         assertEquals(CutMode.PRECISE, put.mode)
-        // FAST's coefficient must be untouched: record was called with mode=PRECISE only.
         assertNull(store.get(CutMode.FAST))
 
-        // record(mode=PRECISE, outputDurationUs=2_000_000, width=640, height=360 [fixture A],
-        // actualMs=completed.elapsedMs) blends into the store via:
-        //   raw = actualMs / outputSeconds / (width*height / (1920*1080))
-        //   stored = alpha*raw + (1-alpha)*default, alpha=0.3 (ExpectedTimeModel default)
         val outputSeconds = 2.0
         val resolutionFactor = (640.0 * 360.0) / (1920.0 * 1080.0)
         val raw = completed.elapsedMs / outputSeconds / resolutionFactor
@@ -446,9 +410,6 @@ class VideoEditorTest {
         assertTrue(store.puts.isEmpty())
     }
 
-    // --- I3: a non-empty effect set forces PRECISE even when FAST was requested (per C11's decision table,
-    //         but observed here at the VideoEditor level, not just EditPlanner.effectiveCutMode). ----
-
     @Test
     fun start_C11_edge_fastRequestWithValidEffectIsProcessedAsPrecise() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
@@ -468,9 +429,6 @@ class VideoEditorTest {
         val completed = states.last() as EditState.Completed
         val output = File(completed.outputPath)
         val durationUs = containerDurationUs(output.absolutePath)
-        // If effects correctly force PRECISE, the range is used as-is (no keyframe snap):
-        // (3s - 1.5s) = 1.5s. A FAST-mode bug that ignores effects would instead snap the
-        // start to the 1s keyframe, producing a 2s output.
         assertTrue(
             "expected ~1.5s (PRECISE, no snap), got ${durationUs}us",
             kotlin.math.abs(durationUs - 1_500_000L) <= FRAME_TOLERANCE_US,
@@ -496,14 +454,9 @@ class VideoEditorTest {
         assertEquals(entriesBefore, snapshotFiles(workDir))
     }
 
-    // --- I7: Running.slowState must reflect the SlowDetector's actual verdict, not a constant. ------
-
     @Test
     fun start_I7_normal_tinyExpectedDurationEventuallyReportsSlowerThanExpected() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
-        // A near-zero ms/output-second default makes any real encode time vastly exceed
-        // 3x the expected duration, so SlowDetector must report SLOWER_THAN_EXPECTED almost
-        // immediately once at least one progress callback arrives.
         val timeModel = ExpectedTimeModel(
             store = CountingCoefficientStore(),
             defaults = mapOf(CutMode.FAST to 0.001, CutMode.PRECISE to 0.001),
@@ -556,8 +509,6 @@ class VideoEditorTest {
         )
 
         val output = File((awaitStates(job).last() as EditState.Completed).outputPath)
-        // Source area is 640*360=230400. For exact 3:4 with even dimensions, m must be even.
-        // m=138 gives 414*552=228528 (difference 1872); m=140 gives 420*560=235200 (difference 4800).
         assertEquals(414 to 552, frameSizeAt(output.absolutePath, 500_000))
     }
 
@@ -623,7 +574,6 @@ class VideoEditorTest {
         )
 
         val output = File((awaitStates(job).last() as EditState.Completed).outputPath)
-        // floor(2s / 0.5) + floor(2s / 2.0) + floor(6s / 1.0) = 11s.
         assertTrue(kotlin.math.abs(containerDurationUs(output.absolutePath) - 11 * SEC) <= FRAME_TOLERANCE_US)
     }
 

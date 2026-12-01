@@ -60,15 +60,12 @@ class OperationViewModel @Inject constructor(
     private val _consentRequest = MutableStateFlow<IntentSender?>(null)
     val consentRequest: StateFlow<IntentSender?> = _consentRequest.asStateFlow()
 
-    // Screens reload their listing when this changes after a paste, delete, ZIP or restore. It is a
-    // counter rather than an event, so a screen that subscribes late still sees the change.
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
     private fun bumpRefresh() {
         _refreshTick.value++
     }
 
-    // Pending paste queue state; not exposed because only `conflict`/`busy` are observable per spec.
     private val pasteQueue = ArrayDeque<FileOperationSource>()
     private var pasteDestination: OperationDestination? = null
     private var stickyPolicy: ConflictPolicy? = null
@@ -95,7 +92,6 @@ class OperationViewModel @Inject constructor(
         }
     }
 
-    /** Leaving a screen, folder or tab clears the selection. Staged items stay for a paste in another tab. */
     fun leaveScreen() {
         clearSelection()
     }
@@ -154,8 +150,6 @@ class OperationViewModel @Inject constructor(
         finishPaste()
     }
 
-    // Failures are counted here and folded into the batch's final message, so the completion
-    // summary cannot hide an error.
     private fun tallyOutcome(outcome: OperationOutcome) {
         when {
             outcome.error != null -> {
@@ -270,7 +264,6 @@ class OperationViewModel @Inject constructor(
         }
     }
 
-    /** v6: called once a shown `message` has been presented (e.g. as a Snackbar), so it isn't re-shown. */
     fun consumeMessage() {
         _message.value = null
     }
@@ -302,8 +295,6 @@ class OperationViewModel @Inject constructor(
         }
         viewModelScope.launch {
             when (pending) {
-                // The item already reached the destination before the consent-triggered delete
-                // failed, so the retry forces REPLACE instead of re-asking about the same name.
                 is PendingConsent.PasteRetry -> runPasteQueue(ConflictPolicy.REPLACE)
                 is PendingConsent.DeleteRetry -> runDeleteQueue(listOf(pending.source) + pending.remaining)
             }

@@ -22,29 +22,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
-/**
- * V13 (R8,R17,C17,Q4), `BrowserScreenRoute` half (encrypted ZIP folder open), items 1-4/5:
- * 폴더 열기 시 `암호` 표시, 틀린 암호 → `암호가 올바르지 않습니다`, 맞는 암호 → 항목 표시,
- * `취소` → 원래 목록. Item 5 (CBZ viewer password) is in `ViewerScreenPasswordTest.kt`.
- *
- * The encrypted ZIP fixture (`feature/sidelayer/src/test/resources/archives/secret.zip`) is
- * an independent, committed binary built once with the system `zip` CLI, not with the
- * implementation under test:
- * `zip -P 'route-secret' secret.zip inside.txt` (inside.txt contains "inside-the-zip").
- * feature:sidelayer's test classpath does not have zip4j (core:data declares it
- * `implementation`, not `api`, so it isn't visible here), so this reuses the same
- * committed-binary-fixture approach as A10's 7z fixture rather than building the zip
- * programmatically.
- *
- * `@Config(sdk = [29])`: same `Environment.isExternalStorageManager()` Robolectric
- * limitation as `BrowserScreenRouteDeleteTest` (see its class doc for the full explanation).
- *
- * `viewModel.openArchive`'s password check runs a real `ArchiveRepository.list` call on
- * `Dispatchers.IO`; `composeTestRule.waitForIdle()` only waits for Compose's own idle state,
- * not for that separate real-thread coroutine, so assertions after tapping the archive poll
- * `browserViewModel.passwordRequest`/`passwordError` directly first (an early attempt without
- * this polling was flaky - 2 of 4 tests here failed nondeterministically).
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BrowserScreenRoutePasswordTest {

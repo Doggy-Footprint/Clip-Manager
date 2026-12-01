@@ -7,8 +7,6 @@ import org.junit.Test
 
 class PlayerLogicTest {
 
-    // matchHeightFirst
-
     @Test
     fun matchHeightFirst_F1_normal_widerContainerThanVideoReturnsFalse() {
         val result = matchHeightFirst(containerWidth = 1280f, containerHeight = 800f, videoAspectRatio = 16f / 9f)
@@ -45,8 +43,6 @@ class PlayerLogicTest {
         assertFalse(zeroRatio)
         assertFalse(negativeRatio)
     }
-
-    // skipTargetMs
 
     @Test
     fun skipTargetMs_S1_normal_forwardSkipAddsDelta() {
@@ -89,8 +85,6 @@ class PlayerLogicTest {
 
         assertEquals(0L, result)
     }
-
-    // shouldAutoHide
 
     @Test
     fun shouldAutoHide_H1_normal_visiblePlayingNotDraggingReturnsTrue() {

@@ -12,12 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Returns null whenever no thumbnail can be produced; implementations must not throw for decode failures. */
 fun interface ThumbnailLoader {
     suspend fun load(file: File, sizePx: Int): Bitmap?
 }
 
-/** Overridable so UI tests can supply a fake loader without touching real media files. */
 val LocalThumbnailLoader = staticCompositionLocalOf<ThumbnailLoader> { LocalFileThumbnailLoader }
 
 private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
@@ -37,7 +35,6 @@ object LocalFileThumbnailLoader : ThumbnailLoader {
         } catch (_: java.io.IOException) {
             null
         } catch (_: RuntimeException) {
-            // Decoders surface corrupt or unsupported media as IOException and assorted runtime exceptions.
             null
         }
         bitmap?.also { cache.put(key, it) }

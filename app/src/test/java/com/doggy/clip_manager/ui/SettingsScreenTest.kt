@@ -20,10 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * VO6 (FR8, FR9, C10, C11, C12): SettingsScreen clicker state transitions,
- * state restoration, and section ordering.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsScreenTest {
@@ -94,8 +90,6 @@ class SettingsScreenTest {
 
     @Test
     fun sectionsRenderBelowClicker_inGivenOrder_c12() {
-        // Sections are passed already ordered (orderedSettingsSections is
-        // exercised independently by VO2); SettingsScreen itself must not reorder.
         val s1 = FakeSettingsSection(id = "s1", order = 1, titleText = "S1")
         val s2 = FakeSettingsSection(id = "s2", order = 2, titleText = "S2")
 

@@ -17,15 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * V11 (F11, Q5) layout evidence: on narrow portrait phones and on the tablet, every described clickable control
- * (previous/replay5/play/forward5/next/history back/history forward/fullscreen and the top bar buttons) is
- * displayed inside the root and no two controls overlap; history back sits to the right of Next.
- * The existing control strings are not known to the tests, so controls are collected generically as
- * nodes with a click action and a content description (disabled ones included), and the row of the
- * history-back button is compared against them. Fullscreen is excluded from the "left of back" rule by the
- * "전체" substring heuristic (assumed resource wording).
- */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi")

@@ -190,7 +190,6 @@ open class ArchiveRepository @Inject constructor() {
             }
         }
 
-    /** Injection point for tests simulating a failure right before the atomic replace (C10). */
     protected open fun beforeReplace(completed: File, original: File) = Unit
 }
 

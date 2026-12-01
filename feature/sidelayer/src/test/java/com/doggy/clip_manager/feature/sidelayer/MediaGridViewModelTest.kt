@@ -36,7 +36,6 @@ class MediaGridViewModelTest {
         entry(uri = "a1", displayName = "song1.mp3", kind = MediaKind.AUDIO),
     )
 
-    /** Records every [MediaQuery] it receives so tests can assert what kind was requested. */
     private class FakeMediaRepository(
         private val responsesByKind: Map<MediaKind, List<MediaEntry>>,
     ) : MediaRepository {
@@ -92,7 +91,6 @@ class MediaGridViewModelTest {
         assertEquals(updated, (viewModel.uiState.value as MediaGridUiState.Success).entries)
     }
 
-    /** Returns whatever [entries] currently holds, so a test can change the answer between queries. */
     private class MutableMediaRepository(var entries: List<MediaEntry>) : MediaRepository {
         override suspend fun query(query: MediaQuery): List<MediaEntry> = entries
     }

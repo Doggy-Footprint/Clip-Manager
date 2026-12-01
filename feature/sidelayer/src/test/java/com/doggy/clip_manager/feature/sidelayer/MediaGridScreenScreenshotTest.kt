@@ -18,14 +18,11 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35], qualifiers = "w360dp-h640dp-480dpi")
 class MediaGridScreenScreenshotTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    // Unresolvable in Robolectric (no real MediaStore/Coil backing), so these entries also
-    // exercise C10: thumbnail load failure must still render an icon + file name, not a blank cell.
     private val videoEntry = MediaEntry(
         uri = "content://media/external/video/media/1",
         filePath = "/storage/emulated/0/Movies/clip.mp4",
@@ -95,8 +92,6 @@ class MediaGridScreenScreenshotTest {
         )
     }
 
-    // selectedUri points at the second entry so a "always highlight index 0" implementation
-    // produces a different image than this golden.
     @Test
     fun selectionFollowsSelectedUri_C18_normal() = capture("selected_second") {
         MediaGridScreen(

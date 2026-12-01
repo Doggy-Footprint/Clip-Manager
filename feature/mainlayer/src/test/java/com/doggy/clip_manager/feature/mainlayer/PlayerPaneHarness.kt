@@ -13,7 +13,6 @@ import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
 
-/** Binds the tests to the pinned PlayerPaneLayout contract (spec v3). */
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
     const val FAVORITE = "좋아요"

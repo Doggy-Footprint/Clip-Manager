@@ -23,30 +23,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
-/**
- * V1 (R1,R2,R14,C1,C14,C16,Q4) coverage item 7/7: "삭제 후 목록 갱신·선택 해제", observed
- * through the real `BrowserScreenRoute` (spec v6 correction, F1). The verifier's F1 finding
- * was that a `BrowserScreen`-level test which refreshes its own `uiState` after a delete
- * would still pass even if the production reload wiring (`OperationViewModel.refreshTick` ->
- * `BrowserViewModel.reload()`, R14) were removed. This test builds the real
- * `BrowserScreenRoute` with a real `BrowserViewModel` (over `TestDirFileRepository`, a
- * temp-dir-backed `FileRepository`), a real `ArchiveRepository`, and a real
- * `OperationViewModel`, and never touches any Compose state itself after `setContent` - the
- * list refresh and selection clear are entirely Route-owned.
- *
- * `@Config(sdk = [29])`, not 35: `BrowserScreenRoute` calls `rememberStoragePermissionState`,
- * which on API 30+ calls `android.os.Environment.isExternalStorageManager()`. Under
- * Robolectric 4.16.1 with `sdk = [35]` that real (unshadowed) framework method throws
- * `ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0` at
- * `Environment.java:1492` on every call (verified empirically: a throwaway probe test hit
- * this before any of this file's logic ran) - Robolectric has no public shadow API to
- * configure it (no `ShadowEnvironment`/`ShadowStorageManager` setter for storage-manager
- * status exists in this version). There is no way to build `BrowserScreenRoute` under
- * `sdk = [35]` in this Robolectric version. `sdk = [29]` takes the pre-R permission branch
- * (`READ_EXTERNAL_STORAGE` via `ContextCompat.checkSelfPermission`), which Robolectric does
- * support granting via `ShadowApplication.grantPermissions`. Device-level API 35 behavior for
- * this flow remains covered separately by the review procedure (V4/V10).
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BrowserScreenRouteDeleteTest {
@@ -102,8 +78,6 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.onNodeWithText("삭제").performClick()
         composeTestRule.waitForIdle()
 
-        // Only waits for the operation + Route's own refreshTick-driven reload to settle; this
-        // test never assigns to any Compose state or re-reads the directory itself.
         awaitUntil { !operations.busy.value && !fileA.exists() && !fileB.exists() }
         composeTestRule.waitForIdle()
 

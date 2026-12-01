@@ -208,7 +208,6 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    /** Injection point for tests simulating a post-copy verification failure (C4). */
     protected open fun verify(source: FileOperationSource, destination: File): Boolean {
         if (!destination.exists() || !destination.canRead()) return false
         return when (source) {
@@ -218,8 +217,6 @@ open class FileOperationRepository @Inject constructor(
                 crc32(source.file) == crc32(destination)
             }
             is FileOperationSource.Content -> true
-            // `verify` must stay non-suspend per the binding Signature, so the archive checksum
-            // lookup is bridged with runBlocking; this only runs from the IO-dispatched copy path.
             is FileOperationSource.Archived -> {
                 val expected = kotlinx.coroutines.runBlocking {
                     archives.checksum(source.archive, source.path, source.password)

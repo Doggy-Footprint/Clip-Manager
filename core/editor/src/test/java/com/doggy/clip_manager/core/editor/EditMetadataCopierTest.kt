@@ -14,10 +14,6 @@ import org.junit.Test
 
 private const val S = 1_000_000L
 
-/**
- * V16 (F18, C23, C24, C21 for the mapping). The copier is assumed to be a collaborator that EditService
- * delegates to on EditState transitions; EditState construction is isolated in the three helpers below.
- */
 class EditMetadataCopierTest {
 
     private fun completed(outputPath: String): EditState = EditState.Completed(outputPath, elapsedMs = 0L)
@@ -77,10 +73,10 @@ class EditMetadataCopierTest {
 
         val map = meta.copies.single().map
         assertEquals(0L, map(0))
-        assertEquals(2_500L, map(3_000)) // C21: 3s -> 2.5s
-        assertEquals(5_000L, map(6_000)) // C21: 6s -> 5s
-        assertEquals(2_499L, map(2_999)) // 2_999_000us -> 2_499_500us -> floor ms
-        assertNull(map(10_000)) // keep end exclusive
+        assertEquals(2_500L, map(3_000))
+        assertEquals(5_000L, map(6_000))
+        assertEquals(2_499L, map(2_999))
+        assertNull(map(10_000))
     }
 
     @Test

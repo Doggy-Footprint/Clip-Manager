@@ -20,14 +20,11 @@ private const val SEC = 1_000_000L
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    // contract E4
 
     @Test
     fun exportSpec_contractE4_normal_handsTheSelectionAndOverlaysToTheExportSpec() {
@@ -49,8 +46,6 @@ class EditorViewModelTest {
     fun exportSpec_contractE4_edge_isNullWithoutAnInput() {
         assertNull(EditorViewModel(SavedStateHandle()).exportSpec())
     }
-
-    // decision G4
 
     @Test
     fun addTextOverlay_decisionG4_normal_theDefaultTextIsNotBlank() {

@@ -91,9 +91,6 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
     hwTimeWithoutOutput_ = {};
 
     if (mime && !hwDecoderDisabled_) {
-        // TS packetizes H.264/HEVC as Annex-B already; other containers store
-        // length-prefixed NAL units and need conversion before MediaCodec
-        // (which expects inline SPS/PPS) will accept them.
         bool alreadyAnnexB = fmt_->iformat != nullptr && fmt_->iformat->name != nullptr &&
                               std::strstr(fmt_->iformat->name, "mpegts") != nullptr;
         if ((id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC) && !alreadyAnnexB) {
@@ -155,8 +152,6 @@ void Player::setSurface(JNIEnv *env, jobject surface) {
         window_ = newWindow;
     }
     surfaceChanged_ = true;
-    // SurfaceView destroys the surface once surfaceDestroyed() returns, so give the video
-    // thread a chance to tear down a MediaCodec still rendering into it.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
     while (opened_ && surfaceChanged_ && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -203,10 +198,6 @@ void Player::recordVideoPacket(const AVPacket *packet) {
     lastKeyframePts_ = pts;
 }
 
-// MPEG-TS has no container index and FFmpeg's mpegts timestamp seek lands on an arbitrary
-// packet, so decoding would resume only at the *next* keyframe (up to a full GOP late).
-// Use av_add_index_entry/av_index_search_timestamp to build and query our own
-// keyframe index and seek to the keyframe at or before the target by byte position.
 std::optional<Player::KeyframeEntry> Player::findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation) {
     auto it = keyframeIndex_.upper_bound(targetPts);
     if (it != keyframeIndex_.begin()) {
@@ -313,8 +304,6 @@ void Player::demuxLoop() {
             }
             videoQueue_.push(packet, currentGeneration);
         } else if (hasAudio_ && packet->stream_index == audioStreamIndex_) {
-            // Audio before the first video keyframe cannot be presented in sync, and queueing it
-            // would stall the demuxer (queue bound) while video still searches for a keyframe.
             bool beforeKeyframe = awaitingVideoKeyframe_ ||
                                   (firstKeyframePts_ != AV_NOPTS_VALUE && packet->pts != AV_NOPTS_VALUE &&
                                    av_compare_ts(packet->pts, audioTimeBase_, firstKeyframePts_, videoTimeBase_) < 0);
@@ -387,8 +376,6 @@ void Player::drainHwOutput(uint64_t generation) {
 }
 
 void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
-    // Dropping a packet when no input buffer is free corrupts every frame up to the next keyframe,
-    // so wait for one while draining output (which is what frees input buffers).
     auto feedStart = std::chrono::steady_clock::now();
     auto accountWait = [&] {
         if (hwInputQueued_ && !hwOutputSeen_) {
@@ -444,8 +431,6 @@ void Player::videoLoop() {
     AVFrame *frame = av_frame_alloc();
     bool decoderReady = false;
     while (running_) {
-        // MediaCodec only accepts setOutputSurface() when it was configured with a surface,
-        // and the SurfaceView's surface arrives after open(), so the decoder is (re)built here.
         if (surfaceChanged_.exchange(false)) {
             closeVideoDecoder();
             bool hasWindow;
@@ -613,4 +598,4 @@ void Player::release() {
     opened_ = false;
 }
 
-} // namespace clip
+}

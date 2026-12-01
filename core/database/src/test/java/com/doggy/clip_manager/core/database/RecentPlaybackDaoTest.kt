@@ -14,7 +14,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class RecentPlaybackDaoTest {
     private lateinit var db: ClipDatabase

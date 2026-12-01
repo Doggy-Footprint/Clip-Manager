@@ -7,7 +7,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 
-/** Carries favorite and bookmarks of an edit's source over to its output file once the edit completes. */
 class EditMetadataCopier @Inject constructor(
     private val identities: MediaIdentityRepository,
     private val metadata: MediaMetadataRepository,
@@ -22,7 +21,6 @@ class EditMetadataCopier @Inject constructor(
     }
 }
 
-/** EditService is not an @AndroidEntryPoint, so that tests can still instantiate it without Hilt. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface EditServiceEntryPoint {

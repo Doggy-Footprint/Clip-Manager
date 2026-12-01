@@ -26,7 +26,6 @@ internal data class PlayerUiState(
     val sizeBytes: Long? = null,
     val isFavorite: Boolean = false,
     val bookmarks: List<Bookmark> = emptyList(),
-    /** False while the file's fingerprint is unresolved; bookmark and favorite controls are disabled then. */
     val metadataEnabled: Boolean = false,
     val canSeekBack: Boolean = false,
     val canSeekForward: Boolean = false,

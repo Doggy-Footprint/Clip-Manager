@@ -23,7 +23,6 @@ data class TrashEntry(
     val deletedAtMillis: Long,
 )
 
-/** Age threshold for automatic expiry: 7 days in milliseconds (R11). */
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 
 class TrashRepository @Inject constructor(
@@ -33,7 +32,6 @@ class TrashRepository @Inject constructor(
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
-    /** `.clip_trash/` lives under the shared storage root so it stays a hidden sibling of browsable folders (A3). */
     private val trashDir: File = File(Environment.getExternalStorageDirectory(), ".clip_trash")
     private val metadataFile: File = File(trashDir, "metadata.json")
 
@@ -45,7 +43,6 @@ class TrashRepository @Inject constructor(
         try {
             sources.map { source -> deleteOne(source, metadata) }
         } finally {
-            // Persists whatever completed before a ConsentRequiredException interrupts the batch.
             writeMetadata(metadata)
         }
     }
@@ -87,7 +84,6 @@ class TrashRepository @Inject constructor(
             metadata += TrashEntry(id, name, originalParent, archiveOrigin, clock())
             OperationOutcome(source, destinationName = name)
         } catch (e: ConsentRequiredException) {
-            // The trashed copy stays so a granted retry only has to redo the source deletion.
             throw e
         } catch (e: Exception) {
             payload.deleteRecursively()

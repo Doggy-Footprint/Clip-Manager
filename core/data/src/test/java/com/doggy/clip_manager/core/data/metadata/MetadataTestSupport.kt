@@ -15,13 +15,11 @@ import java.security.MessageDigest
 
 internal const val CHUNK_BYTES = 65536L
 
-/** Non-periodic deterministic byte source (multiplicative hash) so head and tail never coincide. */
 internal fun patternByte(pos: Long, seed: Int = 1): Byte =
     (((pos + seed * 1_000_003L) * -7046029254386353131L) ushr 56).toByte()
 
 internal fun patternBytes(size: Int, seed: Int = 1): ByteArray = ByteArray(size) { patternByte(it.toLong(), seed) }
 
-/** Independent oracle of the spec definition: SHA-256(size LE8 || head || tail), lowercase hex. */
 internal fun referenceFingerprint(size: Long, byteAt: (Long) -> Byte): String {
     val md = MessageDigest.getInstance("SHA-256")
     md.update(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(size).array())
@@ -44,7 +42,6 @@ internal fun newInMemoryDatabase(): ClipDatabase {
         .build()
 }
 
-/** Column-agnostic table dump (sorted) so tests do not depend on unspecified column names. */
 internal fun ClipDatabase.dump(table: String): List<List<String?>> {
     val rows = mutableListOf<List<String?>>()
     openHelper.readableDatabase.query("SELECT * FROM $table").use { c ->

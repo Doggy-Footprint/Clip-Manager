@@ -10,12 +10,6 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
 
-/**
- * V1 (C16, coverage item 7, media-grid variant): a content provider whose `delete` always
- * succeeds immediately - unlike `TestConsentContentProvider`, which exists specifically to
- * exercise the consent-required path (V3). This one lets the media-grid delete test observe
- * a plain successful deletion without also having to drive the consent flow.
- */
 class TestPlainMediaContentProvider : ContentProvider() {
 
     companion object {

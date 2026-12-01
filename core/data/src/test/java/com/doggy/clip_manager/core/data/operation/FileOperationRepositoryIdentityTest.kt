@@ -16,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** V8 (F5/C8): onMoved(from,to) only after a successful move; never on failed move or copy. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileOperationRepositoryIdentityTest {

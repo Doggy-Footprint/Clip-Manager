@@ -15,10 +15,6 @@ import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.extension.ViewerProvider
 import com.doggy.clip_manager.core.model.ViewerKind
 
-/**
- * Minimal empty ImageVector: fakes only need a non-null instance to satisfy the
- * TabExtension.icon signature, no path data is required.
- */
 private fun fakeIcon(): ImageVector =
     ImageVector.Builder(
         name = "fake-icon",

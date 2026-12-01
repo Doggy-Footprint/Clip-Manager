@@ -44,13 +44,8 @@ class MediaGridViewModel @Inject constructor(
     private val kind = MutableStateFlow(MediaKind.VIDEO)
     private val reloadCount = MutableStateFlow(0)
 
-    /** The entry last opened from any media tab. Its cell stays highlighted while other files open. */
     val selectedUri: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_SELECTED_URI, null)
 
-    /**
-     * Debug-build aid for checking the URI-only flows on a device: every entry is treated as having
-     * no file path, so copy, move, delete and open all go through its content URI.
-     */
     val treatAsPathless: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_TREAT_AS_PATHLESS, false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,7 +82,6 @@ fun MediaGridRoute(
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
     onEntryLongClick: (MediaEntry) -> Unit = {},
-    // See MediaGridViewModel.treatAsPathless.
     treatAsPathless: Boolean = false,
     viewModel: MediaGridViewModel = hiltViewModel(),
     operations: OperationViewModel = hiltViewModel(),
@@ -105,7 +99,6 @@ fun MediaGridRoute(
     LaunchedEffect(refreshTick) {
         if (refreshTick > 0) viewModel.reload()
     }
-    // R16: shown once as a Snackbar then consumed so it isn't re-shown on recomposition.
     LaunchedEffect(message) {
         val text = message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)

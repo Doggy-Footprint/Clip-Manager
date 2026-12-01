@@ -57,7 +57,7 @@ bool loadAAudioApi(void *lib, AAudioApi *api) {
 }
 
 AAudioApi *g_api = nullptr;
-} // namespace
+}
 
 bool AudioOutput::open(JavaVM *vm, int sampleRate, int channels) {
     vm_ = vm;
@@ -111,14 +111,12 @@ bool AudioOutput::openAudioTrack(JNIEnv *env, int sampleRate, int channels) {
     jclass audioFormatClass = env->FindClass("android/media/AudioFormat");
     jmethodID minBufferSizeMethod = env->GetStaticMethodID(
             audioTrackClass, "getMinBufferSize", "(III)I");
-    // CHANNEL_OUT_STEREO=12, CHANNEL_OUT_MONO=4, ENCODING_PCM_16BIT=2 (AudioFormat constants).
     jint channelConfig = channels >= 2 ? 12 : 4;
     jint encoding = 2;
     jint minBufferSize = env->CallStaticIntMethod(
             audioTrackClass, minBufferSizeMethod, sampleRate, channelConfig, encoding);
     if (minBufferSize <= 0) minBufferSize = 4096;
 
-    // STREAM_MUSIC=3, MODE_STREAM=1.
     jmethodID ctor = env->GetMethodID(audioTrackClass, "<init>", "(IIIIII)V");
     jobject local = env->NewObject(
             audioTrackClass, ctor, 3, sampleRate, channelConfig, encoding, minBufferSize * 2, 1);
@@ -201,4 +199,4 @@ void AudioOutput::close() {
     }
 }
 
-} // namespace clip
+}

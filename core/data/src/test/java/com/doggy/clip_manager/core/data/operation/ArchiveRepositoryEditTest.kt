@@ -14,16 +14,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V7 (R9,C9,C10,Q5,Q8): ArchiveRepository.edit across six formats, exercising
- * rename/copy/move/delete/paste/createZip per format (36 coverage items) plus one
- * beforeReplace failure-injection scenario (37th item). A11 (spec v3): `list` only
- * returns direct children of the requested path, so nested-path presence/absence checks
- * (the move step) list the nested path's own parent directory rather than the root.
- * Reopening after each edit uses
- * ArchiveRepository.list/open (public API), and expected bytes come from the fixture
- * values chosen in this file, never from a prior call into the implementation.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ArchiveRepositoryEditTest {
@@ -70,7 +60,6 @@ class ArchiveRepositoryEditTest {
     }
 
     private suspend fun runFullScenario(archive: File, expectedMagic: String) {
-        // rename
         var result = repository.edit(archive, listOf(ArchiveEdit.Rename("orig.txt", "renamed.txt")))
         assertTrue("rename failed: ${result.exceptionOrNull()}", result.isSuccess)
         var listing = repository.list(archive)
@@ -78,15 +67,11 @@ class ArchiveRepositoryEditTest {
         assertTrue(listing.entries.any { it.path == "renamed.txt" })
         assertArrayEquals(origBytes, repository.open(archive, "renamed.txt"))
 
-        // copy
         result = repository.edit(archive, listOf(ArchiveEdit.Copy("renamed.txt", "copy.txt")))
         assertTrue("copy failed: ${result.exceptionOrNull()}", result.isSuccess)
         assertArrayEquals(origBytes, repository.open(archive, "copy.txt"))
         assertArrayEquals(origBytes, repository.open(archive, "renamed.txt"))
 
-        // move
-        // A11: `list` is one level deep, so "dir/nested.txt" is only visible by listing "dir",
-        // never in a root listing (before or after the move).
         assertTrue(
             "setup sanity: dir/nested.txt must exist under dir/ before the move",
             repository.list(archive, "dir").entries.any { it.path == "dir/nested.txt" },
@@ -99,18 +84,15 @@ class ArchiveRepositoryEditTest {
         )
         assertArrayEquals(nestedBytes, repository.open(archive, "moved.txt"))
 
-        // delete
         result = repository.edit(archive, listOf(ArchiveEdit.Delete("copy.txt")))
         assertTrue("delete failed: ${result.exceptionOrNull()}", result.isSuccess)
         listing = repository.list(archive)
         assertFalse(listing.entries.any { it.path == "copy.txt" })
 
-        // paste
         result = repository.edit(archive, listOf(ArchiveEdit.Paste("", "pasted.txt", pastedBytes)))
         assertTrue("paste failed: ${result.exceptionOrNull()}", result.isSuccess)
         assertArrayEquals(pastedBytes, repository.open(archive, "pasted.txt"))
 
-        // createZip: independently re-parsed with zip4j, not trusted back through ArchiveRepository semantics
         result = repository.edit(archive, listOf(ArchiveEdit.CreateZip(listOf("renamed.txt", "moved.txt"), "bundle.zip")))
         assertTrue("createZip failed: ${result.exceptionOrNull()}", result.isSuccess)
         val bundleBytes = repository.open(archive, "bundle.zip")

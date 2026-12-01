@@ -8,14 +8,11 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** V1 (metamorphic), V2 (boundary vs in-test MessageDigest oracle), V7/Q1 (read-bytes bound). */
 class ContentFingerprintTest {
 
     private fun fp(bytes: ByteArray) = ContentFingerprint.of(bytes.size.toLong()) { ByteArrayInputStream(bytes) }
 
     private val base = patternBytes(200_000)
-
-    // ---- V1 ----
 
     @Test
     fun V1_MR_same_content_equalFingerprintAcrossIndependentStreams() {
@@ -24,7 +21,6 @@ class ContentFingerprintTest {
 
     @Test
     fun V1_MR_mid_diff_equal_bytesOutsideHeadAndTailDoNotChangeFingerprint() {
-        // 65_536 = first byte after head, 134_463 = last byte before tail (200_000 - 65_536 = 134_464).
         for (index in listOf(65_536, 100_000, 134_463)) {
             val other = base.copyOf().also { it[index] = (it[index] + 1).toByte() }
             assertEquals("index=$index", fp(base), fp(other))
@@ -45,13 +41,10 @@ class ContentFingerprintTest {
 
     @Test
     fun V1_MR_size_diff_sameHeadAndTailDifferentSizeChangesFingerprint() {
-        // One extra byte inserted in the middle: head and tail windows are byte-identical.
         val longer = base.copyOfRange(0, 100_000) + byteArrayOf(0x55) + base.copyOfRange(100_000, base.size)
         assertEquals(base.size + 1, longer.size)
         assertNotEquals(fp(base), fp(longer))
     }
-
-    // ---- V2 ----
 
     @Test
     fun V2_boundarySizes_matchIndependentMessageDigestComputation() {
@@ -64,8 +57,6 @@ class ContentFingerprintTest {
             assertTrue("size=$size must yield a distinct value", seen.add(actual))
         }
     }
-
-    // ---- V7 / Q1 ----
 
     private class CountingStream(private val size: Long, private val counter: Counter) : InputStream() {
         class Counter { var opens = 0; var bytesRead = 0L }
@@ -89,7 +80,6 @@ class ContentFingerprintTest {
             return n
         }
 
-        // Skipping is not reading; a conforming implementation may jump to the tail.
         override fun skip(n: Long): Long {
             val s = minOf(maxOf(n, 0L), size - pos)
             pos += s

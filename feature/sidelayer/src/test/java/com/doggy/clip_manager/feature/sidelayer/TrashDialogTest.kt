@@ -12,9 +12,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * The 복원 and 비우기 actions of `TrashDialog(entries, onRestore, onEmpty, onDismiss)`.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TrashDialogTest {
@@ -29,8 +26,6 @@ class TrashDialogTest {
 
     @Test
     fun restore_V11_invokesOnRestoreWithEntryId() {
-        // A single-entry list keeps the "복원" affordance unambiguous for this assertion;
-        // the two-entry list above is reserved for display/empty coverage.
         val singleEntry = listOf(entries[0])
         var restoredId: String? = null
         composeTestRule.setContent {

@@ -20,7 +20,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Keeps an edit running while the app is minimized (I6): a foreground service with a progress notification. */
 @UnstableApi
 class EditService : Service() {
 
@@ -64,8 +63,6 @@ class EditService : Service() {
             job.state.collect { state ->
                 if (state is EditState.Completed) copyMetadata(job.spec, state)
                 if (state is EditState.Completed || state is EditState.Failed || state is EditState.Cancelled) {
-                    // Leave foreground and remove the progress notification (C41); no point
-                    // posting a terminal-state notification just to remove it immediately after.
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
                 } else {
@@ -91,7 +88,6 @@ class EditService : Service() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The edit itself succeeded; losing the metadata copy must not crash the app.
                 Log.w(TAG, "metadata copy to edit output failed", e)
             }
         }
@@ -219,8 +215,6 @@ class EditService : Service() {
                 putExtra(EXTRA_OVERLAY_FONT_SIZES, overlays.map { (it as? TextOverlay)?.style?.fontSizePt ?: 0f }.toFloatArray())
                 putExtra(EXTRA_OVERLAY_COLORS, overlays.map { (it as? TextOverlay)?.style?.colorArgb ?: 0L }.toLongArray())
                 putExtra(EXTRA_OVERLAY_HAS_BACKGROUND, overlays.map { (it as? TextOverlay)?.style?.backgroundArgb != null }.toBooleanArray())
-                // backgroundArgb is a nullable Long with no invalid value to use as a sentinel, so presence
-                // travels in EXTRA_OVERLAY_HAS_BACKGROUND separately from the value in EXTRA_OVERLAY_BACKGROUNDS.
                 putExtra(EXTRA_OVERLAY_BACKGROUNDS, overlays.map { (it as? TextOverlay)?.style?.backgroundArgb ?: 0L }.toLongArray())
                 putExtra(EXTRA_OVERLAY_CENTER_ALIGNED, overlays.map { (it as? TextOverlay)?.style?.centerAligned ?: false }.toBooleanArray())
                 putExtra(EXTRA_OVERLAY_SOURCE_URIS, overlays.map { (it as? ImageOverlay)?.source?.uri ?: "" }.toTypedArray())

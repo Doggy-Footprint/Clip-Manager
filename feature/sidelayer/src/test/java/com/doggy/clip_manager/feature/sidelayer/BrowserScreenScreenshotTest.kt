@@ -18,7 +18,6 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35], qualifiers = "w360dp-h640dp-480dpi")
 class BrowserScreenScreenshotTest {
     @get:Rule

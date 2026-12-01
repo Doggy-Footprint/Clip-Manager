@@ -9,10 +9,6 @@ import java.nio.ByteBuffer
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/**
- * Copies samples between MediaExtractor and MediaMuxer without decoding/encoding, so bytes for
- * kept ranges are identical to the source (I3/I4's "lossless copy").
- */
 internal object FastMuxEditor {
 
     suspend fun edit(
@@ -44,8 +40,6 @@ internal object FastMuxEditor {
                 try {
                     var producedUs = 0L
                     keepRanges.forEachIndexed { index, range ->
-                        // Each segment file is muxed standalone and must start at pts 0; only the
-                        // progress fraction reported to the caller uses the running total.
                         muxRanges(inputPath, listOf(range), segmentFiles[index].path, totalOutUs, producedUs, onProgress)
                         producedUs += range.endUs - range.startUs
                     }
@@ -85,9 +79,6 @@ internal object FastMuxEditor {
 
             val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val bufferInfo = MediaCodec.BufferInfo()
-            // pts written into this muxer session always starts at 0, regardless of where this
-            // range sits in the overall job; progressBaseUs only affects the reported fraction so
-            // that a standalone segment file (SEGMENT_CONCAT) is self-contained.
             var ptsBaseUs = 0L
 
             for (range in ranges) {
@@ -97,8 +88,6 @@ internal object FastMuxEditor {
                     val sampleTime = extractor.sampleTime
                     if (sampleTime < 0 || sampleTime >= range.endUs) break
                     val muxerTrack = muxerTrackForSourceIndex[extractor.sampleTrackIndex]
-                    // Seeking to the video sync sample leaves audio slightly before range start; a
-                    // negative pts makes MPEG4Writer abandon a standalone segment file entirely.
                     if (muxerTrack == null || sampleTime < range.startUs) {
                         if (!extractor.advance()) break
                         continue
@@ -118,7 +107,6 @@ internal object FastMuxEditor {
                 try {
                     muxer.stop()
                 } catch (_: IllegalStateException) {
-                    // stop() throws if no samples were written (e.g. an empty range); output is discarded by caller on failure.
                 }
             }
             muxer.release()
@@ -130,9 +118,6 @@ internal object FastMuxEditor {
         val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var muxerStarted = false
         try {
-            // Track formats/slots come from the original source, not a segment file: a segment's
-            // own re-muxed format can carry that segment's own (much shorter) duration metadata,
-            // which must not leak into the concatenated output's track configuration.
             val sourceExtractor = MediaExtractor()
             sourceExtractor.setDataSource(inputPath)
             var videoMuxerTrack: Int? = null
@@ -155,8 +140,6 @@ internal object FastMuxEditor {
             segmentFiles.forEachIndexed { index, segmentFile ->
                 val extractor = MediaExtractor()
                 extractor.setDataSource(segmentFile.path)
-                // Map by mime type, not raw track index: a segment file's own track numbering is
-                // not guaranteed to line up with the original source's or the output muxer's.
                 val muxerTrackForSourceTrack = HashMap<Int, Int>()
                 for (i in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(i)
@@ -170,9 +153,6 @@ internal object FastMuxEditor {
                         extractor.selectTrack(i)
                     }
                 }
-                // Normalize against each track's own first sample instead of trusting it to read
-                // back as exactly 0: a re-muxed standalone file is not guaranteed to round-trip
-                // the written presentationTimeUs values as-is.
                 val trackStartUs = HashMap<Int, Long>()
                 while (true) {
                     val sampleTime = extractor.sampleTime

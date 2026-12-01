@@ -48,8 +48,6 @@ run {
             ?.filter { it.resolve("build.gradle.kts").exists() }
             .orEmpty()
         if (moduleDirs.isNotEmpty()) {
-            // ":ext" is an implicit grouping project with no build script of its own; Gradle still
-            // requires its projectDir to exist, so point it at the configured extensions directory.
             include(":ext")
             project(":ext").projectDir = extensionModulesDir
             moduleDirs.forEach { moduleDir ->

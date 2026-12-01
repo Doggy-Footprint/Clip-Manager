@@ -58,7 +58,6 @@ class EditServiceTest {
         last
     }
 
-    /** Polls until no notification with NOTIFICATION_ID is active, or fails after [timeoutMs]. */
     private fun awaitNotificationGone(timeoutMs: Long = 10_000) = runBlocking {
         withTimeout(timeoutMs) {
             while (notificationManager.activeNotifications.any { it.id == EditService.NOTIFICATION_ID }) {
@@ -67,20 +66,11 @@ class EditServiceTest {
         }
     }
 
-    /**
-     * On API 33+, posting a notification requires POST_NOTIFICATIONS, which is not granted to test
-     * APKs by default; grant it so activeNotifications actually reflects the service's notification.
-     */
     private fun grantPostNotificationsPermission() {
         InstrumentationRegistry.getInstrumentation().uiAutomation
             .grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
     }
 
-    /**
-     * Polls (NotificationManagerService posts asynchronously, observed ~200ms after a Running state)
-     * for the NOTIFICATION_ID notification until it appears or [job] reaches a terminal state,
-     * bounded by [timeoutMs]. Returns null if the job finished first without ever posting one.
-     */
     private fun awaitActiveNotification(job: EditJob, timeoutMs: Long = 10_000): StatusBarNotification? = runBlocking {
         withTimeout(timeoutMs) {
             var found: StatusBarNotification? = null
@@ -117,9 +107,6 @@ class EditServiceTest {
         val actions = activeNotification!!.notification.actions.orEmpty()
         assertTrue("expected a cancel action on the notification", actions.isNotEmpty())
 
-        // PendingIntent does not expose its wrapped Intent's action through any public API, so the
-        // only externally-observable way to assert this action targets ACTION_CANCEL is to fire it
-        // and check it actually cancels the job (the same effect C38 verifies via an explicit intent).
         actions.single().actionIntent.send()
 
         val finalState = awaitFinalState(job)

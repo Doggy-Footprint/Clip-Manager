@@ -70,10 +70,6 @@ class ViewersByKindTest {
     }
 }
 
-/**
- * The viewers the production build binds. A kind that two of them declare fails while the table is
- * built, and a kind that none of them declares fails the coverage check.
- */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)

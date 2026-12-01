@@ -11,10 +11,6 @@ import android.media.MediaMetadataRetriever
 import java.io.File
 import java.nio.ByteOrder
 
-/**
- * Loads the fixtures produced by scripts/generate-editor-fixtures.sh into the app's cache dir so
- * VideoEditor can operate on a real filesystem path.
- */
 object FixtureAssets {
 
     const val FIXTURE_A = "fixture_a.mp4"
@@ -22,8 +18,6 @@ object FixtureAssets {
     const val FIXTURE_EFFECTS = "fixture_effects.mp4"
     const val FIXTURE_EFFECTS_SILENT = "fixture_effects_silent.mp4"
 
-    // One 1s solid-color segment per index (0..9), as produced by the fixture generator script
-    // (ffmpeg/X11 color names red, orange, yellow, green, cyan, blue, purple, magenta, white, gray).
     val SEGMENT_COLORS: List<Int> = listOf(
         Color.rgb(0xFF, 0x00, 0x00),
         Color.rgb(0xFF, 0xA5, 0x00),
@@ -37,7 +31,6 @@ object FixtureAssets {
         Color.rgb(0x80, 0x80, 0x80),
     )
 
-    /** Copies [assetName] into a fresh, uniquely-named file under [context]'s cache dir and returns it. */
     fun copyToCache(context: Context, assetName: String, destName: String = assetName): File {
         val out = File(context.cacheDir, destName)
         context.assets.open(assetName).use { input ->
@@ -47,7 +40,6 @@ object FixtureAssets {
     }
 }
 
-/** Center-pixel color of the closest frame to [timeUs] in the file at [path]. */
 fun frameColorAt(path: String, timeUs: Long): Int {
     val retriever = MediaMetadataRetriever()
     try {
@@ -72,7 +64,6 @@ fun framePixelAt(path: String, timeUs: Long, x: Int, y: Int): Int {
     }
 }
 
-/** A whole decoded frame, for assertions that must scan many pixels of one frame. */
 fun frameAt(path: String, timeUs: Long): Bitmap {
     val retriever = MediaMetadataRetriever()
     try {
@@ -96,7 +87,6 @@ fun frameSizeAt(path: String, timeUs: Long): Pair<Int, Int> {
     }
 }
 
-/** Asserts [actual] is within [tolerance] per channel of [expected]. */
 fun assertColorClose(expected: Int, actual: Int, tolerance: Int = 30) {
     val channels = listOf(Color::red, Color::green, Color::blue)
     for (channel in channels) {
@@ -109,7 +99,6 @@ fun assertColorClose(expected: Int, actual: Int, tolerance: Int = 30) {
     }
 }
 
-/** Overall container duration in microseconds, read independently of the app's own duration logic. */
 fun containerDurationUs(path: String): Long {
     val retriever = MediaMetadataRetriever()
     try {
@@ -121,7 +110,6 @@ fun containerDurationUs(path: String): Long {
     }
 }
 
-/** True if [path] has at least one audio track. */
 fun hasAudioTrack(path: String): Boolean {
     val extractor = MediaExtractor()
     try {
@@ -136,7 +124,6 @@ fun hasAudioTrack(path: String): Boolean {
     }
 }
 
-/** Duration in microseconds of the first audio track in [path], or null if there is none. */
 fun audioTrackDurationUs(path: String): Long? {
     val extractor = MediaExtractor()
     try {

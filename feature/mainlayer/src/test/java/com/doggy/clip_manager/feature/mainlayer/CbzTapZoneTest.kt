@@ -5,15 +5,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/**
- * O1 (R2,R3,R6,C7,C11): 3-value BVA (on / -1 / +1) of every `cbzTapZone` boundary in portrait
- * 1080x1920 and landscape 1920x1080. Expected values are hand-derived from the spec formulas:
- * square side = min(w,h)/3 centered on the screen (bounds inclusive); strip =
- * y in [h - inset - strip, h - inset) and wins over Center/Left/Right; otherwise x < w/2 is Left.
- *
- * Portrait: square x in [360,720], y in [780,1140]; strip y in [1809,1872).
- * Landscape: square x in [780,1140], y in [360,720]; strip y in [969,1032).
- */
 @RunWith(Parameterized::class)
 internal class CbzTapZoneTest(
     private val label: String,
@@ -43,7 +34,6 @@ internal class CbzTapZoneTest(
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> = listOf(
-            // portrait 1080x1920
             c("P squareLeft -1", 1080f, 1920f, 359f, 960f, L),
             c("P squareLeft on", 1080f, 1920f, 360f, 960f, C),
             c("P squareLeft +1", 1080f, 1920f, 361f, 960f, C),
@@ -65,7 +55,6 @@ internal class CbzTapZoneTest(
             c("P halfX -1", 1080f, 1920f, 539f, 100f, L),
             c("P halfX on", 1080f, 1920f, 540f, 100f, R),
             c("P halfX +1", 1080f, 1920f, 541f, 100f, R),
-            // landscape 1920x1080
             c("L squareLeft -1", 1920f, 1080f, 779f, 540f, L),
             c("L squareLeft on", 1920f, 1080f, 780f, 540f, C),
             c("L squareLeft +1", 1920f, 1080f, 781f, 540f, C),

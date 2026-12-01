@@ -53,7 +53,6 @@ class ViewerViewModel @Inject constructor(
 
     private fun cacheFile(name: String): File = File(cacheDir, "${UUID.randomUUID()}_$name")
 
-    /** Video/audio/PDF need a seekable real path; URI-only or archived sources are copied to cache first. */
     private fun localPath(source: FileOperationSource, name: String): String = when (source) {
         is FileOperationSource.Local -> source.file.absolutePath
         is FileOperationSource.Content -> {

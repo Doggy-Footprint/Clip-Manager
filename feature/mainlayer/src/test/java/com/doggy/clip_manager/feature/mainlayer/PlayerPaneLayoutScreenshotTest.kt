@@ -28,13 +28,11 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi")
 class PlayerPaneLayoutScreenshotTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    // P1: opened, 16:9 video, position 65_000ms (1:05), duration 185_000ms (3:05), paused, controls visible.
     private val baseState = PlayerUiState(
         title = "Test Video",
         opened = true,

@@ -1,10 +1,5 @@
 package com.doggy.clip_manager.core.editor
 
-/**
- * Position of [sourceUs] on the edited output timeline (kept ranges concatenated in order, speed
- * applied), or null if the position falls in a cut-out part. Flips, overlays and frame layout do not
- * change timing, so they are ignored.
- */
 fun mapSourceToOutputUs(spec: EditSpec, sourceUs: Long): Long? {
     var outputUs = 0.0
     for (keep in spec.keepRanges) {

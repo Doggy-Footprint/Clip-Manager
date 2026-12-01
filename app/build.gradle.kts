@@ -16,7 +16,6 @@ android {
         versionName = "1.0"
 
         ndk {
-            // core:player ships FFmpeg libs only for these ABIs.
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
@@ -62,14 +61,10 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
 
-    // Feature modules and the optional extension modules from `extensionModules.dir` are discovered by
-    // settings.gradle.kts. Each registers itself through core:extension-api, so app includes them all
-    // without naming any.
     rootProject.subprojects
         .filter { it.path.startsWith(":feature:") || it.path.startsWith(":ext:") }
         .forEach { module -> implementation(project(module.path)) }
 
-    // ClipAppTest binds a MediaSource of known entries into the production graph.
     testImplementation(projects.core.data)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

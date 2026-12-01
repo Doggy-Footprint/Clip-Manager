@@ -24,11 +24,6 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.editor.OverlaySpec
 import com.doggy.clip_manager.core.editor.TextOverlay
 
-/**
- * Bottom row of the editing side content, docked or floating: one icon per stowed overlay. Accepts
- * a plain-text drag carrying an overlay id (started by the overlay row in [EditorToolPanel]) and
- * calls [onStow] with it on drop.
- */
 @Composable
 fun EditorToolboxStrip(
     overlays: List<OverlaySpec>,

@@ -62,14 +62,6 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Drives the whole app through MainActivity, with the production Hilt graph plus one extension
- * tab, settings sections, an Images-tab override and a media source of known entries.
- *
- * API 29, because the browser's storage-permission check calls Environment.isExternalStorageManager
- * on API 30+, which Robolectric 4.16 cannot run. The window is the 1280x800 tablet size the app is
- * checked on, so the side layer, main layer and tab rail sit side by side.
- */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -352,13 +344,11 @@ class ClipAppTest {
         compose.waitForIdle()
     }
 
-    /** An image cell of the editor's picker: its thumbnail cannot be decoded here, so it has no label. */
     private fun pickerImage(): SemanticsMatcher =
         hasClickAction() and hasAnyAncestor(hasScrollAction()) and SemanticsMatcher("has no label") {
             SemanticsProperties.Text !in it.config && SemanticsProperties.ContentDescription !in it.config
         }
 
-    /** Lists load off the main thread, so wait for the text to appear before asserting it is shown. */
     private fun shows(text: String, substring: Boolean = false) {
         compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text, substring).assertIsDisplayed()
@@ -371,11 +361,9 @@ class ClipAppTest {
 
     private fun railItem(label: String): SemanticsMatcher = hasText(label) and isSelectable()
 
-    /** A browser row or media grid cell, as opposed to the same name in the player's title. */
     private fun listItem(name: String): SemanticsMatcher =
         hasText(name) and hasClickAction() and hasAnyAncestor(hasScrollAction())
 
-    /** Color just inside the bottom-left corner of the node, where only its background is drawn. */
     private fun backgroundOf(matcher: SemanticsMatcher): Int {
         compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         val bounds = compose.onNode(matcher).fetchSemanticsNode().boundsInWindow

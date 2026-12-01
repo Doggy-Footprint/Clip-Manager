@@ -2,13 +2,7 @@ package com.doggy.clip_manager.core.model
 
 import java.io.File
 
-/**
- * A file the app opens or operates on: on disk, behind a content URI, or inside an archive.
- *
- * [Content.uri] is an unparsed content URI string for the same reason as [ImageSource].
- */
 sealed interface FileOperationSource {
-    /** The file's own name, without the folder or archive that holds it. */
     val name: String
 
     data class Local(val file: File) : FileOperationSource {

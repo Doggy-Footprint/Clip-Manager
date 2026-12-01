@@ -38,7 +38,6 @@ internal class ImageGridPicker @Inject constructor() : ImagePicker {
     override fun Content(onImageSelected: (ImageAsset) -> Unit, modifier: Modifier) = ImageGridRoute(onImageSelected, modifier)
 }
 
-/** The device's images; picking one hands it back, for example to add an image overlay in the editor. */
 @Composable
 fun ImageGridRoute(
     onImageSelected: (ImageAsset) -> Unit,

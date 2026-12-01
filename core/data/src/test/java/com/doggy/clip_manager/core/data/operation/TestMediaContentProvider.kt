@@ -10,12 +10,6 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
 
-/**
- * Minimal registered content provider used only as a V2/V10-adjacent test double for
- * MediaStore-style path-less URI sources: no on-disk backing beyond a temp copy handed
- * out per openFile call, so it exercises FileOperationRepository's Content-source branch
- * through the real ContentResolver rather than a mocked interface.
- */
 class TestMediaContentProvider : ContentProvider() {
 
     companion object {

@@ -19,7 +19,6 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.RailAction
 import com.doggy.clip_manager.core.extension.TabExtension
 
-/** Tabs at the top, then rail actions and the settings item at the bottom. */
 @Composable
 fun TabLayer(
     selected: TabKey,

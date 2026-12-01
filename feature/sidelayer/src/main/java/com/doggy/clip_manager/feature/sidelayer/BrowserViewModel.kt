@@ -110,7 +110,6 @@ class BrowserViewModel @Inject constructor(
         openArchive(file, password)
     }
 
-    /** R17: cancelling the password dialog leaves whatever was browsed before it unchanged. */
     fun cancelArchivePassword() {
         _passwordRequest.value = null
         _passwordError.value = false

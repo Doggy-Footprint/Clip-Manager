@@ -21,8 +21,6 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         dependencies {
             add("testImplementation", libs.findLibrary("junit").get())
         }
-        // Android modules' unit tests run under testDebugUnitTest, the one command README and CI run;
-        // without this alias a JVM module's tests would never run.
         tasks.register("testDebugUnitTest") { dependsOn("test") }
         Unit
     }

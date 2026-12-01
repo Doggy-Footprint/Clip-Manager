@@ -50,10 +50,6 @@ import kotlin.math.roundToInt
 
 private enum class LayerLayout { WIDE, THIN, PORTRAIT }
 
-/**
- * The app shell: a tab rail, a side layer and a main layer, laid out for the window. Everything
- * they show comes from the contributions [ExtensionsViewModel] collects.
- */
 @Composable
 fun ClipApp() {
     val registry: ExtensionsViewModel = hiltViewModel()
@@ -62,17 +58,12 @@ fun ClipApp() {
     val openState = rememberSaveable(stateSaver = OpenState.Saver) { mutableStateOf(OpenState()) }
     val fullscreen = rememberSaveable { mutableStateOf(false) }
     val navigator = remember { ShellNavigator(tab, settingsTarget, openState, fullscreen) }
-    // The floating panel's open state and position survive rotation and process restore the same
-    // way the rest of the shell's navigation state does.
     var panelOpen by rememberSaveable { mutableStateOf(false) }
-    // The default offset clears the toggle button: opening at (0, 0) would put the panel on top of
-    // the button that opens it.
     val density = LocalDensity.current
     val defaultPanelOffsetPx = with(density) { dimensionResource(R.dimen.floating_panel_default_offset).toPx() }
     var panelOffsetX by rememberSaveable { mutableStateOf(defaultPanelOffsetPx) }
     var panelOffsetY by rememberSaveable { mutableStateOf(defaultPanelOffsetPx) }
     val effectiveTab = resolveTabKey(tab.value, registry.tabIds)
-    // Every takeover's mode is read on every composition, so the composition keeps one shape.
     val (takeover, takeoverMode) = registry.takeovers.map { it to it.mode() }
         .firstOrNull { (_, mode) -> mode != TakeoverMode.OFF } ?: (null to TakeoverMode.OFF)
 
@@ -90,8 +81,6 @@ fun ClipApp() {
                     }
                 }
                 if (takeover != null && takeoverMode == TakeoverMode.WINDOW) {
-                    // Captured here: BoxWithConstraintsScope.maxWidth/maxHeight are only visible
-                    // through this composable's implicit receiver, which the nested Box below shadows.
                     val outerMaxWidth = maxWidth
                     val outerMaxHeight = maxHeight
                     Box(Modifier.fillMaxSize()) {
@@ -103,10 +92,6 @@ fun ClipApp() {
                             val panelHeightPx = with(density) { panelHeight.toPx() }
                             val maxWidthPx = with(density) { outerMaxWidth.toPx() }
                             val maxHeightPx = with(density) { outerMaxHeight.toPx() }
-                            // Re-clamped on every composition (not just while dragging), so a saved
-                            // offset from a larger window - or one restored before this window's size
-                            // is known - is corrected as soon as the new bounds are available, e.g. a
-                            // rotation, rather than only when the user next drags the panel.
                             val clampedOffsetX = panelOffsetX.coerceIn(0f, maxOf(0f, maxWidthPx - panelWidthPx))
                             val clampedOffsetY = panelOffsetY.coerceIn(0f, maxOf(0f, maxHeightPx - panelHeightPx))
                             SideEffect {
@@ -118,12 +103,6 @@ fun ClipApp() {
                                 modifier = Modifier
                                     .offset { IntOffset(clampedOffsetX.roundToInt(), clampedOffsetY.roundToInt()) }
                                     .size(panelWidth, panelHeight)
-                                    // The side content's own children (grid items, strips) claim the
-                                    // Down for their own tap/scroll handling in the (later) Main pass
-                                    // before a plain detectDragGestures on this ancestor Surface would
-                                    // ever see an unconsumed Down, so this reads movement directly in
-                                    // PointerEventPass.Initial instead, and only consumes once actual
-                                    // movement occurs (a plain tap on a child is left alone).
                                     .pointerInput(maxWidthPx, maxHeightPx, panelWidthPx, panelHeightPx) {
                                         awaitEachGesture {
                                             val pointerId = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).id
@@ -134,8 +113,6 @@ fun ClipApp() {
                                                 val dragAmount = change.position - change.previousPosition
                                                 if (dragAmount.x != 0f || dragAmount.y != 0f) {
                                                     change.consume()
-                                                    // Clamped so the panel can be pushed to an edge but never
-                                                    // dragged fully outside the window.
                                                     panelOffsetX = (panelOffsetX + dragAmount.x).coerceIn(0f, maxOf(0f, maxWidthPx - panelWidthPx))
                                                     panelOffsetY = (panelOffsetY + dragAmount.y).coerceIn(0f, maxOf(0f, maxHeightPx - panelHeightPx))
                                                 }
@@ -146,8 +123,6 @@ fun ClipApp() {
                                 takeover.Side(Modifier.fillMaxSize())
                             }
                         }
-                        // Drawn after the panel: the toggle must stay clickable and visible on top
-                        // of the panel, not be covered by it, so the user can always close it.
                         IconButton(
                             onClick = { panelOpen = !panelOpen },
                             modifier = Modifier
@@ -159,8 +134,6 @@ fun ClipApp() {
                                 contentDescription = stringResource(
                                     if (panelOpen) R.string.floating_panel_close else R.string.floating_panel_open,
                                 ),
-                                // The default content color is too dark against the black editor
-                                // background to be visible here.
                                 tint = colorResource(R.color.floating_panel_toggle_icon),
                             )
                         }
@@ -199,8 +172,6 @@ fun ClipApp() {
                                     takeover.Side(modifier)
                                 } else {
                                     val selected = registry.tabs.firstOrNull { TabKey.Tab(it.id) == effectiveTab }
-                                    // Keyed by tab, so switching tabs disposes the previous tab's content
-                                    // even when two tabs share one composable.
                                     if (selected != null) key(selected.id) {
                                         val override = registry.overrides[selected.id]
                                         if (override != null) override.Content(modifier) { selected.Content(it) } else selected.Content(modifier)
@@ -228,7 +199,6 @@ fun ClipApp() {
     }
 }
 
-/** Lets contributions read and change the shell's navigation state. */
 private class ShellNavigator(
     private val tab: MutableState<TabKey>,
     private val settingsTarget: MutableState<String?>,

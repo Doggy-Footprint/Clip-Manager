@@ -6,7 +6,7 @@ namespace {
 JavaVM *g_vm = nullptr;
 }
 
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void * /*reserved*/) {
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *             ) {
     g_vm = vm;
     return JNI_VERSION_1_6;
 }
@@ -76,4 +76,4 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeRelease(JNIEnv *, jo
     delete reinterpret_cast<clip::Player *>(handle);
 }
 
-} // extern "C"
+}

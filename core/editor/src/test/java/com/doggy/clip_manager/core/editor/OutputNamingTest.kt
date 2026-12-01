@@ -8,7 +8,6 @@ import org.junit.Test
 
 class OutputNamingTest {
 
-    // 2026-09-17T13:05:09 in Asia/Seoul, hand-picked per contract case C16.
     private val zone: ZoneId = ZoneId.of("Asia/Seoul")
     private val nowMillis: Long =
         ZonedDateTime.of(2026, 9, 17, 13, 5, 9, 0, zone).toInstant().toEpochMilli()

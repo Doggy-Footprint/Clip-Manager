@@ -9,7 +9,6 @@ class AndroidLibraryNdkConventionPlugin : Plugin<Project> {
         extensions.configure<LibraryExtension> {
             defaultConfig {
                 ndk {
-                    // Prebuilt FFmpeg libs in src/main/jniLibs exist only for these ABIs.
                     abiFilters += listOf("arm64-v8a", "x86_64")
                 }
                 externalNativeBuild {
@@ -25,7 +24,6 @@ class AndroidLibraryNdkConventionPlugin : Plugin<Project> {
             }
             packaging {
                 jniLibs {
-                    // jniLibs/ carries ffmpeg-kit's libc++_shared.so, which collides with the NDK copy.
                     pickFirsts += "**/libc++_shared.so"
                 }
             }

@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.core.model
 
-/** What a file holds, judged by the extension of its name. It decides which viewer opens the file. */
 enum class ViewerKind {
     VIDEO, AUDIO, IMAGE, PDF, TEXT, CBZ, UNSUPPORTED;
 

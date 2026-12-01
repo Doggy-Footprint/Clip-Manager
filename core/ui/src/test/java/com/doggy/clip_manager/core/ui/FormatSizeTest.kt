@@ -3,7 +3,6 @@ package com.doggy.clip_manager.core.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** V14 (F12, C15): expected values hand-derived from 1024 base, MB below 1 GiB, one HALF_UP decimal. */
 class FormatSizeTest {
     @Test fun formatSize_C15_zero() = assertEquals(SizeText("0.0", SizeUnit.MB), formatSize(0))
 

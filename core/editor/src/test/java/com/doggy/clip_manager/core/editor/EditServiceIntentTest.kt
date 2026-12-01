@@ -13,19 +13,11 @@ import org.robolectric.annotation.Config
 
 private const val SEC = 1_000_000L
 
-/**
- * Exercises EditService.encodeStartIntent/decodeStartSpec. C10-C12 deliberately avoid the real
- * overlay extra key names (implementer's choice) and instead locate the target extra by matching
- * its array type/size/content, so the tests stay valid regardless of the chosen key names.
- */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditServiceIntentTest {
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-
-    // ---- C1-C6: normal round trips ----
 
     @Test
     fun decodeStartSpec_C1_normal_singleTextOverlayRoundTripsExactly() {
@@ -120,8 +112,6 @@ class EditServiceIntentTest {
         assertEquals(spec, decoded)
     }
 
-    // ---- C7-C9: boundaries ----
-
     @Test
     fun decodeStartSpec_C7_boundary_emptyOverlayListRoundTripsAsEmptyList() {
         val spec = baseSpec(overlays = emptyList())
@@ -175,8 +165,6 @@ class EditServiceIntentTest {
         assertEquals(spec, decoded)
         assertEquals(emptyList<OverlaySpec>(), decoded?.effects?.overlays)
     }
-
-    // ---- C10-C12: corrupted overlay extras ----
 
     @Test
     fun decodeStartSpec_C10_error_idArrayShortenedByOneReturnsNull() {
@@ -258,8 +246,6 @@ class EditServiceIntentTest {
         assertNull(decoded)
     }
 
-    // ---- C13-C14: existing validateEffects path swallowed into null ----
-
     @Test
     fun decodeStartSpec_C13_error_duplicateOverlayIdReturnsNull() {
         val spec = baseSpec(
@@ -284,8 +270,6 @@ class EditServiceIntentTest {
 
         assertNull(decoded)
     }
-
-    // ---- C15-C16: edge cases ----
 
     @Test
     fun decodeStartSpec_C15_edge_intentWithNoOverlayExtrasAtAllDecodesToEmptyOverlaysNotNull() {
@@ -317,8 +301,6 @@ class EditServiceIntentTest {
 
         assertEquals("안녕\n세계", (decoded?.effects?.overlays?.single() as TextOverlay).text)
     }
-
-    // ---- helpers ----
 
     private fun baseSpec(overlays: List<OverlaySpec>): EditSpec = EditSpec(
         inputPath = "/movies/a.mp4",

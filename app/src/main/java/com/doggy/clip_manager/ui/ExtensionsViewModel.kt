@@ -13,7 +13,6 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
-/** Every contribution bound into the Hilt graph, built-in or not, in the order the shell shows them. */
 @HiltViewModel
 class ExtensionsViewModel @Inject constructor(
     tabs: Set<@JvmSuppressWildcards TabExtension>,
@@ -33,6 +32,5 @@ class ExtensionsViewModel @Inject constructor(
     val takeovers: List<LayerTakeover> = takeovers.toList()
     private val viewers: Map<ViewerKind, ViewerProvider> = viewersByKind(viewers)
 
-    /** The viewer for [request]. Before anything opens, the main layer is the empty video player. */
     fun viewerFor(request: OpenRequest?): ViewerProvider? = viewers[request?.kind ?: ViewerKind.VIDEO]
 }

@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.core.editor
 
-/** [startUs, endUs) */
 data class TimeRange(val startUs: Long, val endUs: Long)
 
 data class NormalizedPoint(val x: Float = 0.5f, val y: Float = 0.5f)

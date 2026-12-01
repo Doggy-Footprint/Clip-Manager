@@ -19,15 +19,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V2 (R3,R4,C2,C4,C13,Q5,Q8): FileOperationRepository.copyOrMove decision table across
- * Local, Content, and Archived sources (spec v2, 6/6) - copy success, move success,
- * verification failure (injected via a `verify` override), permission denied / missing
- * content URI, archived-source move with a CRC checksum mismatch (injected via an
- * `ArchiveRepository.checksum` override, A7), and a SKIP-resolved conflict reporting
- * `skipped = true` / `succeeded == false` (A9). Expected bytes always come from fixtures
- * constructed in this file, never from a prior repository call.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileOperationRepositoryTest {
@@ -152,9 +143,6 @@ class FileOperationRepositoryTest {
 
     @Test
     fun copyOrMove_V2_archivedSourceMoveChecksumMismatch_sourceKeptAndOutcomeFails() = runTest {
-        // spec v3: `checksum` is now declared `open suspend fun` specifically as a test
-        // injection seam (no behavior change), so A7's CRC-mismatch path is exercised here
-        // directly rather than via the generic `verify` override used in the prior run.
         val archiveBytes = "archived-bytes".toByteArray()
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("crc-mismatch.zip"), mapOf("inside.txt" to archiveBytes))
         val originalArchiveBytes = archive.readBytes()

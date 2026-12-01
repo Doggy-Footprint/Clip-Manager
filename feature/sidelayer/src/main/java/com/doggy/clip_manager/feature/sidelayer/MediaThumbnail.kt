@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.util.Size
 
-// Gallery originals are far larger than a grid cell; decoding them full size exhausts the heap.
 internal fun loadThumbnail(resolver: ContentResolver, uri: Uri, targetPx: Int): Bitmap? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         return resolver.loadThumbnail(uri, Size(targetPx, targetPx), null)

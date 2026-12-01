@@ -6,8 +6,6 @@ extern "C" {
 
 namespace clip {
 
-// MediaCodec MIME types for the codecs AMediaCodec can plausibly accelerate.
-// Anything else (e.g. mpeg1video) always falls back to the SW decoder.
 inline const char *mediaCodecMimeFor(AVCodecID id) {
     switch (id) {
         case AV_CODEC_ID_H264: return "video/avc";
@@ -21,4 +19,4 @@ inline const char *mediaCodecMimeFor(AVCodecID id) {
     }
 }
 
-} // namespace clip
+}

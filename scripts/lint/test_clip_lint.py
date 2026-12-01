@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import clip_lint  # noqa: E402
+import clip_lint
+import comments
 
 PKG = "com/doggy/clip_manager"
 
@@ -82,7 +83,6 @@ class RuleTest(unittest.TestCase):
 
     def test_extension_api_reaches_only_model_and_designsystem(self):
         cases = [
-            # (case, extension-api build script, extension-api imports, expected rules)
             ("model and designsystem", "dependencies {\n api(projects.core.model)\n api(projects.core.designsystem)\n}\n",
              "import com.doggy.clip_manager.core.model.Entry\nimport com.doggy.clip_manager.core.designsystem.Theme\n", []),
             ("gradle dependency on core:data", "dependencies { api(projects.core.data) }\n", "", ["iso/extension-api-scope"]),
@@ -142,17 +142,45 @@ class RuleTest(unittest.TestCase):
         self.repo.write(*kt("feature/alpha", "Big", "val x = 1\n" * (clip_lint.GOD_FILE_LINES + 2)))
         self.assert_only("fp/god-file", 3)
 
-    def test_spec_ref_comment(self):
-        self.repo.write(*kt("feature/alpha", "C", "// R15: debug aid (D5)\nval mp4 = 1 // MP4 and H264 are not spec ids\n"))
-        self.assert_only("fp/spec-ref-comment")
+    def test_comments_in_every_language(self):
+        self.repo.write(*kt("feature/alpha", "C", "// line\n/** kdoc */\nval x = 1 /* inline */\n"))
+        self.repo.write("feature/alpha/src/main/res/values/strings.xml", "<resources>\n<!-- note -->\n</resources>\n")
+        self.repo.write("scripts/run.sh", "#!/usr/bin/env bash\n# note\necho hi\n")
+        self.repo.write("scripts/tool.py", '"""doc"""\nx = 1  # note\n')
+        self.assertEqual(self.repo.rules(), ["fp/comment"] * 7)
 
-    def test_url_is_not_a_comment(self):
-        self.repo.write(*kt("feature/alpha", "U", 'val u = "https://example.com/R15"\n'))
+    def test_comment_markers_inside_strings_are_code(self):
+        body = (
+            'val u = "https://example.com/*x*/"\n'
+            'val t = "${if (true) "a//b" else "c"} // still string"\n'
+            'val r = """raw // text ${"/*"} end"""\n'
+            'val q = """x"y // z"""\n'
+            "val c = '/'\n"
+        )
+        self.repo.write(*kt("feature/alpha", "S", body))
         self.assertEqual(self.repo.rules(), [])
 
-    def test_hedge_words(self):
-        self.repo.write(*kt("feature/alpha", "H", "// Seamlessly handles every case\nval x = 1\n"))
-        self.assert_only("fp/hedge-words")
+    def test_strip_removes_comments_and_the_lines_they_leave_empty(self):
+        source = (
+            "package p\n\n"
+            "/** Doc. */\n"
+            "class A {\n"
+            "    // leading\n"
+            "\n"
+            "    val x = 1 // trailing\n"
+            "    /* a\n"
+            "       b */\n"
+            '    val u = "http://x"\n'
+            "\n"
+            "    // closing\n"
+            "}\n"
+        )
+        expected = 'package p\n\nclass A {\n    val x = 1\n    val u = "http://x"\n}\n'
+        self.assertEqual(comments.strip(source, comments.spans(source, "c")), expected)
+
+    def test_strip_keeps_shebang(self):
+        source = "#!/usr/bin/env bash\n# note\nset -e\n"
+        self.assertEqual(comments.strip(source, comments.spans(source, "hash")), "#!/usr/bin/env bash\nset -e\n")
 
     def test_non_null_assert_in_main_only(self):
         self.repo.write(*kt("feature/alpha", "N", "fun f(x: Int?) = x!!\n"))
@@ -194,7 +222,7 @@ class BaselineTest(unittest.TestCase):
     def test_raising_a_committed_baseline_fails_the_guard(self):
         lint = self.repo.root / clip_lint.LINT_PATH
         lint.parent.mkdir(parents=True)
-        lint.write_text("# marks the lint as present at HEAD\n")
+        lint.write_text("PRESENT = True\n")
         self.repo.run("--update-baseline")
         self.repo.commit()
         self.repo.write(*kt("feature/alpha", "T", '@Suppress("C")\nfun h() = 3\n'))
@@ -206,7 +234,7 @@ class BaselineTest(unittest.TestCase):
     def test_moving_a_baselined_file_to_another_module_keeps_its_allowance(self):
         lint = self.repo.root / clip_lint.LINT_PATH
         lint.parent.mkdir(parents=True)
-        lint.write_text("# marks the lint as present at HEAD\n")
+        lint.write_text("PRESENT = True\n")
         source = '@Suppress("A")\nfun f() = 1\n@Suppress("B")\nfun g() = 2\n' + "".join(f"val v{i} = {i}\n" for i in range(30))
         self.repo.write(*kt("feature/alpha", "S", source))
         self.repo.run("--update-baseline")

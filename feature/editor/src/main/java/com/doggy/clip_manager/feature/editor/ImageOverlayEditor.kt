@@ -99,8 +99,6 @@ fun ImageOverlayEditor(
     val glyphColor = colorResource(R.color.feature_editor_overlay_handle_glyph)
     val trackColor = colorResource(R.color.feature_editor_overlay_alpha_track)
 
-    // A single pointer layer: two stacked Canvases would let the upper one swallow the gestures
-    // of the lower one.
     Canvas(
         modifier
             .fillMaxSize()

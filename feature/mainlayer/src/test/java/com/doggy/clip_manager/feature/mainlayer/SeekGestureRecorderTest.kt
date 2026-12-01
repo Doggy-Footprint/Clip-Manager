@@ -7,7 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** V17 (F10): state transitions of SeekGestureRecorder observed through a real SeekHistory. */
 class SeekGestureRecorderTest {
     private val history = SeekHistory()
     private val recorder = SeekGestureRecorder(history)

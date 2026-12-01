@@ -37,10 +37,8 @@ class ExpectedTimeModelTest {
 
         model.record(CutMode.PRECISE, outputDurationUs = 10 * SEC, width = 1920, height = 1080, actualMs = 20_000)
 
-        // 0.3 * (20_000ms / 10s = 2000 ms/s) + 0.7 * 1000.0 = 1300.0
         assertEquals(1300.0, store.get(CutMode.PRECISE)!!, 1e-9)
 
-        // 1300.0 * 10s * (960*540 / (1920*1080) = 0.25) = 3_250
         val estimate = model.expectedMs(CutMode.PRECISE, outputDurationUs = 10 * SEC, width = 960, height = 540)
         assertEquals(3_250L, estimate)
     }

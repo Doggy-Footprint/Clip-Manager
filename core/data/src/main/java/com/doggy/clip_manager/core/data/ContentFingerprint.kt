@@ -7,7 +7,6 @@ import java.security.MessageDigest
 object ContentFingerprint {
     const val CHUNK = 65536
 
-    /** Reads at most 2 * [CHUNK] bytes of [open]'s stream regardless of [size]; the middle is skipped. */
     fun of(size: Long, open: () -> InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(ByteArray(8) { (size ushr (8 * it)).toByte() })
@@ -44,7 +43,6 @@ object ContentFingerprint {
             if (skipped > 0) {
                 remaining -= skipped
             } else {
-                // skip() may legally return 0 without being at EOF; a single-byte read distinguishes the two.
                 if (input.read() < 0) throw EOFException("file shorter than its reported size")
                 remaining--
             }

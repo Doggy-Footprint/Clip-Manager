@@ -28,19 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
-/**
- * V1 (R1,R2,R14,C1,C14,C16,Q4) coverage item 7/7, media-grid variant (VIDEO only - see the
- * class doc on `MediaGridScreenSelectionTest` for why the other kinds aren't repeated),
- * through the real `MediaGridRoute`, mirroring `BrowserScreenRouteDeleteTest`'s fix for F1.
- * `@Config(sdk = [29])` for the same `Environment.isExternalStorageManager()` Robolectric
- * limitation documented on that file.
- *
- * `MediaRepository` (core.data.media) is a public interface, so this fakes it directly rather
- * than reaching for a real MediaStore-backed implementation: it re-derives its result set from
- * `TestPlainMediaContentProvider`'s live storage on every `query()` call, so a real
- * `MediaGridViewModel.reload()` triggered by the Route's `refreshTick` effect observes the
- * deletion for real.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class MediaGridRouteDeleteTest {
@@ -112,8 +99,6 @@ class MediaGridRouteDeleteTest {
         composeTestRule.onNodeWithText("삭제").performClick()
         composeTestRule.waitForIdle()
 
-        // Only waits for the operation + Route's own refreshTick-driven reload to settle; this
-        // test never assigns to any Compose state or re-queries the fake provider itself.
         awaitUntil {
             !operations.busy.value &&
                 !TestPlainMediaContentProvider.stillPresent("route-del-a") &&

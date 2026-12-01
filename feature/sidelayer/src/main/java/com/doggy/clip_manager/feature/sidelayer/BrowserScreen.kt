@@ -87,13 +87,9 @@ fun BrowserScreenRoute(
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
     }
-    // R14: a mutating op (copy/move paste, delete, ZIP, restore, in-archive edit) bumps this so
-    // the currently browsed folder or archive path reflects the change without a manual refresh.
     LaunchedEffect(refreshTick) {
         if (refreshTick > 0) viewModel.reload()
     }
-    // R16: OperationViewModel.message is otherwise never surfaced; shown once as a Snackbar then
-    // consumed so it isn't re-shown on the next recomposition/rotation.
     LaunchedEffect(message) {
         val text = message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
@@ -119,7 +115,6 @@ fun BrowserScreenRoute(
                         onOpenViewer(FileOperationSource.Archived(success.archive.archive, path, success.archive.password))
                     }
                     entry.isVideo -> onOpenVideo(entry.file.absolutePath)
-                    // R6 v4: CBZ short tap opens the comic viewer; other archives still open as a folder.
                     ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED -> onOpenViewer(FileOperationSource.Local(entry.file))
                     isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
                 }
@@ -250,11 +245,7 @@ internal fun BrowserScreen(
                         val onClick = {
                             if (operations != null && selectionMode) operations.toggle(sourceOf(entry)) else onEntryClick(entry)
                         }
-                        // R1 v3: long-press opens this row's own action menu, it does not enter
-                        // selection mode; the caller-supplied callback still fires alongside it.
                         val onLongClick = { onEntryLongClick(entry) }
-                        // R6 v4: CBZ opens as a comic viewer on tap, so its item menu offers this
-                        // as the only way to browse it as a folder; other archives already do that on tap.
                         val openAsFolder: (() -> Unit)? = if (success?.archive == null && isArchiveName(entry.file.name)) {
                             { onOpenAsFolder(entry) }
                         } else {

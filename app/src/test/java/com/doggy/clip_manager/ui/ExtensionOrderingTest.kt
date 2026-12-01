@@ -10,10 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/**
- * VO1 (FR2, C1, C2, C3): orderedTabExtensions equivalence partitions
- * {distinct orders, equal orders, empty}.
- */
 class OrderedTabExtensionsTest {
 
     @Test
@@ -44,17 +40,10 @@ class OrderedTabExtensionsTest {
     }
 }
 
-/**
- * VO2 (FR8, C13, C3): orderedSettingsSections equivalence partitions
- * {distinct orders, equal orders, empty}.
- */
 class OrderedSettingsSectionsTest {
 
     @Test
     fun distinctOrders_sortsAscendingByOrder() {
-        // No explicit Case id backs this partition (spec Cases table only lists C13
-        // and C3 for VO2); expected order is derived directly from FR8's stated
-        // "order asc then id asc" rule, mirroring C1's fixture shape for tabs.
         val z = FakeSettingsSection(id = "z", order = 5)
         val a = FakeSettingsSection(id = "a", order = 1)
 

@@ -14,17 +14,6 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.FileNotFoundException
 
-/**
- * A content provider whose `delete` deterministically throws
- * `RecoverableSecurityException` (the API 29 consent path named in the spec Signatures
- * section) so OperationViewModel.consentRequest can be driven to non-null in a plain
- * Robolectric unit test, without needing a real MediaStore row or a device-level
- * MediaStore.createWriteRequest/createDeleteRequest (API 30+) round trip.
- *
- * [alwaysDenied] controls what a retried delete does after the first throw: `false`
- * (default) simulates the user granting consent, so the second call succeeds; `true`
- * keeps throwing, simulating sustained denial.
- */
 class TestConsentContentProvider : ContentProvider() {
 
     companion object {

@@ -19,7 +19,6 @@ internal interface MediaModule {
     @IntoSet
     fun bindsMediaStoreSource(source: MediaStoreMediaSource): MediaSource
 
-    /** No filters are bound yet; path rules will add `@Binds @IntoSet` entries here. */
     @Multibinds
     fun mediaFilters(): Set<MediaFilter>
 

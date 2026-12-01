@@ -14,11 +14,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 
-/**
- * Shows every kind: a video in the native player, which also shows the empty state before anything
- * opens, an image in the image viewer, and any other file in [ViewerScreen], which picks a pane by
- * the file's kind.
- */
 internal class MainLayerViewer @Inject constructor(private val videoEditor: VideoEditor) : ViewerProvider {
     override val kinds = ViewerKind.entries.toSet()
 

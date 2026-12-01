@@ -17,7 +17,6 @@ import com.doggy.clip_manager.core.editor.TimeRange
 
 internal const val MIN_SELECTION_US = 100_000L
 
-/** The 7 speeds the export engine accepts (`EditPlanner.allowedSpeeds`); the UI only offers these. */
 internal val SPEED_STEPS: List<Float> = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 internal enum class RatioPreset(val width: Int, val height: Int) {
@@ -28,12 +27,6 @@ internal enum class RatioPreset(val width: Int, val height: Int) {
     CLASSIC(4, 3),
 }
 
-/**
- * The tool UI authors overlay and effect ranges on the source timeline so the preview, which
- * plays the uncut source through the same effects as export, shows them exactly where they were
- * placed. [EditSpec] however takes overlay ranges on the output timeline, so
- * [toOutputOverlays] converts at export time, accounting for per-segment speed (F7).
- */
 internal fun frameLayoutOf(preset: RatioPreset, mode: FrameMode): FrameLayout =
     if (preset == RatioPreset.ORIGINAL) {
         FrameLayout.Original
@@ -41,7 +34,6 @@ internal fun frameLayoutOf(preset: RatioPreset, mode: FrameMode): FrameLayout =
         FrameLayout.Ratio(preset.width, preset.height, mode, NormalizedPoint(0.5f, 0.5f))
     }
 
-/** Overlap rule matches `EditPlanner.validateEffects`: a shared boundary (end == start) does not count. */
 internal fun speedsOverlap(speeds: List<SpeedRange>): Boolean =
     speeds.sortedBy { it.range.startUs }.zipWithNext().any { (left, right) -> right.range.startUs < left.range.endUs }
 
@@ -56,12 +48,6 @@ internal fun clampSelection(durationUs: Long, startUs: Long, endUs: Long): TimeR
     return TimeRange(start, end)
 }
 
-/**
- * A flip/speed range mutators create is always the result of [clampSelection] against the
- * durationUs at the time, so on restore (D2) a range that [clampSelection] would still leave
- * unchanged is exactly the set of ranges that already fit [durationUs]; anything else is an entry
- * that no longer matches the restored duration and is dropped rather than silently re-clamped.
- */
 internal fun fitsDuration(durationUs: Long, range: TimeRange): Boolean =
     clampSelection(durationUs, range.startUs, range.endUs) == range
 
@@ -70,10 +56,6 @@ internal fun withRange(overlay: OverlaySpec, id: String, range: TimeRange): Over
     is ImageOverlay -> overlay.copy(id = id, range = range)
 }
 
-/**
- * Splits [keep] into the (range, speed) pieces `EditPlanner.plan` would derive for it: each speed
- * range intersected with [keep], gaps left at speed 1 (unspecified speed).
- */
 private fun speedPiecesOf(keep: TimeRange, speeds: List<SpeedRange>): List<Pair<TimeRange, Float>> {
     val overlapping = speeds.mapNotNull { speed ->
         val start = maxOf(speed.range.startUs, keep.startUs)
@@ -91,11 +73,6 @@ private fun speedPiecesOf(keep: TimeRange, speeds: List<SpeedRange>): List<Pair<
     return pieces
 }
 
-/**
- * Output-local offset of original time [t] within one keep range's [pieces]: `floor(len/speed)`
- * for every piece fully before [t], plus the same truncation applied to the partial piece [t]
- * falls in (same truncation `EditPlanner.outputDurationUs` uses for full pieces, per F7).
- */
 private fun localOffsetUs(pieces: List<Pair<TimeRange, Float>>, t: Long): Long {
     var offset = 0L
     for ((range, speed) in pieces) {
@@ -111,10 +88,6 @@ private fun localOffsetUs(pieces: List<Pair<TimeRange, Float>>, t: Long): Long {
     return offset
 }
 
-/**
- * Keeps [OverlaySpec.id] unique when a cut splits one authored overlay into several output spans:
- * the first span keeps the authored id and later spans get a suffix.
- */
 internal fun toOutputOverlays(
     keepRanges: List<TimeRange>,
     speeds: List<SpeedRange>,
@@ -165,8 +138,6 @@ internal fun editorExportSpec(
             speeds = speeds,
             overlays = toOutputOverlays(keepRanges, speeds, overlays),
         ),
-        // media3 1.11.1 Transformer drops OverlayEffect on non-first EditedMediaItems of a
-        // multi-item single Composition; SEGMENT_CONCAT exports each segment as its own Composition.
         concatStrategy = ConcatStrategy.SEGMENT_CONCAT,
     )
 }

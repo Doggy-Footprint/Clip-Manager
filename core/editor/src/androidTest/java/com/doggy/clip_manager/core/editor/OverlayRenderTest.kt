@@ -17,14 +17,11 @@ import org.junit.runner.RunWith
 
 private const val SEC = 1_000_000L
 
-// fixture_effects is 640x360 with static quadrants; this point sits inside the bottom-right
-// yellow quadrant and inside the centered overlay, so it distinguishes the two by color alone.
 private const val PROBE_X = 360
 private const val PROBE_Y = 200
 private val BASELINE = Color.rgb(0xFF, 0xFF, 0x00)
 private val OVERLAY_COLOR = Color.rgb(0xFF, 0x00, 0xFF)
 
-// Far enough from the anchor line to clear encoder ringing at the box edge.
 private const val ANCHOR_PROBE_PX = 6
 
 private fun colorClose(expected: Int, actual: Int): Boolean =
@@ -55,11 +52,6 @@ class OverlayRenderTest {
         assertColorClose(BASELINE, framePixelAt(output.absolutePath, 8 * SEC, PROBE_X, PROBE_Y))
     }
 
-    /**
-     * The overlay range is the output timeline, so a 2x segment must not shift it: source 0..4s
-     * becomes output 0..2s, and an overlay on output 1..2s must render in the second output second,
-     * not in the first as it would if the range were matched against source timestamps.
-     */
     @Test
     fun overlay_B11_edge_outputRangeIsNotShiftedByASpeedSegment() {
         val output = render(
@@ -104,11 +96,6 @@ class OverlayRenderTest {
         if (failure !is EditState.Failed) throw AssertionError("expected a failed edit, got $failure")
     }
 
-    /**
-     * Pins the text anchor: [TextOverlayStyle.positionX]/[TextOverlayStyle.positionY] place the
-     * overlay's own bottom-center against that point of the frame, so a centred overlay paints
-     * above the anchor line and never below it.
-     */
     @Test
     fun overlay_B12_normal_textIsAnchoredAboveItsPositionPoint() {
         val output = render(
@@ -138,7 +125,6 @@ class OverlayRenderTest {
         }
     }
 
-    /** Pins the font size: a larger [TextOverlayStyle.fontSizePt] must paint a taller box. */
     @Test
     fun overlay_B12_normal_fontSizeScalesTheRenderedTextHeight() {
         val small = textBoxHeight(render(EditEffects(overlays = listOf(sizedText(24f)))))

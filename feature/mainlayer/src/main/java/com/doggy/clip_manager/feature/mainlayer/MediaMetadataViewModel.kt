@@ -20,7 +20,6 @@ import javax.inject.Inject
 
 private const val SUBSCRIPTION_TIMEOUT_MS = 5_000L
 
-/** Favorite and bookmark state for one opened file; media-agnostic so other viewers can reuse it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MediaMetadataViewModel @Inject constructor(
@@ -31,7 +30,6 @@ class MediaMetadataViewModel @Inject constructor(
     private var resolveJob: Job? = null
     private val _fingerprint = MutableStateFlow<String?>(null)
 
-    /** Null until [bind] resolves the file (or when it cannot be read); metadata actions are unavailable then. */
     val fingerprint: StateFlow<String?> = _fingerprint
 
     val isFavorite: StateFlow<Boolean> = _fingerprint

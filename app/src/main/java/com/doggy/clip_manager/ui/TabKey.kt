@@ -14,8 +14,6 @@ sealed interface TabKey {
     data object Settings : TabKey
 }
 
-// rememberSaveable cannot store a plain sealed interface directly, so TabKey is encoded to a
-// single restorable String instead of introducing Parcelable/Serializable on the extension API.
 val TabKeySaver: Saver<TabKey, String> = Saver(
     save = { key ->
         when (key) {
@@ -35,7 +33,6 @@ fun orderedSettingsSections(set: Set<SettingsSection>): List<SettingsSection> =
 fun orderedRailActions(set: Set<RailAction>): List<RailAction> =
     set.sortedWith(compareBy({ it.order }, { it.id }))
 
-/** Overrides keyed by the id of the tab they replace. */
 fun overridesByTabId(set: Set<BuiltInTabOverride>): Map<String, BuiltInTabOverride> {
     val result = mutableMapOf<String, BuiltInTabOverride>()
     for (override in set) {
@@ -47,7 +44,6 @@ fun overridesByTabId(set: Set<BuiltInTabOverride>): Map<String, BuiltInTabOverri
     return result
 }
 
-/** Viewers keyed by each kind they declare. Two viewers that declare one kind fail here. */
 fun viewersByKind(set: Set<ViewerProvider>): Map<ViewerKind, ViewerProvider> {
     val result = mutableMapOf<ViewerKind, ViewerProvider>()
     for (viewer in set) {
@@ -59,9 +55,7 @@ fun viewersByKind(set: Set<ViewerProvider>): Map<ViewerKind, ViewerProvider> {
     return result
 }
 
-/** The first tab, or the settings page when no feature contributes a tab. */
 fun firstTabKey(tabIds: List<String>): TabKey = tabIds.firstOrNull()?.let(TabKey::Tab) ?: TabKey.Settings
 
-/** A saved tab whose contribution is gone falls back to the first tab. */
 fun resolveTabKey(key: TabKey, tabIds: List<String>): TabKey =
     if (key is TabKey.Tab && key.id !in tabIds) firstTabKey(tabIds) else key

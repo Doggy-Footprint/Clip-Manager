@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Feature-isolation and agent-failure-pattern lint for clip-manager.
-
-Usage:
-  scripts/lint/clip_lint.py                    lint, then check baselines against HEAD
-  scripts/lint/clip_lint.py --update-baseline  rewrite every <module>/lint-baseline.txt
-  scripts/lint/clip_lint.py --against REV      compare baselines against REV instead of HEAD
-
-Each module owns its baseline (<module>/lint-baseline.txt, lines of `rule<TAB>file<TAB>count`) so
-parallel work on different modules never edits the same baseline. A baseline may only shrink.
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,11 +9,14 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import comments
+
 ROOT_PACKAGE = "com.doggy.clip_manager"
 GOD_FILE_LINES = 400
 BASELINE_NAME = "lint-baseline.txt"
 LINT_PATH = "scripts/lint/clip_lint.py"
-EXTENSION_API ="core/extension-api"
+EXTENSION_API = "core/extension-api"
 EXTENSION_API_DEPS = {"core/model", "core/designsystem"}
 
 RULES = {
@@ -39,8 +32,7 @@ RULES = {
     "fp/stub": "FP-4.5: stubs and TODO markers ship unfinished work. Implement it or remove the call path.",
     "fp/swallow-generic-catch": "FP-1.2: catching Exception/Throwable and returning a default hides bugs and coroutine cancellation. Catch the specific exception at the boundary, or let it propagate.",
     "fp/god-file": f"FP-2.3: file is over {GOD_FILE_LINES} lines (count = excess lines). Split by responsibility instead of appending.",
-    "fp/spec-ref-comment": "FP-7.1: comment cites a requirement ID (R15, D5, ...) whose spec no longer exists. Say why in plain words or delete the comment.",
-    "fp/hedge-words": "FP-7.2: LLM filler vocabulary in a comment. State the concrete fact.",
+    "fp/comment": "FP-7.1/7.2: comments are not allowed. Say it in code (names, types, tests) or in the commit message. Run scripts/lint/clip_lint.py --strip-comments.",
     "fp/non-null-assert": "FP-4.4: `!!` overrides the type system. Narrow the type at the boundary so the value is non-null by construction.",
 }
 
@@ -85,25 +77,10 @@ def discover_modules(files: list[str]) -> list[Module]:
     )
     modules = [Module(d, d.split("/")[0]) for d in dirs]
     by_depth = sorted(modules, key=lambda m: -len(m.path))
+    repo = Module(".", "root")
     for f in files:
-        owner = next((m for m in by_depth if f.startswith(m.path + "/")), None)
-        if owner:
-            owner.files.append(f)
-    return modules
-
-
-def comment_text(line: str) -> str | None:
-    m = re.search(r"(?<![:\"])//(.*)$", line)
-    if m:
-        return m.group(1)
-    m = re.match(r"\s*(?:/\*+|\*(?!/))(.*)$", line)
-    return m.group(1) if m else None
-
-
-def code_text(line: str) -> str:
-    m = re.search(r"(?<![:\"])//", line)
-    code = line[: m.start()] if m else line
-    return "" if re.match(r"\s*(/\*|\*)", code) else code
+        next((m for m in by_depth if f.startswith(m.path + "/")), repo).files.append(f)
+    return modules + [repo]
 
 
 def gradle_project_refs(text: str) -> list[tuple[int, str]]:
@@ -117,12 +94,9 @@ def gradle_project_refs(text: str) -> list[tuple[int, str]]:
     return refs
 
 
-SPEC_ID = re.compile(r"(?<![A-Za-z0-9_])[A-Z][0-9]{1,2}(?![A-Za-z0-9_])")
-NARRATIVE = re.compile(r"^\s*(Step \d+\b|(Updated|Changed|Fixed|Added|Removed) (to|the|for)\b)")
-HEDGE = re.compile(r"\b(seamless(ly)?|robust(ly)?|comprehensive(ly)?|delve|leverag(e|es|ing)|utiliz(e|es|ing)|cutting-edge|it'?s worth noting)\b", re.I)
-SUPPRESSION = re.compile(r"@(file:)?Suppress(Lint)?\(|//\s*noinspection\b|ktlint-disable|detekt:disable")
+SUPPRESSION = re.compile(r"@(file:)?Suppress(Lint)?\(")
 TEST_SKIP = re.compile(r"@Ignore\b|\bassume(True|False|NotNull|That)\(")
-STUB = re.compile(r"\bTODO\(|NotImplementedError|//\s*(TODO|FIXME|XXX)\b")
+STUB = re.compile(r"\bTODO\(|NotImplementedError")
 GENERIC_CATCH = re.compile(
     r"catch\s*\(\s*\w+\s*:\s*(?:java\.lang\.)?(?:Exception|Throwable)\s*\)\s*\{\s*"
     r"(?:return(?:@\w+)?\s+)?(?:null|false|true|Unit|0L?|-1L?|\"\"|empty\w*\(\)|listOf\(\))?\s*\}"
@@ -133,9 +107,8 @@ def lint_kotlin(mod: Module, f: str, text: str) -> list[Violation]:
     out: list[Violation] = []
     is_main = "/src/main/" in f
     is_test = "/src/test/" in f or "/src/androidTest/" in f
-    for i, line in enumerate(text.splitlines(), 1):
-        comment = comment_text(line)
-        code = code_text(line)
+    for i, code in enumerate(text.splitlines(), 1):
+        line = code
         if SUPPRESSION.search(line):
             out.append(Violation("fp/suppression", mod.path, f, i, line.strip()))
         if is_test and TEST_SKIP.search(code):
@@ -144,11 +117,6 @@ def lint_kotlin(mod: Module, f: str, text: str) -> list[Violation]:
             out.append(Violation("fp/stub", mod.path, f, i, line.strip()))
         if is_main and "!!" in code:
             out.append(Violation("fp/non-null-assert", mod.path, f, i, line.strip()))
-        if comment is not None:
-            if SPEC_ID.search(comment) or NARRATIVE.search(comment):
-                out.append(Violation("fp/spec-ref-comment", mod.path, f, i, comment.strip()[:80]))
-            if HEDGE.search(comment):
-                out.append(Violation("fp/hedge-words", mod.path, f, i, comment.strip()[:80]))
     if is_main:
         for m in GENERIC_CATCH.finditer(text):
             out.append(Violation("fp/swallow-generic-catch", mod.path, f, text.count("\n", 0, m.start()) + 1))
@@ -172,21 +140,28 @@ def lint_repo(root: Path) -> tuple[list[Module], list[Violation]]:
     modules = discover_modules(files)
     by_gradle = {m.gradle_path: m for m in modules}
     texts: dict[str, str] = {}
+    out: list[Violation] = []
     for m in modules:
         for f in m.files:
-            if f.endswith((".kt", ".kts", ".xml")):
-                texts[f] = (root / f).read_text(encoding="utf-8", errors="replace")
-                pkg = re.search(r"^package\s+([\w.]+)", texts[f], re.M) if f.endswith(".kt") and "/src/main/" in f else None
-                if pkg:
-                    m.packages.add(pkg.group(1))
+            lang = comments.language(f)
+            if not lang:
+                continue
+            raw = (root / f).read_text(encoding="utf-8", errors="replace")
+            found = comments.spans(raw, lang)
+            out.extend(Violation("fp/comment", m.path, f, raw.count("\n", 0, a) + 1, raw[a:b].strip()[:60]) for a, b in found)
+            texts[f] = comments.blank(raw, found)
+            pkg = re.search(r"^package\s+([\w.]+)", texts[f], re.M) if f.endswith(".kt") and "/src/main/" in f else None
+            if pkg:
+                m.packages.add(pkg.group(1))
     pkg_owner = {p: m for m in modules for p in m.packages}
 
-    out: list[Violation] = []
     consumers: dict[str, set[str]] = defaultdict(set)
     for m in modules:
         for f in m.files:
             text = texts.get(f)
             if text is None:
+                continue
+            if m.kind == "root":
                 continue
             if f == f"{m.path}/build.gradle.kts":
                 for i, ref in gradle_project_refs(text):
@@ -249,8 +224,7 @@ def parse_baseline(text: str) -> Counter:
 
 
 def render_baseline(c: Counter) -> str:
-    header = "# Generated by scripts/lint/clip_lint.py --update-baseline. Counts may only go down.\n"
-    return header + "".join(f"{r}\t{f}\t{n}\n" for (r, f), n in sorted(c.items()) if n > 0)
+    return "".join(f"{r}\t{f}\t{n}\n" for (r, f), n in sorted(c.items()) if n > 0)
 
 
 def git_show(root: Path, rev: str, path: str) -> str | None:
@@ -259,10 +233,7 @@ def git_show(root: Path, rev: str, path: str) -> str | None:
 
 
 def baselines_at(root: Path, rev: str) -> Counter:
-    """Every module's baseline at rev, merged, with each file key following renames since rev.
 
-    Merging across modules lets a file carry its allowance when it moves to another module.
-    """
     renames: dict[str, str] = {}
     status = subprocess.run(["git", "diff", "-M", "--name-status", rev], cwd=root, capture_output=True, text=True).stdout
     for line in status.splitlines():
@@ -272,7 +243,7 @@ def baselines_at(root: Path, rev: str) -> Counter:
     names = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev], cwd=root, capture_output=True, text=True).stdout
     merged: Counter = Counter()
     for path in names.splitlines():
-        if path.endswith("/" + BASELINE_NAME):
+        if path == BASELINE_NAME or path.endswith("/" + BASELINE_NAME):
             for (rule, f), n in parse_baseline(git_show(root, rev, path) or "").items():
                 merged[(rule, renames.get(f, f))] += n
     return merged
@@ -282,9 +253,23 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=None)
     ap.add_argument("--update-baseline", action="store_true")
+    ap.add_argument("--strip-comments", action="store_true", help="delete every comment the fp/comment rule finds")
     ap.add_argument("--against", default="HEAD", help="revision whose baselines may not grow")
     args = ap.parse_args(argv)
     root = Path(args.root or subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
+
+    if args.strip_comments:
+        changed = 0
+        for f in tracked_files(root):
+            lang = comments.language(f)
+            if lang:
+                path = root / f
+                raw = path.read_text(encoding="utf-8")
+                new = comments.strip(raw, comments.spans(raw, lang))
+                if new != raw:
+                    path.write_text(new, encoding="utf-8")
+                    changed += 1
+        print(f"clip-lint: stripped comments from {changed} files")
 
     modules, violations = lint_repo(root)
     current = count(violations)

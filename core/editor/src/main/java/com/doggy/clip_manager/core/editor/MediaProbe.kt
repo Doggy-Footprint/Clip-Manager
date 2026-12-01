@@ -14,7 +14,6 @@ internal data class ProbeResult(
     val audioFormat: MediaFormat?,
 )
 
-/** Formats MediaMuxer(MPEG_4) can stream-copy without decoding. */
 internal val MUXER_COPYABLE_VIDEO_MIME = setOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC)
 internal val MUXER_COPYABLE_AUDIO_MIME = setOf(MediaFormat.MIMETYPE_AUDIO_AAC)
 

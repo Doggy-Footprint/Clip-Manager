@@ -21,18 +21,8 @@ import org.robolectric.annotation.Config
 
 private const val SEC = 1_000_000L
 
-/**
- * Verification obligation V2 of spec ad27e5f2d8c95388-editor-toolbox-fullscreen-style-restore.md v1:
- * equivalence partitioning over the 13 F8 fields (each set to a non-default value in its own
- * isolated test, per the spec's coverage-item list) plus the 2 overlay-kind partitions (every
- * TextOverlayStyle field non-default, every OverlayTransform field non-default), plus C13
- * (fullscreen toggle survives restore). Each restored `EditorViewModel` is built from a brand
- * new `SavedStateHandle` copied from the original handle's keys()/get() values (never the same
- * instance), per V2's explicit "no instance reuse" requirement.
- */
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorStateRestoreTest {
 
@@ -58,8 +48,6 @@ class EditorStateRestoreTest {
         assertEquals(original.exportSpec(), restored.exportSpec())
     }
 
-    // Field 1/13: editing (default false; begin() makes it true)
-
     @Test
     fun restore_obligationV2_normal_field01_editingNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -70,8 +58,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Field 2/13: path (default null; begin() sets it)
 
     @Test
     fun restore_obligationV2_normal_field02_pathNonDefaultIsRestored() {
@@ -84,8 +70,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 3/13: durationUs (default 0; begin() sets it)
-
     @Test
     fun restore_obligationV2_normal_field03_durationUsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -96,8 +80,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Field 4/13: selection
 
     @Test
     fun restore_obligationV2_normal_field04_selectionNonDefaultIsRestored() {
@@ -111,8 +93,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 5/13: cutMode (default PRECISE; FAST is non-default)
-
     @Test
     fun restore_obligationV2_normal_field05_cutModeNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -124,8 +104,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Field 6/13: ratioPreset (default ORIGINAL, confirmed by EditorEffectsViewModelTest)
 
     @Test
     fun restore_obligationV2_normal_field06_ratioPresetNonDefaultIsRestored() {
@@ -139,8 +117,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 7/13: frameMode (default CROP, confirmed by EditorEffectsViewModelTest)
-
     @Test
     fun restore_obligationV2_normal_field07_frameModeNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -152,8 +128,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Field 8/13: flips (default empty list)
 
     @Test
     fun restore_obligationV2_normal_field08_flipsNonDefaultIsRestored() {
@@ -168,8 +142,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 9/13: speeds (default empty list)
-
     @Test
     fun restore_obligationV2_normal_field09_speedsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -183,8 +155,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 10/13: overlays (default empty list)
-
     @Test
     fun restore_obligationV2_normal_field10_overlaysNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -196,8 +166,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Field 11/13: stowedOverlayIds (default empty set)
 
     @Test
     fun restore_obligationV2_normal_field11_stowedOverlayIdsNonDefaultIsRestored() {
@@ -212,8 +180,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 12/13: selectedOverlayId (default null)
-
     @Test
     fun restore_obligationV2_normal_field12_selectedOverlayIdNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -227,8 +193,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
     }
 
-    // Field 13/13: fullscreen (default false)
-
     @Test
     fun restore_obligationV2_normal_field13_fullscreenNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -239,8 +203,6 @@ class EditorStateRestoreTest {
 
         assertFullyRestored(original, restored)
     }
-
-    // Overlay-kind partition 1/2: every TextOverlayStyle field non-default
 
     @Test
     fun restore_obligationV2_normal_overlayKind1_everyTextOverlayStyleFieldNonDefaultIsRestored() {
@@ -265,8 +227,6 @@ class EditorStateRestoreTest {
         assertEquals(nonDefaultStyle, (restored.overlays.value.first() as TextOverlay).style)
     }
 
-    // Overlay-kind partition 2/2: every OverlayTransform field non-default
-
     @Test
     fun restore_obligationV2_normal_overlayKind2_everyOverlayTransformFieldNonDefaultIsRestored() {
         val handle = SavedStateHandle()
@@ -288,8 +248,6 @@ class EditorStateRestoreTest {
         assertFullyRestored(original, restored)
         assertEquals(nonDefaultTransform, (restored.overlays.value.first() as ImageOverlay).transform)
     }
-
-    // C13: toggleFullscreen() twice returns to false, and that false survives restore
 
     @Test
     fun toggleFullscreen_obligationV2_normal_case13_twoTogglesReturnToFalseAndRestoreKeepsIt() {

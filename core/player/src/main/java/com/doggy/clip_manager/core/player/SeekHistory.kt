@@ -30,5 +30,4 @@ class SeekHistory(private val capacity: Int = 5) {
     }
 }
 
-/** A slider tap reports a single value change before the gesture ends; a drag reports several. */
 fun isTapSeek(valueChangeCount: Int): Boolean = valueChangeCount == 1

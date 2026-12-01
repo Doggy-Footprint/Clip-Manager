@@ -38,7 +38,6 @@ fun ImageViewerPane(uri: String?, modifier: Modifier = Modifier) {
     LaunchedEffect(uri) {
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
-                // Viewer-sized decode: full-resolution originals can exhaust the heap.
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 resolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 var sample = 1

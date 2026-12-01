@@ -19,11 +19,8 @@ import org.robolectric.annotation.Config
 
 private const val SEC = 1_000_000L
 
-// Verification obligation V1 of spec ad27e5f2d8c95388-editor-toolbox-fullscreen-style-restore.md v1:
-// state transition technique, 8 transitions (C1-C7), 100% coverage.
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorToolboxViewModelTest {
 
@@ -31,8 +28,6 @@ class EditorToolboxViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private fun newViewModel() = EditorViewModel(SavedStateHandle())
-
-    // C1: 텍스트·이미지 오버레이 추가 후 이미지 stow -> stowedOverlayIds={이미지 id}, overlays와 exportSpec().overlays에 둘 다 존재
 
     @Test
     fun stow_obligationV1_normal_case1_addedThenStowedOverlayStaysInOverlaysAndExportSpec() {
@@ -50,8 +45,6 @@ class EditorToolboxViewModelTest {
         assertTrue(spec.effects.overlays.any { it.id == imageId })
     }
 
-    // C2: 선택된 오버레이를 stow -> selectedOverlayId == null
-
     @Test
     fun stow_obligationV1_normal_case2_stowingTheSelectedOverlayClearsTheSelection() {
         val viewModel = newViewModel()
@@ -65,8 +58,6 @@ class EditorToolboxViewModelTest {
 
         assertNull(viewModel.selectedOverlayId)
     }
-
-    // C3: 도구함 오버레이 select(id) -> 선택 변화 없음
 
     @Test
     fun select_obligationV1_normal_case3_selectingAStowedOverlayIsIgnored() {
@@ -84,8 +75,6 @@ class EditorToolboxViewModelTest {
         assertEquals(textId, viewModel.selectedOverlayId)
     }
 
-    // C4: unstow(id) -> 도구함에서 빠지고 selectedOverlayId == id
-
     @Test
     fun unstow_obligationV1_normal_case4_removesFromToolboxAndSelectsTheOverlay() {
         val viewModel = newViewModel()
@@ -99,8 +88,6 @@ class EditorToolboxViewModelTest {
         assertFalse(viewModel.stowedOverlayIds.contains(imageId))
         assertEquals(imageId, viewModel.selectedOverlayId)
     }
-
-    // C5: 도구함 오버레이 remove(id) -> overlays와 도구함 모두에서 사라짐
 
     @Test
     fun remove_obligationV1_edge_case5_removingAStowedOverlayDropsItFromOverlaysAndToolbox() {
@@ -116,8 +103,6 @@ class EditorToolboxViewModelTest {
         assertFalse(viewModel.stowedOverlayIds.contains(imageId))
     }
 
-    // C6: 도구함이 있는 상태에서 다른 path로 begin -> 도구함 빈 집합
-
     @Test
     fun begin_obligationV1_edge_case6_openingADifferentFileEmptiesTheToolbox() {
         val viewModel = newViewModel()
@@ -131,8 +116,6 @@ class EditorToolboxViewModelTest {
 
         assertTrue(viewModel.stowedOverlayIds.isEmpty())
     }
-
-    // C7 (stow branch): 없는 id로 stow -> 상태 불변, 예외 없음
 
     @Test
     fun stow_obligationV1_error_case7_anUnknownIdIsIgnoredWithoutChangingState() {
@@ -151,8 +134,6 @@ class EditorToolboxViewModelTest {
         assertEquals(selectedBefore, viewModel.selectedOverlayId)
         assertEquals(overlaysBefore, viewModel.overlays.value)
     }
-
-    // C7 (unstow branch): 없는 id로 unstow -> 상태 불변, 예외 없음
 
     @Test
     fun unstow_obligationV1_error_case7_anUnknownIdIsIgnoredWithoutChangingState() {

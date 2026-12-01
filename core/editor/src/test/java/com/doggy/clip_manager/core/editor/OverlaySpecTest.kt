@@ -574,7 +574,6 @@ class OverlaySpecTest {
         assertEquals(listOf(updatedFirst, second), session.overlays.value)
     }
 
-    /** F1: id is the identity key, so update targets the slot holding it and never renames an overlay. */
     @Test
     fun overlayEditSession_F1_edge_updatingWithAnIdCopiedFromAnotherOverlayOverwritesThatOverlaysSlot() {
         val session = OverlayEditSession()

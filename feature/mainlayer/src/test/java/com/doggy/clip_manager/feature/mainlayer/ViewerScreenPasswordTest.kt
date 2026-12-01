@@ -20,25 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V13 (R8,R17,C17,Q4), `ViewerScreen` half (encrypted CBZ), item 5/5: "CBZ 뷰어 `암호` 후 페이지
- * 표시" - password-dialog-display, wrong-password-message, and correct-password page-indicator
- * (`1/N`) are all covered here.
- *
- * The encrypted CBZ fixture (`feature/mainlayer/src/test/resources/archives/secret.cbz`) is
- * an independent, committed binary built once with the system `zip` CLI (A1: CBZ is a ZIP
- * container), not with the implementation under test:
- * `zip -P 'cbz-secret' secret.zip page1.jpg && mv secret.zip secret.cbz`. It contains exactly
- * one image entry (`page1.jpg`), so the expected page indicator after the correct password is
- * `1/1` - an independent oracle from how the fixture was built, not from running the
- * implementation.
- *
- * D12 fix note: an earlier run of this file found `CbzViewerContent` (composed from
- * `ViewerScreen`'s `ViewerContent.Cbz` branch) called its own `hiltViewModel()` instead of
- * using the `ViewerViewModel` passed into `ViewerScreen`, which crashed outside a Hilt-
- * installed composition; that has since been fixed (D12), so the correct-password path below
- * no longer needs Hilt test infrastructure.
- */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -105,9 +86,6 @@ class ViewerScreenPasswordTest {
 
         composeTestRule.onNode(hasSetTextAction()).performTextInput("cbz-secret")
         composeTestRule.onNodeWithText("확인").performClick()
-        // secret.cbz has exactly one image entry (page1.jpg), so the expected indicator is 1/1 -
-        // derived from the fixture's own contents (built above with the `zip` CLI), not from
-        // reading the implementation.
         composeTestRule.waitUntilAtLeastOneExists(hasText("1/1"), 5_000)
 
         composeTestRule.onNodeWithText("1/1").assertExists()

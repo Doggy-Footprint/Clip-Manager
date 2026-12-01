@@ -22,10 +22,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 
-/**
- * While editing, the side layer offers images to add as overlays above the toolbox strip, and the
- * main layer is the editor. In editor fullscreen the same side content floats over the editor.
- */
 @UnstableApi
 internal class EditorTakeover @Inject constructor(private val imagePicker: ImagePicker) : LayerTakeover {
     @Composable

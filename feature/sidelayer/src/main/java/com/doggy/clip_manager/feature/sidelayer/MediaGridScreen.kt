@@ -117,8 +117,6 @@ internal fun MediaGridScreen(
                                 onClick = {
                                     if (operations != null && selectionMode) operations.toggle(entry.toSource()) else onEntryClick(entry)
                                 },
-                                // R1 v3: long-press opens this cell's action menu, it does not enter
-                                // selection mode; the caller-supplied callback still fires alongside it.
                                 onLongClick = { onEntryLongClick(entry) },
                                 operations = operations,
                             )
@@ -238,7 +236,6 @@ private fun MediaThumbnailImage(entry: MediaEntry, modifier: Modifier = Modifier
         )
         return
     }
-    // Audio tracks without album art, and anything whose thumbnail failed, fall back to their kind icon.
     Box(modifier, contentAlignment = Alignment.Center) {
         Icon(
             imageVector = when (entry.kind) {

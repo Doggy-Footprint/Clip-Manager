@@ -43,7 +43,6 @@ internal class TrashRailAction @Inject constructor() : RailAction {
     }
 }
 
-/** The trash dialog, shown while [OperationViewModel.showTrash] is set. */
 internal class TrashDialogHost @Inject constructor() : RootContent {
     @Composable
     override fun Content() {

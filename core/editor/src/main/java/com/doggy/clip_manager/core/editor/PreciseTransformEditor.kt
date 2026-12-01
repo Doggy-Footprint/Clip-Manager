@@ -20,7 +20,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Re-encodes kept ranges through Media3 Transformer, producing frame-accurate PRECISE output. */
 @UnstableApi
 internal object PreciseTransformEditor {
 
@@ -71,11 +70,6 @@ internal object PreciseTransformEditor {
         }
     }
 
-    /**
-     * [outputOffsetStartUs] is where [segments] begin on the output timeline. Overlay ranges are
-     * expressed on that timeline, so SEGMENT_CONCAT exports one segment at a time and must say
-     * where it sits; SINGLE_COMPOSITION starts at zero.
-     */
     private fun buildComposition(
         context: Context,
         inputPath: String,

@@ -62,8 +62,6 @@ class OverlayCompositionFactory(private val context: Context) {
         return TimedBitmapOverlay(spec.range, loadBitmap(spec.source), settings)
     }
 
-    // Overlay images come from the user's gallery at full camera resolution; decoding them
-    // unscaled next to a video frame pipeline exhausts the heap on large photos.
     private fun loadBitmap(source: ImageSource): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(source) { BitmapFactory.decodeStream(it, null, bounds) }
@@ -74,8 +72,6 @@ class OverlayCompositionFactory(private val context: Context) {
             ?: throw InputNotReadableException("cannot decode overlay image: ${source.uri}")
     }
 
-    // A bounds-only pass returns a null bitmap by design, so an unopenable stream is rejected here
-    // rather than by testing [block]'s result for null.
     private fun <T> decode(source: ImageSource, block: (java.io.InputStream) -> T): T? = try {
         val stream = context.contentResolver.openInputStream(Uri.parse(source.uri))
             ?: throw InputNotReadableException("cannot open overlay image: ${source.uri}")
@@ -125,7 +121,6 @@ private class TimedBitmapOverlay(
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = gate.at(presentationTimeUs)
 }
 
-// getOverlaySettings runs per rendered frame, so both variants are built once up front.
 @UnstableApi
 private class TimeGate(private val range: TimeRange, private val visible: StaticOverlaySettings) {
     private val hidden: StaticOverlaySettings = StaticOverlaySettings.Builder()

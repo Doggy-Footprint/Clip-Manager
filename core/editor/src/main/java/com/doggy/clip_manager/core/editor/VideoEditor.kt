@@ -35,8 +35,6 @@ class VideoEditor(
             EditPlanner.validateEffects(spec.effects, probe.durationUs)
             EditPlanner.normalizeKeepRanges(probe.durationUs, spec.keepRanges)
         }
-        // InvalidRangeException/EmptyEditException must surface synchronously, but only once the
-        // real duration is known; InputNotReadableException is instead delivered via job state.
         if (probeResult.isSuccess) {
             keepRangesResult.getOrThrow()
         }
@@ -57,8 +55,6 @@ class VideoEditor(
 
         override fun cancel() {
             coroutineJob?.cancel()
-            // A Job cancelled before the dispatcher ever runs its body completes without
-            // executing the try/catch below, so the state would otherwise be stuck at Idle (C42).
             _state.compareAndSet(EditState.Idle, EditState.Cancelled)
         }
 

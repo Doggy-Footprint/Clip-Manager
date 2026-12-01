@@ -138,8 +138,6 @@ private fun PlayerContent(
     val isFavorite by metadataViewModel.isFavorite.collectAsStateWithLifecycle()
     val bookmarks by metadataViewModel.bookmarks.collectAsStateWithLifecycle()
 
-    // The pane is swapped out wholesale when editing starts; without this the released surface
-    // would leave playback running with audio only.
     DisposableEffect(player) { onDispose { player.pause() } }
 
     var sliderPositionMs by remember { mutableFloatStateOf(0f) }
@@ -417,8 +415,6 @@ internal fun PlayerPaneLayout(
                                 enabled = uiState.opened,
                                 onValueChange = onSeekChange,
                                 onValueChangeFinished = onSeekFinished,
-                                // The Slider's thumb slot is not vertically centered against a custom
-                                // track, so the knob is drawn from the track and the slot only reserves width.
                                 thumb = { Spacer(Modifier.size(thumbSize)) },
                                 track = {
                                     val fraction = (uiState.positionMs / valueMax).coerceIn(0f, 1f)
@@ -460,11 +456,8 @@ internal fun PlayerPaneLayout(
                         val iconSize = dimensionResource(R.dimen.feature_mainlayer_control_icon_size)
                         val fullscreenSize = dimensionResource(R.dimen.feature_mainlayer_action_button_size)
                         val rowWidth = paneWidth - dimensionResource(R.dimen.feature_mainlayer_overlay_padding_horizontal) * 2
-                        // Seven buttons plus the fullscreen button only fit side by side on wide panes; on narrow
-                        // ones the buttons shrink to share the row with the fullscreen button instead of overlapping it.
                         val fitsCentered = rowWidth >= buttonSize * CONTROL_BUTTON_COUNT +
                             controlSpacing * (CONTROL_BUTTON_COUNT - 1) + fullscreenSize * 2
-                        // Whole-pixel sizes: fractional per-button widths round at placement and can overlap by 1px.
                         val density = LocalDensity.current
                         fun Dp.floorToPx(): Dp = with(density) { toPx().toInt().toDp() }
                         val shrunkSize = minOf(buttonSize, (rowWidth - fullscreenSize) / CONTROL_BUTTON_COUNT).floorToPx()

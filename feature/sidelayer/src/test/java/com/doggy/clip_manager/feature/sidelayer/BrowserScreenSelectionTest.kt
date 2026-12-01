@@ -26,25 +26,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V1 (R1,R2,R14,C1,C14,C16,Q4) - file tab (BrowserScreen). Six of the seven state-transition
- * coverage items (spec v4/v6, item numbering below): 선택 진입, 토글, 해제, 화면 이탈, 빈 선택
- * 비활성, 길게 누르기 메뉴. Observation is by the exact labels declared in the spec's UI 관찰
- * 라벨 list, not by inspecting internal state.
- *
- * `onEntryLongClick`/`operations` are new optional BrowserScreen parameters from spec v2;
- * this file targets `internal fun BrowserScreen(...)` directly since it is internal to
- * feature.sidelayer.
- *
- * Coverage item 7 (C16/R14, "삭제 후 목록 갱신·선택 해제") is NOT covered by this file: the
- * verifier's F1 finding was that a `BrowserScreen`-level test can only observe the delete
- * itself, and would still pass if the production reload wiring were removed, because
- * `BrowserScreen` only renders whatever `uiState` its caller supplies - it has no reload
- * logic of its own. Item 7 now lives in `BrowserScreenRouteDeleteTest.kt`, which drives the
- * real `BrowserScreenRoute` (real `BrowserViewModel`/`OperationViewModel`) so the
- * `refreshTick`-driven reload is exercised for real, without the test updating any state
- * itself. See that file for the full rationale.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BrowserScreenSelectionTest {
@@ -65,9 +46,6 @@ class BrowserScreenSelectionTest {
     private lateinit var entryB: File
     private lateinit var uiState: BrowserUiState.Success
 
-    // A mutable delegate, not a second setContent call: composeTestRule.setContent may only be
-    // invoked once per test (ComponentActivity rejects setting content twice), so per-test
-    // customization of onEntryLongClick is threaded through this var instead.
     private var onEntryLongClick: (FileEntry) -> Unit = {}
 
     @Before
@@ -166,8 +144,6 @@ class BrowserScreenSelectionTest {
 
     @Test
     fun longClickItem_V1_opensItemActionMenuWithoutEnteringSelectionMode() {
-        // R1 (spec v3, T2): long-press opens the item's own three-dot action menu (복사/이동/
-        // ZIP/삭제) and invokes `onEntryLongClick`; it must NOT enter selection mode.
         var longClicked: FileEntry? = null
         onEntryLongClick = { longClicked = it }
 

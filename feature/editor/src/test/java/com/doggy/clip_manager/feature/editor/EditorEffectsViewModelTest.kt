@@ -18,17 +18,13 @@ import org.robolectric.annotation.Config
 
 private const val SEC = 1_000_000L
 
-// Verification Obligations V5-V8 of spec 547fb213daf79144-editor-effects-ui.md v1.
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorEffectsViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    // obligation V5 / F2,F4,Q3 / C9,C10,C11: addSpeed/updateSpeed overlap and step validation
 
     @Test
     fun speedSteps_obligationV5_normal_matchesTheSevenEngineAllowedSteps() {
@@ -111,8 +107,6 @@ class EditorEffectsViewModelTest {
         )
     }
 
-    // obligation V6 / F5,Q3 / C12: addFlip/updateFlip reject "no axis selected"
-
     @Test
     fun addFlip_obligationV6_error_case12_bothAxesFalseIsRejected() {
         val viewModel = EditorViewModel(SavedStateHandle())
@@ -138,8 +132,6 @@ class EditorEffectsViewModelTest {
         assertFalse(accepted)
         assertEquals(before, viewModel.flips)
     }
-
-    // obligation V7 / F3 / C14: updateSpeed/updateFlip store clampSelection(duration, start, end)
 
     @Test
     fun updateSpeed_obligationV7_boundary_case14_anOutOfBoundsRangeIsStoredClamped() {
@@ -176,8 +168,6 @@ class EditorEffectsViewModelTest {
         assertTrue(viewModel.flips[0].horizontal)
         assertTrue(viewModel.flips[0].vertical)
     }
-
-    // obligation V8 / begin reset rule / C13
 
     @Test
     fun begin_obligationV8_edge_case13a_openingADifferentFileResetsEffectsToDefaults() {
@@ -220,7 +210,6 @@ class EditorEffectsViewModelTest {
 
     @Test
     fun begin_obligationV8_edge_case13note_reopeningTheOriginalFileAfterASecondFileResetsEffects() {
-        // C13 note: the session remembers only the last opened path, so A -> B -> A resets, unlike A -> end() -> A (case13b).
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/a.mp4", 10 * SEC)
         viewModel.chooseRatio(RatioPreset.WIDE)

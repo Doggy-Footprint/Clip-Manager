@@ -21,12 +21,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V3 (decision table over resolve) plus V4 (rekey merge partitions) and V5 (rekey rollback).
- * Expected fingerprints always come from [referenceFingerprint] (MessageDigest oracle).
- * Cache-hit is observed black-box: a same-size/same-mtime file whose head byte was changed
- * must still return the old fingerprint (a recomputation would return the new one).
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MediaIdentityRepositoryTest {
@@ -58,8 +52,6 @@ class MediaIdentityRepositoryTest {
     private suspend fun positions(fp: String) = meta.observeBookmarks(fp).first().map { it.position }
 
     private fun anyRowHas(table: String, value: String) = db.dump(table).any { row -> value in row }
-
-    // ---- V3 ----
 
     @Test
     fun resolve_V3_R_hit_secondCallReturnsCachedFingerprintWithoutRecomputing() = runTest {
@@ -265,11 +257,8 @@ class MediaIdentityRepositoryTest {
         assertTrue(meta.observeFavorite(fp).first())
     }
 
-    // ---- V4: rekey merge partitions (target = data already under the new fingerprint) ----
-
     private data class Setup(val oldFp: String, val newFp: String, val path: String)
 
-    /** Builds old-fp data on [path], seeds the target fingerprint via a second file, then edits [path] into the target's content. */
     private suspend fun rekeySetup(
         oldFav: Boolean,
         oldMarks: List<Long>,
@@ -336,8 +325,6 @@ class MediaIdentityRepositoryTest {
         assertEquals(listOf(1_000L, 2_000L), positions(s.newFp))
         assertFalse(meta.observeFavorite(s.oldFp).first())
     }
-
-    // ---- V5: failure injected mid-rekey through SQLite triggers (implementation-agnostic) ----
 
     private suspend fun assertRekeyFailureRollsBack(failingTable: String) {
         val oldBytes = patternBytes(100_000, 1)

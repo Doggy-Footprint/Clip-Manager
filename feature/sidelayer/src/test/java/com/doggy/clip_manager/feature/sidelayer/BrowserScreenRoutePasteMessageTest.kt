@@ -26,20 +26,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
-/**
- * V14 (R16,C18,Q4), `BrowserScreenRoute` paste flow, 2/2: a failed paste (missing Content
- * URI) surfaces a Snackbar; a SKIP-resolved conflict's paste summary mentions `건너뜀`.
- *
- * Per the coordinator's resolution: asserting a UI text node whose content exactly equals
- * `operations.message`'s captured value isn't viable (the Route consumes the message via
- * `consumeMessage()` as part of showing it, so the exact string is a race). Instead this
- * asserts (a) `operations.message` was observed non-null at least once (the underlying
- * failure/summary was actually produced) and (b) a Snackbar-hosted text node containing an
- * expected substring (the missing source's file name for item 1, `건너뜀` for item 2) exists.
- *
- * `@Config(sdk = [29])`: same `Environment.isExternalStorageManager()` Robolectric
- * limitation as `BrowserScreenRouteDeleteTest`.
- */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
@@ -88,8 +74,6 @@ class BrowserScreenRoutePasteMessageTest {
         val destination = tempFolder.newFolder("paste-fail-dest")
         val (_, operations) = setUpRoute(dir)
 
-        // No provider is registered for this authority at all, so opening it fails - an
-        // "operation cannot even be attempted" case, independent of any fake ContentProvider.
         val missingUri = Uri.parse("content://com.doggy.clip_manager.test.nonexistent/media/missing")
         composeTestRule.runOnUiThread {
             operations.enterSelection()
@@ -101,11 +85,6 @@ class BrowserScreenRoutePasteMessageTest {
         composeTestRule.runOnUiThread { operations.paste(OperationDestination.Directory(destination)) }
 
         awaitUntil { operations.message.value != null }
-        // The exact wording of the failure message isn't specified, and asserting a node whose
-        // text equals a value captured just before it's consumed isn't reliable in general
-        // (per the coordinator's resolution) - but `SnackbarHostState.showSnackbar` suspends
-        // for the Snackbar's whole visible duration before `consumeMessage()` runs, so the
-        // captured text is still showing when we look for it a moment later.
         val capturedMessage = operations.message.value
         assertTrue("a non-empty failure message must be produced for a missing content URI", !capturedMessage.isNullOrBlank())
         composeTestRule.waitUntilAtLeastOneExists(hasText(capturedMessage!!, substring = true), 5_000)
@@ -139,7 +118,6 @@ class BrowserScreenRoutePasteMessageTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("건너뜀", substring = true), 5_000)
 
         composeTestRule.onNode(hasText("건너뜀", substring = true)).assertExists()
-        // A9/skip semantics: the existing destination file must not have been overwritten.
         org.junit.Assert.assertEquals("existing-content", File(destination, "conflict.txt").readText())
     }
 }

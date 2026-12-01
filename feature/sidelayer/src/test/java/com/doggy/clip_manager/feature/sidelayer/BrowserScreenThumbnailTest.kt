@@ -20,11 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * V13 (F16, C17, Q4): one entry per test so counts of the assumed testTags "entryThumbnail"/"entryIcon"
- * identify the rendered branch. Pinned (spec v3): BrowserScreen(thumbnailLoader: ThumbnailLoader);
- * image files are recognised by extension (FileEntry has no image flag in the known shape).
- */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w360dp-h640dp-480dpi")

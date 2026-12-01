@@ -17,11 +17,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 
-/**
- * The system consent prompt that deleting or moving another app's media can need. It stays composed
- * in every layout, because a paste or delete can ask for consent after the user has left the screen
- * that started it.
- */
 internal class FileOperationsHost @Inject constructor() : RootContent {
     @Composable
     override fun Content() {
@@ -36,7 +31,6 @@ internal class FileOperationsHost @Inject constructor() : RootContent {
     }
 }
 
-/** Binds the consent prompt once, next to [OperationViewModel], so it does not depend on which screens are installed. */
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface FileOperationsModule {

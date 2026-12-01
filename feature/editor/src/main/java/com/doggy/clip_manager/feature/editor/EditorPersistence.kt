@@ -19,12 +19,6 @@ import kotlin.reflect.KProperty
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Backs one [EditorViewModel] field with [SavedStateHandle]: the initial value is decoded once at
- * construction and every assignment re-encodes and writes it back (F8). [decode] is required to
- * never throw for corrupt or missing values (Errors, C9, C10); this wrapper also catches any
- * exception [decode] fails to and falls back to [default] so one bad field cannot crash restore.
- */
 internal class PersistedField<T>(
     private val handle: SavedStateHandle,
     private val key: String,
@@ -65,7 +59,6 @@ internal fun decodeFrameMode(value: Any?): FrameMode =
 
 internal fun encodeTimeRange(range: TimeRange): Any = longArrayOf(range.startUs, range.endUs)
 
-/** Null means the saved value was missing or undecodable; callers pick a duration-aware fallback. */
 internal fun decodeTimeRange(value: Any?): TimeRange? = runCatching {
     val array = value as LongArray
     TimeRange(array[0], array[1])

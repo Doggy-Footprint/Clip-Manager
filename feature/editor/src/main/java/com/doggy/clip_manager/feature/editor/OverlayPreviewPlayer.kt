@@ -12,16 +12,6 @@ import com.doggy.clip_manager.core.editor.EditSpec
 import com.doggy.clip_manager.core.editor.EditedMediaItemFactory
 import java.io.File
 
-/**
- * Plays the same [EditSpec] export uses: cut, aspect, flip, speed and overlays all come from
- * [EditedMediaItemFactory] (`buildPreview`), the core/editor code that also computes crop/flip/
- * speed for [PreciseTransformEditor]'s export, so the preview cannot diverge from the exported
- * file (F9/Q4). The item shape differs from export's, though: `buildPreview` emits one
- * [androidx.media3.transformer.EditedMediaItem] per keep range with time-varying flip/speed
- * effects, instead of export's one item per cut/flip/speed segment, because `CompositionPlayer`
- * (media3 1.11.1) freezes video after the first item once a sequence holds several items with
- * differing effects.
- */
 @UnstableApi
 class OverlayPreviewPlayer(private val context: Context) {
     private var player: CompositionPlayer? = null

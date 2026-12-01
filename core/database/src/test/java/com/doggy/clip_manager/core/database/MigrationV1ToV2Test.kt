@@ -11,11 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V6 (F7, C10, Q3): v1 -> v2 through MigrationTestHelper with the exported schemas.
- * New-table usability is checked column-agnostically (PRAGMA table_info) because column names are
- * not specified; the v1 columns come from the committed schemas/.../1.json.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MigrationV1ToV2Test {
