@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.core.operation
 
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult

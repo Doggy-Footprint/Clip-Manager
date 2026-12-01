@@ -29,6 +29,8 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.operation.ItemActionsMenu
+import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.doggy.clip_manager.core.ui.isImageFileName

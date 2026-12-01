@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.core.operation
 
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel

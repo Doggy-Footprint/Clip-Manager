@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.sidelayer
+package com.doggy.clip_manager.feature.trash
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +21,7 @@ import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.RailAction
 import com.doggy.clip_manager.core.extension.RootContent
+import com.doggy.clip_manager.core.operation.OperationViewModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -34,7 +35,7 @@ internal class TrashRailAction @Inject constructor() : RailAction {
     override val order = 0
 
     @Composable
-    override fun label() = stringResource(R.string.feature_sidelayer_trash)
+    override fun label() = stringResource(R.string.feature_trash_trash)
 
     @Composable
     override fun rememberOnClick(): () -> Unit {
