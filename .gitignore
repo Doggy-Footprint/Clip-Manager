@@ -16,3 +16,4 @@ keystore.properties
 /local.properties
 
 /.claude/worktrees/
+__pycache__/
