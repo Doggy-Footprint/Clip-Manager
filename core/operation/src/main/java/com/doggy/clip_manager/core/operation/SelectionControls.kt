@@ -68,10 +68,14 @@ fun ItemActionsMenu(
     onDelete: () -> Unit,
     onInfo: () -> Unit,
     onOpenAsFolder: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onOpenAsFolder != null) {
             DropdownMenuItem(text = { Text("폴더로 열기") }, onClick = { onDismiss(); onOpenAsFolder() })
+        }
+        if (onRename != null) {
+            DropdownMenuItem(text = { Text("이름 바꾸기") }, onClick = { onDismiss(); onRename() })
         }
         DropdownMenuItem(text = { Text("복사") }, onClick = { onDismiss(); onCopy() })
         DropdownMenuItem(text = { Text("이동") }, onClick = { onDismiss(); onMove() })

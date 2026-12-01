@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.ConsentRequiredException
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.OperationOutcome
 import com.doggy.clip_manager.core.data.operation.TrashEntry
@@ -229,6 +230,9 @@ class OperationViewModel @Inject constructor(
         clearSelection()
         bumpRefresh()
     }
+
+    suspend fun rename(file: File, newName: String): NameChange =
+        fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) bumpRefresh() }
 
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty()) return

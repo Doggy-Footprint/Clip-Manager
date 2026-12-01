@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 import java.util.zip.CRC32
 import javax.inject.Inject
 
@@ -65,6 +66,34 @@ open class FileOperationRepository @Inject constructor(
         } catch (e: Exception) {
             OperationOutcome(source, error = e.message ?: "작업 실패")
         }
+    }
+
+    suspend fun rename(file: File, newName: String): NameChange = withContext(Dispatchers.IO) {
+        when (val parsed = parseEntryName(newName)) {
+            is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
+            is ParsedName.Valid -> renameInPlace(file, parsed.name)
+        }
+    }
+
+    private suspend fun renameInPlace(file: File, name: String): NameChange {
+        if (name == file.name) return NameChange.Done(file)
+        val parent = file.absoluteFile.parentFile ?: return NameChange.Failed
+        val target = File(parent, name)
+        val caseOnly = name.equals(file.name, ignoreCase = true) &&
+            target.exists() && file.exists() && Files.isSameFile(file.toPath(), target.toPath())
+        if (target.exists() && !caseOnly) return NameChange.AlreadyExists
+        val renamed = if (caseOnly) renameThroughTemporary(file, target) else file.renameTo(target)
+        if (!renamed) return NameChange.Failed
+        if (target.isFile) identities.onMoved(file.path, target.path)
+        return NameChange.Done(target)
+    }
+
+    private fun renameThroughTemporary(file: File, target: File): Boolean {
+        val temporary = File(target.parentFile, ".${UUID.randomUUID()}.renaming")
+        if (!file.renameTo(temporary)) return false
+        if (temporary.renameTo(target)) return true
+        temporary.renameTo(file)
+        return false
     }
 
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
