@@ -90,7 +90,7 @@ class TrashRepositoryTest {
         val archive = ArchiveFixtures.buildZip(File(archiveDir, "source.zip"), mapOf("inside.txt" to entryBytes))
 
         val outcomes = repository.delete(listOf(FileOperationSource.Archived(archive, "inside.txt")))
-        assertTrue(outcomes.single().succeeded)
+        assertTrue(outcomes.single() is TrashOutcome.Trashed)
         val entry = repository.list().single()
         assertTrue("archive-origin entries must record their archive", entry.archiveOrigin != null)
 

@@ -10,7 +10,9 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -61,5 +63,31 @@ class OperationViewModelExplorerTest {
         viewModel.dismissProperties()
 
         assertNull(viewModel.properties.value)
+    }
+
+    @Test
+    fun delete_offeringUndo_thenUndo_restoresTheFileWhereItWas() {
+        val dir = tempFolder.newFolder("undo")
+        val file = File(dir, "keep.txt").apply { writeText("data") }
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
+        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
+        assertFalse(file.exists())
+
+        viewModel.undoTrash(viewModel.undoableTrash.value)
+        awaitUntil { file.exists() && !viewModel.busy.value }
+
+        assertEquals("data", file.readText())
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun delete_withoutOfferingUndo_leavesNothingToUndo() {
+        val file = tempFolder.newFile("gone.txt")
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)))
+        awaitUntil { !file.exists() && !viewModel.busy.value }
+
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
     }
 }
