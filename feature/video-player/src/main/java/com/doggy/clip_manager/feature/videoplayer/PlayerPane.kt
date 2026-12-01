@@ -62,7 +62,10 @@ internal fun PlayerPane(
         metadataViewModel.bind(path, MediaKind.VIDEO)
     }
     DisposableEffect(viewModel) { onDispose { viewModel.saveProgress() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveProgress() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        viewModel.player.pause()
+        viewModel.saveProgress()
+    }
     val currentPath = viewModel.path ?: return
     key(currentPath) {
         Box(modifier) {
