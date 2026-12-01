@@ -43,12 +43,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.doggy.clip_manager.core.data.ViewerFormats
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
@@ -120,7 +120,7 @@ fun BrowserScreenRoute(
                     }
                     entry.isVideo -> onOpenVideo(entry.file.absolutePath)
                     // R6 v4: CBZ short tap opens the comic viewer; other archives still open as a folder.
-                    ViewerFormats.isViewable(entry.file.name) -> onOpenViewer(FileOperationSource.Local(entry.file))
+                    ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED -> onOpenViewer(FileOperationSource.Local(entry.file))
                     isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
                 }
             },
@@ -402,7 +402,7 @@ private fun FileRow(
         } else null,
         colors = ListItemDefaults.colors(containerColor = selectionColor(selected)),
         modifier = Modifier.combinedClickable(
-            enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerFormats.isViewable(entry.file.name),
+            enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
             onClick = onClick,
             onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
         ),
@@ -429,7 +429,7 @@ private fun CompactFileCell(
                 .fillMaxWidth()
                 .background(selectionColor(selected))
                 .combinedClickable(
-                    enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerFormats.isViewable(entry.file.name),
+                    enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
                     onClick = onClick,
                     onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
                 )

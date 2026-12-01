@@ -2,10 +2,10 @@ package com.doggy.clip_manager.feature.mainlayer
 
 import android.content.Context
 import android.net.Uri
-import com.doggy.clip_manager.core.data.FileListing
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -13,21 +13,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
-
-enum class ViewerKind { VIDEO, AUDIO, IMAGE, PDF, TEXT, CBZ, UNSUPPORTED }
-
-fun classifyViewerKind(name: String): ViewerKind {
-    val ext = name.substringAfterLast('.', "").lowercase()
-    return when {
-        FileListing.isVideo(name) -> ViewerKind.VIDEO
-        ext in setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "opus") -> ViewerKind.AUDIO
-        ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp") -> ViewerKind.IMAGE
-        ext == "pdf" -> ViewerKind.PDF
-        ext == "txt" -> ViewerKind.TEXT
-        ext == "cbz" -> ViewerKind.CBZ
-        else -> ViewerKind.UNSUPPORTED
-    }
-}
 
 sealed interface ViewerContent {
     data class Video(val path: String, val sizeBytes: Long = 0L) : ViewerContent
@@ -57,7 +42,7 @@ class ViewerViewModel @Inject constructor(
     suspend fun resolve(source: FileOperationSource, cbzPassword: CharArray? = null): ViewerContent = withContext(Dispatchers.IO) {
         runCatching {
             val name = sourceDisplayName(source)
-            when (classifyViewerKind(name)) {
+            when (ViewerKind.of(name)) {
                 ViewerKind.VIDEO -> localPath(source, name).let { ViewerContent.Video(it, File(it).length()) }
                 ViewerKind.AUDIO -> ViewerContent.Audio(localPath(source, name))
                 ViewerKind.PDF -> ViewerContent.Pdf(localPath(source, name))
@@ -120,7 +105,7 @@ class ViewerViewModel @Inject constructor(
             else -> return ViewerContent.Error(reason.name)
         }
         val images = listing.entries
-            .filter { !it.isDirectory && classifyViewerKind(it.path) == ViewerKind.IMAGE }
+            .filter { !it.isDirectory && ViewerKind.of(it.path) == ViewerKind.IMAGE }
             .sortedBy { it.path.lowercase() }
             .map { it.path }
         return ViewerContent.Cbz(archiveFile, images, password)
