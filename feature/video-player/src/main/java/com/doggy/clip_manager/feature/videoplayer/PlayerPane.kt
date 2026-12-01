@@ -91,9 +91,16 @@ private fun PlayerContent(
     var interactionCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isDragging) {
+        var previousPositionMs = -1L
         while (!isDragging) {
-            sliderPositionMs = player.positionMs().toFloat()
+            val positionMs = player.positionMs()
+            sliderPositionMs = positionMs.toFloat()
             isPlaying = player.isPlaying()
+            if (reachedEnd(previousPositionMs, positionMs, durationMs, isPlaying)) {
+                player.finish(viewModel.repeatMode, queue)
+                isPlaying = player.isPlaying()
+            }
+            previousPositionMs = positionMs
             delay(200)
         }
     }
@@ -129,6 +136,7 @@ private fun PlayerContent(
         onPrevious = { queue?.move(-1) },
         onNext = { queue?.move(1) },
         onTogglePlayback = {
+            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs)) player.seekTo(0, SeekMode.KEYFRAME)
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()
             interactionCount++

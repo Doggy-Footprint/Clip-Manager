@@ -63,6 +63,27 @@ class PlayQueueTest {
     }
 
     @Test
+    fun moveToFirst_fromLast_opensFirstVideo() {
+        val navigator = navigatorShowing(c, a, picture, b, c)
+
+        val moved = PlayQueue(navigator, c).moveToFirst()
+
+        assertTrue(moved)
+        assertEquals(a.path, navigator.openState.video)
+    }
+
+    @Test
+    fun moveToFirst_onFirstOrWithoutQueue_reportsNothingToMoveTo() {
+        val first = navigatorShowing(a, a, b)
+        val alone = navigatorShowing(b)
+
+        assertFalse(PlayQueue(first, a).moveToFirst())
+        assertFalse(PlayQueue(alone, b).moveToFirst())
+        assertEquals(a.path, first.openState.video)
+        assertEquals(b.path, alone.openState.video)
+    }
+
+    @Test
     fun staleQueue_afterTheSlotMovedOn_doesNotSkipTwice() {
         val navigator = navigatorShowing(a, a, b, c)
         val shownFirst = PlayQueue(navigator, a)

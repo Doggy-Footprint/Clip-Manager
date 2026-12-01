@@ -20,6 +20,7 @@ class PlayerViewModel @Inject constructor() : ViewModel() {
         private set
     var videoAspectRatio: Float? by mutableStateOf(null)
         private set
+    internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
 
     fun open(newPath: String) {
         if (newPath == path) return
