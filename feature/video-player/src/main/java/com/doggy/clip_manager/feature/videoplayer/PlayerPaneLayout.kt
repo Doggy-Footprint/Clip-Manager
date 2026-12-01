@@ -67,6 +67,7 @@ internal fun PlayerPaneLayout(
             if (zone != DoubleTapZone.TOGGLE) seekFeedback = seekFeedback.then(forward = zone == DoubleTapZone.FORWARD)
         }
     }
+    KeepScreenOn(enabled = uiState.isPlaying)
     val backgroundColor = colorResource(R.color.feature_video_player_background)
     val contentColor = colorResource(R.color.feature_video_player_content)
 
