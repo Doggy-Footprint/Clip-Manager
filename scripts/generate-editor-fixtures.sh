@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the editor test fixtures (contract: agent-docs/contracts/editor-engine.md, C29-C36).
+# Generates the editor test fixtures.
 #
 # Fixture A: 10s, 640x360, 30fps, H.264 with a keyframe exactly every 1s (30 frames),
 #            ten distinct 1s solid-color segments, AAC 48kHz 1kHz sine wave audio, mp4.

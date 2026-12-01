@@ -1,7 +1,5 @@
 .env
 ref/
-.harness/sessions/.running/
-.harness/**/__pycache__
 .DS_Store
 core/player/src/main/jniLibs/
 core/player/src/main/cpp/include/
@@ -12,14 +10,7 @@ keystore.properties
 *.jks
 *.keystore
 
-# IDE output copies of sources; .harness/bin contains required workflow scripts.
 /build-logic/convention/bin/
 /core/model/bin/
 
-agent-docs/specs/.active
-agent-docs/specs/.running/
-agent-docs/specs/.seed/
 /local.properties
-.harness/sessions/progress-*.json
-.harness/sessions/progress-*.d/
-.harness/sessions/installer-run.json

@@ -51,13 +51,12 @@ Failed to transform core-for-system-modules.jar ...
 
 `git worktree add`로 worktree를 만들면 `.worktreeinclude`에 적힌 파일이 메인 worktree에서 자동으로 복사됩니다. worktree를 만든 도구가 무엇이든 동작하고, 이미 있는 파일은 덮어쓰지 않습니다.
 
-- 복사 로직은 `.harness/git/post-checkout` 훅에서 `scripts/sync-worktree-files.sh`를 호출하는 구조입니다.
-- 훅이 동작하려면 `git config core.hooksPath .harness/git`이 설정되어 있어야 합니다(harness 설치 시 설정됨).
+- 복사 로직은 `.git/hooks/post-checkout` 훅에서 `scripts/sync-worktree-files.sh`를 호출하는 구조입니다. 훅은 Gradle 빌드가 `scripts/install-git-hooks.sh`로 설치합니다.
 - 수동으로 복사하려면 새 worktree 안에서 `scripts/sync-worktree-files.sh`를 실행하세요.
 
 ## 기기 테스트용 에뮬레이터 (AVD)
 
-앱을 설치해서 확인할 때는 1280x800 태블릿 AVD를 씁니다(`agent-docs/adr/c3ff15cc5c14f11f-emulator-device-testing.md`).
+앱을 설치해서 확인할 때는 1280x800 태블릿 AVD를 씁니다.
 
 1. **cmdline-tools 설치** (`avdmanager`, `sdkmanager`가 없을 때)
 
@@ -206,7 +205,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## 확장 모듈 (커스터마이징)
 
-앱 저장소를 수정하지 않고 탭 추가, 설정 섹션 추가, 내장 탭(파일/비디오/오디오/이미지) 화면 교체를 빌드에 포함할 수 있습니다. 배경은 ADR `agent-docs/adr/fd4b110cca047a16-compile-time-extension-modules.md`를 보세요.
+앱 저장소를 수정하지 않고 탭 추가, 설정 섹션 추가, 내장 탭(파일/비디오/오디오/이미지) 화면 교체를 빌드에 포함할 수 있습니다.
 
 ### 1. 연결
 

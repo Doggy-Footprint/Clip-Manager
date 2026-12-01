@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# core.hooksPath points at the harness hooks, which chain to $GIT_COMMON_DIR/hooks/<name> for
-# project checks. That directory is not tracked, so a fresh clone starts without them; the Gradle
+# $GIT_COMMON_DIR/hooks is not tracked, so a fresh clone starts without these hooks; the Gradle
 # build calls this so no manual setup step can be skipped. Worktrees share the common dir and are
 # therefore covered by a single install.
 set -euo pipefail
@@ -9,15 +8,25 @@ cd "$(git rev-parse --show-toplevel)"
 hooks_dir="$(git rev-parse --git-common-dir)/hooks"
 mkdir -p "$hooks_dir"
 
-stub='#!/usr/bin/env bash
+install_hook() {
+  local name="$1" stub="$2"
+  local target="$hooks_dir/$name"
+  if [ -e "$target" ] && [ "$(cat "$target")" != "$stub" ]; then
+    echo "install-git-hooks: $target exists and differs; leaving it alone" >&2
+    return 0
+  fi
+  printf '%s\n' "$stub" > "$target"
+  chmod +x "$target"
+}
+
+install_hook pre-commit '#!/usr/bin/env bash
 set -euo pipefail
 exec "$(git rev-parse --show-toplevel)/scripts/check-screenshot-config.sh"'
 
-target="$hooks_dir/pre-commit"
-if [ -e "$target" ] && [ "$(cat "$target")" != "$stub" ]; then
-  echo "install-git-hooks: $target exists and differs; leaving it alone" >&2
-  exit 0
-fi
-
-printf '%s\n' "$stub" > "$target"
-chmod +x "$target"
+# `git worktree add` runs post-checkout with an all-zero previous HEAD, whichever tool creates the
+# worktree; gitignored build inputs (FFmpeg .so, keystore, .env) are copied in then.
+install_hook post-checkout '#!/usr/bin/env bash
+set -euo pipefail
+if [ "${1:-}" = "0000000000000000000000000000000000000000" ]; then
+  "$(git rev-parse --show-toplevel)/scripts/sync-worktree-files.sh" || echo "post-checkout: worktree file sync failed" >&2
+fi'

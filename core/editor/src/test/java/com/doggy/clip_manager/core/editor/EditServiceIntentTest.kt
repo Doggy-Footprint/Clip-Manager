@@ -14,8 +14,7 @@ import org.robolectric.annotation.Config
 private const val SEC = 1_000_000L
 
 /**
- * Exercises EditService.encodeStartIntent/decodeStartSpec (contract:
- * agent-docs/contracts/edit-service-overlay-intent.md, v1). C10-C12 deliberately avoid the real
+ * Exercises EditService.encodeStartIntent/decodeStartSpec. C10-C12 deliberately avoid the real
  * overlay extra key names (implementer's choice) and instead locate the target extra by matching
  * its array type/size/content, so the tests stay valid regardless of the chosen key names.
  */
