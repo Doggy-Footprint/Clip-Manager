@@ -1,9 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import android.content.Context
-import android.media.MediaPlayer
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -11,121 +9,97 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import kotlinx.coroutines.delay
-import javax.inject.Inject
 
-@HiltViewModel
-class AudioPlayerViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
-    private var mediaPlayer: MediaPlayer? = null
-    private var openedPath: String? = null
+private const val POSITION_POLL_MS = 200L
 
-    var isPlaying: Boolean by mutableStateOf(false)
-        private set
-    var opened: Boolean by mutableStateOf(false)
-        private set
-    var durationMs: Long by mutableStateOf(0L)
-        private set
+internal data class AudioPaneState(
+    val playback: PlaybackState,
+    val positionMs: Long,
+)
 
-    fun open(path: String) {
-        if (path == openedPath) return
-        release()
-        openedPath = path
-        opened = try {
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(path)
-                prepare()
-                setOnCompletionListener { this@AudioPlayerViewModel.isPlaying = false }
-            }
-            durationMs = mediaPlayer?.duration?.toLong() ?: 0L
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
+internal interface AudioControls {
+    fun toggle()
 
-    fun positionMs(): Long = mediaPlayer?.currentPosition?.toLong() ?: 0L
-
-    fun togglePlayback() {
-        val player = mediaPlayer ?: return
-        if (player.isPlaying) {
-            player.pause()
-            isPlaying = false
-        } else {
-            player.start()
-            isPlaying = true
-        }
-    }
-
-    fun seekTo(ms: Long) {
-        mediaPlayer?.seekTo(ms.toInt())
-    }
-
-    fun release() {
-        mediaPlayer?.release()
-        mediaPlayer = null
-        openedPath = null
-        opened = false
-        isPlaying = false
-        durationMs = 0L
-    }
-
-    override fun onCleared() = release()
+    fun seekTo(positionMs: Long)
 }
 
 @Composable
-fun AudioPlayerPane(path: String, modifier: Modifier = Modifier, viewModel: AudioPlayerViewModel = hiltViewModel()) {
-    LaunchedEffect(path) { viewModel.open(path) }
-    DisposableEffect(Unit) { onDispose { viewModel.release() } }
-
-    if (!viewModel.opened) {
-        Text("파일을 열 수 없습니다", modifier = modifier.padding(16.dp))
-        return
-    }
-
-    var sliderPositionMs by remember(path) { mutableFloatStateOf(0f) }
-    var isDragging by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path, isDragging) {
-        while (!isDragging) {
-            sliderPositionMs = viewModel.positionMs().toFloat()
-            delay(200)
+internal fun AudioPlayerScreen(path: String, player: AudioPlayer, modifier: Modifier = Modifier) {
+    LaunchedEffect(player, path) { player.load(path) }
+    val playback = player.state
+    var positionMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(player, playback) {
+        positionMs = player.positionMs
+        if (playback is PlaybackState.Playing) {
+            while (true) {
+                delay(POSITION_POLL_MS)
+                positionMs = player.positionMs
+            }
         }
     }
+    val controls = remember(player) {
+        object : AudioControls {
+            override fun toggle() = player.toggle()
 
-    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Audio, contentDescription = null)
-        Slider(
-            value = sliderPositionMs,
-            valueRange = 0f..(if (viewModel.durationMs > 0) viewModel.durationMs.toFloat() else 1f),
-            onValueChange = {
-                isDragging = true
-                sliderPositionMs = it
-            },
-            onValueChangeFinished = {
-                viewModel.seekTo(sliderPositionMs.toLong())
-                isDragging = false
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+        }
+    }
+    AudioPlayerPane(AudioPaneState(playback, positionMs), controls, modifier)
+}
+
+@Composable
+internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(ClipIcons.Audio, contentDescription = null)
+        if (state.playback == PlaybackState.Error) {
+            Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
+        } else {
+            SeekBar(state.playback, state.positionMs, controls::seekTo)
+        }
+        PlayButton(state.playback, controls::toggle)
+    }
+}
+
+@Composable
+private fun SeekBar(playback: PlaybackState, positionMs: Long, onSeek: (Long) -> Unit) {
+    val durationMs = (playback as? PlaybackState.Loaded)?.durationMs ?: 0L
+    var dragTargetMs by remember { mutableStateOf<Long?>(null) }
+    Slider(
+        value = (dragTargetMs ?: positionMs).coerceIn(0L, durationMs).toFloat(),
+        valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
+        enabled = playback is PlaybackState.Loaded,
+        onValueChange = { dragTargetMs = it.toLong() },
+        onValueChangeFinished = {
+            dragTargetMs?.let(onSeek)
+            dragTargetMs = null
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
+    val playing = playback is PlaybackState.Playing
+    IconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded) {
+        Icon(
+            if (playing) ClipIcons.Pause else ClipIcons.Play,
+            contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
         )
-        IconButton(onClick = { viewModel.togglePlayback() }) {
-            Icon(
-                if (viewModel.isPlaying) com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Pause else com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Play,
-                contentDescription = null,
-            )
-        }
     }
 }

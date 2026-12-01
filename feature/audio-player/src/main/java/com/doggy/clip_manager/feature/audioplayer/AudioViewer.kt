@@ -24,9 +24,10 @@ internal class AudioViewer @Inject constructor(private val sources: SourceReader
     override fun Content(request: OpenRequest?, modifier: Modifier) {
         val navigator = LocalExtensionNavigator.current
         if (request is OpenRequest.File) {
+            val player = rememberMediaAudioPlayer()
             val state = rememberViewerState(request.source) { sources.localFile(request.source).absolutePath }
             ViewerFrame(state, onClose = navigator::closeOverlay, modifier = modifier) { path ->
-                AudioPlayerPane(path = path, modifier = Modifier.fillMaxSize())
+                AudioPlayerScreen(path = path, player = player, modifier = Modifier.fillMaxSize())
             }
         }
     }

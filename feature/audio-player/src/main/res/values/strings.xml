@@ -1,0 +1,5 @@
+<resources>
+    <string name="feature_audio_player_open_failed">파일을 열 수 없습니다</string>
+    <string name="feature_audio_player_play">재생</string>
+    <string name="feature_audio_player_pause">일시정지</string>
+</resources>
