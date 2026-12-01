@@ -19,6 +19,8 @@ internal class RecordingControls : AudioControls {
 }
 
 internal val pausedPane = AudioPaneState(
+    fileName = "02_second_tone.mp3",
+    tags = AudioTags(),
     playback = PlaybackState.Paused(185_000),
     positionMs = 65_000,
 )
