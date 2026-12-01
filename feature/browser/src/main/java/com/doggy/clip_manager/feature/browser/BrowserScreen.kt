@@ -4,16 +4,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,8 +70,12 @@ internal fun BrowserScreen(
     onOptionsChange: ((ListingOptions) -> Unit)? = null,
     reveal: Set<String> = emptySet(),
     onRevealed: () -> Unit = {},
+    search: FolderSearch? = null,
+    onSearchChange: ((String?) -> Unit)? = null,
 ) {
     val success = uiState as? BrowserUiState.Success
+    val shown = search?.results ?: success?.entries.orEmpty()
+    val rootLabel = stringResource(R.string.feature_browser_storage_root)
 
     DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
     LaunchedEffect(success?.currentDir, success?.archive?.path) { operations?.leaveScreen() }
@@ -81,13 +89,15 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
-    val listState = rememberLazyListState()
+    val folderListState = rememberLazyListState()
+    val resultListState = rememberLazyListState()
+    val listState = if (search == null) folderListState else resultListState
     LaunchedEffect(reveal, success?.entries) {
         val entries = success?.entries.orEmpty()
         val index = entries.indexOfFirst { it.file.absolutePath in reveal }
         if (index < 0) return@LaunchedEffect
         withFrameNanos {}
-        if (!listState.fullyShows(entries[index].file.absolutePath)) listState.animateScrollToItem(index)
+        if (!folderListState.fullyShows(entries[index].file.absolutePath)) folderListState.animateScrollToItem(index)
         onRevealed()
     }
 
@@ -102,6 +112,11 @@ internal fun BrowserScreen(
                     } else {
                         null
                     },
+                    onSearch = if (onSearchChange != null && success.archive == null && search == null) {
+                        { onSearchChange("") }
+                    } else {
+                        null
+                    },
                 )
             }
             if (operations != null) {
@@ -111,7 +126,7 @@ internal fun BrowserScreen(
                     onSelect = { operations.enterSelection() },
                     onExit = { operations.clearSelection() },
                     modifier = Modifier.weight(1f),
-                    onSelectAll = success?.let { listed -> { operations.selectAll(listed.entries.map(::sourceOf)) } },
+                    onSelectAll = success?.let { { operations.selectAll(shown.map(::sourceOf)) } },
                 )
             }
         }
@@ -121,6 +136,8 @@ internal fun BrowserScreen(
                     Icon(ClipIcons.ArrowBack, contentDescription = null)
                 }
             }
+        } else if (search != null && onSearchChange != null) {
+            SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) })
         } else ClipTopAppBar(
             title = success?.archive?.let { archive ->
                 if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
@@ -130,9 +147,10 @@ internal fun BrowserScreen(
                 ?: success?.currentDir?.absolutePath?.takeIf { permissionGranted },
             onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
         )
+        if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {
             when {
-                compact && (!permissionGranted || success == null || success.entries.isEmpty()) -> Unit
+                compact && (!permissionGranted || success == null || shown.isEmpty()) -> Unit
                 !permissionGranted -> EmptyState(
                     icon = ClipIcons.Lock,
                     title = stringResource(R.string.feature_browser_permission_title),
@@ -143,12 +161,15 @@ internal fun BrowserScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                success.entries.isEmpty() -> EmptyState(
+                search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
+                    EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
+                }
+                shown.isEmpty() -> EmptyState(
                     icon = ClipIcons.FolderOpen,
                     title = stringResource(R.string.feature_browser_empty_title),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                    items(success.entries, key = { it.file.absolutePath }) { entry ->
+                    items(shown, key = { it.file.absolutePath }) { entry ->
                         val entrySelected = entry.file.absolutePath == selectedPath ||
                             (operations != null && selected.contains(sourceOf(entry)))
                         val onClick = {
@@ -189,6 +210,7 @@ internal fun BrowserScreen(
                             thumbnailLoader = thumbnailLoader,
                             showHidden = success.options.showHidden,
                             onRename = rename,
+                            location = search?.let { locationOf(entry.file, success.root, rootLabel) },
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }

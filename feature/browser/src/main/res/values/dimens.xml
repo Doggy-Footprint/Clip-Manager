@@ -4,4 +4,5 @@
     <dimen name="feature_browser_compact_cell_padding">8dp</dimen>
     <dimen name="feature_browser_compact_icon_size">40dp</dimen>
     <dimen name="feature_browser_row_thumbnail_size">40dp</dimen>
+    <dimen name="feature_browser_search_end_padding">8dp</dimen>
 </resources>

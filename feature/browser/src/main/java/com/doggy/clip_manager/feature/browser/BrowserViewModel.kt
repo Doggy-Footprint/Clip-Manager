@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -49,6 +51,7 @@ class BrowserViewModel @Inject constructor(
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
+    private val searchQuery = MutableStateFlow<String?>(null)
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
     val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
@@ -84,6 +87,17 @@ class BrowserViewModel @Inject constructor(
         success.copy(entries = FileListing.arrange(success.entries, options), options = options)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options, reloadCount) { query, dir, options, _ ->
+        query?.let { Triple(it, dir, options) }
+    }.flatMapLatest { request ->
+        request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setSearch(query: String?) {
+        searchQuery.value = query
+    }
+
     fun setOptions(next: ListingOptions) {
         options.value = next
         optionsStore.save(next)
@@ -95,7 +109,10 @@ class BrowserViewModel @Inject constructor(
             if (entry.isDirectory) archiveState.value = archive.copy(path = internalPath(entry.file, archive.archive))
             return
         }
-        if (entry.isDirectory) currentDir.value = entry.file
+        if (entry.isDirectory) {
+            searchQuery.value = null
+            currentDir.value = entry.file
+        }
     }
 
     fun openArchive(file: File, password: CharArray? = null) {
@@ -114,6 +131,8 @@ class BrowserViewModel @Inject constructor(
                 null -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
+                    searchQuery.value = null
+                    file.parentFile?.let { currentDir.value = it }
                     archiveState.value = ArchiveLocation(file, "", password, listing.readOnly)
                 }
                 else -> _archiveError.value = reason.name

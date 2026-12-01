@@ -46,6 +46,8 @@ fun BrowserScreenRoute(
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
+    val activeSearch = search.takeIf { !compact }
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
     val undoLabel = stringResource(R.string.feature_browser_undo)
@@ -74,7 +76,9 @@ fun BrowserScreenRoute(
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.overlay != null
-    BackHandler(enabled = permission.granted && !isAtRoot && !viewerOpen) { viewModel.navigateUp() }
+    BackHandler(enabled = permission.granted && !viewerOpen && (activeSearch != null || !isAtRoot)) {
+        if (activeSearch != null) viewModel.setSearch(null) else viewModel.navigateUp()
+    }
 
     Box(modifier.fillMaxSize()) {
         BrowserScreen(
@@ -86,7 +90,7 @@ fun BrowserScreenRoute(
             onRequestPermission = permission::request,
             onEntryClick = { entry ->
                 val success = uiState as? BrowserUiState.Success
-                val requests = openRequests(success?.entries.orEmpty(), success?.archive)
+                val requests = openRequests(activeSearch?.results ?: success?.entries.orEmpty(), success?.archive)
                 val request = requests[entry]
                 when {
                     entry.isDirectory -> viewModel.open(entry)
@@ -100,6 +104,8 @@ fun BrowserScreenRoute(
             onOptionsChange = viewModel::setOptions,
             reveal = reveal,
             onRevealed = { reveal = emptySet() },
+            search = activeSearch,
+            onSearchChange = viewModel::setSearch,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }

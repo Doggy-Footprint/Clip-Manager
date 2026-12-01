@@ -92,8 +92,31 @@ class BrowserScreenScreenshotTest {
                 onNavigateUp = {},
                 operations = operations,
                 onOptionsChange = {},
+                onSearchChange = {},
             )
         }
+    }
+
+    @Test
+    fun searchResults() = capture("search_results") {
+        BrowserScreen(
+            uiState = BrowserUiState.Success(currentDir = storage, root = storage, entries = entries),
+            permissionGranted = true,
+            onRequestPermission = {},
+            onEntryClick = {},
+            onNavigateUp = {},
+            onOptionsChange = {},
+            search = FolderSearch(
+                query = "trip",
+                results = listOf(
+                    FileEntry(File(storage, "Trips"), isDirectory = true, isVideo = false, modifiedMillis = MODIFIED, children = ChildCount(3, 0)),
+                    FileEntry(File(movies, "trip.ts"), isDirectory = false, isVideo = true, sizeBytes = 1_048_576L, modifiedMillis = MODIFIED),
+                    FileEntry(File(storage, "Download/trip-notes.txt"), isDirectory = false, isVideo = false, sizeBytes = 512L),
+                ),
+                complete = true,
+            ),
+            onSearchChange = {},
+        )
     }
 
     @Test
