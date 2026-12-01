@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -84,41 +82,6 @@ private fun isShareableFile(source: FileOperationSource): Boolean = when (source
 fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.Center) {
         Button(onClick = onPaste) { Text("붙여넣기") }
-    }
-}
-
-@Composable
-fun ItemActionsMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onCopy: () -> Unit,
-    onMove: () -> Unit,
-    onZip: () -> Unit,
-    onDelete: () -> Unit,
-    onInfo: () -> Unit,
-    onOpenAsFolder: (() -> Unit)? = null,
-    onRename: (() -> Unit)? = null,
-    onShare: (() -> Unit)? = null,
-    onOpenWith: (() -> Unit)? = null,
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (onOpenAsFolder != null) {
-            DropdownMenuItem(text = { Text("폴더로 열기") }, onClick = { onDismiss(); onOpenAsFolder() })
-        }
-        if (onOpenWith != null) {
-            DropdownMenuItem(text = { Text("다른 앱으로 열기") }, onClick = { onDismiss(); onOpenWith() })
-        }
-        if (onShare != null) {
-            DropdownMenuItem(text = { Text("공유") }, onClick = { onDismiss(); onShare() })
-        }
-        if (onRename != null) {
-            DropdownMenuItem(text = { Text("이름 바꾸기") }, onClick = { onDismiss(); onRename() })
-        }
-        DropdownMenuItem(text = { Text("복사") }, onClick = { onDismiss(); onCopy() })
-        DropdownMenuItem(text = { Text("이동") }, onClick = { onDismiss(); onMove() })
-        DropdownMenuItem(text = { Text("ZIP") }, onClick = { onDismiss(); onZip() })
-        DropdownMenuItem(text = { Text("삭제") }, onClick = { onDismiss(); onDelete() })
-        DropdownMenuItem(text = { Text("정보") }, onClick = { onDismiss(); onInfo() })
     }
 }
 
