@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.audioplayer
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable

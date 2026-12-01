@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.audioplayer
 
 import android.content.Context
 import android.media.MediaPlayer
