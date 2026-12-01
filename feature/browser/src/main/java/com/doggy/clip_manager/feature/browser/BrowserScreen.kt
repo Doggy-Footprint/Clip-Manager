@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
@@ -61,6 +64,8 @@ internal fun BrowserScreen(
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
     onOptionsChange: ((ListingOptions) -> Unit)? = null,
+    reveal: Set<String> = emptySet(),
+    onRevealed: () -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
 
@@ -75,6 +80,16 @@ internal fun BrowserScreen(
     var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(reveal, success?.entries) {
+        val entries = success?.entries.orEmpty()
+        val index = entries.indexOfFirst { it.file.absolutePath in reveal }
+        if (index < 0) return@LaunchedEffect
+        withFrameNanos {}
+        if (!listState.fullyShows(entries[index].file.absolutePath)) listState.animateScrollToItem(index)
+        onRevealed()
+    }
 
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +147,7 @@ internal fun BrowserScreen(
                     icon = ClipIcons.FolderOpen,
                     title = stringResource(R.string.feature_browser_empty_title),
                 )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
+                else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(success.entries, key = { it.file.absolutePath }) { entry ->
                         val entrySelected = entry.file.absolutePath == selectedPath ||
                             (operations != null && selected.contains(sourceOf(entry)))
@@ -229,6 +244,10 @@ internal fun BrowserScreen(
             onCancel = { operations.cancelConflict() },
         )
     }
+}
+
+private fun LazyListState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
+    it.key == key && it.offset >= layoutInfo.viewportStartOffset && it.offset + it.size <= layoutInfo.viewportEndOffset
 }
 
 private fun conflictName(source: FileOperationSource): String = when (source) {

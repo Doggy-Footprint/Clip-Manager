@@ -28,6 +28,7 @@ import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
+import java.io.File
 
 @Composable
 fun BrowserScreenRoute(
@@ -48,6 +49,7 @@ fun BrowserScreenRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
     val undoLabel = stringResource(R.string.feature_browser_undo)
+    var reveal by remember { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
@@ -63,7 +65,12 @@ fun BrowserScreenRoute(
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) operations.undoTrash(undoableTrash) else operations.consumeUndoableTrash()
+        if (result == SnackbarResult.ActionPerformed) {
+            reveal = undoableTrash.map { File(it.originalParent, it.name).absolutePath }.toSet()
+            operations.undoTrash(undoableTrash)
+        } else {
+            operations.consumeUndoableTrash()
+        }
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.overlay != null
@@ -91,6 +98,8 @@ fun BrowserScreenRoute(
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
             onOptionsChange = viewModel::setOptions,
+            reveal = reveal,
+            onRevealed = { reveal = emptySet() },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
