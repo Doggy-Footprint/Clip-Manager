@@ -77,7 +77,7 @@ internal fun DocumentViewerScreen(
             else -> error("지원하지 않는 형식입니다")
         }
     }
-    ViewerFrame(state, onClose = onClose, modifier = modifier) { document ->
+    ViewerFrame(state, onClose = onClose, modifier = modifier, title = source.name) { document ->
         when (document) {
             is Document.Pdf -> PdfViewerContent(path = document.path)
             is Document.Text -> Text(
