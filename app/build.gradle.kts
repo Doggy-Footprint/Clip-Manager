@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.clip.android.application)
     alias(libs.plugins.clip.android.application.compose)
     alias(libs.plugins.clip.hilt)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -60,7 +59,6 @@ dependencies {
     implementation(projects.core.editor)
     implementation(projects.core.extensionApi)
     implementation(projects.core.model)
-    implementation(projects.core.ui)
     implementation(projects.feature.sidelayer)
     implementation(projects.feature.editor)
     implementation(projects.feature.mainlayer)
@@ -68,10 +66,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.kotlinx.serialization.json)
 
     // Optional extension modules discovered from `extensionModules.dir` in local.properties (see settings.gradle.kts).
     rootProject.subprojects

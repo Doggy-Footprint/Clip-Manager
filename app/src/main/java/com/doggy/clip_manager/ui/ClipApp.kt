@@ -44,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.data.operation.FileOperationSource
-import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
