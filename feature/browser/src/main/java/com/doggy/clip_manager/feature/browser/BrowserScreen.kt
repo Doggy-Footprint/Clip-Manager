@@ -249,6 +249,7 @@ internal fun BrowserScreen(
                     },
                     onDelete = { operations.delete(selected, offerUndo = true) },
                     onInfo = { operations.showProperties(selected) },
+                    share = selected,
                 )
             }
             val canPasteHere = success?.archive?.readOnly != true

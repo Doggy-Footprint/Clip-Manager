@@ -1,6 +1,10 @@
 package com.doggy.clip_manager.feature.browser
 
+import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -26,6 +31,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -176,5 +182,26 @@ class BrowserScreenSelectionTest {
             operations.selected.value,
         )
         composeTestRule.onNodeWithText("선택 해제 (3)").assertIsDisplayed()
+    }
+
+    private fun displayName(uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    @Test
+    fun share_X11_handsEverySelectedFileToTheShareSheet() {
+        composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(entryB.name).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("공유").assertIsEnabled().performClick()
+
+        val app = context as Application
+        composeTestRule.waitUntil(5_000) { shadowOf(app).peekNextStartedActivity() != null }
+        val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
+        val target = checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, target.action)
+        val streams = checkNotNull(IntentCompat.getParcelableArrayListExtra(target, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(listOf(entryA.name, entryB.name), streams.map(::displayName))
     }
 }
