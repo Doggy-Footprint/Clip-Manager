@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
@@ -47,10 +48,10 @@ class ViewerScreenPasswordTest {
     @Test
     fun openEncryptedCbz_V13_showsPasswordDialog() {
         val cbz = copyFixture()
-        val viewModel = ViewerViewModel(context, ArchiveRepository())
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
 
         composeTestRule.setContent {
-            ViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, viewModel = viewModel)
+            CbzViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, books = books)
         }
         composeTestRule.waitUntilAtLeastOneExists(hasText("암호"), 5_000)
 
@@ -60,10 +61,10 @@ class ViewerScreenPasswordTest {
     @Test
     fun openEncryptedCbz_V13_wrongPassword_showsWrongPasswordMessage() {
         val cbz = copyFixture()
-        val viewModel = ViewerViewModel(context, ArchiveRepository())
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
 
         composeTestRule.setContent {
-            ViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, viewModel = viewModel)
+            CbzViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, books = books)
         }
         composeTestRule.waitUntilAtLeastOneExists(hasText("암호"), 5_000)
 
@@ -77,10 +78,10 @@ class ViewerScreenPasswordTest {
     @Test
     fun openEncryptedCbz_V13_correctPassword_showsPageIndicator() {
         val cbz = copyFixture()
-        val viewModel = ViewerViewModel(context, ArchiveRepository())
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
 
         composeTestRule.setContent {
-            ViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, viewModel = viewModel)
+            CbzViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, books = books)
         }
         composeTestRule.waitUntilAtLeastOneExists(hasText("암호"), 5_000)
 

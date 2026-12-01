@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.ByteArrayOutputStream
@@ -365,9 +366,9 @@ class CbzReaderTest {
     }
 
     private fun openViewer(file: File) {
-        val viewModel = ViewerViewModel(context, ArchiveRepository())
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
         composeTestRule.setContent {
-            ViewerScreen(source = FileOperationSource.Local(file), onClose = {}, viewModel = viewModel)
+            CbzViewerScreen(source = FileOperationSource.Local(file), onClose = {}, books = books)
         }
     }
 
@@ -547,9 +548,9 @@ class CbzReaderTest {
     fun o7_viewerScreen_textSource_backButtonInvokesOnClose() {
         val txt = File(tempFolder.root, "note.txt").also { it.writeText("hello") }
         var closed = 0
-        val viewModel = ViewerViewModel(context, ArchiveRepository())
+        val sources = SourceReader(context, ArchiveRepository())
         composeTestRule.setContent {
-            ViewerScreen(source = FileOperationSource.Local(txt), onClose = { closed++ }, viewModel = viewModel)
+            DocumentViewerScreen(source = FileOperationSource.Local(txt), onClose = { closed++ }, sources = sources)
         }
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("뒤로"), 5_000)
         composeTestRule.onNode(hasContentDescription("뒤로")).assertHasClickAction().performClick()
