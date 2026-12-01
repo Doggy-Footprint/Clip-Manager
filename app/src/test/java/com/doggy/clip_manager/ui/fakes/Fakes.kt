@@ -8,9 +8,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.BuiltInTabOverride
+import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.RailAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
+import com.doggy.clip_manager.core.extension.ViewerProvider
+import com.doggy.clip_manager.core.model.ViewerKind
 
 /**
  * Minimal empty ImageVector: fakes only need a non-null instance to satisfy the
@@ -77,4 +80,9 @@ class FakeRailAction(
 
     @Composable
     override fun rememberOnClick(): () -> Unit = onClick
+}
+
+class FakeViewerProvider(override val kinds: Set<ViewerKind>) : ViewerProvider {
+    @Composable
+    override fun Content(request: OpenRequest?, modifier: Modifier) = Unit
 }

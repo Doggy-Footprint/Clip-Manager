@@ -6,6 +6,7 @@ import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.VideoEditor
 import com.doggy.clip_manager.core.extension.ViewerProvider
+import com.doggy.clip_manager.core.model.ViewerKind
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,12 +15,12 @@ import dagger.multibindings.IntoSet
 import javax.inject.Inject
 
 /**
- * Shows every request: a video in the native player, which also shows the empty state before
- * anything opens, an image in the image viewer, and any other file in [ViewerScreen], which picks a
- * pane by the file's kind.
+ * Shows every kind: a video in the native player, which also shows the empty state before anything
+ * opens, an image in the image viewer, and any other file in [ViewerScreen], which picks a pane by
+ * the file's kind.
  */
 internal class MainLayerViewer @Inject constructor(private val videoEditor: VideoEditor) : ViewerProvider {
-    override fun canOpen(request: OpenRequest?) = true
+    override val kinds = ViewerKind.entries.toSet()
 
     @Composable
     override fun Content(request: OpenRequest?, modifier: Modifier) {

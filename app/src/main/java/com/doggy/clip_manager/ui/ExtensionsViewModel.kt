@@ -9,6 +9,7 @@ import com.doggy.clip_manager.core.extension.RootContent
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.extension.ViewerProvider
+import com.doggy.clip_manager.core.model.ViewerKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -30,11 +31,8 @@ class ExtensionsViewModel @Inject constructor(
     val railActions: List<RailAction> = orderedRailActions(railActions)
     val rootContents: List<RootContent> = rootContents.toList()
     val takeovers: List<LayerTakeover> = takeovers.toList()
-    private val viewers: List<ViewerProvider> = viewers.toList()
+    private val viewers: Map<ViewerKind, ViewerProvider> = viewersByKind(viewers)
 
-    fun viewerFor(request: OpenRequest?): ViewerProvider? {
-        val claimed = viewers.filter { it.canOpen(request) }
-        check(claimed.size <= 1) { "More than one ViewerProvider claims $request" }
-        return claimed.firstOrNull()
-    }
+    /** The viewer for [request]. Before anything opens, the main layer is the empty video player. */
+    fun viewerFor(request: OpenRequest?): ViewerProvider? = viewers[request?.kind ?: ViewerKind.VIDEO]
 }

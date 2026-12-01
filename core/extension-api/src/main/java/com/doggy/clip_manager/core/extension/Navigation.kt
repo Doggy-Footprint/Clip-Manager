@@ -5,20 +5,30 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
 
 /** Something a feature asks the main layer to show, through [ExtensionNavigator.open]. */
 sealed interface OpenRequest {
+    /** Picks the one [ViewerProvider] that shows this request. */
+    val kind: ViewerKind
+
     /** A local video file, played by path. */
-    data class Video(val path: String) : OpenRequest
+    data class Video(val path: String) : OpenRequest {
+        override val kind: ViewerKind get() = ViewerKind.VIDEO
+    }
 
     /** Shown in place of the video, which stays loaded and comes back when this closes. */
     sealed interface Overlay : OpenRequest
 
     /** An image, shown by its URI. */
-    data class Image(val uri: String) : Overlay
+    data class Image(val uri: String) : Overlay {
+        override val kind: ViewerKind get() = ViewerKind.IMAGE
+    }
 
     /** A file the viewer opens by kind: audio, a video without a path, PDF, text, a comic archive or an archive entry. */
-    data class File(val source: FileOperationSource) : Overlay
+    data class File(val source: FileOperationSource) : Overlay {
+        override val kind: ViewerKind get() = ViewerKind.of(source.name)
+    }
 }
 
 /** What the main layer shows: the loaded video, and the image or file shown in its place. */

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.doggy.clip_manager.core.model.ImageAsset
+import com.doggy.clip_manager.core.model.ViewerKind
 
 /**
  * The side-layer tabs every build ships. A built-in tab registers as a [TabExtension] with this
@@ -71,10 +72,16 @@ interface RootContent {
     fun Content()
 }
 
-/** Shows what is open in the main layer. Exactly one provider may claim a given request. */
+/**
+ * Shows what is open in the main layer, for each request whose [OpenRequest.kind] is in [kinds]. The
+ * shell keys every provider by the kinds it declares and fails at startup when two declare one kind.
+ */
 interface ViewerProvider {
-    /** Whether this provider shows [request]; `null` means nothing has been opened yet. */
-    fun canOpen(request: OpenRequest?): Boolean
+    /**
+     * The kinds this provider shows. The provider of [ViewerKind.VIDEO] also shows the empty main
+     * layer, which [Content] receives as a `null` request.
+     */
+    val kinds: Set<ViewerKind>
 
     @Composable
     fun Content(request: OpenRequest?, modifier: Modifier)

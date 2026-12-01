@@ -5,6 +5,8 @@ import com.doggy.clip_manager.core.extension.BuiltInTabOverride
 import com.doggy.clip_manager.core.extension.RailAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
+import com.doggy.clip_manager.core.extension.ViewerProvider
+import com.doggy.clip_manager.core.model.ViewerKind
 
 sealed interface TabKey {
     data class Tab(val id: String) : TabKey
@@ -41,6 +43,18 @@ fun overridesByTabId(set: Set<BuiltInTabOverride>): Map<String, BuiltInTabOverri
             error("Duplicate BuiltInTabOverride for target ${override.target}")
         }
         result[override.target.tabId] = override
+    }
+    return result
+}
+
+/** Viewers keyed by each kind they declare. Two viewers that declare one kind fail here. */
+fun viewersByKind(set: Set<ViewerProvider>): Map<ViewerKind, ViewerProvider> {
+    val result = mutableMapOf<ViewerKind, ViewerProvider>()
+    for (viewer in set) {
+        for (kind in viewer.kinds) {
+            result[kind]?.let { error("ViewerKind.$kind is declared by both ${it.javaClass.name} and ${viewer.javaClass.name}") }
+            result[kind] = viewer
+        }
     }
     return result
 }
