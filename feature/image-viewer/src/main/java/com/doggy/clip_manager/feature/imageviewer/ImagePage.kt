@@ -22,14 +22,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.ViewerState
+import com.doggy.clip_manager.core.ui.ZoomState
 import com.doggy.clip_manager.core.ui.rememberViewerState
-import com.doggy.clip_manager.core.ui.rememberZoomState
 import com.doggy.clip_manager.core.ui.zoomable
 
 internal class LoadedPage(val name: String, val uri: String, val image: DecodedImage)
 
 @Composable
-internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean) {
+internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean, turns: Int) {
     val resolver = LocalContext.current.contentResolver
     val state = rememberViewerState(request) {
         val image = shown.of(request)
@@ -39,15 +39,15 @@ internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurre
         when (state) {
             ViewerState.Loading -> CircularProgressIndicator()
             is ViewerState.Failed -> Text(state.message)
-            is ViewerState.Ready -> ZoomableImage(state.value, isCurrent)
+            is ViewerState.Ready -> ZoomableImage(state.value, isCurrent, turns)
         }
     }
 }
 
 @Composable
-private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean) {
-    val orientation = page.image.orientation
-    val zoom = rememberZoomState(orientation.displayed(page.image.bounds.size))
+private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean, turns: Int) {
+    val orientation = page.image.orientation.turnedClockwise(turns)
+    val zoom = remember(page, orientation) { ZoomState(orientation.displayed(page.image.bounds.size)) }
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val zoomed = Modifier.fillMaxSize().onSizeChanged { viewport = it }.zoomable(zoom).semantics {
@@ -65,6 +65,6 @@ private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean) {
                 },
             )
         }
-        is AnimatedImage -> Box(zoomed.animatedDrawable(image.drawable))
+        is AnimatedImage -> Box(zoomed.animatedDrawable(image.drawable, orientation))
     }
 }

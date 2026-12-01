@@ -29,6 +29,8 @@ internal enum class Orientation(val quarterTurns: Int, val mirrored: Boolean) {
 
     fun stored(displayed: Size): Size = displayed(displayed)
 
+    fun turnedClockwise(turns: Int): Orientation = of(Math.floorMod(quarterTurns + if (mirrored) -turns else turns, 4), mirrored)
+
     fun toDisplayed(stored: Rect): Rect = mapCorners(stored, ::displayedPoint)
 
     fun toStored(displayed: Rect): Rect = mapCorners(displayed, ::storedPoint)

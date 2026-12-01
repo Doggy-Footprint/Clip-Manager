@@ -9,24 +9,27 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import kotlin.math.roundToInt
 
-internal fun Modifier.animatedDrawable(drawable: Drawable): Modifier = this then AnimatedDrawableElement(drawable)
+internal fun Modifier.animatedDrawable(drawable: Drawable, orientation: Orientation): Modifier = this then AnimatedDrawableElement(drawable, orientation)
 
-private data class AnimatedDrawableElement(val drawable: Drawable) : ModifierNodeElement<AnimatedDrawableNode>() {
-    override fun create() = AnimatedDrawableNode(drawable)
+private data class AnimatedDrawableElement(val drawable: Drawable, val orientation: Orientation) : ModifierNodeElement<AnimatedDrawableNode>() {
+    override fun create() = AnimatedDrawableNode(drawable, orientation)
 
-    override fun update(node: AnimatedDrawableNode) = node.show(drawable)
+    override fun update(node: AnimatedDrawableNode) = node.show(drawable, orientation)
 }
 
-private class AnimatedDrawableNode(private var drawable: Drawable) : Modifier.Node(), DrawModifierNode, Drawable.Callback {
+private class AnimatedDrawableNode(private var drawable: Drawable, private var orientation: Orientation) : Modifier.Node(), DrawModifierNode, Drawable.Callback {
     private val main = Handler(Looper.getMainLooper())
 
-    fun show(next: Drawable) {
+    fun show(next: Drawable, nextOrientation: Orientation) {
+        if (nextOrientation != orientation) {
+            orientation = nextOrientation
+            invalidateDraw()
+        }
         if (next === drawable) return
         stop()
         drawable = next
@@ -49,13 +52,10 @@ private class AnimatedDrawableNode(private var drawable: Drawable) : Modifier.No
 
     override fun ContentDrawScope.draw() {
         val intrinsic = Size(drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat())
-        val fit = ContentScale.Fit.computeScaleFactor(intrinsic, size)
-        val width = intrinsic.width * fit.scaleX
-        val height = intrinsic.height * fit.scaleY
-        val left = (size.width - width) / 2f
-        val top = (size.height - height) / 2f
-        drawable.setBounds(left.roundToInt(), top.roundToInt(), (left + width).roundToInt(), (top + height).roundToInt())
-        drawIntoCanvas { drawable.draw(it.nativeCanvas) }
+        drawOriented(orientation, fitted(orientation.displayed(intrinsic))) { stored ->
+            drawable.setBounds(0, 0, stored.width.roundToInt(), stored.height.roundToInt())
+            drawIntoCanvas { drawable.draw(it.nativeCanvas) }
+        }
         drawContent()
     }
 

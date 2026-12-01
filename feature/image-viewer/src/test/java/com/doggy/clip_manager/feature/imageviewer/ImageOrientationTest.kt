@@ -10,8 +10,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.SourceReader
@@ -92,6 +97,54 @@ class ImageOrientationTest {
         show(quadrantJpeg("normal.jpg", ExifInterface.ORIENTATION_NORMAL))
 
         assertEquals(Seen(portrait = false, Swatch.RED, Swatch.BLUE, Swatch.GREEN, Swatch.YELLOW), seen("normal.jpg"))
+    }
+
+    @Test
+    fun rotate_turnsAnExifRotatedPhotoAQuarterClockwise() {
+        show(quadrantJpeg("rotate90.jpg", ExifInterface.ORIENTATION_ROTATE_90))
+
+        rotate()
+
+        assertEquals(Seen(portrait = false, Swatch.YELLOW, Swatch.GREEN, Swatch.BLUE, Swatch.RED), seen("rotate90.jpg"))
+    }
+
+    @Test
+    fun rotate_turnsAnExifMirroredPhotoAQuarterClockwise() {
+        show(quadrantJpeg("mirror.jpg", ExifInterface.ORIENTATION_FLIP_HORIZONTAL))
+
+        rotate()
+
+        assertEquals(Seen(portrait = true, Swatch.YELLOW, Swatch.BLUE, Swatch.GREEN, Swatch.RED), seen("mirror.jpg"))
+    }
+
+    @Test
+    fun rotate_fourTimes_returnsToTheExifUprightView() {
+        show(quadrantJpeg("rotate90.jpg", ExifInterface.ORIENTATION_ROTATE_90))
+
+        repeat(4) { rotate() }
+
+        assertEquals(Seen(portrait = true, Swatch.GREEN, Swatch.RED, Swatch.YELLOW, Swatch.BLUE), seen("rotate90.jpg"))
+    }
+
+    @Test
+    fun rotate_isForgottenWhenPagingToAnotherImage() {
+        val queue = listOf(quadrantJpeg("a.jpg", ExifInterface.ORIENTATION_NORMAL), quadrantJpeg("b.jpg", ExifInterface.ORIENTATION_NORMAL))
+        show(queue[0], queue)
+        val upright = Seen(portrait = false, Swatch.RED, Swatch.BLUE, Swatch.GREEN, Swatch.YELLOW)
+
+        rotate()
+        composeTestRule.onNodeWithContentDescription("a.jpg").performTouchInput { swipeLeft() }
+        composeTestRule.waitUntilAtLeastOneExists(hasText("b.jpg"), 5_000)
+        assertEquals(upright, seen("b.jpg"))
+
+        composeTestRule.onNodeWithContentDescription("b.jpg").performTouchInput { swipeRight() }
+        composeTestRule.waitUntilAtLeastOneExists(hasText("a.jpg"), 5_000)
+        assertEquals(upright, seen("a.jpg"))
+    }
+
+    private fun rotate() {
+        composeTestRule.onNodeWithContentDescription("회전").performClick()
+        composeTestRule.waitForIdle()
     }
 
     private fun quadrantJpeg(name: String, orientation: Int): OpenRequest.File {
