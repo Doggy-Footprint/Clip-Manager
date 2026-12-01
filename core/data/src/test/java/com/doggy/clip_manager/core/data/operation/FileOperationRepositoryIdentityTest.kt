@@ -54,6 +54,7 @@ class FileOperationRepositoryIdentityTest {
     fun copyOrMove_V8_moveFailure_noOnMovedCall() = runTest {
         val identity = RecordingIdentity()
         val repository = object : FileOperationRepository(context, archives, identity) {
+            override fun moveWithinVolume(from: File, to: File): Boolean = false
             public override fun verify(source: FileOperationSource, destination: File): Boolean = false
         }
         val source = tmp.newFile("f.bin").apply { writeBytes("fail".toByteArray()) }

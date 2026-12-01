@@ -28,6 +28,7 @@ open class FileOperationRepository @Inject constructor(
         destination: OperationDestination,
         conflictPolicy: ConflictPolicy = ConflictPolicy.ASK,
         move: Boolean = false,
+        meter: TransferMeter = TransferMeter(),
     ): List<OperationOutcome> = withContext(Dispatchers.IO) {
         sources.map { source -> copyOrMoveOne(source, destination, conflictPolicy, move) }
     }
@@ -293,6 +294,8 @@ open class FileOperationRepository @Inject constructor(
             target
         }
     }
+
+    protected open fun moveWithinVolume(from: File, to: File): Boolean = false
 
     protected open fun verify(source: FileOperationSource, destination: File): Boolean {
         if (!destination.exists() || !destination.canRead()) return false

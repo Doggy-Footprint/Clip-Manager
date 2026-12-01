@@ -9,6 +9,7 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.OperationOutcome
+import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.data.operation.TrashOutcome
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -73,6 +74,11 @@ class OperationViewModel @Inject constructor(
     private val _properties = MutableStateFlow<PropertiesState?>(null)
     val properties: StateFlow<PropertiesState?> = _properties.asStateFlow()
     private var propertiesJob: Job? = null
+
+    private val _transfer = MutableStateFlow<TransferProgress?>(null)
+    val transfer: StateFlow<TransferProgress?> = _transfer.asStateFlow()
+
+    fun cancelTransfer() = Unit
 
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
