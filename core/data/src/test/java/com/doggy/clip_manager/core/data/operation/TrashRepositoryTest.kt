@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -143,5 +148,45 @@ class TrashRepositoryTest {
         val remaining = repository.list().singleOrNull { it.id == entry.id }
         assertTrue("trash entry and metadata must be kept when restore destination is unavailable", remaining != null)
         assertEquals(entry, remaining)
+    }
+
+    @Test
+    fun delete_twoDeletesAtOnce_keepBothInTheTrash() = runTest {
+        val bothStamped = CountDownLatch(2)
+        val repository = TrashRepository(context, archives) {
+            bothStamped.countDown()
+            bothStamped.await(1, TimeUnit.SECONDS)
+            0L
+        }
+        val files = listOf(tempFolder.newFile("a.bin"), tempFolder.newFile("b.bin"))
+
+        files.map { async { repository.delete(listOf(FileOperationSource.Local(it))) } }.awaitAll()
+
+        assertEquals(setOf("a.bin", "b.bin"), repository.list().map { it.name }.toSet())
+    }
+
+    @Test
+    fun restore_duringADelete_keepsTheDeletedFileAndDropsTheRestoredOne() = runTest {
+        var stamp: () -> Long = { 0L }
+        val repository = TrashRepository(context, archives) { stamp() }
+        val restoring = tempFolder.newFile("restored.bin")
+        repository.delete(listOf(FileOperationSource.Local(restoring)))
+        val id = repository.list().single().id
+        val stamping = CompletableDeferred<Unit>()
+        val restored = CountDownLatch(1)
+        stamp = {
+            stamping.complete(Unit)
+            restored.await(1, TimeUnit.SECONDS)
+            0L
+        }
+
+        val deleting = async { repository.delete(listOf(FileOperationSource.Local(tempFolder.newFile("deleted.bin")))) }
+        stamping.await()
+        val result = repository.restore(id).also { restored.countDown() }
+        deleting.await()
+
+        assertTrue("restore failed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertTrue(restoring.exists())
+        assertEquals(listOf("deleted.bin"), repository.list().map { it.name })
     }
 }
