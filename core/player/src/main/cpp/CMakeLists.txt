@@ -13,7 +13,10 @@ endforeach()
 add_library(clipplayer SHARED
     jni_bridge.cpp
     player/Player.cpp
+    player/AudioDecoder.cpp
     player/AudioOutput.cpp
+    player/MediaStreams.cpp
+    player/SubtitleCues.cpp
     player/TimeStretch.cpp
 )
 

@@ -42,6 +42,16 @@ class NativePlayer {
 
     fun videoHeight(): Int = if (handle != 0L) nativeVideoHeight(handle) else 0
 
+    fun tracks(): List<MediaTrack> =
+        if (handle != 0L) mediaTracks(nativeTrackIds(handle), nativeTrackLabels(handle)) else emptyList()
+
+    fun audioTrack(): Int? = if (handle != 0L) nativeAudioTrack(handle).takeIf { it >= 0 } else null
+
+    fun selectAudioTrack(streamIndex: Int): Boolean = handle != 0L && nativeSelectAudioTrack(handle, streamIndex)
+
+    fun subtitleText(streamIndex: Int, positionMs: Long): String? =
+        if (handle != 0L) nativeSubtitleText(handle, streamIndex, positionMs) else null
+
     fun release() {
         if (handle != 0L) {
             nativeRelease(handle)
@@ -60,6 +70,11 @@ class NativePlayer {
     private external fun nativeDurationMs(handle: Long): Long
     private external fun nativeVideoWidth(handle: Long): Int
     private external fun nativeVideoHeight(handle: Long): Int
+    private external fun nativeTrackIds(handle: Long): IntArray?
+    private external fun nativeTrackLabels(handle: Long): Array<String>?
+    private external fun nativeAudioTrack(handle: Long): Int
+    private external fun nativeSelectAudioTrack(handle: Long, streamIndex: Int): Boolean
+    private external fun nativeSubtitleText(handle: Long, streamIndex: Int, positionMs: Long): String?
     private external fun nativeRelease(handle: Long)
 
     companion object {

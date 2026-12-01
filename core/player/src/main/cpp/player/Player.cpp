@@ -9,13 +9,10 @@
 #include <iterator>
 #include <vector>
 
+#include "AudioDecoder.h"
 #include "CodecMap.h"
 #include "DecoderGate.h"
 #include "TimeStretch.h"
-
-extern "C" {
-#include <libavutil/channel_layout.h>
-}
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -29,6 +26,10 @@ constexpr std::chrono::milliseconds kHwFirstOutputTimeout{1000};
 constexpr double kMinSpeed = 0.25;
 constexpr double kMaxSpeed = 2.0;
 constexpr int kStretchLogSeconds = 5;
+constexpr int kAudioChannels = 2;
+constexpr int kFallbackSampleRate = 44100;
+
+const char *kindName(StreamKind kind) { return kind == StreamKind::Audio ? "audio" : "subtitle"; }
 }
 
 Player::Player(JavaVM *vm) : vm_(vm) {}
@@ -64,21 +65,19 @@ bool Player::open(const std::string &path) {
         return false;
     }
 
-    audioStreamIndex_ = av_find_best_stream(fmt_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
-    if (audioStreamIndex_ >= 0) {
-        AVStream *audioStream = fmt_->streams[audioStreamIndex_];
-        audioTimeBase_ = audioStream->time_base;
-        const AVCodec *codec = avcodec_find_decoder(audioStream->codecpar->codec_id);
-        if (codec) {
-            audioCtx_ = avcodec_alloc_context3(codec);
-            avcodec_parameters_to_context(audioCtx_, audioStream->codecpar);
-            if (avcodec_open2(audioCtx_, codec, nullptr) == 0) {
-                hasAudio_ = true;
-            } else {
-                avcodec_free_context(&audioCtx_);
-            }
-        }
+    tracks_ = TrackTable(videoStreamIndex_, probeStreams(fmt_));
+    for (const StreamInfo &track : tracks_.tracks()) {
+        LOGI("track stream=%d kind=%s playable=%d language=%s title=%s", track.index, kindName(track.kind),
+             track.playable ? 1 : 0, track.language.c_str(), track.title.c_str());
     }
+    int audioStream = tracks_.initialAudio(av_find_best_stream(fmt_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0));
+    audioTrack_.select(audioStream);
+    hasAudio_ = audioStream >= 0;
+    if (hasAudio_) {
+        int sampleRate = fmt_->streams[audioStream]->codecpar->sample_rate;
+        audioOutputRate_ = sampleRate > 0 ? sampleRate : kFallbackSampleRate;
+    }
+    subtitleDecoders_.open(fmt_, tracks_);
 
     durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
     clock_.set(0.0);
@@ -204,6 +203,21 @@ int Player::videoWidth() const { return opened_ ? videoWidth_ : 0; }
 
 int Player::videoHeight() const { return opened_ ? videoHeight_ : 0; }
 
+const std::vector<StreamInfo> &Player::tracks() const { return tracks_.tracks(); }
+
+int Player::audioTrack() const { return opened_ ? audioTrack_.selected() : -1; }
+
+bool Player::selectAudioTrack(int streamIndex) {
+    bool accepted = opened_ && tracks_.isPlayableAudio(streamIndex);
+    if (accepted) audioTrack_.select(streamIndex);
+    LOGI("audio track select stream=%d accepted=%d", streamIndex, accepted ? 1 : 0);
+    return accepted;
+}
+
+std::string Player::subtitleText(int streamIndex, int64_t positionMs) const {
+    return opened_ ? subtitleCues_.textAt(streamIndex, positionMs) : "";
+}
+
 void Player::recordVideoPacket(const AVPacket *packet) {
     if (!(packet->flags & AV_PKT_FLAG_KEY) || packet->pos < 0) return;
     int64_t pts = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
@@ -306,7 +320,8 @@ void Player::demuxLoop() {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
-        if (packet->stream_index == videoStreamIndex_) {
+        PacketRoute route = tracks_.route(packet->stream_index);
+        if (route == PacketRoute::Video) {
             if (isMpegTs_) recordVideoPacket(packet);
             if (awaitingVideoKeyframe_) {
                 if (!(packet->flags & AV_PKT_FLAG_KEY)) {
@@ -317,16 +332,20 @@ void Player::demuxLoop() {
                 firstKeyframePts_ = packet->pts;
             }
             videoQueue_.push(packet, currentGeneration);
-        } else if (hasAudio_ && packet->stream_index == audioStreamIndex_) {
+        } else if (route == PacketRoute::Audio) {
+            AVRational audioTimeBase = fmt_->streams[packet->stream_index]->time_base;
             bool beforeKeyframe = awaitingVideoKeyframe_ ||
                                   (firstKeyframePts_ != AV_NOPTS_VALUE && packet->pts != AV_NOPTS_VALUE &&
-                                   av_compare_ts(packet->pts, audioTimeBase_, firstKeyframePts_, videoTimeBase_) < 0);
+                                   av_compare_ts(packet->pts, audioTimeBase, firstKeyframePts_, videoTimeBase_) < 0);
             if (beforeKeyframe) {
                 av_packet_free(&packet);
             } else {
                 firstKeyframePts_ = AV_NOPTS_VALUE;
                 audioQueue_.push(packet, currentGeneration);
             }
+        } else if (route == PacketRoute::Subtitle) {
+            subtitleDecoders_.decode(packet, &subtitleCues_);
+            av_packet_free(&packet);
         } else {
             av_packet_free(&packet);
         }
@@ -524,22 +543,18 @@ void Player::videoLoop() {
 }
 
 void Player::audioLoop() {
-    AVChannelLayout outLayout;
-    av_channel_layout_default(&outLayout, 2);
-    int outSampleRate = audioCtx_->sample_rate > 0 ? audioCtx_->sample_rate : 44100;
-    swr_alloc_set_opts2(&swr_, &outLayout, AV_SAMPLE_FMT_S16, outSampleRate,
-                         &audioCtx_->ch_layout, audioCtx_->sample_fmt, audioCtx_->sample_rate, 0, nullptr);
-    swr_init(swr_);
-    audioOutput_.open(vm_, outSampleRate, 2);
+    int outSampleRate = audioOutputRate_;
+    audioOutput_.open(vm_, outSampleRate, kAudioChannels);
     if (playing_) audioOutput_.start();
 
+    AudioDecoder decoder(outSampleRate, kAudioChannels);
     DecoderGate gate;
-    TimeStretch stretch(outSampleRate, 2);
+    TimeStretch stretch(outSampleRate, kAudioChannels);
     std::vector<int16_t> stretched;
     double loggedSpeed = 0.0;
     int64_t loggedIn = 0;
     int64_t loggedOut = 0;
-    AVFrame *frame = av_frame_alloc();
+    int switchedStream = -1;
     while (running_) {
         if (!playing_) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -552,55 +567,57 @@ void Player::audioLoop() {
             av_packet_free(&packet);
             continue;
         }
+        AudioAdmission admission = audioTrack_.admit(packet->stream_index);
+        if (admission == AudioAdmission::Drop) {
+            av_packet_free(&packet);
+            continue;
+        }
+        if (admission == AudioAdmission::OpenThenDecode) {
+            bool opened = decoder.open(fmt_->streams[packet->stream_index]);
+            gate = DecoderGate{};
+            stretch.reset();
+            switchedStream = packet->stream_index;
+            LOGI("audio track decoder open stream=%d ok=%d clock_ms=%lld speed=%.2f", packet->stream_index,
+                 opened ? 1 : 0, static_cast<long long>(clock_.get() * 1000), clock_.rate());
+        }
         if (gate.admitIndependent(tagged.generation) == PacketAdmission::FlushThenFeed) {
-            avcodec_flush_buffers(audioCtx_);
+            decoder.flush();
             stretch.reset();
         }
-        avcodec_send_packet(audioCtx_, packet);
+        decoder.decode(packet, [&](const int16_t *pcm, int frames, double pts) {
+            if (seekController_.isStale(tagged.generation) || !playing_) return;
+            double speed = clock_.rate();
+            if (speed != loggedSpeed) {
+                stretch.setSpeed(speed);
+                loggedSpeed = speed;
+                loggedIn = 0;
+                loggedOut = 0;
+            }
+            double mediaStart = pts - stretch.bufferedSeconds();
+            stretched.clear();
+            stretch.process(pcm, frames, &stretched);
+            int outFrames = static_cast<int>(stretched.size() / kAudioChannels);
+            if (outFrames > 0) {
+                if (switchedStream >= 0) {
+                    LOGI("audio track first write stream=%d pts_ms=%lld clock_ms=%lld", switchedStream,
+                         static_cast<long long>(mediaStart * 1000), static_cast<long long>(clock_.get() * 1000));
+                    switchedStream = -1;
+                }
+                clock_.set(mediaStart);
+                audioOutput_.write(stretched.data(), outFrames);
+            }
+            loggedIn += frames;
+            loggedOut += outFrames;
+            if (loggedIn >= kStretchLogSeconds * outSampleRate) {
+                LOGI("audio stretch speed=%.2f in_frames=%lld out_frames=%lld out_per_in=%.3f", speed,
+                     static_cast<long long>(loggedIn), static_cast<long long>(loggedOut),
+                     static_cast<double>(loggedOut) / loggedIn);
+                loggedIn = 0;
+                loggedOut = 0;
+            }
+        });
         av_packet_free(&packet);
-        while (avcodec_receive_frame(audioCtx_, frame) == 0) {
-            if (seekController_.isStale(tagged.generation)) {
-                av_frame_unref(frame);
-                continue;
-            }
-            int outSamples = swr_get_out_samples(swr_, frame->nb_samples);
-            uint8_t *outBuffer = nullptr;
-            av_samples_alloc(&outBuffer, nullptr, 2, outSamples, AV_SAMPLE_FMT_S16, 0);
-            int converted = swr_convert(swr_, &outBuffer, outSamples,
-                                         const_cast<const uint8_t **>(frame->extended_data), frame->nb_samples);
-            double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : frame->pts * av_q2d(audioTimeBase_);
-            if (converted > 0 && playing_) {
-                double speed = clock_.rate();
-                if (speed != loggedSpeed) {
-                    stretch.setSpeed(speed);
-                    loggedSpeed = speed;
-                    loggedIn = 0;
-                    loggedOut = 0;
-                }
-                double mediaStart = pts - stretch.bufferedSeconds();
-                stretched.clear();
-                stretch.process(reinterpret_cast<int16_t *>(outBuffer), converted, &stretched);
-                int outFrames = static_cast<int>(stretched.size() / 2);
-                if (outFrames > 0) {
-                    clock_.set(mediaStart);
-                    audioOutput_.write(stretched.data(), outFrames);
-                }
-                loggedIn += converted;
-                loggedOut += outFrames;
-                if (loggedIn >= kStretchLogSeconds * outSampleRate) {
-                    LOGI("audio stretch speed=%.2f in_frames=%lld out_frames=%lld out_per_in=%.3f", speed,
-                         static_cast<long long>(loggedIn), static_cast<long long>(loggedOut),
-                         static_cast<double>(loggedOut) / loggedIn);
-                    loggedIn = 0;
-                    loggedOut = 0;
-                }
-            }
-            av_freep(&outBuffer);
-            av_frame_unref(frame);
-        }
     }
-    av_frame_free(&frame);
-    av_channel_layout_uninit(&outLayout);
 }
 
 void Player::closeVideoDecoder() {
@@ -618,11 +635,6 @@ void Player::closeVideoDecoder() {
     }
 }
 
-void Player::closeAudioDecoder() {
-    if (audioCtx_) avcodec_free_context(&audioCtx_);
-    if (swr_) swr_free(&swr_);
-}
-
 void Player::release() {
     if (!opened_ && !running_) return;
     running_ = false;
@@ -634,7 +646,7 @@ void Player::release() {
     if (audioThread_.joinable()) audioThread_.join();
 
     closeVideoDecoder();
-    closeAudioDecoder();
+    subtitleDecoders_.close();
     audioOutput_.close();
 
     {

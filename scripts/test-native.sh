@@ -30,3 +30,6 @@ run_test() {
 run_test seek_controller_test
 run_test clock_test
 run_test time_stretch_test TimeStretch.cpp
+run_test tracks_test
+run_test subtitle_cues_test SubtitleCues.cpp
+run_test utf16_test
