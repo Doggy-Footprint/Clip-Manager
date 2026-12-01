@@ -1,0 +1,32 @@
+package com.doggy.clip_manager.feature.documentviewer.pdf
+
+import android.graphics.Bitmap
+import kotlin.math.roundToInt
+
+internal data class RenderCall(val page: Int, val pageWidthPx: Int, val region: PageRegion)
+
+internal class FakePdfSession(
+    private val pages: List<PageSize>,
+    private val openFailure: Exception? = null,
+) : PdfSession {
+    var closeCount = 0
+        private set
+    val renders = mutableListOf<RenderCall>()
+
+    override suspend fun open(): PdfInfo {
+        openFailure?.let { throw it }
+        return PdfInfo(pages.size, pages.first())
+    }
+
+    override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): RenderedPage {
+        renders += RenderCall(page, pageWidthPx, region)
+        val size = pages[page]
+        val width = (pageWidthPx * region.width).roundToInt().coerceAtLeast(1)
+        val height = (pageWidthPx / size.aspectRatio * region.height).roundToInt().coerceAtLeast(1)
+        return RenderedPage(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888), size)
+    }
+
+    override suspend fun close() {
+        closeCount++
+    }
+}
