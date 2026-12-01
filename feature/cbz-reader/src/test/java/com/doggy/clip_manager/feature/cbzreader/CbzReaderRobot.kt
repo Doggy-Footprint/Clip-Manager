@@ -5,8 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
@@ -21,6 +27,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.SourceReader
+import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 
 internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
@@ -35,6 +48,21 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
             Box(Modifier.size(300.dp, 440.dp)) { content() }
         }
         rule.waitForIdle()
+    }
+
+    fun showReopenableViewer(source: (session: Int) -> FileOperationSource): () -> Unit {
+        var session by mutableIntStateOf(0)
+        showContent {
+            key(session) {
+                val context = LocalContext.current
+                val books = remember { CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context)) }
+                CbzViewerScreen(source = source(session), onClose = {}, books = books)
+            }
+        }
+        return {
+            session++
+            rule.waitForIdle()
+        }
     }
 
     fun dp(v: Float): Float = with(density) { v.dp.toPx() }
@@ -97,4 +125,14 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
 @Composable
 private fun plainReader(pageCount: Int, loadPage: suspend (Int, Int?) -> Bitmap?) {
     CbzReader(title = "book", pageCount = pageCount, loadPage = loadPage, onClose = {}, modifier = Modifier.fillMaxSize())
+}
+
+internal fun writeCbz(file: File, pages: Int): File {
+    val png = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
+    ZipOutputStream(file.outputStream()).use { zip ->
+        repeat(pages) { zip.putNextEntry(ZipEntry("p$it.png")); zip.write(png); zip.closeEntry() }
+    }
+    return file
 }

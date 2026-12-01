@@ -1,23 +1,12 @@
 package com.doggy.clip_manager.feature.cbzreader
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
-import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -87,27 +76,9 @@ class CbzLastPageTest {
         )
     }
 
-    private fun book(pages: Int): File {
-        val png = ByteArrayOutputStream().also {
-            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
-        }.toByteArray()
-        val file = File(tempFolder.root, "book.cbz")
-        ZipOutputStream(file.outputStream()).use { zip ->
-            repeat(pages) { zip.putNextEntry(ZipEntry("p$it.png")); zip.write(png); zip.closeEntry() }
-        }
-        return file
-    }
+    private fun book(pages: Int): File = writeCbz(File(tempFolder.root, "book.cbz"), pages)
 
-    private fun showReopenable(file: File): () -> Unit {
-        var session by mutableIntStateOf(0)
-        reader.showContent {
-            key(session) {
-                val books = remember { CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context)) }
-                CbzViewerScreen(source = FileOperationSource.Local(file), onClose = {}, books = books)
-            }
-        }
-        return { session++ }
-    }
+    private fun showReopenable(file: File): () -> Unit = reader.showReopenableViewer { FileOperationSource.Local(file) }
 
     @Test
     fun reopeningABook_startsOnTheLastPageRead() {
@@ -119,7 +90,6 @@ class CbzLastPageTest {
         reader.assertBadge("2/3")
 
         reopen()
-        composeTestRule.waitForIdle()
         reader.awaitBadge("2/3")
     }
 

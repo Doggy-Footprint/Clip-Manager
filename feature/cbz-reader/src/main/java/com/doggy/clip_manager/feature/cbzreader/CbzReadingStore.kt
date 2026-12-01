@@ -32,8 +32,13 @@ internal class CbzReadingStore(private val prefs: SharedPreferences, private val
         editor.putInt(PAGE + book, page).putLong(USED + book, (used.values.maxOrNull() ?: 0L) + 1).apply()
     }
 
+    var direction: CbzDirection
+        get() = prefs.getString(DIRECTION, null).let { name -> CbzDirection.entries.firstOrNull { it.name == name } } ?: CbzDirection.LeftToRight
+        set(value) = prefs.edit().putString(DIRECTION, value.name).apply()
+
     companion object {
         const val CAPACITY = 200
+        private const val DIRECTION = "direction"
         private const val PREFS = "feature_cbz_reader"
         private const val PAGE = "page:"
         private const val USED = "used:"

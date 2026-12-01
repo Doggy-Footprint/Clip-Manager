@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.ui.ViewerCloseBar
 import com.doggy.clip_manager.core.ui.rememberZoomState
@@ -54,8 +60,11 @@ internal fun CbzReader(
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
     onPageChange: (Int) -> Unit = {},
+    initialDirection: CbzDirection = CbzDirection.LeftToRight,
+    onDirectionChange: (CbzDirection) -> Unit = {},
 ) {
     var pageIndex by remember { mutableIntStateOf(initialPage) }
+    var direction by remember { mutableStateOf(initialDirection) }
     var uiVisible by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
     val density = LocalDensity.current
@@ -82,7 +91,7 @@ internal fun CbzReader(
         if (previewOpen) {
             if (press is CbzPress.Tap) previewOpen = false
         } else {
-            when (cbzCommand(press, zoom.isZoomed, swipeThresholdPx)) {
+            when (cbzCommand(press, zoom.isZoomed, swipeThresholdPx, direction)) {
                 CbzCommand.Previous -> prev()
                 CbzCommand.Next -> next()
                 CbzCommand.ToggleBar -> uiVisible = !uiVisible
@@ -109,6 +118,12 @@ internal fun CbzReader(
                 title = title,
                 onClose = onClose,
                 contentColor = Color.White,
+                actions = {
+                    DirectionToggle(direction) {
+                        direction = it
+                        onDirectionChange(it)
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
@@ -146,6 +161,7 @@ internal fun CbzReader(
             val thumbMaxPx = with(density) { 96.dp.roundToPx() }
             LazyRow(
                 state = listState,
+                reverseLayout = direction == CbzDirection.RightToLeft,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomInsetDp)
@@ -177,6 +193,21 @@ internal fun CbzReader(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DirectionToggle(direction: CbzDirection, onChange: (CbzDirection) -> Unit) {
+    IconToggleButton(
+        checked = direction == CbzDirection.RightToLeft,
+        onCheckedChange = { onChange(if (it) CbzDirection.RightToLeft else CbzDirection.LeftToRight) },
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = Color.White.copy(alpha = 0.6f),
+            checkedContentColor = Color.White,
+            checkedContainerColor = Color.White.copy(alpha = 0.2f),
+        ),
+    ) {
+        Icon(Icons.Rounded.SwapHoriz, contentDescription = stringResource(R.string.feature_cbz_reader_right_to_left))
     }
 }
 

@@ -84,6 +84,12 @@ internal class CbzBooks @Inject constructor(
 
     fun savePage(source: FileOperationSource, page: Int) = store.savePage(source.bookKey, page)
 
+    var direction: CbzDirection
+        get() = store.direction
+        set(value) {
+            store.direction = value
+        }
+
     suspend fun page(pages: CbzContent.Pages, index: Int): ByteArray =
         archives.open(pages.archive, pages.entries[index.coerceIn(0, pages.entries.size - 1)], pages.password)
 }
@@ -143,6 +149,7 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
         title = pages.archive.name.substringBeforeLast('.', pages.archive.name),
         pageCount = pages.entries.size,
         initialPage = pages.startPage,
+        initialDirection = books.direction,
         loadPage = { index, maxSidePx ->
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -162,6 +169,7 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
         },
         onClose = onClose,
         onPageChange = onPageChange,
+        onDirectionChange = { books.direction = it },
     )
 }
 

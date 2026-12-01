@@ -36,19 +36,25 @@ internal sealed interface CbzPress {
 
 internal enum class CbzCommand { Previous, Next, ToggleBar, OpenPreview }
 
-internal fun cbzCommand(press: CbzPress, zoomed: Boolean, swipeThresholdPx: Float): CbzCommand? = when (press) {
-    is CbzPress.Tap -> when (press.zone) {
-        CbzTapZone.Center -> CbzCommand.ToggleBar
-        CbzTapZone.PreviewStrip -> CbzCommand.OpenPreview
-        CbzTapZone.Left -> CbzCommand.Previous.takeUnless { zoomed }
-        CbzTapZone.Right -> CbzCommand.Next.takeUnless { zoomed }
+internal enum class CbzDirection { LeftToRight, RightToLeft }
+
+internal fun cbzCommand(press: CbzPress, zoomed: Boolean, swipeThresholdPx: Float, direction: CbzDirection): CbzCommand? =
+    when (press) {
+        is CbzPress.Tap -> when (press.zone) {
+            CbzTapZone.Center -> CbzCommand.ToggleBar
+            CbzTapZone.PreviewStrip -> CbzCommand.OpenPreview
+            CbzTapZone.Left -> direction.toward(rightSide = false).takeUnless { zoomed }
+            CbzTapZone.Right -> direction.toward(rightSide = true).takeUnless { zoomed }
+        }
+        is CbzPress.Swipe -> when {
+            press.dx <= -swipeThresholdPx -> direction.toward(rightSide = true)
+            press.dx >= swipeThresholdPx -> direction.toward(rightSide = false)
+            else -> null
+        }
     }
-    is CbzPress.Swipe -> when {
-        press.dx <= -swipeThresholdPx -> CbzCommand.Next
-        press.dx >= swipeThresholdPx -> CbzCommand.Previous
-        else -> null
-    }
-}
+
+private fun CbzDirection.toward(rightSide: Boolean): CbzCommand =
+    if (rightSide == (this == CbzDirection.LeftToRight)) CbzCommand.Next else CbzCommand.Previous
 
 internal fun Modifier.cbzPresses(stripHeightPx: Float, bottomInsetPx: Float, onPress: (CbzPress) -> Unit): Modifier =
     pointerInput(stripHeightPx, bottomInsetPx) {
