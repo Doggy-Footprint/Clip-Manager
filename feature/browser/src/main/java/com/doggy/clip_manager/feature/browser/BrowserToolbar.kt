@@ -41,22 +41,32 @@ private val directions = listOf(
 internal fun BrowserActions(
     options: ListingOptions,
     onOptionsChange: (ListingOptions) -> Unit,
+    onNewFolder: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SortMenu(options, onOptionsChange)
-        MoreMenu(options, onOptionsChange)
+        MoreMenu(options, onOptionsChange, onNewFolder)
     }
 }
 
 @Composable
-private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) -> Unit) {
+private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) -> Unit, onNewFolder: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(ClipIcons.MoreVert, contentDescription = stringResource(R.string.feature_browser_more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (onNewFolder != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feature_browser_new_folder)) },
+                    onClick = {
+                        expanded = false
+                        onNewFolder()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.feature_browser_show_hidden)) },
                 trailingIcon = { Checkbox(checked = options.showHidden, onCheckedChange = null) },

@@ -195,7 +195,15 @@ internal fun BrowserScreen(
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onOptionsChange != null && success != null && permissionGranted && !compact && !selectionMode) {
-                BrowserActions(options = success.options, onOptionsChange = onOptionsChange)
+                BrowserActions(
+                    options = success.options,
+                    onOptionsChange = onOptionsChange,
+                    onNewFolder = if (operations != null && success.archive == null) {
+                        { nameRequest = NameRequest.NewFolder(success.currentDir) }
+                    } else {
+                        null
+                    },
+                )
             }
             if (operations != null) {
                 SelectionTopBar(
@@ -325,6 +333,7 @@ internal fun BrowserScreen(
             onSubmit = { name ->
                 when (request) {
                     is NameRequest.Rename -> operations.rename(request.entry.file, name)
+                    is NameRequest.NewFolder -> operations.createFolder(request.parent, name)
                 }
             },
             onDismiss = { nameRequest = null },

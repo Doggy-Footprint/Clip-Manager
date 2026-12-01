@@ -26,14 +26,17 @@ import com.doggy.clip_manager.core.data.operation.InvalidNameReason
 import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.model.FileEntry
 import kotlinx.coroutines.launch
+import java.io.File
 
 internal sealed interface NameRequest {
     data class Rename(val entry: FileEntry) : NameRequest
+    data class NewFolder(val parent: File) : NameRequest
 }
 
 @StringRes
 private fun titleOf(request: NameRequest): Int = when (request) {
     is NameRequest.Rename -> R.string.feature_browser_rename
+    is NameRequest.NewFolder -> R.string.feature_browser_new_folder
 }
 
 private fun initialValue(request: NameRequest): TextFieldValue = when (request) {
@@ -42,6 +45,7 @@ private fun initialValue(request: NameRequest): TextFieldValue = when (request) 
         val stem = name.lastIndexOf('.').takeIf { it > 0 && !request.entry.isDirectory } ?: name.length
         TextFieldValue(name, TextRange(0, stem))
     }
+    is NameRequest.NewFolder -> TextFieldValue()
 }
 
 @StringRes
@@ -50,6 +54,7 @@ private fun failureMessage(change: NameChange, request: NameRequest): Int? = whe
     NameChange.AlreadyExists -> R.string.feature_browser_name_taken
     NameChange.Failed -> when (request) {
         is NameRequest.Rename -> R.string.feature_browser_rename_failed
+        is NameRequest.NewFolder -> R.string.feature_browser_new_folder_failed
     }
     is NameChange.InvalidName -> when (change.reason) {
         InvalidNameReason.EMPTY -> R.string.feature_browser_name_empty

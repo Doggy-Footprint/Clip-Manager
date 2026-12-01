@@ -124,4 +124,33 @@ class BrowserScreenRouteNamingTest {
         }
         assertTrue(File(dir, "a.mp4").exists())
     }
+
+    @Test
+    fun newFolder_fromMoreMenu_createsItAndListsIt() {
+        val dir = tempFolder.newFolder("new-folder-root")
+        File(dir, "a.mp4").writeText("a")
+        showRoute(dir)
+
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
+        composeTestRule.onNodeWithText("새 폴더").performClick()
+        composeTestRule.onNodeWithTag("nameField").performTextReplacement("Trips")
+        composeTestRule.onNodeWithText("확인").performClick()
+
+        awaitUntil { File(dir, "Trips").isDirectory }
+        composeTestRule.waitUntil(5_000) { shows("Trips") }
+        composeTestRule.onNodeWithTag("nameField").assertDoesNotExist()
+    }
+
+    @Test
+    fun newFolder_withAnEmptyName_showsTheReason() {
+        val dir = tempFolder.newFolder("new-folder-empty")
+        showRoute(dir)
+
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
+        composeTestRule.onNodeWithText("새 폴더").performClick()
+        composeTestRule.onNodeWithText("확인").performClick()
+
+        composeTestRule.waitUntil(5_000) { shows("이름을 입력하세요") }
+        assertEquals(0, dir.list()?.size)
+    }
 }
