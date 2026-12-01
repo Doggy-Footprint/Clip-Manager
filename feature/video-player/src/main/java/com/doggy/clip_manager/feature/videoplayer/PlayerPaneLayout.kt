@@ -48,8 +48,10 @@ internal fun PlayerPaneLayout(
     onSeekForward: () -> Unit = {},
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
+    onRepeatModeChange: (RepeatMode) -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
+    var quickMenuVisible by remember { mutableStateOf(false) }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     LaunchedEffect(seekFeedback) {
         if (seekFeedback == null) return@LaunchedEffect
@@ -117,6 +119,7 @@ internal fun PlayerPaneLayout(
                         onOpenBookmarks = { bookmarkSheetVisible = true },
                         onToggleFavorite = onToggleFavorite,
                         onStartEdit = onStartEdit,
+                        onOpenQuickMenu = { quickMenuVisible = true },
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     PlayerBottomBar(
@@ -142,6 +145,13 @@ internal fun PlayerPaneLayout(
                 onSeek = onSeekToBookmark,
                 onRemove = onRemoveBookmark,
                 onDismiss = { bookmarkSheetVisible = false },
+            )
+        }
+        if (quickMenuVisible) {
+            QuickMenuSheet(
+                uiState = uiState,
+                onRepeatModeChange = onRepeatModeChange,
+                onDismiss = { quickMenuVisible = false },
             )
         }
     }

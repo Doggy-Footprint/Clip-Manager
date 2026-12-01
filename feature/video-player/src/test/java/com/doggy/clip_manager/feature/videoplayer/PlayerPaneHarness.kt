@@ -40,6 +40,7 @@ internal class Calls {
     val skips = mutableListOf<Long>()
     var controlToggles = 0
     var playbackToggles = 0
+    val repeatModes = mutableListOf<RepeatMode>()
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -56,6 +57,7 @@ internal val harnessBaseState = PlayerUiState(
     metadataEnabled = true,
     canSeekBack = false,
     canSeekForward = false,
+    info = VideoInfo("/sdcard/test/video/Test Video.mp4", 1920, 1080),
 )
 
 internal fun bookmark(id: Long, positionMs: Long) =
@@ -88,6 +90,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onSeekForward = { calls.forwards++ },
                     onPrevious = { calls.previous++ },
                     onNext = { calls.next++ },
+                    onRepeatModeChange = { calls.repeatModes += it },
                 )
             }
         }

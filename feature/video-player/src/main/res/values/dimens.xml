@@ -16,4 +16,5 @@
     <dimen name="feature_video_player_bookmark_sheet_item_padding">16dp</dimen>
     <dimen name="feature_video_player_seek_feedback_padding">20dp</dimen>
     <dimen name="feature_video_player_seek_feedback_margin">48dp</dimen>
+    <dimen name="feature_video_player_quick_menu_padding">16dp</dimen>
 </resources>

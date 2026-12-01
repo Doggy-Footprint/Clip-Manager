@@ -140,6 +140,8 @@ private fun PlayerContent(
         canSeekForward = canSeekForward,
         hasPrevious = queue?.has(-1) == true,
         hasNext = queue?.has(1) == true,
+        repeatMode = viewModel.repeatMode,
+        info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
     )
 
     PlayerPaneLayout(
@@ -147,6 +149,7 @@ private fun PlayerContent(
         onToggleControls = { controlsVisible = !controlsVisible },
         onPrevious = { queue?.move(-1) },
         onNext = { queue?.move(1) },
+        onRepeatModeChange = { viewModel.repeatMode = it },
         onTogglePlayback = {
             if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs)) player.seekTo(0, SeekMode.KEYFRAME)
             if (player.isPlaying()) player.pause() else player.play()

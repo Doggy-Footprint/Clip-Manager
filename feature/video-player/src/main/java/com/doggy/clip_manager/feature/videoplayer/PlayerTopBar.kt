@@ -32,6 +32,7 @@ internal fun PlayerTopBar(
     onOpenBookmarks: () -> Unit,
     onToggleFavorite: () -> Unit,
     onStartEdit: (() -> Unit)?,
+    onOpenQuickMenu: () -> Unit,
 ) {
     val contentColor = colorResource(R.color.feature_video_player_content)
     val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
@@ -68,7 +69,7 @@ internal fun PlayerTopBar(
                     Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
                 }
             }
-            IconButton(onClick = {}, colors = iconColors) {
+            IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
                 Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
             }
         },

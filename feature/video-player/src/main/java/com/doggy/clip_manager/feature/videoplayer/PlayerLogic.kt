@@ -39,4 +39,6 @@ internal data class PlayerUiState(
     val canSeekForward: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val info: VideoInfo? = null,
 )

@@ -22,4 +22,20 @@
     <string name="feature_video_player_history_forward">다음 탐색 위치로</string>
     <string name="feature_video_player_double_tap_back">−%d초</string>
     <string name="feature_video_player_double_tap_forward">+%d초</string>
+    <string name="feature_video_player_repeat_title">반복 재생</string>
+    <string name="feature_video_player_repeat_off">반복 안 함</string>
+    <string name="feature_video_player_repeat_off_summary">끝나면 다음 파일을 재생합니다</string>
+    <string name="feature_video_player_repeat_one">한 개 반복</string>
+    <string name="feature_video_player_repeat_one_summary">이 파일을 계속 재생합니다</string>
+    <string name="feature_video_player_repeat_all">전체 반복</string>
+    <string name="feature_video_player_repeat_all_summary">목록이 끝나면 처음부터 다시 재생합니다</string>
+    <string name="feature_video_player_info_title">동영상 정보</string>
+    <string name="feature_video_player_info_name">파일 이름</string>
+    <string name="feature_video_player_info_folder">위치</string>
+    <string name="feature_video_player_info_resolution">해상도</string>
+    <string name="feature_video_player_info_resolution_value">%1$d × %2$d</string>
+    <string name="feature_video_player_info_duration">재생 시간</string>
+    <string name="feature_video_player_info_size">파일 크기</string>
+    <string name="feature_video_player_info_bitrate">평균 비트레이트</string>
+    <string name="feature_video_player_info_bitrate_value">%1$s Mbps</string>
 </resources>
