@@ -96,10 +96,11 @@ internal fun CbzViewerScreen(
     LaunchedEffect(source) { state = loadViewerState { books.open(source, null) } }
 
     val current = state
-    val immersive = (current as? ViewerState.Ready)?.value is CbzContent.Pages
-    ViewerFrame(current, onClose = onClose, modifier = modifier, immersive = immersive) { content ->
+    val pages = (current as? ViewerState.Ready)?.value as? CbzContent.Pages
+    val immersive = pages != null && pages.entries.isNotEmpty()
+    ViewerFrame(current, onClose = onClose, modifier = modifier, title = source.name, immersive = immersive) { content ->
         when (content) {
-            is CbzContent.Pages -> CbzPages(content, books)
+            is CbzContent.Pages -> CbzPages(content, books, onClose)
             is CbzContent.PasswordRequired -> {
                 var input by remember(content.archive) { mutableStateOf("") }
                 AlertDialog(
@@ -129,7 +130,7 @@ internal fun CbzViewerScreen(
 }
 
 @Composable
-private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks) {
+private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Unit) {
     if (pages.entries.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이미지가 없습니다") }
         return
@@ -154,6 +155,7 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks) {
                 }.getOrNull()
             }
         },
+        onClose = onClose,
     )
 }
 
