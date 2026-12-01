@@ -50,11 +50,15 @@ fun <T> ViewerFrame(
     content: @Composable (T) -> Unit,
 ) {
     BackHandler(onBack = onClose)
+    val fileActions = LocalViewerFileActions.current
     if (immersive && state is ViewerState.Ready) {
         Box(modifier.fillMaxSize()) { content(state.value) }
     } else {
         Column(modifier.fillMaxSize()) {
-            ViewerCloseBar(title = title, onClose = onClose, modifier = Modifier.fillMaxWidth(), actions = actions)
+            ViewerCloseBar(title = title, onClose = onClose, modifier = Modifier.fillMaxWidth()) {
+                actions()
+                if (fileActions != null) ViewerFileMenu(fileActions)
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state) {
                     ViewerState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

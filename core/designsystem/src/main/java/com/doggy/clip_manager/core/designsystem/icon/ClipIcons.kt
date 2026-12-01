@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.designsystem.icon
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.rounded.Bookmark
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Label
@@ -54,6 +56,8 @@ object ClipIcons {
     val MoreVert = Icons.Rounded.MoreVert
     val Edit = Icons.Rounded.Edit
     val Trash = Icons.Rounded.Delete
+    val Share = Icons.Rounded.Share
+    val OpenWith = Icons.AutoMirrored.Rounded.OpenInNew
     val Bookmark = Icons.Rounded.Bookmark
     val Favorite = Icons.Rounded.Favorite
     val FavoriteBorder = Icons.Rounded.FavoriteBorder

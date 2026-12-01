@@ -77,7 +77,7 @@ fun ClipApp() {
                         takeover.Main(modifier)
                     } else {
                         val request = openState.value.current
-                        registry.viewerFor(request)?.Content(request, modifier)
+                        ViewerFileActionsHost(request) { registry.viewerFor(request)?.Content(request, modifier) }
                     }
                 }
                 if (takeover != null && takeoverMode == TakeoverMode.WINDOW) {

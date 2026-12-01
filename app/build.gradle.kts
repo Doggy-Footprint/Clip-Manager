@@ -55,6 +55,9 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(projects.core.designsystem)
     implementation(projects.core.extensionApi)
+    implementation(projects.core.handoff)
+    implementation(projects.core.operation)
+    implementation(projects.core.ui)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
