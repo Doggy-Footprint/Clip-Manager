@@ -52,8 +52,10 @@ internal fun CbzReader(
     loadPage: suspend (index: Int, maxSidePx: Int?) -> Bitmap?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    initialPage: Int = 0,
+    onPageChange: (Int) -> Unit = {},
 ) {
-    var pageIndex by remember { mutableIntStateOf(0) }
+    var pageIndex by remember { mutableIntStateOf(initialPage) }
     var uiVisible by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
     val density = LocalDensity.current
@@ -71,6 +73,7 @@ internal fun CbzReader(
 
     var bitmap by remember(pageIndex) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(pageIndex) {
+        onPageChange(pageIndex)
         bitmap = runCatching { loadPage(pageIndex, null) }.getOrNull()
     }
     val zoom = key(pageIndex) { rememberZoomState(bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: Size.Zero) }

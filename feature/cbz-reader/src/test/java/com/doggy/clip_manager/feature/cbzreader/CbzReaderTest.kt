@@ -389,7 +389,7 @@ class CbzReaderTest {
     private var closed = 0
 
     private fun openViewer(file: File) {
-        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context))
         composeTestRule.setContent {
             CbzViewerScreen(source = FileOperationSource.Local(file), onClose = { closed++ }, books = books)
         }

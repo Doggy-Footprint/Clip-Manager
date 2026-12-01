@@ -54,7 +54,7 @@ internal class CbzViewer @Inject constructor(private val books: CbzBooks) : View
 }
 
 internal sealed interface CbzContent {
-    data class Pages(val archive: File, val entries: List<String>, val password: CharArray?) : CbzContent
+    data class Pages(val archive: File, val entries: List<String>, val password: CharArray?, val startPage: Int) : CbzContent
 
     data class PasswordRequired(val archive: File, val wrong: Boolean) : CbzContent
 }
@@ -62,6 +62,7 @@ internal sealed interface CbzContent {
 internal class CbzBooks @Inject constructor(
     private val sources: SourceReader,
     private val archives: ArchiveRepository,
+    private val store: CbzReadingStore,
 ) {
     suspend fun open(source: FileOperationSource, overridePassword: CharArray?): CbzContent {
         val archiveFile = sources.localFile(source)
@@ -77,8 +78,11 @@ internal class CbzBooks @Inject constructor(
             .filter { !it.isDirectory && ViewerKind.of(it.path) == ViewerKind.IMAGE }
             .sortedBy { it.path.lowercase() }
             .map { it.path }
-        return CbzContent.Pages(archiveFile, images, password)
+        val startPage = store.lastPage(source.bookKey)?.coerceIn(0, max(images.size - 1, 0)) ?: 0
+        return CbzContent.Pages(archiveFile, images, password, startPage)
     }
+
+    fun savePage(source: FileOperationSource, page: Int) = store.savePage(source.bookKey, page)
 
     suspend fun page(pages: CbzContent.Pages, index: Int): ByteArray =
         archives.open(pages.archive, pages.entries[index.coerceIn(0, pages.entries.size - 1)], pages.password)
@@ -100,7 +104,7 @@ internal fun CbzViewerScreen(
     val immersive = pages != null && pages.entries.isNotEmpty()
     ViewerFrame(current, onClose = onClose, modifier = modifier, title = source.name, immersive = immersive) { content ->
         when (content) {
-            is CbzContent.Pages -> CbzPages(content, books, onClose)
+            is CbzContent.Pages -> CbzPages(content, books, onClose) { books.savePage(source, it) }
             is CbzContent.PasswordRequired -> {
                 var input by remember(content.archive) { mutableStateOf("") }
                 AlertDialog(
@@ -130,7 +134,7 @@ internal fun CbzViewerScreen(
 }
 
 @Composable
-private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Unit) {
+private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Unit, onPageChange: (Int) -> Unit) {
     if (pages.entries.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이미지가 없습니다") }
         return
@@ -138,6 +142,7 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
     CbzReader(
         title = pages.archive.name.substringBeforeLast('.', pages.archive.name),
         pageCount = pages.entries.size,
+        initialPage = pages.startPage,
         loadPage = { index, maxSidePx ->
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -156,6 +161,7 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
             }
         },
         onClose = onClose,
+        onPageChange = onPageChange,
     )
 }
 

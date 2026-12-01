@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -25,10 +26,13 @@ import org.junit.Assert.assertEquals
 internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
     private var density = Density(1f)
 
-    fun show(pageCount: Int, reader: @Composable (pageCount: Int, loadPage: suspend (Int, Int?) -> Bitmap?) -> Unit = { count, load -> plainReader(count, load) }) {
+    fun show(pageCount: Int, reader: @Composable (pageCount: Int, loadPage: suspend (Int, Int?) -> Bitmap?) -> Unit = { count, load -> plainReader(count, load) }) =
+        showContent { reader(pageCount) { _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) } }
+
+    fun showContent(content: @Composable () -> Unit) {
         rule.setContent {
             density = LocalDensity.current
-            Box(Modifier.size(300.dp, 440.dp)) { reader(pageCount) { _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) } }
+            Box(Modifier.size(300.dp, 440.dp)) { content() }
         }
         rule.waitForIdle()
     }
@@ -64,9 +68,14 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
     fun swipeLeft() = swipe(280f, -250f)
     fun swipeRight() = swipe(20f, 250f)
 
+    private fun badge(text: String) = hasTestTag(BADGE) and (hasText(text) or hasAnyDescendant(hasText(text)))
+
     fun assertBadge(text: String) {
-        rule.onNode(hasTestTag(BADGE) and (hasText(text) or hasAnyDescendant(hasText(text)))).assertExists()
+        rule.onNode(badge(text)).assertExists()
     }
+
+    @OptIn(ExperimentalTestApi::class)
+    fun awaitBadge(text: String) = rule.waitUntilAtLeastOneExists(badge(text), 5_000)
 
     fun assertTopBar(shown: Boolean) = assertCount(TOP_BAR, shown)
 
