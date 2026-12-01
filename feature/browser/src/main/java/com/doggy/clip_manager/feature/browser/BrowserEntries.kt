@@ -114,7 +114,7 @@ internal fun FileRow(
                         onMove = { operations.toggle(source); operations.stage(move = true) },
                         onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
                         onDelete = { operations.delete(listOf(source)) },
-                        onInfo = { },
+                        onInfo = { operations.showProperties(listOf(source)) },
                         onOpenAsFolder = onOpenAsFolder,
                         onRename = onRename,
                     )
@@ -187,7 +187,7 @@ internal fun CompactFileCell(
                 onMove = { operations.toggle(source); operations.stage(move = true) },
                 onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
                 onDelete = { operations.delete(listOf(source)) },
-                onInfo = { },
+                onInfo = { operations.showProperties(listOf(source)) },
                 onOpenAsFolder = onOpenAsFolder,
                 onRename = onRename,
             )

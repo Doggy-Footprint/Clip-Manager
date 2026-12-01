@@ -44,6 +44,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PasteBar
+import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
@@ -180,7 +181,6 @@ internal fun BrowserScreen(
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
     var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
     fun sourceOf(entry: FileEntry): FileOperationSource {
@@ -307,7 +307,7 @@ internal fun BrowserScreen(
                         operations.zip(selected, File(dir, "archive_${System.currentTimeMillis()}.zip"))
                     },
                     onDelete = { operations.delete(selected) },
-                    onInfo = { showInfo = true },
+                    onInfo = { operations.showProperties(selected) },
                 )
             }
             val canPasteHere = success?.archive?.readOnly != true
@@ -317,14 +317,7 @@ internal fun BrowserScreen(
         }
     }
 
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            title = { Text("정보") },
-            text = { Text("선택 ${selected.size}건") },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("확인") } },
-        )
-    }
+    if (operations != null) PropertiesHost(operations)
 
     val request = nameRequest
     if (operations != null && request != null) {
