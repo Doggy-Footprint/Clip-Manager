@@ -16,12 +16,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -47,13 +50,16 @@ class BrowserScreenRouteHandoffTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val navigator = RecordingNavigator()
 
+    private lateinit var dir: File
+
     @Before
     fun showRoute() {
-        val dir = tempFolder.newFolder("handoff-root")
+        dir = tempFolder.newFolder("handoff-root")
         File(dir, "album").mkdir()
         File(dir, "notes.txt").writeText("n")
+        File(dir, "unknown.xyz").writeText("u")
         ZipOutputStream(File(dir, "bundle.zip").outputStream()).use { zip ->
-            listOf("page.txt" to "p").forEach { (name, text) ->
+            listOf("page.txt" to "p", "data.bin" to "d", "inner.zip" to "i").forEach { (name, text) ->
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(text.toByteArray())
                 zip.closeEntry()
@@ -138,5 +144,39 @@ class BrowserScreenRouteHandoffTest {
         val send = handedOff()
         assertEquals("page.txt", displayName(send.stream()))
         assertEquals("p", read(send.stream()))
+    }
+
+    @Test
+    fun tap_X20_opensAFileNoViewerHandlesWithAnotherApp() {
+        tap("unknown.xyz")
+
+        val view = handedOff()
+        assertEquals(Intent.ACTION_VIEW, view.action)
+        assertEquals("unknown.xyz", displayName(view.data))
+        assertTrue(navigator.opened.isEmpty())
+    }
+
+    @Test
+    fun tap_X20_opensAnEntryInsideAnArchiveThatNoViewerHandlesWithAnotherApp() {
+        tap("bundle.zip")
+
+        tap("data.bin")
+        val data = handedOff()
+        tap("inner.zip")
+        val inner = handedOff()
+
+        assertEquals("d", read(data.data))
+        assertEquals("inner.zip", displayName(inner.data))
+        assertTrue(navigator.opened.isEmpty())
+    }
+
+    @Test
+    fun tap_X20_leavesEntriesNoViewerHandlesOutOfTheArchivesOpenQueue() {
+        tap("bundle.zip")
+
+        tap("page.txt")
+
+        val page = OpenRequest.File(FileOperationSource.Archived(File(dir, "bundle.zip"), "page.txt"))
+        assertEquals(listOf(page), navigator.opened.single().queue)
     }
 }
