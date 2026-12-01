@@ -25,10 +25,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * V3 (R5,R13,C3,C13,Q4): OperationViewModel's per-item conflict flow (spec v1) plus the
- * URI write/delete consent flow (spec v2, 7/7 total). Expectations come directly from R5
- * ("이름 충돌은 건별 질의. `건너뛰기`ㆍ`자동 이름 변경`만 `남은 충돌에 적용` 가능"), R13, C3/C13
- * and Q4, not from reading the implementation.
+ * OperationViewModel's per-item conflict flow and its URI write and delete consent flow. A name
+ * conflict asks about each item, and only `건너뛰기` and `자동 이름 변경` can apply to the
+ * remaining conflicts (`남은 충돌에 적용`).
  *
  * OperationViewModel's mutating methods are fire-and-forget (they launch coroutines on
  * viewModelScope rather than suspending), so assertions poll the exposed StateFlows with
@@ -138,7 +137,7 @@ class OperationViewModelTest {
 
         viewModel.resolveConflict(ConflictPolicy.REPLACE, applyRemaining = true)
 
-        // R5: only SKIP/AUTO_RENAME can carry `applyRemaining`; REPLACE must resolve just the
+        // Only SKIP and AUTO_RENAME can carry `applyRemaining`. REPLACE must resolve just the
         // current item and re-prompt for the next conflicting source instead of persisting.
         awaitUntil { viewModel.conflict.value != null && viewModel.conflict.value != firstConflictSource }
         assertTrue(
@@ -161,7 +160,7 @@ class OperationViewModelTest {
         }
     }
 
-    // ---- V3 (spec v2): URI write/delete consent flow ----
+    // ---- URI write and delete consent flow ----
 
     @After
     fun tearDownConsentProvider() {

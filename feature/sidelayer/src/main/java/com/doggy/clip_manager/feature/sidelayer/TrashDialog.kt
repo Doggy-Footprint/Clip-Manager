@@ -10,8 +10,68 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.operation.TrashEntry
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.RailAction
+import com.doggy.clip_manager.core.extension.RootContent
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import javax.inject.Inject
+
+internal class TrashRailAction @Inject constructor() : RailAction {
+    override val id = "sidelayer.trash"
+    override val icon: ImageVector = ClipIcons.Trash
+    override val order = 0
+
+    @Composable
+    override fun label() = stringResource(R.string.feature_sidelayer_trash)
+
+    @Composable
+    override fun rememberOnClick(): () -> Unit {
+        val operations: OperationViewModel = hiltViewModel()
+        return remember(operations) { operations::openTrash }
+    }
+}
+
+/** The trash dialog, shown while [OperationViewModel.showTrash] is set. */
+internal class TrashDialogHost @Inject constructor() : RootContent {
+    @Composable
+    override fun Content() {
+        val operations: OperationViewModel = hiltViewModel()
+        val showTrash by operations.showTrash.collectAsStateWithLifecycle()
+        val trashEntries by operations.trashEntries.collectAsStateWithLifecycle()
+        if (showTrash) {
+            TrashDialog(
+                entries = trashEntries,
+                onRestore = operations::restore,
+                onEmpty = operations::emptyTrash,
+                onDismiss = operations::closeTrash,
+            )
+        }
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface TrashModule {
+    @Binds
+    @IntoSet
+    fun railAction(action: TrashRailAction): RailAction
+
+    @Binds
+    @IntoSet
+    fun dialog(host: TrashDialogHost): RootContent
+}
 
 @Composable
 fun TrashDialog(

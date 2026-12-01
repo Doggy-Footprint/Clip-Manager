@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 
 @Composable
-internal fun SelectionTopBar(selectionMode: Boolean, count: Int, onSelect: () -> Unit, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun SelectionTopBar(selectionMode: Boolean, count: Int, onSelect: () -> Unit, onExit: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.End) {
         if (selectionMode) {
             TextButton(onClick = onExit) { Text("선택 해제 ($count)") }
@@ -31,7 +31,7 @@ internal fun SelectionTopBar(selectionMode: Boolean, count: Int, onSelect: () ->
 }
 
 @Composable
-internal fun SelectionBottomBar(
+fun SelectionBottomBar(
     enabled: Boolean,
     onCopy: () -> Unit,
     onMove: () -> Unit,
@@ -52,14 +52,14 @@ internal fun SelectionBottomBar(
 }
 
 @Composable
-internal fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier) {
+fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.Center) {
         Button(onClick = onPaste) { Text("붙여넣기") }
     }
 }
 
 @Composable
-internal fun ItemActionsMenu(
+fun ItemActionsMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onCopy: () -> Unit,
@@ -82,7 +82,7 @@ internal fun ItemActionsMenu(
 }
 
 @Composable
-internal fun ConflictDialog(
+fun ConflictDialog(
     name: String,
     applyRemaining: Boolean,
     onApplyRemainingChange: (Boolean) -> Unit,

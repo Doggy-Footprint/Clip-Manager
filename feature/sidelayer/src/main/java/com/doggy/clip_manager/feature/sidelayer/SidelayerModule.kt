@@ -5,8 +5,6 @@ import android.content.pm.ApplicationInfo
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.ImagePicker
-import com.doggy.clip_manager.core.extension.RailAction
-import com.doggy.clip_manager.core.extension.RootContent
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.model.MediaKind
@@ -25,14 +23,6 @@ internal abstract class SidelayerModule {
     @Binds
     @IntoSet
     abstract fun filesTab(tab: FilesTab): TabExtension
-
-    @Binds
-    @IntoSet
-    abstract fun trash(action: TrashRailAction): RailAction
-
-    @Binds
-    @IntoSet
-    abstract fun fileOperations(host: FileOperationsHost): RootContent
 
     @Binds
     abstract fun imagePicker(picker: ImageGridPicker): ImagePicker

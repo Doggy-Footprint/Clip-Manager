@@ -15,7 +15,7 @@ import android.provider.OpenableColumns
 import java.io.FileNotFoundException
 
 /**
- * V3 (R13,C13): a content provider whose `delete` deterministically throws
+ * A content provider whose `delete` deterministically throws
  * `RecoverableSecurityException` (the API 29 consent path named in the spec Signatures
  * section) so OperationViewModel.consentRequest can be driven to non-null in a plain
  * Robolectric unit test, without needing a real MediaStore row or a device-level

@@ -60,8 +60,8 @@ class OperationViewModel @Inject constructor(
     private val _consentRequest = MutableStateFlow<IntentSender?>(null)
     val consentRequest: StateFlow<IntentSender?> = _consentRequest.asStateFlow()
 
-    // R14: screens observe this to reload their current listing after a mutating op completes;
-    // it is a plain counter rather than an event so a late subscriber can't miss the signal.
+    // Screens reload their listing when this changes after a paste, delete, ZIP or restore. It is a
+    // counter rather than an event, so a screen that subscribes late still sees the change.
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
     private fun bumpRefresh() {
@@ -95,7 +95,7 @@ class OperationViewModel @Inject constructor(
         }
     }
 
-    /** Screen/folder/tab exit clears only the current selection; staged items persist across tabs (A8). */
+    /** Leaving a screen, folder or tab clears the selection. Staged items stay for a paste in another tab. */
     fun leaveScreen() {
         clearSelection()
     }
@@ -154,8 +154,8 @@ class OperationViewModel @Inject constructor(
         finishPaste()
     }
 
-    // D10: an error outcome must survive to the final message instead of being clobbered by the
-    // batch's completion summary, so failures are tallied here and folded into that summary.
+    // Failures are counted here and folded into the batch's final message, so the completion
+    // summary cannot hide an error.
     private fun tallyOutcome(outcome: OperationOutcome) {
         when {
             outcome.error != null -> {

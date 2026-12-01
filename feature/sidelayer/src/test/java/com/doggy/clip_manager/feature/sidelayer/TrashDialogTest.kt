@@ -13,8 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * V11 (R11) - part 2/2: TrashDialog's 복원/비우기 actions, per spec v2's
- * `TrashDialog(entries, onRestore, onEmpty, onDismiss)` signature.
+ * The 복원 and 비우기 actions of `TrashDialog(entries, onRestore, onEmpty, onDismiss)`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])

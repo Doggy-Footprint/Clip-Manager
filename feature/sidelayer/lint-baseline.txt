@@ -4,7 +4,6 @@ fp/spec-ref-comment	feature/sidelayer/src/main/java/com/doggy/clip_manager/featu
 fp/spec-ref-comment	feature/sidelayer/src/main/java/com/doggy/clip_manager/feature/sidelayer/BrowserViewModel.kt	1
 fp/spec-ref-comment	feature/sidelayer/src/main/java/com/doggy/clip_manager/feature/sidelayer/MediaGridScreen.kt	1
 fp/spec-ref-comment	feature/sidelayer/src/main/java/com/doggy/clip_manager/feature/sidelayer/MediaGridViewModel.kt	1
-fp/spec-ref-comment	feature/sidelayer/src/main/java/com/doggy/clip_manager/feature/sidelayer/OperationViewModel.kt	3
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/BrowserScreenRouteDeleteTest.kt	4
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/BrowserScreenRoutePasswordTest.kt	2
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/BrowserScreenRoutePasteMessageTest.kt	2
@@ -13,7 +12,4 @@ fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/featu
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/MediaGridRouteDeleteTest.kt	2
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/MediaGridScreenScreenshotTest.kt	1
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/MediaGridScreenSelectionTest.kt	4
-fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/OperationViewModelTest.kt	6
-fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/TestConsentContentProvider.kt	1
 fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/TestPlainMediaContentProvider.kt	2
-fp/spec-ref-comment	feature/sidelayer/src/test/java/com/doggy/clip_manager/feature/sidelayer/TrashDialogTest.kt	1
