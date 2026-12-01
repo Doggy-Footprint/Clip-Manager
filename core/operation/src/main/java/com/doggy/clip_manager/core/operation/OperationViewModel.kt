@@ -13,6 +13,7 @@ import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,10 @@ class OperationViewModel @Inject constructor(
 
     private val _consentRequest = MutableStateFlow<IntentSender?>(null)
     val consentRequest: StateFlow<IntentSender?> = _consentRequest.asStateFlow()
+
+    private val _properties = MutableStateFlow<PropertiesState?>(null)
+    val properties: StateFlow<PropertiesState?> = _properties.asStateFlow()
+    private var propertiesJob: Job? = null
 
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
@@ -236,6 +241,20 @@ class OperationViewModel @Inject constructor(
 
     suspend fun createFolder(parent: File, name: String): NameChange =
         fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) bumpRefresh() }
+
+    fun showProperties(sources: List<FileOperationSource>) {
+        if (sources.isEmpty()) return
+        propertiesJob?.cancel()
+        _properties.value = PropertiesState.Measuring(sources)
+        propertiesJob = viewModelScope.launch {
+            _properties.value = PropertiesState.Measured(sources, sources.map { fileOperationRepository.inspect(it) })
+        }
+    }
+
+    fun dismissProperties() {
+        propertiesJob?.cancel()
+        _properties.value = null
+    }
 
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty()) return
