@@ -83,7 +83,6 @@ fun MediaGridRoute(
     kind: MediaKind,
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
-    onEntryLongClick: (MediaEntry) -> Unit = {},
     treatAsPathless: Boolean = false,
     navigator: ExtensionNavigator = LocalExtensionNavigator.current,
     viewModel: MediaGridViewModel = hiltViewModel(),
@@ -125,7 +124,6 @@ fun MediaGridRoute(
             },
             modifier = Modifier.fillMaxSize(),
             selectedUri = selectedUri,
-            onEntryLongClick = onEntryLongClick,
             operations = operations,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
