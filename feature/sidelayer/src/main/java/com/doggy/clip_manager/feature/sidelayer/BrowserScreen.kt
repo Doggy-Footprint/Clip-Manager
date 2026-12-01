@@ -57,8 +57,6 @@ import com.doggy.clip_manager.core.ui.isImageFileName
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
 
-private val ARCHIVE_EXTENSIONS = setOf("zip", "cbz", "7z", "tar")
-
 private fun isArchiveName(name: String): Boolean {
     val lower = name.lowercase()
     return lower.endsWith(".zip") || lower.endsWith(".cbz") || lower.endsWith(".7z") ||
