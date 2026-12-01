@@ -11,6 +11,9 @@ import java.io.RandomAccessFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,25 +51,26 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
 
     suspend fun indexAll() {
         try {
-            withContext(Dispatchers.IO) {
-                val length = file.length()
-                val indexer = LineIndexer(length, encoding, MAX_LINE_BYTES, LINES_PER_BLOCK)
-                RandomAccessFile(file, "r").use { input ->
-                    input.seek(encoding.bomLength.toLong())
-                    val chunk = ByteArray(INDEX_CHUNK_BYTES)
-                    while (input.filePointer < length) {
-                        ensureActive()
-                        val read = input.read(chunk, 0, minOf(chunk.size.toLong(), length - input.filePointer).toInt())
-                        if (read < 0) break
-                        indexer.feed(chunk, read)
-                        index = indexer.snapshot(complete = input.filePointer >= length)
-                    }
-                }
-                index = indexer.snapshot(complete = true)
-            }
+            lineIndexes().flowOn(Dispatchers.IO).collect { index = it }
         } catch (e: IOException) {
             unreadable = true
         }
+    }
+
+    private fun lineIndexes(): Flow<LineIndex> = flow {
+        val length = file.length()
+        val indexer = LineIndexer(length, encoding, MAX_LINE_BYTES, LINES_PER_BLOCK)
+        RandomAccessFile(file, "r").use { input ->
+            input.seek(encoding.bomLength.toLong())
+            val chunk = ByteArray(INDEX_CHUNK_BYTES)
+            while (input.filePointer < length) {
+                val read = input.read(chunk, 0, minOf(chunk.size.toLong(), length - input.filePointer).toInt())
+                if (read < 0) break
+                indexer.feed(chunk, read)
+                emit(indexer.snapshot(complete = input.filePointer >= length))
+            }
+        }
+        emit(indexer.snapshot(complete = true))
     }
 
     fun request(block: Int) {
