@@ -11,6 +11,14 @@ internal fun skipTargetMs(positionMs: Long, deltaMs: Long, durationMs: Long): Lo
     return (positionMs + deltaMs).coerceIn(0L, maxOf(durationMs, 0L))
 }
 
+private const val RESUME_MARGIN_MS = 5_000L
+
+internal fun resumePositionMs(lastPositionMs: Long?, durationMs: Long): Long {
+    if (lastPositionMs == null || durationMs <= 0) return 0L
+    val resumable = lastPositionMs >= RESUME_MARGIN_MS && lastPositionMs <= durationMs - RESUME_MARGIN_MS
+    return if (resumable) lastPositionMs else 0L
+}
+
 internal fun shouldAutoHide(controlsVisible: Boolean, isPlaying: Boolean, isDragging: Boolean): Boolean {
     return controlsVisible && isPlaying && !isDragging
 }

@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -54,6 +56,8 @@ internal fun PlayerPane(
         viewModel.open(path)
         metadataViewModel.bind(path, MediaKind.VIDEO)
     }
+    DisposableEffect(viewModel) { onDispose { viewModel.saveProgress() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveProgress() }
     val currentPath = viewModel.path ?: return
     key(currentPath) {
         Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, isFullscreen, onToggleFullscreen, onStartEdit) }
@@ -82,6 +86,13 @@ private fun PlayerContent(
     val bookmarks by metadataViewModel.bookmarks.collectAsStateWithLifecycle()
 
     DisposableEffect(player) { onDispose { player.pause() } }
+
+    LaunchedEffect(viewModel.resumedAtMs) {
+        if (viewModel.resumedAtMs == null) return@LaunchedEffect
+        seekHistory.record(0)
+        canSeekBack = seekHistory.canBack
+        canSeekForward = seekHistory.canForward
+    }
 
     var sliderPositionMs by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
