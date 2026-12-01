@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.formatTime
 import kotlinx.coroutines.delay
 
@@ -52,23 +57,33 @@ internal data class AudioPaneState(
     val tags: AudioTags,
     val playback: PlaybackState,
     val positionMs: Long,
+    val canPrevious: Boolean,
+    val canNext: Boolean,
 )
 
 internal interface AudioControls {
     fun toggle()
 
     fun seekTo(positionMs: Long)
+
+    fun previous()
+
+    fun next()
 }
 
 @Composable
 internal fun AudioPlayerScreen(
+    request: OpenRequest.File,
     path: String,
-    fileName: String,
     player: AudioPlayer,
     modifier: Modifier = Modifier,
     readTags: suspend (String) -> AudioTags = ::readAudioTags,
 ) {
-    LaunchedEffect(player, path) { player.load(path) }
+    val navigator = LocalExtensionNavigator.current
+    val advance by rememberUpdatedState {
+        if (navigator.adjacent(request, 1) != null) navigator.openAdjacent(request, 1)
+    }
+    LaunchedEffect(player, path) { player.load(path) { advance() } }
     val tags by produceState(AudioTags(), path) { value = readTags(path) }
     val playback = player.state
     var currentMs by remember { mutableLongStateOf(0L) }
@@ -81,17 +96,27 @@ internal fun AudioPlayerScreen(
             }
         }
     }
-    val controls = remember(player) {
-        object : AudioControls {
-            override fun toggle() = player.toggle()
+    val controls = object : AudioControls {
+        override fun toggle() = player.toggle()
 
-            override fun seekTo(positionMs: Long) {
-                player.seekTo(positionMs)
-                currentMs = positionMs
-            }
+        override fun seekTo(positionMs: Long) {
+            player.seekTo(positionMs)
+            currentMs = positionMs
         }
+
+        override fun previous() = navigator.openAdjacent(request, -1)
+
+        override fun next() = navigator.openAdjacent(request, 1)
     }
-    AudioPlayerPane(AudioPaneState(fileName, tags, playback, currentMs), controls, modifier)
+    val state = AudioPaneState(
+        fileName = request.source.name,
+        tags = tags,
+        playback = playback,
+        positionMs = currentMs,
+        canPrevious = navigator.adjacent(request, -1) != null,
+        canNext = navigator.adjacent(request, 1) != null,
+    )
+    AudioPlayerPane(state, controls, modifier)
 }
 
 @Composable
@@ -126,7 +151,20 @@ internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, mod
         } else {
             SeekBar(state.playback, state.positionMs, controls::seekTo)
         }
+        Transport(state, controls)
+    }
+}
+
+@Composable
+private fun Transport(state: AudioPaneState, controls: AudioControls) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        IconButton(onClick = controls::previous, enabled = state.canPrevious) {
+            Icon(ClipIcons.SkipPrevious, contentDescription = stringResource(R.string.feature_audio_player_previous))
+        }
         PlayButton(state.playback, controls::toggle)
+        IconButton(onClick = controls::next, enabled = state.canNext) {
+            Icon(ClipIcons.SkipNext, contentDescription = stringResource(R.string.feature_audio_player_next))
+        }
     }
 }
 
@@ -193,10 +231,11 @@ private fun TimeLabel(ms: Long, tag: String) {
 @Composable
 private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
     val playing = playback is PlaybackState.Playing
-    IconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded) {
+    FilledIconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded, modifier = Modifier.size(64.dp)) {
         Icon(
             if (playing) ClipIcons.Pause else ClipIcons.Play,
             contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
+            modifier = Modifier.size(32.dp),
         )
     }
 }

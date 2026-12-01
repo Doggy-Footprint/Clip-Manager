@@ -31,7 +31,7 @@ internal interface AudioPlayer {
     val state: PlaybackState
     val positionMs: Long
 
-    fun load(path: String)
+    fun load(path: String, onCompleted: () -> Unit)
 
     fun toggle()
 
@@ -40,6 +40,7 @@ internal interface AudioPlayer {
 
 internal class MediaAudioPlayer : AudioPlayer {
     private val player = MediaPlayer()
+    private var onCompleted: () -> Unit = {}
 
     override var state: PlaybackState by mutableStateOf(PlaybackState.Idle)
         private set
@@ -52,15 +53,19 @@ internal class MediaAudioPlayer : AudioPlayer {
         }
 
     init {
-        player.setOnPreparedListener { state = PlaybackState.Paused(durationOf(it)) }
-        player.setOnCompletionListener { state = PlaybackState.Completed(durationOf(it)) }
+        player.setOnPreparedListener { start(durationOf(it)) }
+        player.setOnCompletionListener {
+            state = PlaybackState.Completed(durationOf(it))
+            onCompleted()
+        }
         player.setOnErrorListener { _, _, _ ->
             state = PlaybackState.Error
             true
         }
     }
 
-    override fun load(path: String) {
+    override fun load(path: String, onCompleted: () -> Unit) {
+        this.onCompleted = onCompleted
         player.reset()
         state = PlaybackState.Preparing
         try {
