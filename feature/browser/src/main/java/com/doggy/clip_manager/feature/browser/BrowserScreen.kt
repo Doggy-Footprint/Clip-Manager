@@ -114,14 +114,15 @@ internal fun BrowserScreen(
     }
 
     val location = success?.location
-    val folderState = remember(location) {
-        val start = location?.let(scrollMemory::startOf) ?: ListPosition()
+    val arrangement = success?.options ?: ListingOptions()
+    val folderState = remember(location, arrangement) {
+        val start = location?.let { scrollMemory.startOf(it, arrangement) } ?: ListPosition()
         LazyGridState(start.index, start.offset)
     }
-    LaunchedEffect(location, folderState) {
+    LaunchedEffect(location, arrangement, folderState) {
         if (location == null) return@LaunchedEffect
         snapshotFlow { ListPosition(folderState.firstVisibleItemIndex, folderState.firstVisibleItemScrollOffset) }
-            .collect { scrollMemory.keep(location, it) }
+            .collect { scrollMemory.keep(location, arrangement, it) }
     }
     val resultState = rememberLazyGridState()
     LaunchedEffect(reveal, success?.entries, folderState) {
