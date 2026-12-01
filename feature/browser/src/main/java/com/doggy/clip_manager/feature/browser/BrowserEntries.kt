@@ -43,6 +43,7 @@ internal class EntryActions(
     val onLongClick: () -> Unit,
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
+    val onZip: (() -> Unit)?,
     val bookmark: BookmarkAction?,
     val onOpenWith: (() -> Unit)?,
     val onShare: (() -> Unit)?,

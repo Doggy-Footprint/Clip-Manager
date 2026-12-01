@@ -49,6 +49,7 @@ fun BrowserScreenRoute(
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
+    val created by operations.created.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
@@ -86,6 +87,11 @@ fun BrowserScreenRoute(
         } else {
             operations.consumeUndoableTrash()
         }
+    }
+    LaunchedEffect(created) {
+        val file = created ?: return@LaunchedEffect
+        reveal = setOf(file.absolutePath)
+        operations.consumeCreated()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.overlay != null

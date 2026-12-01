@@ -39,7 +39,9 @@
     <string name="feature_browser_open_as_folder">폴더로 열기</string>
     <string name="feature_browser_copy">복사</string>
     <string name="feature_browser_move">이동</string>
-    <string name="feature_browser_zip">ZIP</string>
+    <string name="feature_browser_zip">압축 (ZIP)</string>
+    <string name="feature_browser_zip_failed">ZIP 파일을 만들지 못했습니다</string>
+    <string name="feature_browser_extract">압축 풀기</string>
     <string name="feature_browser_delete">삭제</string>
     <string name="feature_browser_info">정보</string>
     <string name="feature_browser_bookmark_add">즐겨찾기에 추가</string>
