@@ -69,6 +69,8 @@ dependencies {
         .filter { it.path.startsWith(":feature:") || it.path.startsWith(":ext:") }
         .forEach { module -> implementation(project(module.path)) }
 
+    // ClipAppTest binds a MediaSource of known entries into the production graph.
+    testImplementation(projects.core.data)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)

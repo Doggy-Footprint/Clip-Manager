@@ -9,5 +9,5 @@ android {
 
 dependencies {
     api(projects.core.designsystem)
-    api(projects.core.data)
+    api(projects.core.model)
 }
