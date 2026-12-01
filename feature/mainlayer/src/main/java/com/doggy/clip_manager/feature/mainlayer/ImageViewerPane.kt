@@ -17,22 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.doggy.clip_manager.core.designsystem.component.EmptyState
-import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ImageViewerPane(uri: String?, modifier: Modifier = Modifier) {
-    if (uri == null) {
-        EmptyState(
-            icon = ClipIcons.Image,
-            title = stringResource(R.string.feature_mainlayer_image_empty_title),
-            modifier = modifier,
-        )
-        return
-    }
+fun ImageViewerPane(uri: String, modifier: Modifier = Modifier) {
     val resolver = LocalContext.current.contentResolver
     var bitmap: Bitmap? by remember(uri) { mutableStateOf(null) }
     LaunchedEffect(uri) {

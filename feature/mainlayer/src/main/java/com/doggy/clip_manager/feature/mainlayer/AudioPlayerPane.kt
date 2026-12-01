@@ -88,11 +88,7 @@ class AudioPlayerViewModel @Inject constructor(@ApplicationContext private val c
 }
 
 @Composable
-fun AudioPlayerPane(path: String?, modifier: Modifier = Modifier, viewModel: AudioPlayerViewModel = hiltViewModel()) {
-    if (path == null) {
-        Text("열 수 있는 음성 파일이 없습니다", modifier = modifier.padding(16.dp))
-        return
-    }
+fun AudioPlayerPane(path: String, modifier: Modifier = Modifier, viewModel: AudioPlayerViewModel = hiltViewModel()) {
     LaunchedEffect(path) { viewModel.open(path) }
     DisposableEffect(Unit) { onDispose { viewModel.release() } }
 
