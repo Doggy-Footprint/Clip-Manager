@@ -28,6 +28,7 @@ internal class FileOperationsHost @Inject constructor() : RootContent {
         LaunchedEffect(consentRequest) {
             consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
         }
+        TransferProgressHost(operations)
     }
 }
 

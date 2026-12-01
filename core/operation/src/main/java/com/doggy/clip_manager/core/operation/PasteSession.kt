@@ -1,0 +1,80 @@
+package com.doggy.clip_manager.core.operation
+
+import com.doggy.clip_manager.core.data.operation.ConflictPolicy
+import com.doggy.clip_manager.core.data.operation.ConsentRequiredException
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.OperationDestination
+import com.doggy.clip_manager.core.data.operation.OperationOutcome
+import com.doggy.clip_manager.core.data.operation.SourceFacts
+import com.doggy.clip_manager.core.data.operation.TransferMeter
+import com.doggy.clip_manager.core.data.operation.TransferProgress
+import com.doggy.clip_manager.core.data.operation.fileCount
+import com.doggy.clip_manager.core.data.operation.knownBytes
+import com.doggy.clip_manager.core.model.FileOperationSource
+
+internal class PasteSession(
+    private val repository: FileOperationRepository,
+    sources: List<FileOperationSource>,
+    private val destination: OperationDestination,
+    private val move: Boolean,
+    private val onProgress: (TransferProgress) -> Unit,
+) {
+    private val queue = ArrayDeque(sources)
+    private val facts = HashMap<FileOperationSource, SourceFacts>()
+    private var meter = TransferMeter(onChange = onProgress)
+    private var completed = 0
+    private var skipped = 0
+    private var failed = 0
+    private var lastError: String? = null
+
+    var stickyPolicy: ConflictPolicy? = null
+
+    val next: FileOperationSource? get() = queue.firstOrNull()
+
+    val progress: TransferProgress get() = meter.progress
+
+    suspend fun measure() {
+        queue.forEach { facts[it] = repository.inspect(it) }
+        meter = TransferMeter(facts.values.sumOf { it.knownBytes }, facts.values.sumOf { it.fileCount }, onProgress)
+        onProgress(meter.progress)
+    }
+
+    suspend fun transferNext(policy: ConflictPolicy): OperationOutcome {
+        val source = queue.first()
+        val base = meter.progress
+        val outcome = try {
+            repository.copyOrMove(listOf(source), destination, policy, move, meter).first()
+        } catch (e: ConsentRequiredException) {
+            meter.settle(base, 0L, 0)
+            throw e
+        }
+        if (outcome.conflict) {
+            meter.settle(base, 0L, 0)
+            return outcome
+        }
+        meter.settle(base, facts[source]?.knownBytes ?: 0L, facts[source]?.fileCount ?: 0)
+        queue.removeFirst()
+        when {
+            outcome.error != null -> {
+                failed++
+                lastError = outcome.error
+            }
+            outcome.skipped -> skipped++
+            else -> completed++
+        }
+        return outcome
+    }
+
+    fun dropNext() {
+        queue.removeFirstOrNull()
+    }
+
+    fun summary(cancelled: Boolean): String {
+        val parts = mutableListOf<String>()
+        if (cancelled) parts += "취소됨"
+        parts += "완료 ${completed}건"
+        if (skipped > 0) parts += "건너뜀 ${skipped}건"
+        if (failed > 0) parts += "실패 ${failed}건" + (lastError?.let { ": $it" } ?: "")
+        return parts.joinToString(", ")
+    }
+}

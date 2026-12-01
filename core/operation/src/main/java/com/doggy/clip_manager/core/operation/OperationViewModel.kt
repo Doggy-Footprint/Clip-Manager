@@ -8,7 +8,6 @@ import com.doggy.clip_manager.core.data.operation.ConsentRequiredException
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.data.operation.OperationDestination
-import com.doggy.clip_manager.core.data.operation.OperationOutcome
 import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.data.operation.TrashOutcome
@@ -16,6 +15,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,22 +78,15 @@ class OperationViewModel @Inject constructor(
     private val _transfer = MutableStateFlow<TransferProgress?>(null)
     val transfer: StateFlow<TransferProgress?> = _transfer.asStateFlow()
 
-    fun cancelTransfer() = Unit
-
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
     private fun bumpRefresh() {
         _refreshTick.value++
     }
 
-    private val pasteQueue = ArrayDeque<FileOperationSource>()
-    private var pasteDestination: OperationDestination? = null
-    private var stickyPolicy: ConflictPolicy? = null
+    private var paste: PasteSession? = null
+    private var pasteJob: Job? = null
     private var pendingConsent: PendingConsent? = null
-    private var pasteCompleted = 0
-    private var pasteSkipped = 0
-    private var pasteFailed = 0
-    private var pasteLastError: String? = null
 
     fun enterSelection() {
         _selectionMode.value = true
@@ -135,102 +128,87 @@ class OperationViewModel @Inject constructor(
 
     fun cancelStage() {
         _staged.value = emptyList()
-        pasteQueue.clear()
-        pasteDestination = null
-        stickyPolicy = null
+        paste = null
     }
 
     fun paste(destination: OperationDestination) {
         if (_staged.value.isEmpty() || _busy.value) return
-        pasteQueue.clear()
-        pasteQueue.addAll(_staged.value)
-        pasteDestination = destination
-        stickyPolicy = null
-        pasteCompleted = 0
-        pasteSkipped = 0
-        pasteFailed = 0
-        pasteLastError = null
-        viewModelScope.launch { runPasteQueue(ConflictPolicy.ASK) }
+        val session = PasteSession(fileOperationRepository, _staged.value, destination, _stagedMove.value) { _transfer.value = it }
+        paste = session
+        _busy.value = true
+        _transfer.value = session.progress
+        launchPaste {
+            session.measure()
+            runPasteQueue(session, ConflictPolicy.ASK)
+        }
     }
 
-    private suspend fun runPasteQueue(forcedPolicy: ConflictPolicy?) {
-        val destination = pasteDestination ?: return
+    private fun launchPaste(block: suspend () -> Unit) {
+        pasteJob = viewModelScope.launch { block() }
+    }
+
+    private suspend fun runPasteQueue(session: PasteSession, firstPolicy: ConflictPolicy?) {
         _busy.value = true
-        var firstPolicy = forcedPolicy
-        while (pasteQueue.isNotEmpty()) {
-            val source = pasteQueue.first()
-            val policy = firstPolicy ?: stickyPolicy ?: ConflictPolicy.ASK
-            firstPolicy = null
+        _transfer.value = session.progress
+        var policy = firstPolicy
+        while (true) {
+            val source = session.next ?: break
             val outcome = try {
-                fileOperationRepository.copyOrMove(listOf(source), destination, policy, _stagedMove.value).first()
+                session.transferNext(policy ?: session.stickyPolicy ?: ConflictPolicy.ASK)
             } catch (e: ConsentRequiredException) {
                 pendingConsent = PendingConsent.PasteRetry
                 _consentRequest.value = e.intentSender
-                _busy.value = false
+                pausePaste()
                 return
             }
+            policy = null
             if (outcome.conflict) {
                 _conflict.value = source
-                _busy.value = false
+                pausePaste()
                 return
             }
-            pasteQueue.removeFirst()
-            tallyOutcome(outcome)
         }
-        finishPaste()
+        finishPaste(session.summary(cancelled = false))
     }
 
-    private fun tallyOutcome(outcome: OperationOutcome) {
-        when {
-            outcome.error != null -> {
-                pasteFailed++
-                pasteLastError = outcome.error
-            }
-            outcome.skipped -> pasteSkipped++
-            else -> pasteCompleted++
-        }
-    }
-
-    private fun finishPaste() {
-        _staged.value = emptyList()
-        pasteDestination = null
-        stickyPolicy = null
+    private fun pausePaste() {
+        pasteJob = null
+        _transfer.value = null
         _busy.value = false
-        val parts = mutableListOf("완료 ${pasteCompleted}건")
-        if (pasteSkipped > 0) parts += "건너뜀 ${pasteSkipped}건"
-        if (pasteFailed > 0) parts += "실패 ${pasteFailed}건" + (pasteLastError?.let { ": $it" } ?: "")
-        _message.value = parts.joinToString(", ")
+    }
+
+    private fun finishPaste(summary: String) {
+        _staged.value = emptyList()
+        paste = null
+        pasteJob = null
+        _transfer.value = null
+        _busy.value = false
+        _message.value = summary
         bumpRefresh()
     }
 
-    fun resolveConflict(policy: ConflictPolicy, applyRemaining: Boolean) {
-        val destination = pasteDestination ?: run { _conflict.value = null; return }
-        val source = pasteQueue.firstOrNull() ?: run { _conflict.value = null; return }
-        if (applyRemaining && (policy == ConflictPolicy.SKIP || policy == ConflictPolicy.AUTO_RENAME)) {
-            stickyPolicy = policy
-        }
-        _conflict.value = null
+    fun cancelTransfer() {
+        val job = pasteJob ?: return
+        val session = paste ?: return
+        pasteJob = null
         viewModelScope.launch {
-            _busy.value = true
-            val outcome = try {
-                fileOperationRepository.copyOrMove(listOf(source), destination, policy, _stagedMove.value).first()
-            } catch (e: ConsentRequiredException) {
-                pendingConsent = PendingConsent.PasteRetry
-                _consentRequest.value = e.intentSender
-                _busy.value = false
-                return@launch
-            }
-            pasteQueue.removeFirst()
-            tallyOutcome(outcome)
-            runPasteQueue(null)
+            job.cancelAndJoin()
+            finishPaste(session.summary(cancelled = true))
         }
+    }
+
+    fun resolveConflict(policy: ConflictPolicy, applyRemaining: Boolean) {
+        _conflict.value = null
+        val session = paste ?: return
+        if (applyRemaining && (policy == ConflictPolicy.SKIP || policy == ConflictPolicy.AUTO_RENAME)) {
+            session.stickyPolicy = policy
+        }
+        launchPaste { runPasteQueue(session, policy) }
     }
 
     fun cancelConflict() {
         _conflict.value = null
-        pasteQueue.clear()
-        pasteDestination = null
-        stickyPolicy = null
+        paste = null
         _busy.value = false
     }
 
@@ -352,21 +330,15 @@ class OperationViewModel @Inject constructor(
         _consentRequest.value = null
         val pending = pendingConsent ?: return
         pendingConsent = null
-        if (!granted) {
-            _message.value = "권한 동의가 거부되었습니다"
-            when (pending) {
-                is PendingConsent.PasteRetry -> {
-                    pasteQueue.removeFirstOrNull()
-                    viewModelScope.launch { runPasteQueue(null) }
-                }
-                is PendingConsent.DeleteRetry -> viewModelScope.launch { runDeleteQueue(pending.remaining, pending.restorable) }
+        if (!granted) _message.value = "권한 동의가 거부되었습니다"
+        when (pending) {
+            is PendingConsent.PasteRetry -> {
+                val session = paste ?: return
+                if (!granted) session.dropNext()
+                launchPaste { runPasteQueue(session, if (granted) ConflictPolicy.REPLACE else null) }
             }
-            return
-        }
-        viewModelScope.launch {
-            when (pending) {
-                is PendingConsent.PasteRetry -> runPasteQueue(ConflictPolicy.REPLACE)
-                is PendingConsent.DeleteRetry -> runDeleteQueue(listOf(pending.source) + pending.remaining, pending.restorable)
+            is PendingConsent.DeleteRetry -> viewModelScope.launch {
+                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable)
             }
         }
     }

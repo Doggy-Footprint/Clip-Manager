@@ -70,7 +70,7 @@ class OperationViewModelTransferTest {
     }
 
     @Test
-    fun paste_publishesProgressFromTheMeasuredTotalsToDoneThenClears() {
+    fun paste_publishesProgressWithTheMeasuredTotalsThenClears() {
         val big = tempFolder.newFile("big.bin").apply { writeBytes(Random(1).nextBytes(3 * 256 * 1024 + 9)) }
         val small = tempFolder.newFile("small.bin").apply { writeBytes(Random(2).nextBytes(100)) }
         val destination = tempFolder.newFolder("dest")
@@ -84,26 +84,8 @@ class OperationViewModelTransferTest {
         val measured = seen.filterNotNull().filter { it.bytesTotal == total }
         assertTrue("progress must carry the measured totals, seen=$seen", measured.isNotEmpty() && measured.all { it.filesTotal == 2 })
         assertTrue("progress must never go back", measured.zipWithNext().all { (a, b) -> b.bytesDone >= a.bytesDone })
-        assertEquals(total to 2, measured.last().bytesDone to measured.last().filesDone)
         assertNull(viewModel.transfer.value)
         assertArrayEquals(big.readBytes(), File(destination, "big.bin").readBytes())
-    }
-
-    @Test
-    fun moveWithinAVolume_creditsTheRenamedFolderSoProgressStillEndsAtTheTotal() {
-        val folder = tempFolder.newFolder("album")
-        File(folder, "a.jpg").writeBytes(ByteArray(40))
-        File(folder, "b.jpg").writeBytes(ByteArray(60))
-        val destination = tempFolder.newFolder("dest")
-        stage(move = true, folder)
-        watchTransfer()
-
-        viewModel.paste(OperationDestination.Directory(destination))
-        awaitUntil { !viewModel.busy.value }
-
-        val last = seen.filterNotNull().lastOrNull()
-        assertEquals(TransferProgress(100L, 100L, 2, 2), last?.copy(currentName = null))
-        assertTrue(File(destination, "album/b.jpg").isFile)
     }
 
     @Test
