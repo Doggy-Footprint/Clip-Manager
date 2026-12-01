@@ -93,6 +93,16 @@ class OperationViewModel @Inject constructor(
         _selectionMode.value = true
     }
 
+    fun beginSelection(source: FileOperationSource) {
+        _selectionMode.value = true
+        if (source !in _selected.value) _selected.value = _selected.value + source
+    }
+
+    fun selectAll(sources: List<FileOperationSource>) {
+        _selectionMode.value = true
+        _selected.value = sources.distinct()
+    }
+
     fun clearSelection() {
         _selectionMode.value = false
         _selected.value = emptyList()

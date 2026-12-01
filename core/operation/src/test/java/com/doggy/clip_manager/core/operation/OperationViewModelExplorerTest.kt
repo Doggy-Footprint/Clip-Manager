@@ -90,4 +90,29 @@ class OperationViewModelExplorerTest {
 
         assertTrue(viewModel.undoableTrash.value.isEmpty())
     }
+
+    @Test
+    fun beginSelection_entersSelectionWithThatSourceOnceEvenWhenRepeated() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+
+        viewModel.beginSelection(a)
+        viewModel.beginSelection(b)
+        viewModel.beginSelection(a)
+
+        assertTrue(viewModel.selectionMode.value)
+        assertEquals(listOf(a, b), viewModel.selected.value)
+    }
+
+    @Test
+    fun selectAll_selectsEveryGivenSourceOnce() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+        viewModel.beginSelection(a)
+
+        viewModel.selectAll(listOf(a, b, b))
+
+        assertTrue(viewModel.selectionMode.value)
+        assertEquals(listOf(a, b), viewModel.selected.value)
+    }
 }
