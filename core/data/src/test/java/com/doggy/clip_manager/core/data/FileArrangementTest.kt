@@ -10,8 +10,8 @@ class FileArrangementTest {
 
     private val root = File("/storage/emulated/0")
 
-    private fun folder(name: String, modified: Long = 0L, visible: Int = 0) =
-        FileEntry(File(root, name), isDirectory = true, isVideo = false, modifiedMillis = modified, children = ChildCount(visible, 0))
+    private fun folder(name: String, modified: Long = 0L, visible: Int = 0, hidden: Int = 0) =
+        FileEntry(File(root, name), isDirectory = true, isVideo = false, modifiedMillis = modified, children = ChildCount(visible, hidden))
 
     private fun file(name: String, size: Long = 0L, modified: Long = 0L) =
         FileEntry(File(root, name), isDirectory = false, isVideo = false, sizeBytes = size, modifiedMillis = modified)
@@ -68,6 +68,28 @@ class FileArrangementTest {
 
         assertEquals(listOf("x", "y", "c.jpg", "a.mp4", "b.mp4", "a.TXT"), names(entries, SortKey.TYPE))
         assertEquals(listOf("x", "y", "a.TXT", "a.mp4", "b.mp4", "c.jpg"), names(entries, SortKey.TYPE, descending = true))
+    }
+
+    @Test
+    fun size_countsHiddenChildrenOnlyWhenTheyAreShown() {
+        val entries = listOf(folder("dotfiles", visible = 1, hidden = 9), folder("photos", visible = 5))
+
+        assertEquals(listOf("dotfiles", "photos"), FileListing.arrange(entries, ListingOptions(SortKey.SIZE)).map { it.file.name })
+        assertEquals(
+            listOf("photos", "dotfiles"),
+            FileListing.arrange(entries, ListingOptions(SortKey.SIZE, showHidden = true)).map { it.file.name },
+        )
+    }
+
+    @Test
+    fun hidden_entriesAreDroppedByDefaultAndSortedInWhenShown() {
+        val entries = listOf(file(".profile"), file("b.txt"), folder(".config"), folder("music"))
+
+        assertEquals(listOf("music", "b.txt"), FileListing.arrange(entries, ListingOptions()).map { it.file.name })
+        assertEquals(
+            listOf(".config", "music", ".profile", "b.txt"),
+            FileListing.arrange(entries, ListingOptions(showHidden = true)).map { it.file.name },
+        )
     }
 
     @Test

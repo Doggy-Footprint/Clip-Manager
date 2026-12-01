@@ -43,7 +43,7 @@ class FileListingTest {
         File(dir, "Z").mkdir()
         File(dir, "a").mkdir()
 
-        val entries = FileListing.list(dir)
+        val entries = FileListing.arrange(FileListing.list(dir), ListingOptions())
 
         assertEquals(listOf("a", "Z", "a.txt", "b.ts"), entries.map { it.file.name })
         assertEquals(listOf(true, true, false, false), entries.map { it.isDirectory })
@@ -72,15 +72,18 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C4_edge_excludesHiddenFilesAndDirectories() {
+    fun list_C4_edge_hidesDotEntriesUnlessShowHidden() {
         val dir = tempFolder.newFolder("withHidden")
         File(dir, ".nomedia").createNewFile()
         File(dir, ".hidden").mkdir()
         File(dir, "visible.mp4").createNewFile()
+        val listed = FileListing.list(dir)
 
-        val entries = FileListing.list(dir)
+        val byDefault = FileListing.arrange(listed, ListingOptions())
+        val withHidden = FileListing.arrange(listed, ListingOptions(showHidden = true))
 
-        assertEquals(listOf("visible.mp4"), entries.map { it.file.name })
+        assertEquals(listOf("visible.mp4"), byDefault.map { it.file.name })
+        assertEquals(listOf(".hidden", ".nomedia", "visible.mp4"), withHidden.map { it.file.name })
     }
 
     @Test

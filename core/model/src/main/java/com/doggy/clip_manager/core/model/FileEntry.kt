@@ -2,7 +2,9 @@ package com.doggy.clip_manager.core.model
 
 import java.io.File
 
-data class ChildCount(val visible: Int, val hidden: Int)
+data class ChildCount(val visible: Int, val hidden: Int) {
+    fun shown(showHidden: Boolean): Int = if (showHidden) visible + hidden else visible
+}
 
 data class FileEntry(
     val file: File,
