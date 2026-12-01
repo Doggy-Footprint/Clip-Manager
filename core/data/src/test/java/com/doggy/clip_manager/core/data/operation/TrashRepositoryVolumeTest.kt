@@ -84,4 +84,36 @@ class TrashRepositoryVolumeTest {
         assertTrue(repository.list().isEmpty())
         assertEquals(emptyList<String>(), payloadsIn(card))
     }
+
+    @Test
+    fun delete_aCardThatCannotHoldATrashFailsItsFileAndStillTrashesTheRest() = runTest {
+        File(card, ".clip_trash").writeText("a file where the trash folder belongs")
+        val onCard = File(card, "clip.mp4").apply { writeText("card bytes") }
+        val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
+            parentFile?.mkdirs()
+            writeText("internal")
+        }
+
+        val outcomes = repository.delete(listOf(FileOperationSource.Local(onCard), FileOperationSource.Local(internal)))
+
+        assertTrue(outcomes[0] is TrashOutcome.Failed)
+        assertTrue(outcomes[1] is TrashOutcome.Trashed)
+        assertEquals("card bytes", onCard.readText())
+        assertEquals(listOf("note.txt"), repository.list().map { it.name })
+    }
+
+    @Test
+    fun delete_aTrashWhoseLedgerCannotBeWrittenLeavesTheFileWhereItWas() = runTest {
+        File(card, ".clip_trash/metadata.json/occupied").apply {
+            parentFile?.mkdirs()
+            writeText("")
+        }
+        val clip = File(card, "clip.mp4").apply { writeText("card bytes") }
+
+        val outcome = repository.delete(listOf(FileOperationSource.Local(clip))).single()
+
+        assertTrue(outcome is TrashOutcome.Failed)
+        assertEquals("card bytes", clip.readText())
+        assertEquals(emptyList<String>(), payloadsIn(card))
+    }
 }
