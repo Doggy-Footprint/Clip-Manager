@@ -292,7 +292,7 @@ class OperationViewModel @Inject constructor(
     }
 
     suspend fun zip(sources: List<FileOperationSource>, parent: File, name: String): NameChange =
-        fileOperationRepository.claimName(parent, name).also { if (it is NameChange.Done) zip(sources, it.file) }
+        fileOperationRepository.claimZipName(parent, name).also { if (it is NameChange.Done) zip(sources, it.file) }
 
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty()) return

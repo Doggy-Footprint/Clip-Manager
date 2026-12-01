@@ -69,7 +69,7 @@ class OperationViewModelArchiveTest {
         val clip = File(dir, "clip.mp4").apply { writeText("clip") }
         val tick = viewModel.refreshTick.value
 
-        val change = viewModel.zip(listOf(FileOperationSource.Local(clip)), dir, "holiday.zip")
+        val change = viewModel.zip(listOf(FileOperationSource.Local(clip)), dir, " holiday ")
         awaitUntil { !viewModel.busy.value && viewModel.refreshTick.value > tick }
 
         val zip = File(dir, "holiday.zip")
@@ -87,6 +87,8 @@ class OperationViewModelArchiveTest {
 
         assertEquals(NameChange.AlreadyExists, viewModel.zip(sources, dir, "taken.zip"))
         assertEquals(NameChange.InvalidName(InvalidNameReason.EMPTY), viewModel.zip(sources, dir, " "))
+        assertEquals(NameChange.AlreadyExists, viewModel.zip(sources, dir, "taken"))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.EMPTY), viewModel.zip(sources, dir, ".zip"))
         assertEquals(NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER), viewModel.zip(sources, dir, "a/b.zip"))
 
         assertEquals(setOf("clip.mp4", "taken.zip"), dir.list().orEmpty().toSet())

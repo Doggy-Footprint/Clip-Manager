@@ -29,3 +29,11 @@ internal fun parseEntryName(raw: String): ParsedName {
     }
     return ParsedName.Invalid(reason)
 }
+
+fun nextFreeName(name: String, taken: Set<String>, folder: Boolean = false): String {
+    if (name !in taken) return name
+    val dot = if (folder) -1 else name.lastIndexOf('.')
+    val base = if (dot > 0) name.substring(0, dot) else name
+    val ext = if (dot > 0) name.substring(dot) else ""
+    return generateSequence(2) { it + 1 }.map { "$base ($it)$ext" }.first { it !in taken }
+}
