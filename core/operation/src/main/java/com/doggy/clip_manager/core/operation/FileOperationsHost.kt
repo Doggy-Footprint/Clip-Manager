@@ -29,6 +29,7 @@ internal class FileOperationsHost @Inject constructor() : RootContent {
             consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
         }
         TransferProgressHost(operations)
+        ArchivePasswordHost(operations)
     }
 }
 

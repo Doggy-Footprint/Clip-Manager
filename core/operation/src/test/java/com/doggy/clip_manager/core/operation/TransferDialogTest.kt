@@ -23,7 +23,7 @@ class TransferDialogTest {
     fun showsWhatIsMovingAndHowFarThenCancels() {
         var cancelled = false
         composeRule.setContent {
-            TransferDialog(TransferProgress(512L * 1024, 2L * 1024 * 1024, 1, 3, "clip.mp4"), move = true, onCancel = { cancelled = true })
+            TransferDialog(TransferProgress(512L * 1024, 2L * 1024 * 1024, 1, 3, "clip.mp4"), TransferKind.MOVE, onCancel = { cancelled = true })
         }
 
         composeRule.onNodeWithText("이동 중").assertIsDisplayed()
@@ -36,9 +36,17 @@ class TransferDialogTest {
 
     @Test
     fun saysItIsPreparingBeforeTheSourcesAreMeasured() {
-        composeRule.setContent { TransferDialog(TransferProgress(), move = false, onCancel = {}) }
+        composeRule.setContent { TransferDialog(TransferProgress(), TransferKind.COPY, onCancel = {}) }
 
         composeRule.onNodeWithText("복사 중").assertIsDisplayed()
         composeRule.onNodeWithText("준비 중…").assertIsDisplayed()
+    }
+
+    @Test
+    fun namesAnExtractionAsOne() {
+        composeRule.setContent { TransferDialog(TransferProgress(0L, 10L, 0, 1, "page.png"), TransferKind.EXTRACT, onCancel = {}) }
+
+        composeRule.onNodeWithText("압축 푸는 중").assertIsDisplayed()
+        composeRule.onNodeWithText("page.png").assertIsDisplayed()
     }
 }
