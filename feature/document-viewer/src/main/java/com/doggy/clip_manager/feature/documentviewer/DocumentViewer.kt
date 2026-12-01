@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.mainlayer
+package com.doggy.clip_manager.feature.documentviewer
 
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer

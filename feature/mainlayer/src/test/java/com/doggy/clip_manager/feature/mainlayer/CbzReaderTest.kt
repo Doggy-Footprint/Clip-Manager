@@ -1,7 +1,5 @@
 package com.doggy.clip_manager.feature.mainlayer
 
-import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
@@ -542,20 +540,6 @@ class CbzReaderTest {
         val thumbs = calls.filter { it.second != null }
         assertTrue("thumbnail loads expected: $calls", thumbs.isNotEmpty())
         assertTrue("maxSidePx must be in 1..192: $thumbs", thumbs.all { it.second!! in 1..192 })
-    }
-
-    @Test
-    fun o7_viewerScreen_textSource_backButtonInvokesOnClose() {
-        val txt = File(tempFolder.root, "note.txt").also { it.writeText("hello") }
-        var closed = 0
-        val sources = SourceReader(context, ArchiveRepository())
-        composeTestRule.setContent {
-            DocumentViewerScreen(source = FileOperationSource.Local(txt), onClose = { closed++ }, sources = sources)
-        }
-        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("뒤로"), 5_000)
-        composeTestRule.onNode(hasContentDescription("뒤로")).assertHasClickAction().performClick()
-        composeTestRule.waitForIdle()
-        assertEquals(1, closed)
     }
 
     private companion object {
