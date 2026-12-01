@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.Icons
@@ -151,38 +152,39 @@ internal fun AudioPlayerScreen(
 
 @Composable
 internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, modifier: Modifier = Modifier) {
-    Column(
-        modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Artwork(state.tags.artwork)
-        Spacer(Modifier.height(24.dp))
-        Text(
-            state.tags.titleOr(state.fileName),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        state.tags.byline?.let {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Artwork(state.tags.artwork)
+            Spacer(Modifier.height(24.dp))
             Text(
-                it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                state.tags.titleOr(state.fileName),
+                style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            state.tags.byline?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            if (state.playback == PlaybackState.Error) {
+                Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
+            } else {
+                SeekBar(state.playback, state.positionMs, controls::seekTo)
+            }
+            Transport(state, controls)
+            SpeedButton(state.speed, controls::setSpeed)
         }
-        Spacer(Modifier.height(16.dp))
-        if (state.playback == PlaybackState.Error) {
-            Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
-        } else {
-            SeekBar(state.playback, state.positionMs, controls::seekTo)
-        }
-        Transport(state, controls)
-        SpeedButton(state.speed, controls::setSpeed)
     }
 }
 

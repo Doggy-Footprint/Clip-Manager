@@ -1,11 +1,13 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
@@ -69,7 +71,7 @@ internal val pausedPane = AudioPaneState(
 internal fun AndroidComposeTestRule<*, ComponentActivity>.setPane(state: AudioPaneState, controls: AudioControls = RecordingControls()) {
     setContent {
         ClipTheme(dynamicColor = false) {
-            Surface { AudioPlayerPane(state, controls) }
+            Surface { AudioPlayerPane(state, controls, Modifier.fillMaxSize()) }
         }
     }
 }
