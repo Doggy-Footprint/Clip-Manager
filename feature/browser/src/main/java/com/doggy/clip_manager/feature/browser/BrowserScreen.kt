@@ -74,14 +74,7 @@ internal fun BrowserScreen(
     var applyRemaining by remember { mutableStateOf(false) }
     var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
-    fun sourceOf(entry: FileEntry): FileOperationSource {
-        val archive = success?.archive
-        return if (archive != null) {
-            FileOperationSource.Archived(archive.archive, entry.file.path.removePrefix(archive.archive.path).trim('/'), archive.password)
-        } else {
-            FileOperationSource.Local(entry.file)
-        }
-    }
+    fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {

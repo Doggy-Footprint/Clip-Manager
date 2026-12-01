@@ -83,7 +83,7 @@ class MediaGridRouteDeleteTest {
         composeTestRule.setContent {
             MediaGridRoute(
                 kind = MediaKind.VIDEO,
-                onEntrySelected = {},
+                navigator = RecordingNavigator(),
                 viewModel = mediaGridViewModel,
                 operations = operations,
             )

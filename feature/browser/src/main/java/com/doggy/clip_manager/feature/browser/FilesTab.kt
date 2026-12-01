@@ -7,8 +7,6 @@ import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
-import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.TabExtension
 import dagger.Binds
 import dagger.Module
@@ -27,14 +25,7 @@ internal class FilesTab @Inject constructor() : TabExtension {
 
     @Composable
     override fun Content(modifier: Modifier) {
-        val navigator = LocalExtensionNavigator.current
-        BrowserScreenRoute(
-            onOpenVideo = { navigator.open(OpenRequest.Video(it)) },
-            onOpenViewer = { navigator.open(OpenRequest.File(it)) },
-            selectedPath = navigator.openState.video,
-            compact = LocalCompactSideLayer.current,
-            modifier = modifier,
-        )
+        BrowserScreenRoute(modifier = modifier, compact = LocalCompactSideLayer.current)
     }
 }
 

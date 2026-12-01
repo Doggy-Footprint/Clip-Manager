@@ -60,7 +60,7 @@ class BrowserScreenRoutePasteMessageTest {
 
         composeTestRule.setContent {
             BrowserScreenRoute(
-                onOpenVideo = {},
+                navigator = RecordingNavigator(),
                 viewModel = browserViewModel,
                 operations = operations,
             )

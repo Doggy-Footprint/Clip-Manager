@@ -48,7 +48,7 @@ class BrowserScreenRouteListingTest {
         val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, store)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
-            BrowserScreenRoute(onOpenVideo = {}, viewModel = browserViewModel, operations = operations)
+            BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
         composeTestRule.waitForIdle()
     }

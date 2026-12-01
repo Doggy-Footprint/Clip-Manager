@@ -24,18 +24,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.doggy.clip_manager.core.model.ViewerKind
-import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.extension.ExtensionNavigator
+import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 
 @Composable
 fun BrowserScreenRoute(
-    onOpenVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
-    selectedPath: String? = null,
     compact: Boolean = false,
-    onOpenViewer: (FileOperationSource) -> Unit = {},
+    navigator: ExtensionNavigator = LocalExtensionNavigator.current,
     viewModel: BrowserViewModel = hiltViewModel(),
     operations: OperationViewModel = hiltViewModel(),
 ) {
@@ -74,20 +72,17 @@ fun BrowserScreenRoute(
         BrowserScreen(
             uiState = uiState,
             modifier = Modifier.fillMaxSize(),
-            selectedPath = selectedPath,
+            selectedPath = navigator.openState.video,
             compact = compact,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,
             onEntryClick = { entry ->
                 val success = uiState as? BrowserUiState.Success
+                val requests = openRequests(success?.entries.orEmpty(), success?.archive)
+                val request = requests[entry]
                 when {
                     entry.isDirectory -> viewModel.open(entry)
-                    success?.archive != null -> {
-                        val path = entry.file.path.removePrefix(success.archive.archive.path).trim('/')
-                        onOpenViewer(FileOperationSource.Archived(success.archive.archive, path, success.archive.password))
-                    }
-                    entry.isVideo -> onOpenVideo(entry.file.absolutePath)
-                    ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED -> onOpenViewer(FileOperationSource.Local(entry.file))
+                    request != null -> navigator.open(request, requests.values.toList())
                     isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
                 }
             },
