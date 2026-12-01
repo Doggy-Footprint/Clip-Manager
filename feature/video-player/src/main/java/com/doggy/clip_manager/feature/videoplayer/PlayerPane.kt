@@ -31,13 +31,14 @@ import java.io.File
 private const val CONTROLS_AUTO_HIDE_MS = 5_000L
 
 @Composable
-fun PlayerPane(
+internal fun PlayerPane(
     path: String?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
     onStartEdit: ((durationUs: Long) -> Unit)? = null,
     sizeBytes: Long? = null,
+    queue: PlayQueue? = null,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
@@ -55,7 +56,7 @@ fun PlayerPane(
     }
     val currentPath = viewModel.path ?: return
     key(currentPath) {
-        Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, isFullscreen, onToggleFullscreen, onStartEdit) }
+        Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, isFullscreen, onToggleFullscreen, onStartEdit) }
     }
 }
 
@@ -64,6 +65,7 @@ private fun PlayerContent(
     viewModel: PlayerViewModel,
     metadataViewModel: MediaMetadataViewModel,
     sizeBytes: Long?,
+    queue: PlayQueue?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onStartEdit: ((durationUs: Long) -> Unit)?,
@@ -117,11 +119,15 @@ private fun PlayerContent(
         metadataEnabled = fingerprint != null,
         canSeekBack = canSeekBack,
         canSeekForward = canSeekForward,
+        hasPrevious = queue?.has(-1) == true,
+        hasNext = queue?.has(1) == true,
     )
 
     PlayerPaneLayout(
         uiState = uiState,
         onToggleControls = { controlsVisible = !controlsVisible },
+        onPrevious = { queue?.move(-1) },
+        onNext = { queue?.move(1) },
         onTogglePlayback = {
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()

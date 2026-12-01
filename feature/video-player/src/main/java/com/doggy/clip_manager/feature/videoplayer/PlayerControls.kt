@@ -55,6 +55,8 @@ internal fun PlayerBottomBar(
     onTogglePlayback: () -> Unit,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
     val scrimColor = colorResource(R.color.feature_video_player_scrim)
@@ -68,7 +70,10 @@ internal fun PlayerBottomBar(
             ),
     ) {
         SeekRow(uiState, onSeekChange, onSeekFinished)
-        ControlRow(uiState, paneWidth, isFullscreen, onSkip, onTogglePlayback, onSeekBack, onSeekForward, onToggleFullscreen)
+        ControlRow(
+            uiState, paneWidth, isFullscreen, onSkip, onTogglePlayback, onSeekBack, onSeekForward, onPrevious, onNext,
+            onToggleFullscreen,
+        )
     }
 }
 
@@ -151,6 +156,8 @@ private fun ControlRow(
     onTogglePlayback: () -> Unit,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
     val iconColors = playerIconColors()
@@ -170,7 +177,9 @@ private fun ControlRow(
     val shrunkSpacing = ((rowWidth - fullscreenSize - shrunkSize * CONTROL_BUTTON_COUNT) /
         (CONTROL_BUTTON_COUNT - 1)).coerceIn(0.dp, controlSpacing).floorToPx()
     val controls: @Composable (Dp, Dp) -> Unit = { size, icon ->
-        PlayerControlButton(ClipIcons.SkipPrevious, R.string.feature_video_player_previous, false, iconColors, size, icon) {}
+        PlayerControlButton(
+            ClipIcons.SkipPrevious, R.string.feature_video_player_previous, uiState.hasPrevious, iconColors, size, icon, onPrevious,
+        )
         PlayerControlButton(ClipIcons.Replay5, R.string.feature_video_player_rewind, uiState.opened, iconColors, size, icon) {
             onSkip(-SKIP_STEP_MS)
         }
@@ -186,7 +195,9 @@ private fun ControlRow(
         PlayerControlButton(ClipIcons.Forward5, R.string.feature_video_player_forward, uiState.opened, iconColors, size, icon) {
             onSkip(SKIP_STEP_MS)
         }
-        PlayerControlButton(ClipIcons.SkipNext, R.string.feature_video_player_next, false, iconColors, size, icon) {}
+        PlayerControlButton(
+            ClipIcons.SkipNext, R.string.feature_video_player_next, uiState.hasNext, iconColors, size, icon, onNext,
+        )
         PlayerControlButton(
             ClipIcons.HistoryBack, R.string.feature_video_player_history_back, uiState.canSeekBack, iconColors,
             size, icon, onSeekBack,

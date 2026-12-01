@@ -29,4 +29,6 @@ internal data class PlayerUiState(
     val metadataEnabled: Boolean = false,
     val canSeekBack: Boolean = false,
     val canSeekForward: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val hasNext: Boolean = false,
 )

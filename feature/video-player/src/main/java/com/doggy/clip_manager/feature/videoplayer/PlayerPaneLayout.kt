@@ -43,6 +43,8 @@ internal fun PlayerPaneLayout(
     onSeekToBookmark: (positionMs: Long) -> Unit = {},
     onSeekBack: () -> Unit = {},
     onSeekForward: () -> Unit = {},
+    onPrevious: () -> Unit = {},
+    onNext: () -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     val backgroundColor = colorResource(R.color.feature_video_player_background)
@@ -100,6 +102,8 @@ internal fun PlayerPaneLayout(
                         onTogglePlayback = onTogglePlayback,
                         onSeekBack = onSeekBack,
                         onSeekForward = onSeekForward,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
                         onToggleFullscreen = onToggleFullscreen,
                     )
                 }

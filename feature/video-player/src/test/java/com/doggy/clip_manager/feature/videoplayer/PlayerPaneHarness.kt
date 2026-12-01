@@ -20,6 +20,8 @@ internal object Desc {
     const val MORE = "퀵 메뉴"
     const val SEEK_BACK = "이전 탐색 위치로"
     const val SEEK_FORWARD = "다음 탐색 위치로"
+    const val PREVIOUS = "이전 파일"
+    const val NEXT = "다음 파일"
     const val DELETE = "북마크 삭제"
     const val MARKER_TAG = "bookmarkMarker"
 }
@@ -33,6 +35,8 @@ internal class Calls {
     var favoriteToggles = 0
     var backs = 0
     var forwards = 0
+    var previous = 0
+    var next = 0
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -79,6 +83,8 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onSeekToBookmark = { calls.sought += it },
                     onSeekBack = { calls.backs++ },
                     onSeekForward = { calls.forwards++ },
+                    onPrevious = { calls.previous++ },
+                    onNext = { calls.next++ },
                 )
             }
         }
