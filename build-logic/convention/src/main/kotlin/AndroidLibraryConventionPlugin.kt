@@ -14,7 +14,6 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         extensions.configure<LibraryExtension> {
             configureAndroidCommon()
         }
-        // Hilt/KSP generate test sources even in modules without tests, which Gradle 9 treats as a misconfiguration.
         tasks.withType<Test>().configureEach { failOnNoDiscoveredTests.set(false) }
         dependencies {
             add("testImplementation", libs.findLibrary("junit").get())

@@ -1,19 +1,11 @@
 package com.doggy.clip_manager.core.data
 
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.ViewerKind
 import java.io.File
 
 object FileListing {
-    private val VIDEO_EXTENSIONS = setOf(
-        "ts", "m2ts", "mts", "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "3gp"
-    )
-
-    fun isVideo(name: String): Boolean {
-        val dot = name.lastIndexOf('.')
-        if (dot < 0 || dot == name.length - 1) return false
-        val ext = name.substring(dot + 1).lowercase()
-        return ext in VIDEO_EXTENSIONS
-    }
+    fun isVideo(name: String): Boolean = ViewerKind.of(name) == ViewerKind.VIDEO
 
     fun list(dir: File): List<FileEntry> {
         if (!dir.isDirectory) return emptyList()

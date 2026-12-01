@@ -26,8 +26,6 @@ extern "C" {
 
 namespace clip {
 
-// Owns one open media file's demux/decode/render/audio pipeline. Not
-// copyable; one instance per NativePlayer.open() call from the JNI bridge.
 class Player {
 public:
     explicit Player(JavaVM *vm);
@@ -100,19 +98,16 @@ private:
 
     AVCodecParameters *videoParams_ = nullptr;
 
-    // Demux-thread only.
     bool isMpegTs_ = false;
-    std::map<int64_t, int64_t> keyframeIndex_;  // video pts -> byte position
+    std::map<int64_t, int64_t> keyframeIndex_;
     int64_t maxKeyframeInterval_ = 0;
     int64_t lastKeyframePts_ = AV_NOPTS_VALUE;
     bool awaitingVideoKeyframe_ = false;
     int64_t firstKeyframePts_ = AV_NOPTS_VALUE;
     bool useHwDecoder_ = false;
-    // Some MediaCodec decoders (e.g. emulator c2.goldfish.*) accept input but never emit output.
     bool hwDecoderDisabled_ = false;
     bool hwOutputSeen_ = false;
     bool hwInputQueued_ = false;
-    // Only time spent feeding/draining the codec counts, so pauses cannot trigger the fallback.
     std::chrono::steady_clock::duration hwTimeWithoutOutput_{};
     AMediaCodec *videoCodec_ = nullptr;
     AVCodecContext *videoCtx_ = nullptr;
@@ -125,4 +120,4 @@ private:
     AudioOutput audioOutput_;
 };
 
-} // namespace clip
+}

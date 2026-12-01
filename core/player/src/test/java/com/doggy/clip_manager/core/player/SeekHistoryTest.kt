@@ -6,16 +6,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * V10 (F9, C11-C13) state transitions and V11 (F10, C14) tap judgement.
- * States are reached only through the public API; positions are chosen so that LIFO order,
- * which stack receives "current", and eviction of the oldest are each distinguishable.
- */
 class SeekHistoryTest {
 
     private fun flags(h: SeekHistory) = h.canBack to h.canForward
-
-    // ---- S-empty ----
 
     @Test
     fun sEmpty_C13_initialFlagsFalse() {
@@ -43,8 +36,6 @@ class SeekHistoryTest {
         assertEquals(true to false, flags(h))
         assertEquals(10L, h.back(50))
     }
-
-    // ---- S-back-only ----
 
     @Test
     fun sBackOnly_recordAddsSecondEntryLifo() {
@@ -81,9 +72,7 @@ class SeekHistoryTest {
         assertEquals(1L, h.back(6))
     }
 
-    // ---- S-both ----
-
-    private fun both() = SeekHistory().apply { record(1); record(2); back(10) } // back=[1], forward=[10]
+    private fun both() = SeekHistory().apply { record(1); record(2); back(10) }
 
     @Test
     fun sBoth_C12_recordClearsForwardAndPushesBack() {
@@ -124,8 +113,6 @@ class SeekHistoryTest {
         assertEquals(true to false, flags(h))
     }
 
-    // ---- S-full ----
-
     private fun full() = SeekHistory().apply { (1L..5L).forEach { record(it) } }
 
     @Test
@@ -161,8 +148,6 @@ class SeekHistoryTest {
         val forwarded = generateSequence { h.forward(0) }.toList()
         assertEquals(listOf(105L, 104L, 103L, 102L, 101L), forwarded)
     }
-
-    // ---- V11: isTapSeek ----
 
     @Test
     fun isTapSeek_C14_zeroChangesIsNotTap() = assertFalse(isTapSeek(0))

@@ -10,10 +10,6 @@ import com.doggy.clip_manager.core.database.model.BookmarkEntity
 import com.doggy.clip_manager.core.database.model.FavoriteEntity
 import com.doggy.clip_manager.core.database.model.FileIdentityEntity
 
-/**
- * Multi-table operations live in one DAO because Room transactions cannot span DAO instances
- * without access to the database object, which core:data deliberately does not see.
- */
 @Dao
 abstract class MetadataTransactionDao {
     @Query("SELECT * FROM favorite WHERE fingerprint = :fingerprint")
@@ -45,10 +41,6 @@ abstract class MetadataTransactionDao {
         if (favorite(fingerprint) != null) deleteFavorite(fingerprint) else insertFavorite(FavoriteEntity(fingerprint, kind))
     }
 
-    /**
-     * Moves favorite and bookmarks from [oldFingerprint] to [identity].fingerprint (merging into any data
-     * already there) and stores [identity] as the only row for its fingerprint and path.
-     */
     @Transaction
     open suspend fun rekey(oldFingerprint: String, identity: FileIdentityEntity) {
         if (oldFingerprint != identity.fingerprint) {
@@ -61,7 +53,6 @@ abstract class MetadataTransactionDao {
         upsertIdentity(identity)
     }
 
-    /** Favorite is OR-ed; bookmarks are added at the mapped position unless dropped (null) or already present. */
     @Transaction
     open suspend fun copyMetadata(fromFingerprint: String, toFingerprint: String, mapPosition: (Long) -> Long?) {
         if (fromFingerprint == toFingerprint) return

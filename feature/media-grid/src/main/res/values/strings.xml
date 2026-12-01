@@ -1,0 +1,11 @@
+<resources>
+    <string name="feature_media_grid_permission_title">저장소 접근 권한이 필요합니다</string>
+    <string name="feature_media_grid_permission_body">기기의 동영상과 폴더를 보려면 모든 파일 접근을 허용해 주세요.</string>
+    <string name="feature_media_grid_permission_action">권한 허용</string>
+    <string name="feature_media_grid_images_empty">이미지가 없습니다</string>
+    <string name="feature_media_grid_media_empty">표시할 미디어가 없습니다</string>
+    <string name="feature_media_grid_tab_videos">동영상</string>
+    <string name="feature_media_grid_tab_audio">음성</string>
+    <string name="feature_media_grid_tab_images">이미지</string>
+    <string name="feature_media_grid_pathless_media_debug_toggle">경로 없는 미디어로 취급</string>
+</resources>

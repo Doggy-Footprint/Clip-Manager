@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.operation
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** V8 (F5/C8): onMoved(from,to) only after a successful move; never on failed move or copy. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileOperationRepositoryIdentityTest {

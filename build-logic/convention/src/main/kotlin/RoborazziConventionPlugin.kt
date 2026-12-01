@@ -17,9 +17,6 @@ class RoborazziConventionPlugin : Plugin<Project> {
             add("debugImplementation", libs.findLibrary("androidx-compose-ui-test-manifest").get())
         }
 
-        // In record mode roborazzi overwrites goldens without comparing, so screenshot tests pass
-        // regardless of what they render. A run in that mode has verified nothing and must not be
-        // reported as green; scripts/record-goldens.sh opts in when overwriting is the intent.
         val recording = providers.gradleProperty("roborazzi.test.record").map { it.toBoolean() }.orElse(false)
         val sanctioned = providers.gradleProperty("clip.goldens.record").map { it.toBoolean() }.orElse(false)
         val verifying = providers.gradleProperty("roborazzi.test.verify").map { it.toBoolean() }.orElse(false)

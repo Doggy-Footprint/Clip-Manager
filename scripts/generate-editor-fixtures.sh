@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# Generates the editor test fixtures.
-#
-# Fixture A: 10s, 640x360, 30fps, H.264 with a keyframe exactly every 1s (30 frames),
-#            ten distinct 1s solid-color segments, AAC 48kHz 1kHz sine wave audio, mp4.
-# Fixture B: fixture A's video re-muxed with Vorbis audio instead of AAC, mkv container.
 set -euo pipefail
 
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ASSET_DIR="$REPO_ROOT/core/editor/src/androidTest/assets"
+ASSET_DIR="$REPO_ROOT/feature/editor/src/androidTest/assets"
 mkdir -p "$ASSET_DIR"
 
 FIXTURE_A="$ASSET_DIR/fixture_a.mp4"
@@ -16,7 +11,6 @@ FIXTURE_B="$ASSET_DIR/fixture_b.mkv"
 FIXTURE_EFFECTS="$ASSET_DIR/fixture_effects.mp4"
 FIXTURE_EFFECTS_SILENT="$ASSET_DIR/fixture_effects_silent.mp4"
 
-# Ten distinct ffmpeg/X11 color names, one per second, in order.
 COLORS=(red orange yellow green cyan blue purple magenta white gray)
 
 FILTER=""
@@ -41,8 +35,6 @@ FILTER+="concat=n=${#COLORS[@]}:v=1:a=0[outv]"
   -c:v copy -c:a vorbis -ac 2 -q:a 4 -strict -2 \
   "$FIXTURE_B"
 
-# Static quadrants make crop and axis-flip positions independently observable:
-# top-left red, top-right green, bottom-left blue, bottom-right yellow.
 EFFECTS_VIDEO_FILTER="color=c=black:s=640x360:r=30:d=10,drawbox=x=0:y=0:w=320:h=180:color=red:t=fill,drawbox=x=320:y=0:w=320:h=180:color=green:t=fill,drawbox=x=0:y=180:w=320:h=180:color=blue:t=fill,drawbox=x=320:y=180:w=320:h=180:color=yellow:t=fill"
 
 "$FFMPEG" -y \

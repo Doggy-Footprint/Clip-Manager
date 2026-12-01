@@ -28,11 +28,6 @@ class StoragePermissionState internal constructor(granted: Boolean, private val 
     fun request() = launch()
 }
 
-/**
- * Launches the system permission flow once on first composition when access is missing:
- * MANAGE_EXTERNAL_STORAGE on API 30+ (no runtime dialog exists for it, only
- * a settings screen), READ_EXTERNAL_STORAGE runtime prompt on API <= 29.
- */
 @Composable
 fun rememberStoragePermissionState(): StoragePermissionState {
     val context = LocalContext.current

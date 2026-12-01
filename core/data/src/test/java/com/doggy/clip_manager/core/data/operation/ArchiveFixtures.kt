@@ -14,12 +14,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.tukaani.xz.XZOutputStream
 
-/**
- * Independent test fixture builders: produce archives from scratch with third-party
- * libraries (zip4j / commons-compress / xz), never by round-tripping through
- * ArchiveRepository. Expected names/bytes for V5/V6/V7/V8 assertions come from the
- * `entries` maps passed in here, not from the implementation under test.
- */
 object ArchiveFixtures {
 
     fun buildZip(target: File, entries: Map<String, ByteArray>, password: CharArray? = null): File {
@@ -84,7 +78,6 @@ object ArchiveFixtures {
         return target
     }
 
-    /** Truncates a valid archive's tail so its central directory / footer is unreadable. */
     fun corrupt(target: File) {
         RandomAccessFile(target, "rw").use { raf ->
             val newLength = (raf.length() - minOf(32L, raf.length() / 2)).coerceAtLeast(4L)
@@ -92,12 +85,6 @@ object ArchiveFixtures {
         }
     }
 
-    /**
-     * Builds a ZIP whose single entry claims compression method 98 (PPMd) in both the
-     * local file header and the central directory header. Neither java.util.zip nor
-     * zip4j implement PPMd decompression, so any reader must surface this as an
-     * unsupported-method failure rather than silently succeeding or crashing.
-     */
     fun buildUnsupportedMethodZip(target: File, entryName: String = "unsupported.bin"): File {
         val payload = "unsupported-method-payload".toByteArray()
         java.util.zip.ZipOutputStream(target.outputStream()).use { zos ->
@@ -119,15 +106,12 @@ object ArchiveFixtures {
     private fun patchZipMethodField(target: File, entryName: String, unsupportedMethod: Int) {
         val bytes = target.readBytes()
         val nameBytes = entryName.toByteArray()
-        // Local file header signature 0x04034b50 (little-endian on disk: 50 4b 03 04),
-        // method field is 2 bytes at offset 8 within the header.
         val localSig = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
         val localIndex = indexOf(bytes, localSig, 0)
         require(localIndex >= 0) { "local file header not found in fixture" }
         bytes[localIndex + 8] = (unsupportedMethod and 0xFF).toByte()
         bytes[localIndex + 9] = ((unsupportedMethod shr 8) and 0xFF).toByte()
 
-        // Central directory file header signature 0x02014b50, method field at offset 10.
         val centralSig = byteArrayOf(0x50, 0x4b, 0x01, 0x02)
         val centralIndex = indexOf(bytes, centralSig, localIndex)
         require(centralIndex >= 0) { "central directory header not found in fixture" }

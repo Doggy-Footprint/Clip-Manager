@@ -16,4 +16,16 @@ abstract class ExtensionBindingsModule {
 
     @Multibinds
     abstract fun overrides(): Set<BuiltInTabOverride>
+
+    @Multibinds
+    abstract fun railActions(): Set<RailAction>
+
+    @Multibinds
+    abstract fun rootContents(): Set<RootContent>
+
+    @Multibinds
+    abstract fun viewers(): Set<ViewerProvider>
+
+    @Multibinds
+    abstract fun takeovers(): Set<LayerTakeover>
 }

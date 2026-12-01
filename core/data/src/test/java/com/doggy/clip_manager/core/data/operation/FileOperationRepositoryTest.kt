@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -18,15 +19,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V2 (R3,R4,C2,C4,C13,Q5,Q8): FileOperationRepository.copyOrMove decision table across
- * Local, Content, and Archived sources (spec v2, 6/6) - copy success, move success,
- * verification failure (injected via a `verify` override), permission denied / missing
- * content URI, archived-source move with a CRC checksum mismatch (injected via an
- * `ArchiveRepository.checksum` override, A7), and a SKIP-resolved conflict reporting
- * `skipped = true` / `succeeded == false` (A9). Expected bytes always come from fixtures
- * constructed in this file, never from a prior repository call.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileOperationRepositoryTest {
@@ -120,7 +112,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-denied")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "denied.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "denied.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )
@@ -138,7 +130,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-missing")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "missing.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "missing.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )
@@ -151,9 +143,6 @@ class FileOperationRepositoryTest {
 
     @Test
     fun copyOrMove_V2_archivedSourceMoveChecksumMismatch_sourceKeptAndOutcomeFails() = runTest {
-        // spec v3: `checksum` is now declared `open suspend fun` specifically as a test
-        // injection seam (no behavior change), so A7's CRC-mismatch path is exercised here
-        // directly rather than via the generic `verify` override used in the prior run.
         val archiveBytes = "archived-bytes".toByteArray()
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("crc-mismatch.zip"), mapOf("inside.txt" to archiveBytes))
         val originalArchiveBytes = archive.readBytes()
@@ -210,7 +199,7 @@ class FileOperationRepositoryTest {
         val destinationDir = tempFolder.newFolder("dest-content-copy")
 
         val outcomes = repository.copyOrMove(
-            sources = listOf(FileOperationSource.Content(uri, "ok.bin")),
+            sources = listOf(FileOperationSource.Content(uri.toString(), "ok.bin")),
             destination = OperationDestination.Directory(destinationDir),
             move = false,
         )

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Compiles and runs the host-only SeekController test. Works from any cwd
-# because all paths are resolved from this script's own location, not the
-# caller's working directory.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +14,6 @@ if [ ! -f "$TEST_SRC" ]; then
 fi
 
 SOURCES=("$TEST_SRC")
-# SeekController may be header-only; only add the .cpp if it exists.
 if [ -f "$IMPL_SRC" ]; then
     SOURCES+=("$IMPL_SRC")
 fi

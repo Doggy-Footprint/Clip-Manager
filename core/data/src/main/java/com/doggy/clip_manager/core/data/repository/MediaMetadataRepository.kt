@@ -10,7 +10,6 @@ interface MediaMetadataRepository {
 
     suspend fun toggleFavorite(fp: String, kind: MediaKind)
 
-    /** Ordered by position ascending. */
     fun observeBookmarks(fp: String): Flow<List<Bookmark>>
 
     suspend fun addBookmark(fp: String, kind: MediaKind, position: Long): Long
@@ -21,9 +20,5 @@ interface MediaMetadataRepository {
 
     fun observeAllBookmarks(): Flow<List<Bookmark>>
 
-    /**
-     * Copies the favorite (OR-ed into [toFp]) and bookmarks of [fromFp] to [toFp], keeping the originals.
-     * A bookmark whose [mapPosition] result is null is dropped.
-     */
     suspend fun copyTo(fromFp: String, toFp: String, mapPosition: (Long) -> Long?)
 }

@@ -16,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** V9 (F8 state transitions) and the copyTo contract behind V16/F18 (C23). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MediaMetadataRepositoryTest {
@@ -33,8 +32,6 @@ class MediaMetadataRepositoryTest {
     fun tearDown() = db.close()
 
     private suspend fun positions(fp: String) = repo.observeBookmarks(fp).first().map { it.position }
-
-    // ---- V9 ----
 
     @Test
     fun favorite_V9_off_on_off_returnsToOriginalState() = runTest {
@@ -74,8 +71,6 @@ class MediaMetadataRepositoryTest {
         assertEquals(listOf(500L), positions("other"))
         assertEquals(3, repo.observeAllBookmarks().first().size)
     }
-
-    // ---- copyTo contract (F18 / C23) ----
 
     @Test
     fun copyTo_V16_C23_favoriteCopiedAndOnlyMappedBookmarksAddedSourceKept() = runTest {

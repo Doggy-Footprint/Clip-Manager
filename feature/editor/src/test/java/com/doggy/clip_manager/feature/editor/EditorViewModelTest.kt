@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,14 +20,11 @@ private const val SEC = 1_000_000L
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    // contract E4
 
     @Test
     fun exportSpec_contractE4_normal_handsTheSelectionAndOverlaysToTheExportSpec() {
@@ -49,8 +46,6 @@ class EditorViewModelTest {
     fun exportSpec_contractE4_edge_isNullWithoutAnInput() {
         assertNull(EditorViewModel(SavedStateHandle()).exportSpec())
     }
-
-    // decision G4
 
     @Test
     fun addTextOverlay_decisionG4_normal_theDefaultTextIsNotBlank() {

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Copies the paths listed in .worktreeinclude from the main worktree into the current worktree.
-# Existing files are never overwritten.
 set -euo pipefail
 
 target="$(git rev-parse --show-toplevel)"

@@ -22,8 +22,6 @@ internal class MediaStoreMediaSource @Inject constructor(
 
     private fun queryKind(kind: MediaKind): List<MediaEntry> {
         val collection = collectionOf(kind)
-        // BUCKET_DISPLAY_NAME and DURATION only exist on MediaColumns from API 29; querying a
-        // column the provider does not know throws instead of returning null.
         val extendedColumns = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val projection = buildList {
             add(MediaStore.MediaColumns._ID)

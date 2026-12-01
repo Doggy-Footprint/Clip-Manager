@@ -1,6 +1,3 @@
-# Gitignored files every worktree needs. Copied from the main worktree on `git worktree add`
-# by the post-checkout hook from scripts/install-git-hooks.sh and natively by Claude Code worktrees.
-# One path per line, relative to the repo root; directories are copied recursively.
 core/player/src/main/jniLibs/
 core/player/src/main/cpp/include/
 .env

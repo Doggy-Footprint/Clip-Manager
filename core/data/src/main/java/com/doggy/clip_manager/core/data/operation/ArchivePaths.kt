@@ -1,10 +1,5 @@
 package com.doggy.clip_manager.core.data.operation
 
-/**
- * Archive entry paths come from an untrusted file, so absolute paths, `..` segments, and
- * symlinks resolving outside the archive root must be rejected before any bytes touch disk
- * (R7 boundary, `UNSAFE_ENTRY`).
- */
 internal object ArchivePaths {
     fun normalize(path: String): String = path.trim('/', '\\').replace('\\', '/')
 
@@ -16,7 +11,6 @@ internal object ArchivePaths {
         return normalized.split('/').none { it == ".." }
     }
 
-    /** Resolves [linkTarget] relative to the directory of [entryPath]; null if it escapes the root. */
     fun resolveSymlink(entryPath: String, linkTarget: String): String? {
         if (linkTarget.startsWith("/") || linkTarget.startsWith("\\")) return null
         val baseDir = normalize(entryPath).substringBeforeLast('/', "")

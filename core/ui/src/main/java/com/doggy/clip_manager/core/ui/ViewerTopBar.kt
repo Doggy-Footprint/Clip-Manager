@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 
-/** Media-agnostic viewer header: title, then [badges] right after it, then [actions] pinned to the end. */
 @Composable
 fun ViewerTopBar(
     title: String,

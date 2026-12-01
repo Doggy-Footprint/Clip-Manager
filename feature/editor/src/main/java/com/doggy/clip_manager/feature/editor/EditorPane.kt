@@ -32,17 +32,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameLayout
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameLayout
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 
-/** Snapshot of every VM field the preview must react to, so [snapshotFlow] observes them all at once. */
 private data class EditorPreviewSnapshot(
     val path: String?,
     val durationUs: Long,
@@ -54,10 +53,6 @@ private data class EditorPreviewSnapshot(
     val speeds: List<SpeedRange>,
 )
 
-/**
- * Editing replaces the playback surface: [OverlayPreviewPlayer] owns its own [SurfaceView] rather
- * than borrowing the one [NativePlayer] draws into, so the two never contend for a surface.
- */
 @UnstableApi
 @Composable
 fun EditorPane(
@@ -71,8 +66,6 @@ fun EditorPane(
     var surfaceSize by remember { mutableStateOf(Size(0, 0)) }
     var previewError by remember { mutableStateOf(false) }
 
-    // While fullscreen, back releases fullscreen instead of ending the edit (F5); disabling this
-    // handler rather than relying on registration order keeps the choice deterministic.
     BackHandler(enabled = !viewModel.fullscreen) { viewModel.end() }
     BackHandler(enabled = viewModel.fullscreen) { viewModel.toggleFullscreen() }
 
@@ -81,9 +74,6 @@ fun EditorPane(
     val path = viewModel.path
     @OptIn(FlowPreview::class)
     LaunchedEffect(preview) {
-        // Every rebuild tears down and recreates CompositionPlayer, so a drag or a keystroke must
-        // not refresh the preview per event. Effect fields are read here so a ratio/flip/speed
-        // change rebuilds the preview the same way an overlay change does (F9).
         combine(
             snapshotFlow {
                 EditorPreviewSnapshot(
@@ -136,8 +126,6 @@ fun EditorPane(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                // Stowed overlays never show edit handles (F2), checked here directly rather than
-                // solely relying on select()/stow() keeping selectedOverlayId out of the toolbox.
                 val selected = overlays
                     .firstOrNull { it.id == viewModel.selectedOverlayId && it.id !in viewModel.stowedOverlayIds } as? ImageOverlay
                 if (selected != null) {

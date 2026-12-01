@@ -1,7 +1,3 @@
-// Host-only test binary for clip::SeekController. Plain assert-based, no
-// test framework: compiled and run by scripts/test-native.sh, not part of
-// the Android CMake build (app/src/main/cpp/test is not listed as a
-// CMakeLists.txt source).
 #include "SeekController.h"
 
 #include <atomic>
@@ -105,7 +101,7 @@ void test_C16_edge_concurrentRequestsLeaveConsistentFinalState() {
     }
 }
 
-}  // namespace
+}
 
 int main() {
     test_C12_normal_singleRequestIsTakenExactlyOnce();

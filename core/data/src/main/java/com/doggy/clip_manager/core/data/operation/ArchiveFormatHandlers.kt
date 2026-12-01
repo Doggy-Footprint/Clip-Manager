@@ -63,7 +63,6 @@ internal interface ArchiveFormatHandler {
     fun readBytes(archive: File, path: String, password: CharArray?): ByteArray
     fun write(target: File, entries: List<WritableArchiveEntry>)
 
-    /** Stored CRC32 where the container records one, or a streamed CRC32 otherwise; null if the entry is absent. */
     fun crc(archive: File, path: String, password: CharArray?): Long?
 }
 
@@ -84,7 +83,6 @@ private fun zip4jFailure(e: Zip4jException): ArchiveException {
     )
 }
 
-/** Compression method codes zip4j can actually decode: STORE, DEFLATE, and AES (encrypted entries). */
 private val SUPPORTED_ZIP_METHODS = setOf(0, 8, 99)
 
 private const val EOCD_SIGNATURE = 0x06054b50
@@ -104,14 +102,6 @@ private fun readLeInt(buffer: ByteArray, offset: Int): Int =
 
 private fun readLeUInt(buffer: ByteArray, offset: Int): Long = readLeInt(buffer, offset).toLong() and 0xFFFFFFFFL
 
-/**
- * Both JDK's `java.util.zip.ZipFile` and zip4j refuse to open a central directory that names an
- * unrecognized compression method (e.g. PPMd=98) at all, so neither can be used to detect the
- * method: the method byte is read straight out of each central directory file header instead
- * (signature 0x02014b50, method at offset 10), independent of either library. ZIP64 records
- * aren't handled since the fixtures this guards against are small, single-disk archives; such a
- * structure falls through to null and the existing zip4j-based CORRUPT handling takes over.
- */
 private fun readCentralDirectoryMethods(archive: File): List<Int>? =
     java.io.RandomAccessFile(archive, "r").use { raf ->
         val fileLength = raf.length()
@@ -152,10 +142,7 @@ private fun rejectUnsupportedZipMethod(archive: File) {
         if (methods.any { it !in SUPPORTED_ZIP_METHODS }) {
             throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
         }
-    } catch (e: ArchiveException) {
-        throw e
-    } catch (e: Exception) {
-        // Unparseable structure: the zip4j path below reports CORRUPT instead.
+    } catch (_: java.io.IOException) {
     }
 }
 
@@ -263,11 +250,6 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
         }
     }
 
-    /**
-     * `-mhe=off` leaves the header unencrypted, so opening with a missing or wrong password
-     * succeeds; only decoding an entry's content stream actually detects the mismatch. Runs on a
-     * disposable probe instance so it never disturbs the cursor the real caller reads from.
-     */
     private fun verifyContentPassword(archive: File, password: CharArray?) {
         val probe = openRaw(archive, password)
         try {

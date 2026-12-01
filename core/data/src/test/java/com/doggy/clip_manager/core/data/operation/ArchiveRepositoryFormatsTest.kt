@@ -11,18 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V5 (R7,C6): ArchiveRepository.list/extract across ZIP, CBZ, 7z, tar.xz, tar.gz, tar.
- * Fixtures are built directly with zip4j/commons-compress/xz (ArchiveFixtures), independent
- * of ArchiveRepository, so the expected names/bytes never come from the implementation.
- *
- * A11 (spec v3): `list(archive, path)` returns only the direct children of `path`, with
- * intermediate folders synthesized as directory entries even when the underlying archive
- * has no explicit directory entry for them - so listing the root of a fixture containing
- * `a.txt` and `dir/b.txt` yields `a.txt` (file) and `dir` (directory), not `dir/b.txt`
- * itself; `dir/b.txt` only shows up when listing `dir`. `extract`/`open` are unaffected
- * (still full recursive content), so their assertions are unchanged.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ArchiveRepositoryFormatsTest {
@@ -45,7 +33,6 @@ class ArchiveRepositoryFormatsTest {
 
     @Test
     fun listAndExtract_V5_cbz_namesAndBytesMatchFixture() = runTest {
-        // A1: CBZ is treated as a ZIP container.
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("case.cbz"), fixtureEntries)
         assertListingAndExtraction(archive)
     }

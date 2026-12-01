@@ -12,26 +12,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * V6 (R8,R10,C7,C15): password-protected ZIP/CBZ/7z, corrupt archive, unsupported method,
- * and encrypted-archive edit rejection.
- *
- * The 7z fixture (`core/data/src/test/resources/archives/encrypted-aes.7z`, A10) cannot be
- * produced with the JVM libraries on this project's classpath (commons-compress cannot
- * write AES-encrypted 7z), so it was generated once with the `7zz` CLI (Homebrew sevenzip,
- * /opt/homebrew/bin/7zz) and committed as a binary fixture:
- * `7zz a -p'Sev3nZ-Pass!' -mhe=off encrypted-aes.7z a.txt dir/b.txt`
- * (`-mhe=off`: filenames/sizes stay listable without the password, matching ZIP/CBZ
- * behavior in the other cases below; content is still AES-encrypted). Contents: `a.txt` =
- * "seven-zip-secret-a" (18 bytes), `dir/b.txt` = "seven-zip-secret-b-nested" (25 bytes).
- *
- * V8 (R7,C8,Q6): unsafe archive entries (`../`, absolute path, symlink escaping the
- * destination) must be rejected with UNSAFE_ENTRY and must never write outside destination.
- *
- * A11 (spec v3): `list` returns only direct children of the requested path, with
- * intermediate folders synthesized as directory entries; see ArchiveRepositoryFormatsTest
- * for the full root/`dir` listing shape this fixture layout produces.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ArchiveRepositorySecurityTest {
@@ -44,8 +24,6 @@ class ArchiveRepositorySecurityTest {
     private val correctPassword = "correct-horse".toCharArray()
     private val wrongPassword = "wrong-password".toCharArray()
 
-    // ---- V6: password success (readOnly, extracted bytes match) ----
-
     @Test
     fun list_V6_encryptedZip_correctPassword_readOnlyAndEntriesMatch() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("enc.zip"), entries, correctPassword)
@@ -55,7 +33,6 @@ class ArchiveRepositorySecurityTest {
 
         assertEquals(null, listing.failureReason)
         assertTrue(listing.readOnly)
-        // A11: `list` returns only direct children of the requested path.
         assertEquals(setOf("a.txt", "dir"), listing.entries.map { it.path }.toSet())
         val destination = tempFolder.newFolder("extract-enc-zip")
         val extracted = repository.extract(archive, "", destination, password = correctPassword)
@@ -76,8 +53,6 @@ class ArchiveRepositorySecurityTest {
         assertTrue(listing.readOnly)
         assertEquals(setOf("a.txt", "dir"), listing.entries.map { it.path }.toSet())
     }
-
-    // ---- V6: 7z password success (committed binary fixture, A10) ----
 
     private val sevenZPassword = "Sev3nZ-Pass!".toCharArray()
     private val sevenZWrongPassword = "wrong-7z-password".toCharArray()
@@ -124,8 +99,6 @@ class ArchiveRepositorySecurityTest {
         assertEquals(originalBytes.toList(), archive.readBytes().toList())
     }
 
-    // ---- V6: wrong password (ZIP, CBZ); bytes unchanged ----
-
     @Test
     fun list_V6_encryptedZip_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("wrong.zip"), entries, correctPassword)
@@ -147,8 +120,6 @@ class ArchiveRepositorySecurityTest {
         assertEquals(ArchiveFailure.WRONG_PASSWORD, listing.failureReason)
         assertEquals(originalBytes.toList(), archive.readBytes().toList())
     }
-
-    // ---- V6: corrupt / unsupported method ----
 
     @Test
     fun list_V6_corruptZip_reportsCorruptAndKeepsBytesAndExtractsNothing() = runTest {
@@ -177,8 +148,6 @@ class ArchiveRepositorySecurityTest {
         assertEquals(originalBytes.toList(), archive.readBytes().toList())
     }
 
-    // ---- V6: encrypted archive edit rejection (R8 blocks internal edit) ----
-
     @Test
     fun edit_V6_encryptedZip_editIsRejectedAndArchiveUnchanged() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("enc-edit.zip"), entries, correctPassword)
@@ -189,8 +158,6 @@ class ArchiveRepositorySecurityTest {
         assertTrue(result.isFailure)
         assertEquals(originalBytes.toList(), archive.readBytes().toList())
     }
-
-    // ---- V8: unsafe entries (`../`, absolute path, symlink escaping destination) ----
 
     @Test
     fun extract_V8_dotDotEntry_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {

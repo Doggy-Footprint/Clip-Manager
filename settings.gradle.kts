@@ -25,18 +25,12 @@ dependencyResolutionManagement {
 
 rootProject.name = "clip-manager"
 include(":app")
-include(":core:data")
-include(":core:database")
-include(":core:designsystem")
-include(":core:editor")
-include(":core:extension-api")
-include(":core:model")
-include(":core:player")
-include(":core:testing")
-include(":core:ui")
-include(":feature:sidelayer")
-include(":feature:editor")
-include(":feature:mainlayer")
+for (group in listOf("core", "feature")) {
+    rootDir.resolve(group).listFiles { file -> file.isDirectory && file.resolve("build.gradle.kts").exists() }
+        .orEmpty()
+        .sortedBy { it.name }
+        .forEach { include(":$group:${it.name}") }
+}
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 run {
@@ -47,13 +41,13 @@ run {
     }
     val extensionModulesDirPath = localProperties.getProperty("extensionModules.dir")
     val extensionModulesDir = extensionModulesDirPath?.let { java.io.File(it) }
-    if (extensionModulesDir != null && extensionModulesDir.exists()) {
+    val taskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
+    val runsTests = taskNames.any { it in setOf("build", "check") || "test" in it || "Test" in it || "Roborazzi" in it }
+    if (!runsTests && extensionModulesDir != null && extensionModulesDir.exists()) {
         val moduleDirs = extensionModulesDir.listFiles { file -> file.isDirectory }
             ?.filter { it.resolve("build.gradle.kts").exists() }
             .orEmpty()
         if (moduleDirs.isNotEmpty()) {
-            // ":ext" is an implicit grouping project with no build script of its own; Gradle still
-            // requires its projectDir to exist, so point it at the configured extensions directory.
             include(":ext")
             project(":ext").projectDir = extensionModulesDir
             moduleDirs.forEach { moduleDir ->

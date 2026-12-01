@@ -1,0 +1,91 @@
+package com.doggy.clip_manager.feature.browser
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29])
+class BrowserScreenRouteDeleteTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!condition()) {
+            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
+            Thread.sleep(5)
+        }
+    }
+
+    @Test
+    fun delete_V1_viaBrowserScreenRoute_removesItemsAndClearsSelectionWithoutTestRefresh() {
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+        val dir = tempFolder.newFolder("route-root")
+        val fileA = File(dir, "a.mp4").apply { writeBytes(ByteArray(1)) }
+        val fileB = File(dir, "b.mp4").apply { writeBytes(ByteArray(1)) }
+
+        val archives = ArchiveRepository()
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives)
+        val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
+        val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
+
+        composeTestRule.setContent {
+            BrowserScreenRoute(
+                onOpenVideo = {},
+                viewModel = browserViewModel,
+                operations = operations,
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("선택").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("a.mp4").performClick()
+        composeTestRule.onNodeWithText("b.mp4").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(2, operations.selected.value.size)
+
+        composeTestRule.onNodeWithText("삭제").performClick()
+        composeTestRule.waitForIdle()
+
+        awaitUntil { !operations.busy.value && !fileA.exists() && !fileB.exists() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("a.mp4").assertDoesNotExist()
+        composeTestRule.onNodeWithText("b.mp4").assertDoesNotExist()
+        assertTrue("selection must be cleared after delete completes", !operations.selectionMode.value)
+        assertEquals(0, operations.selected.value.size)
+        composeTestRule.onNodeWithText("선택").assertIsEnabled()
+    }
+}

@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.editor.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,17 +16,8 @@ import org.robolectric.annotation.Config
 
 private const val SEC = 1_000_000L
 
-/**
- * Verification obligation V4 of spec ad27e5f2d8c95388-editor-toolbox-fullscreen-style-restore.md v1:
- * boundary value analysis (2-value) + equivalence partitioning over TEXT_PALETTE, backgroundOf,
- * and update->exportSpec text style (C11, C12). Expected values come from the spec's A5 palette
- * decision and the literal formula in the Signatures section
- * (`backgroundOf(colorArgb) == (colorArgb and 0xffffff) or 0x80000000`), never from the
- * implementation under test.
- */
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
-// Robolectric 4.16 cannot run compileSdk 37; pin the newest SDK it supports.
 @Config(sdk = [35])
 class EditorTextStyleTest {
 
@@ -34,8 +25,6 @@ class EditorTextStyleTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private fun newViewModel() = EditorViewModel(SavedStateHandle())
-
-    // C12: TEXT_PALETTE has 8 opaque, unique entries including white and black
 
     @Test
     fun TEXT_PALETTE_obligationV4_boundary_case12_hasEightOpaqueUniqueColorsIncludingWhiteAndBlack() {
@@ -45,8 +34,6 @@ class EditorTextStyleTest {
         assertTrue(TEXT_PALETTE.contains(0xffffffffL))
         assertTrue(TEXT_PALETTE.contains(0xff000000L))
     }
-
-    // C12: backgroundOf keeps the RGB and forces alpha 0x80, checked against the literal formula
 
     @Test
     fun backgroundOf_obligationV4_boundary_case12_appliesAlpha0x80ToTheSameRgbOnALiteralInput() {
@@ -61,8 +48,6 @@ class EditorTextStyleTest {
         assertEquals((first and 0xffffffL) or 0x80000000L, backgroundOf(first))
         assertEquals((last and 0xffffffL) or 0x80000000L, backgroundOf(last))
     }
-
-    // C11: palette color + non-null background (via backgroundOf) + left alignment reach exportSpec
 
     @Test
     fun update_obligationV4_normal_case11_paletteColorNonNullBackgroundAndLeftAlignReflectInExportSpec() {
@@ -89,8 +74,6 @@ class EditorTextStyleTest {
         assertFalse(style.centerAligned)
     }
 
-    // C11 boundary (background = null): exportSpec keeps backgroundArgb null (no background)
-
     @Test
     fun update_obligationV4_boundary_nullBackgroundReflectsAsNullInExportSpec() {
         val viewModel = newViewModel()
@@ -103,8 +86,6 @@ class EditorTextStyleTest {
         val style = ((requireNotNull(viewModel.exportSpec()).effects.overlays.first()) as TextOverlay).style
         assertNull(style.backgroundArgb)
     }
-
-    // C11 boundary (centerAligned = true): exportSpec reflects the centered alignment
 
     @Test
     fun update_obligationV4_boundary_centerAlignedTrueReflectsInExportSpec() {

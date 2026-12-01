@@ -21,5 +21,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         dependencies {
             add("testImplementation", libs.findLibrary("junit").get())
         }
+        tasks.register("testDebugUnitTest") { dependsOn("test") }
+        Unit
     }
 }

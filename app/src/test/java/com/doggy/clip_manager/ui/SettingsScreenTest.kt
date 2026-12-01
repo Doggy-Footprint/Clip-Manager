@@ -2,11 +2,13 @@ package com.doggy.clip_manager.ui
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.ui.fakes.FakeSettingsSection
@@ -18,10 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * VO6 (FR8, FR9, C10, C11, C12): SettingsScreen clicker state transitions,
- * state restoration, and section ordering.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsScreenTest {
@@ -92,8 +90,6 @@ class SettingsScreenTest {
 
     @Test
     fun sectionsRenderBelowClicker_inGivenOrder_c12() {
-        // Sections are passed already ordered (orderedSettingsSections is
-        // exercised independently by VO2); SettingsScreen itself must not reorder.
         val s1 = FakeSettingsSection(id = "s1", order = 1, titleText = "S1")
         val s2 = FakeSettingsSection(id = "s2", order = 2, titleText = "S2")
 
@@ -141,5 +137,15 @@ class SettingsScreenTest {
 
         composeTestRule.waitForIdle()
         assertEquals(1, done)
+    }
+
+    @Test
+    fun blankSectionTitle_drawsNoHeading() {
+        composeTestRule.setContent {
+            SettingsScreen(sections = listOf(FakeSettingsSection(id = "debug", order = 0, titleText = "")))
+        }
+
+        composeTestRule.onNodeWithText("content-debug").assertExists()
+        composeTestRule.onAllNodesWithText("").assertCountEquals(0)
     }
 }

@@ -1,0 +1,290 @@
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clip_lint
+import comments
+
+PKG = "com/doggy/clip_manager"
+
+
+class Repo:
+    def __init__(self, tmp: str):
+        self.root = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        for f, body in {
+            "core/model/build.gradle.kts": "",
+            f"core/model/src/main/java/{PKG}/core/model/Entry.kt": "package com.doggy.clip_manager.core.model\nclass Entry\n",
+            "core/database/build.gradle.kts": "",
+            f"core/database/src/main/java/{PKG}/core/database/Db.kt": "package com.doggy.clip_manager.core.database\nclass Db\n",
+            "feature/alpha/build.gradle.kts": "dependencies { implementation(projects.core.model) }\n",
+            f"feature/alpha/src/main/java/{PKG}/feature/alpha/Alpha.kt": "package com.doggy.clip_manager.feature.alpha\nimport com.doggy.clip_manager.core.model.Entry\nclass Alpha\n",
+            "feature/beta/build.gradle.kts": "dependencies { implementation(projects.core.model) }\n",
+            f"feature/beta/src/main/java/{PKG}/feature/beta/Beta.kt": "package com.doggy.clip_manager.feature.beta\nimport com.doggy.clip_manager.core.model.Entry\nclass Beta\n",
+            "app/build.gradle.kts": "",
+        }.items():
+            self.write(f, body)
+
+    def write(self, rel: str, body: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(textwrap.dedent(body), encoding="utf-8")
+
+    def rules(self) -> list[str]:
+        return sorted(v.rule for v in clip_lint.lint_repo(self.root)[1])
+
+    def run(self, *args: str) -> tuple[int, str]:
+        proc = subprocess.run(
+            [sys.executable, "-I", clip_lint.__file__, "--root", str(self.root), *args],
+            capture_output=True, text=True,
+        )
+        return proc.returncode, proc.stdout + proc.stderr
+
+    def commit(self) -> None:
+        git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        subprocess.run([*git, "commit", "-qm", "x"], cwd=self.root, check=True)
+
+
+def kt(module: str, name: str, body: str) -> tuple[str, str]:
+    pkg = module.replace("/", ".")
+    return f"{module}/src/main/java/{PKG}/{module}/{name}.kt", f"package com.doggy.clip_manager.{pkg}\n" + textwrap.dedent(body)
+
+
+class RuleTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def assert_only(self, rule: str, count: int = 1):
+        self.assertEqual(self.repo.rules(), [rule] * count)
+
+    def test_clean_fixture_has_no_violations(self):
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_feature_importing_other_feature(self):
+        self.repo.write(*kt("feature/alpha", "Uses", "import com.doggy.clip_manager.feature.beta.Beta\n"))
+        self.assert_only("iso/feature-to-feature")
+
+    def test_feature_gradle_dep_on_other_feature(self):
+        self.repo.write("feature/alpha/build.gradle.kts", "dependencies { implementation(projects.feature.beta) }\n")
+        self.assert_only("iso/feature-to-feature")
+
+    def test_core_importing_feature(self):
+        self.repo.write(*kt("core/model", "Back", "import com.doggy.clip_manager.feature.alpha.Alpha\n"))
+        self.assert_only("iso/core-to-feature")
+
+    def test_extension_api_reaches_only_model_and_designsystem(self):
+        cases = [
+            ("model and designsystem", "dependencies {\n api(projects.core.model)\n api(projects.core.designsystem)\n}\n",
+             "import com.doggy.clip_manager.core.model.Entry\nimport com.doggy.clip_manager.core.designsystem.Theme\n", []),
+            ("gradle dependency on core:data", "dependencies { api(projects.core.data) }\n", "", ["iso/extension-api-scope"]),
+            ("import from core:database", "", "import com.doggy.clip_manager.core.database.Db\n", ["iso/extension-api-scope"]),
+        ]
+        for case, gradle, imports, expected in cases:
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                repo = Repo(tmp)
+                repo.write("core/designsystem/build.gradle.kts", "")
+                repo.write(f"core/designsystem/src/main/java/{PKG}/core/designsystem/Theme.kt",
+                           "package com.doggy.clip_manager.core.designsystem\nclass Theme\n")
+                repo.write("core/data/build.gradle.kts", "")
+                repo.write(f"core/data/src/main/java/{PKG}/core/data/Repo.kt", "package com.doggy.clip_manager.core.data\nclass Repo\n")
+                repo.write("core/extension-api/build.gradle.kts", gradle)
+                repo.write(f"core/extension-api/src/main/java/{PKG}/core/extension/Api.kt",
+                           "package com.doggy.clip_manager.core.extension\n" + imports + "interface Api\n")
+                self.assertEqual(repo.rules(), expected)
+
+    def test_feature_reaching_database(self):
+        self.repo.write(*kt("feature/beta", "Dao", "import com.doggy.clip_manager.core.database.Db\n"))
+        self.assertIn("iso/feature-to-database", self.repo.rules())
+
+    def test_app_naming_feature(self):
+        self.repo.write("app/build.gradle.kts", 'dependencies { implementation(project(":feature:alpha")) }\n')
+        self.assert_only("iso/app-names-feature")
+
+    def test_core_with_single_feature_consumer(self):
+        self.repo.write(*kt("feature/beta", "Dao", "import com.doggy.clip_manager.core.database.Db\n"))
+        self.assertEqual(self.repo.rules(), ["iso/feature-to-database", "iso/single-consumer-core"])
+
+    def test_feature_resource_without_prefix(self):
+        self.repo.write("feature/alpha/src/main/res/values/strings.xml",
+                        '<resources>\n<string name="feature_alpha_ok">a</string>\n<string name="title">b</string>\n</resources>\n')
+        self.assert_only("iso/res-prefix")
+
+    def test_suppression(self):
+        self.repo.write(*kt("feature/alpha", "S", '@Suppress("UNCHECKED_CAST")\nfun f() = 1\n'))
+        self.assert_only("fp/suppression")
+
+    def test_skipped_test(self):
+        self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", "class T {\n  @Ignore fun t() {}\n}\n")
+        self.assert_only("fp/test-skip")
+
+    def test_stub(self):
+        self.repo.write(*kt("feature/alpha", "S", 'fun f(): Int = TODO("later")\n'))
+        self.assert_only("fp/stub")
+
+    def test_swallowed_generic_catch(self):
+        self.repo.write(*kt("feature/alpha", "S", "fun f(): List<Int> = try {\n  load()\n} catch (e: Exception) {\n  emptyList()\n}\n"))
+        self.assert_only("fp/swallow-generic-catch")
+
+    def test_specific_catch_is_allowed(self):
+        self.repo.write(*kt("feature/alpha", "S", "fun f(): Int? = try {\n  load()\n} catch (_: java.io.IOException) {\n  null\n}\n"))
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_god_file_counts_excess_lines(self):
+        self.repo.write(*kt("feature/alpha", "Big", "val x = 1\n" * (clip_lint.GOD_FILE_LINES + 2)))
+        self.assert_only("fp/god-file", 3)
+
+    def test_comments_in_every_language(self):
+        self.repo.write(*kt("feature/alpha", "C", "// line\n/** kdoc */\nval x = 1 /* inline */\n"))
+        self.repo.write("feature/alpha/src/main/res/values/strings.xml", "<resources>\n<!-- note -->\n</resources>\n")
+        self.repo.write("scripts/run.sh", "#!/usr/bin/env bash\n# note\necho hi\n")
+        self.repo.write("scripts/tool.py", '"""doc"""\nx = 1  # note\n')
+        self.assertEqual(self.repo.rules(), ["fp/comment"] * 7)
+
+    def test_comment_markers_inside_strings_are_code(self):
+        body = (
+            'val u = "https://example.com/*x*/"\n'
+            'val t = "${if (true) "a//b" else "c"} // still string"\n'
+            'val r = """raw // text ${"/*"} end"""\n'
+            'val q = """x"y // z"""\n'
+            "val c = '/'\n"
+        )
+        self.repo.write(*kt("feature/alpha", "S", body))
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_strip_removes_comments_and_the_lines_they_leave_empty(self):
+        source = (
+            "package p\n\n"
+            "/** Doc. */\n"
+            "class A {\n"
+            "    // leading\n"
+            "\n"
+            "    val x = 1 // trailing\n"
+            "    /* a\n"
+            "       b */\n"
+            '    val u = "http://x"\n'
+            "\n"
+            "    // closing\n"
+            "}\n"
+        )
+        expected = 'package p\n\nclass A {\n    val x = 1\n    val u = "http://x"\n}\n'
+        self.assertEqual(comments.strip(source, comments.spans(source, "c")), expected)
+
+    def test_strip_keeps_shebang(self):
+        source = "#!/usr/bin/env bash\n# note\nset -e\n"
+        self.assertEqual(comments.strip(source, comments.spans(source, "hash")), "#!/usr/bin/env bash\nset -e\n")
+
+    def test_run_catching_around_a_suspend_call(self):
+        self.repo.write(*kt("feature/alpha", "Repo", "class Repo {\n  suspend fun load(): Int = 1\n}\n"))
+        self.repo.write(*kt("feature/alpha", "Use", (
+            "suspend fun a(r: Repo) = runCatching { r.load() }\n"
+            "suspend fun b() = runCatching<Int> { withContext(io) { 1 } }\n"
+            "suspend fun <T> c(fetch: suspend () -> T) = runCatching { fetch() }\n"
+        )))
+        self.assert_only("fp/run-catching-suspend", 3)
+
+    def test_run_catching_without_suspend_calls_is_allowed(self):
+        self.repo.write(*kt("feature/alpha", "Dao", "interface Dao {\n  suspend fun get(id: Int): Int\n}\n"))
+        self.repo.write(*kt("feature/alpha", "Use", (
+            'fun a(s: String) = runCatching { s.toInt() }\n'
+            'fun b(m: Map<String, Int>) = runCatching { m.get("k") }\n'
+        )))
+        self.assertEqual(self.repo.rules(), [])
+
+    def test_fingerprint_entity_outside_shared_database(self):
+        entity = '@Entity(tableName = "tag")\ndata class TagEntity(\n  @PrimaryKey val id: Long,\n  @ColumnInfo(name = "fingerprint") val fingerprint: String,\n)\n'
+        self.repo.write(*kt("feature/alpha", "TagEntity", entity))
+        self.repo.write(*kt("core/database", "Shared", entity.replace("TagEntity", "SharedEntity")))
+        self.repo.write(*kt("feature/beta", "Own", '@Entity\ndata class PlaybackEntity(@PrimaryKey val path: String, val positionMs: Long)\n'))
+        self.assert_only("iso/shared-file-metadata")
+
+    def test_non_null_assert_in_main_only(self):
+        self.repo.write(*kt("feature/alpha", "N", "fun f(x: Int?) = x!!\n"))
+        self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", "fun t(x: Int?) = x!!\n")
+        self.assert_only("fp/non-null-assert")
+
+
+class BaselineTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(self.tmp.name)
+        self.repo.write(*kt("feature/alpha", "S", '@Suppress("A")\nfun f() = 1\n@Suppress("B")\nfun g() = 2\n'))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_new_violation_fails_and_baseline_absorbs_existing(self):
+        code, out = self.repo.run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fp/suppression]", out)
+        code, out = self.repo.run("--update-baseline")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.repo.root / "feature/alpha/lint-baseline.txt").exists())
+
+    def test_fixing_a_violation_demands_a_tighter_baseline(self):
+        self.repo.run("--update-baseline")
+        self.repo.write(*kt("feature/alpha", "S", '@Suppress("A")\nfun f() = 1\n'))
+        code, out = self.repo.run()
+        self.assertEqual(code, 1)
+        self.assertIn("improved 2 -> 1", out)
+
+    def test_adding_beyond_baseline_fails(self):
+        self.repo.run("--update-baseline")
+        self.repo.write(*kt("feature/alpha", "T", '@Suppress("C")\nfun h() = 3\n'))
+        code, out = self.repo.run()
+        self.assertEqual(code, 1)
+        self.assertIn("T.kt:2: [fp/suppression]", out)
+
+    def test_raising_a_committed_baseline_fails_the_guard(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text(Path(clip_lint.__file__).read_text())
+        self.repo.run("--update-baseline")
+        self.repo.commit()
+        self.repo.write(*kt("feature/alpha", "T", '@Suppress("C")\nfun h() = 3\n'))
+        self.repo.run("--update-baseline")
+        code, out = self.repo.run()
+        self.assertEqual(code, 1)
+        self.assertIn("[guard/baseline-growth]", out)
+
+    def test_a_rule_new_since_the_base_may_baseline_what_already_exists(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text(Path(clip_lint.__file__).read_text().replace('    "fp/suppression":', '    "fp/renamed-away":'))
+        self.repo.commit()
+        code, out = self.repo.run("--update-baseline")
+        self.assertEqual(code, 0, out)
+
+    def test_moving_a_baselined_file_to_another_module_keeps_its_allowance(self):
+        lint = self.repo.root / clip_lint.LINT_PATH
+        lint.parent.mkdir(parents=True)
+        lint.write_text(Path(clip_lint.__file__).read_text())
+        source = '@Suppress("A")\nfun f() = 1\n@Suppress("B")\nfun g() = 2\n' + "".join(f"val v{i} = {i}\n" for i in range(30))
+        self.repo.write(*kt("feature/alpha", "S", source))
+        self.repo.run("--update-baseline")
+        self.repo.commit()
+        old, _ = kt("feature/alpha", "S", source)
+        new, moved = kt("feature/beta", "S", source)
+        (self.repo.root / old).unlink()
+        self.repo.write(new, moved)
+        subprocess.run(["git", "add", "-A"], cwd=self.repo.root, check=True)
+        self.repo.run("--update-baseline")
+        code, out = self.repo.run()
+        self.assertEqual(code, 0, out)
+        self.repo.write(new, moved + '@Suppress("C")\nfun h() = 3\n')
+        self.repo.run("--update-baseline")
+        code, out = self.repo.run()
+        self.assertEqual(code, 1)
+        self.assertIn("allowance grew 2 -> 3", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

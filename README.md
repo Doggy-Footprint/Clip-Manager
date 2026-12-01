@@ -207,6 +207,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 앱 저장소를 수정하지 않고 탭 추가, 설정 섹션 추가, 내장 탭(파일/비디오/오디오/이미지) 화면 교체를 빌드에 포함할 수 있습니다.
 
+내장 기능도 아래와 같은 확장 지점으로 등록합니다. `app`은 탭 레일, side layer, main layer를 배치할 뿐 어떤 기능도 이름으로 참조하지 않습니다. `feature/` 아래에서 `build.gradle.kts`가 있는 디렉터리는 `:feature:<디렉터리명>` 모듈로 자동 include되고 `:app`에 포함되므로, 기능을 추가할 때 `settings.gradle.kts`와 `app`은 고치지 않습니다.
+
 ### 1. 연결
 
 `local.properties`에 확장 모듈들이 들어 있는 디렉터리를 지정합니다. 그 아래에서 `build.gradle.kts`가 있는 하위 디렉터리마다 `:ext:<디렉터리명>` 모듈로 include되고 `:app`에 포함됩니다. 속성을 지우면 확장 없이 빌드됩니다.
@@ -245,7 +247,13 @@ dependencies {
 | `TabExtension` | 탭 레일에 탭 추가. 선택하면 `Content`가 side layer 영역에 표시됨 |
 | `SettingsSection` | 설정 화면에 섹션 추가 |
 | `BuiltInTabOverride` | 내장 탭 하나의 side layer 화면 교체. `default(Modifier)`로 원래 화면을 함께 배치할 수 있음 |
-| `LocalExtensionNavigator` | 확장 Composable 안에서 `openSettings(sectionId)`로 설정 화면으로 이동 |
+| `RailAction` | 탭 레일의 설정 항목 위에 동작 항목 추가. 누르면 `rememberOnClick()`이 돌려준 동작을 실행함 (예: 휴지통) |
+| `RootContent` | 모든 레이아웃에서 앱 루트에 구성되는 내용. 대화상자와 activity result launcher를 둠 |
+| `ViewerProvider` | main layer에 `OpenRequest`를 표시. `kinds`에 맡을 `ViewerKind`(VIDEO, AUDIO, IMAGE, PDF, TEXT, CBZ, UNSUPPORTED)를 선언. 아무것도 열리지 않았을 때는 VIDEO를 맡은 뷰어가 표시 |
+| `LayerTakeover` | 켜져 있는 동안 side layer와 main layer를 대신함 (예: 편집기). `mode()`가 `WINDOW`면 `Main`이 창을 채우고 `Side`는 움직일 수 있는 패널에 뜸 |
+| `ImagePicker`, `VideoEditor` | 다른 기능이 쓰는 기능. 집합이 아니라 `@Binds`로 하나만 등록함 (이미지 고르기, 동영상 편집 시작) |
+| `LocalExtensionNavigator` | `open(OpenRequest)`로 main layer에 열기, `closeOverlay()`, `setFullscreen()`, `openSettings(sectionId)`. `openState`와 `isFullscreen`을 읽으면 변경을 따라감 |
+| `LocalCompactSideLayer` | side layer가 좁은 레이아웃이면 `true` |
 
 ```kotlin
 class MyTab @Inject constructor() : TabExtension {
@@ -270,14 +278,24 @@ abstract class MyTabModule {
 }
 ```
 
-`SettingsSection`, `BuiltInTabOverride`도 같은 방식으로 `@Binds @IntoSet` 등록합니다.
+`SettingsSection`, `BuiltInTabOverride`, `RailAction`, `RootContent`, `ViewerProvider`, `LayerTakeover`도 같은 방식으로 `@Binds @IntoSet` 등록합니다.
 
 ### 4. 규칙
 
-- 탭과 설정 섹션은 `order`가 작은 순, 같으면 `id` 순으로 표시됩니다.
+- 탭, 설정 섹션, 레일 동작은 `order`가 작은 순, 같으면 `id` 순으로 표시됩니다.
+- 내장 탭은 `BuiltInTab`의 `tabId`(`files`, `videos`, `audio`, `images`)와 `order`(`Int.MIN_VALUE`부터)를 쓰므로 다른 탭보다 앞에 놓입니다.
 - 같은 내장 탭에 `BuiltInTabOverride`가 둘 이상 등록되면 앱 실행 시 오류가 납니다.
+- 설정 섹션의 `title()`이 비어 있으면 제목 줄을 그리지 않습니다.
+- `OpenRequest.Video`는 플레이어의 동영상을 바꿉니다. `Image`와 `File`은 동영상 자리에 표시되고, `closeOverlay()`로 닫으면 그 동영상으로 돌아갑니다.
+- `ViewerKind` 하나는 `ViewerProvider` 하나만 맡을 수 있습니다. 두 뷰어가 같은 kind를 선언하면 앱이 시작할 때 오류가 납니다. 내장 뷰어가 모든 kind를 이미 맡고 있으므로, 새 형식은 `ViewerKind`에 kind를 추가한 뒤 선언하세요.
 - `openSettings(sectionId)`의 `sectionId`는 `SettingsSection.id`이며, 해당 섹션까지 스크롤합니다. 없는 id면 설정 화면만 엽니다.
 - 확장을 추가하거나 제거하면 앱을 다시 빌드해야 합니다.
+
+## 데이터 저장 위치
+
+파일 지문(fingerprint)에 붙는 메타데이터는 `core/database`의 공유 DB 하나에 둡니다. 지금은 `file_identity`, `favorite`, `bookmark`가 여기에 해당하고, 태그도 여기에 들어갑니다. 파일을 옮기거나 편집해 지문이 바뀌면 `MetadataTransactionDao.rekey()`가 이 테이블들을 한 transaction으로 함께 옮겨야 하기 때문입니다. 지문과 무관한 기능 전용 상태는 그 기능 모듈이 자체 Room DB로 가집니다.
+
+`clip_lint.py`의 `iso/shared-file-metadata` 규칙이 이를 강제합니다. `fingerprint` 컬럼을 가진 `@Entity`가 `core/database` 밖에 있으면 실패합니다.
 
 ## 테스트
 
@@ -288,6 +306,28 @@ abstract class MyTabModule {
 ./gradlew verifyRoborazziDebug    # 스크린샷 비교 (기준 갱신: recordRoborazziDebug)
 ./scripts/test-native.sh          # 호스트 C++: SeekController
 ```
+
+### CI
+
+pull request와 `master` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 아래를 실행합니다. 로컬 pre-commit 훅은 `--no-verify`로 건너뛸 수 있으므로, 같은 검사를 CI에서 다시 돌립니다.
+
+| job | 명령 |
+|---|---|
+| `checks` | `python3 -I scripts/lint/clip_lint.py --against <기준>`, `python3 -I -m unittest discover -s scripts/lint -p 'test_*.py'`, `scripts/check-screenshot-config.sh`, `scripts/test-native.sh` |
+| `gradle` | `./gradlew testDebugUnitTest verifyRoborazziDebug --continue` |
+
+`<기준>`은 PR이면 base 브랜치와의 merge-base, push면 push 이전의 `master` 커밋입니다. 그래서 baseline 숫자를 올린 커밋은 훅을 건너뛰어도 CI에서 `guard/baseline-growth`로 실패합니다.
+
+`:app:assembleDebug`는 CI에서 돌리지 않습니다. FFmpeg `.so`가 git에 없고, ffmpeg-kit `6.0-2.LTS` aar는 Maven Central과 GitHub 릴리스에서 모두 내려가 CI가 받을 곳이 없습니다. `.so` 없이 빌드하면 `buildCMakeDebug`가 링크 단계에서 실패합니다. 네이티브 코드를 고쳤다면 로컬에서 빌드하세요.
+
+실패한 job은 같은 명령을 로컬에서 실행해 재현합니다. lint는 기준 커밋을 직접 지정합니다.
+
+```bash
+python3 -I scripts/lint/clip_lint.py --against "$(git merge-base HEAD origin/master)"
+./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+```
+
+스크린샷이 실패하면 job의 `test-reports` artifact에 비교 이미지(`build/outputs/roborazzi/`)가 올라갑니다.
 
 ### 실기기 seek 측정
 

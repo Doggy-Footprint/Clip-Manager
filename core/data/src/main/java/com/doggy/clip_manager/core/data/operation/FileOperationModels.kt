@@ -1,13 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
-import android.net.Uri
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
-
-sealed interface FileOperationSource {
-    data class Local(val file: File) : FileOperationSource
-    data class Content(val uri: Uri, val name: String) : FileOperationSource
-    data class Archived(val archive: File, val path: String, val password: CharArray? = null) : FileOperationSource
-}
 
 sealed interface OperationDestination {
     data class Directory(val directory: File) : OperationDestination

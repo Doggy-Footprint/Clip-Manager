@@ -2,7 +2,9 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import android.os.Environment
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +23,6 @@ data class TrashEntry(
     val deletedAtMillis: Long,
 )
 
-/** Age threshold for automatic expiry: 7 days in milliseconds (R11). */
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 
 class TrashRepository @Inject constructor(
@@ -31,7 +32,6 @@ class TrashRepository @Inject constructor(
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
-    /** `.clip_trash/` lives under the shared storage root so it stays a hidden sibling of browsable folders (A3). */
     private val trashDir: File = File(Environment.getExternalStorageDirectory(), ".clip_trash")
     private val metadataFile: File = File(trashDir, "metadata.json")
 
@@ -43,17 +43,12 @@ class TrashRepository @Inject constructor(
         try {
             sources.map { source -> deleteOne(source, metadata) }
         } finally {
-            // Persists whatever completed before a ConsentRequiredException interrupts the batch.
             writeMetadata(metadata)
         }
     }
 
     private suspend fun deleteOne(source: FileOperationSource, metadata: MutableList<TrashEntry>): OperationOutcome {
-        val name = when (source) {
-            is FileOperationSource.Local -> source.file.name
-            is FileOperationSource.Content -> source.name
-            is FileOperationSource.Archived -> source.path.trimEnd('/').substringAfterLast('/')
-        }
+        val name = source.name
         val id = UUID.randomUUID().toString()
         val payload = File(trashDir, "${id}_$name")
         return try {
@@ -63,9 +58,10 @@ class TrashRepository @Inject constructor(
                     source.file.deleteRecursively()
                 }
                 is FileOperationSource.Content -> {
-                    val input = resolver.openInputStream(source.uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
+                    val uri = Uri.parse(source.uri)
+                    val input = resolver.openInputStream(uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
                     input.use { it.copyTo(payload.outputStream()) }
-                    resolver.deleteWithConsent(source.uri)
+                    resolver.deleteWithConsent(uri)
                 }
                 is FileOperationSource.Archived -> {
                     val result = archives.extract(source.archive, source.path, trashDir, source.password)
@@ -88,7 +84,6 @@ class TrashRepository @Inject constructor(
             metadata += TrashEntry(id, name, originalParent, archiveOrigin, clock())
             OperationOutcome(source, destinationName = name)
         } catch (e: ConsentRequiredException) {
-            // The trashed copy stays so a granted retry only has to redo the source deletion.
             throw e
         } catch (e: Exception) {
             payload.deleteRecursively()

@@ -54,17 +54,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.util.UnstableApi
 import androidx.compose.ui.platform.LocalContext
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.EditService
-import com.doggy.clip_manager.core.editor.EditState
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.OverlaySpec
-import com.doggy.clip_manager.core.editor.SlowState
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.EditService
+import com.doggy.clip_manager.feature.editor.engine.EditState
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.SlowState
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.ui.formatTime
 
 private const val US_PER_MS = 1_000L
@@ -153,8 +153,6 @@ internal fun EditorToolPanel(
                 FilterChip(
                     selected = viewModel.frameMode == mode,
                     onClick = { viewModel.chooseFrameMode(mode) },
-                    // ORIGINAL ignores frameMode (F1), so the chips stay visible but inert rather
-                    // than being hidden and shifting the panel layout.
                     enabled = viewModel.ratioPreset != RatioPreset.ORIGINAL,
                     label = { Text(stringResource(frameModeLabel(mode))) },
                 )
@@ -217,19 +215,7 @@ private fun OverlayRow(
     Row(
         Modifier
             .fillMaxWidth()
-            // The panel Column scrolls (verticalScroll), so a row near an edge can be only
-            // partially visible when its long press fires; bringIntoViewRequester lets the drag
-            // block ask the ancestor scroll container to reveal it before the shadow starts.
             .bringIntoViewRequester(bringIntoViewRequester)
-            // Long-press-drag onto EditorToolboxStrip stows this overlay (F4, A3). The default
-            // start detector (the non-experimental dragAndDropSource(drawDragDecoration,
-            // transferData) overload) races the child TextButtons' own clickable for the initial
-            // Down in the (later) Main pass and loses every time, so drag never starts (D3, verified
-            // on clip_tablet_1280x800: long-press-drag produced no shadow and the panel scrolled
-            // instead). Detecting the long press ourselves in PointerEventPass.Initial lets this Row
-            // (the ancestor) see every Down before a child can claim it, while a released-early Down
-            // (a plain tap) is left untouched for the child to handle normally. This requires the
-            // experimental raw-pointer-input overload (block), opted into below.
             .dragAndDropSource(
                 drawDragDecoration = { drawRect(dragDecorationColor) },
                 block = overlayRowDragBlock(overlay.id, bringIntoViewRequester),
@@ -250,16 +236,6 @@ private fun OverlayRow(
 
 private const val OVERLAY_DRAG_LABEL = "overlay_id"
 
-/**
- * A tap must still fall through to the row's TextButtons: only a Down held for the platform's long
- * press timeout without being released or moved beyond touch slop starts the transfer; a short tap
- * or an early drag-away is left completely unconsumed so the child's own clickable, or the ancestor
- * scroll, handles it exactly as if this modifier weren't here.
- *
- * `bringIntoView()` is a plain suspend fun, not restricted to `awaitPointerEventScope`, so the long
- * press is detected in its own `awaitPointerEventScope` call and the scroll request happens between
- * that call and `startTransfer` rather than inside it (an `awaitEachGesture` block cannot host it).
- */
 @OptIn(ExperimentalFoundationApi::class)
 private fun overlayRowDragBlock(
     overlayId: String,
@@ -317,8 +293,6 @@ private fun TextOverlayControls(
         value = overlay.text,
         onValueChange = { onChange(overlay.copy(text = it)) },
         label = { Text(stringResource(R.string.feature_editor_text_label)) },
-        // A blank value is rejected by the overlay session, so the field simply keeps the last
-        // non-blank text rather than letting the user empty it.
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -375,7 +349,6 @@ private fun TextOverlayControls(
     }
 }
 
-/** [color] null renders the "no background" option: an outlined circle with no fill. */
 @Composable
 private fun ColorSwatch(
     color: Color?,
@@ -435,7 +408,6 @@ private fun frameModeLabel(mode: FrameMode): Int = when (mode) {
     FrameMode.STRETCH -> R.string.feature_editor_mode_stretch
 }
 
-/** Reused by the selection range and by each speed/flip range row so they share one slider behaviour. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorRangeSlider(

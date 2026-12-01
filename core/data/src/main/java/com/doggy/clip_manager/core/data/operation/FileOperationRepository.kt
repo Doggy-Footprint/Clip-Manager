@@ -2,7 +2,9 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +36,7 @@ open class FileOperationRepository @Inject constructor(
         conflictPolicy: ConflictPolicy,
         move: Boolean,
     ): OperationOutcome {
-        val baseName = sourceName(source) ?: return OperationOutcome(source, error = "이름을 확인할 수 없습니다")
+        val baseName = source.name
         val existingNames = existingNamesAt(destination)
         var finalName = baseName
         if (existingNames.contains(baseName)) {
@@ -63,12 +65,6 @@ open class FileOperationRepository @Inject constructor(
         } catch (e: Exception) {
             OperationOutcome(source, error = e.message ?: "작업 실패")
         }
-    }
-
-    private fun sourceName(source: FileOperationSource): String? = when (source) {
-        is FileOperationSource.Local -> source.file.name
-        is FileOperationSource.Content -> source.name
-        is FileOperationSource.Archived -> source.path.trimEnd('/').substringAfterLast('/')
     }
 
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
@@ -118,7 +114,7 @@ open class FileOperationRepository @Inject constructor(
             StagedPayload.SingleFile(source.file.readBytes())
         }
         is FileOperationSource.Content -> {
-            val stream = resolver.openInputStream(source.uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
+            val stream = resolver.openInputStream(Uri.parse(source.uri)) ?: throw IllegalStateException("URI를 열 수 없습니다")
             StagedPayload.SingleFile(stream.use { it.readBytes() })
         }
         is FileOperationSource.Archived -> {
@@ -174,7 +170,7 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun deleteSource(source: FileOperationSource) {
         when (source) {
             is FileOperationSource.Local -> source.file.deleteRecursively()
-            is FileOperationSource.Content -> resolver.deleteWithConsent(source.uri)
+            is FileOperationSource.Content -> resolver.deleteWithConsent(Uri.parse(source.uri))
             is FileOperationSource.Archived -> {
                 val result = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
                 result.exceptionOrNull()?.let { throw it }
@@ -186,7 +182,7 @@ open class FileOperationRepository @Inject constructor(
         runCatching {
             val entries = mutableListOf<WritableArchiveEntry>()
             for (source in sources) {
-                val name = sourceName(source) ?: throw IllegalArgumentException("이름을 확인할 수 없습니다")
+                val name = source.name
                 when (val payload = readSource(source)) {
                     is StagedPayload.SingleFile -> entries += WritableArchiveEntry(name, false, payload.bytes)
                     is StagedPayload.Directory -> {
@@ -212,7 +208,6 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    /** Injection point for tests simulating a post-copy verification failure (C4). */
     protected open fun verify(source: FileOperationSource, destination: File): Boolean {
         if (!destination.exists() || !destination.canRead()) return false
         return when (source) {
@@ -222,8 +217,6 @@ open class FileOperationRepository @Inject constructor(
                 crc32(source.file) == crc32(destination)
             }
             is FileOperationSource.Content -> true
-            // `verify` must stay non-suspend per the binding Signature, so the archive checksum
-            // lookup is bridged with runBlocking; this only runs from the IO-dispatched copy path.
             is FileOperationSource.Archived -> {
                 val expected = kotlinx.coroutines.runBlocking {
                     archives.checksum(source.archive, source.path, source.password)

@@ -16,7 +16,6 @@ import androidx.compose.ui.res.dimensionResource
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
-/** Shows [fallback] while loading and whenever [loader] yields no bitmap or throws. */
 @Composable
 fun MediaThumbnailImage(
     file: File,

@@ -6,10 +6,6 @@
 
 namespace clip {
 
-// Audio-clock-master wall clock. The audio thread calls set() with each
-// buffer's presentation time; the video thread reads get() to schedule
-// frames. When no audio stream exists it falls back to a free-running
-// monotonic clock started at reset().
 class Clock {
 public:
     void reset(double ptsSeconds) {
@@ -40,4 +36,4 @@ private:
     bool valid_ = false;
 };
 
-} // namespace clip
+}

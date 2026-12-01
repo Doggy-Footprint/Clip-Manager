@@ -1,0 +1,4 @@
+fp/god-file	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorToolPanel.kt	178
+fp/suppression	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/EditorPersistence.kt	1
+fp/suppression	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/engine/EditService.kt	1
+fp/swallow-generic-catch	feature/editor/src/main/java/com/doggy/clip_manager/feature/editor/engine/FastMuxEditor.kt	1

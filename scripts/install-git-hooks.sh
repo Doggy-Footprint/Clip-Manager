@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# $GIT_COMMON_DIR/hooks is not tracked, so a fresh clone starts without these hooks; the Gradle
-# build calls this so no manual setup step can be skipped. Worktrees share the common dir and are
-# therefore covered by a single install.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -21,10 +18,10 @@ install_hook() {
 
 install_hook pre-commit '#!/usr/bin/env bash
 set -euo pipefail
-exec "$(git rev-parse --show-toplevel)/scripts/check-screenshot-config.sh"'
+top="$(git rev-parse --show-toplevel)"
+"$top/scripts/check-screenshot-config.sh"
+exec python3 -I "$top/scripts/lint/clip_lint.py"'
 
-# `git worktree add` runs post-checkout with an all-zero previous HEAD, whichever tool creates the
-# worktree; gitignored build inputs (FFmpeg .so, keystore, .env) are copied in then.
 install_hook post-checkout '#!/usr/bin/env bash
 set -euo pipefail
 if [ "${1:-}" = "0000000000000000000000000000000000000000" ]; then

@@ -4,27 +4,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
-import com.doggy.clip_manager.core.editor.CutMode
-import com.doggy.clip_manager.core.editor.FlipRange
-import com.doggy.clip_manager.core.editor.FrameMode
-import com.doggy.clip_manager.core.editor.ImageOverlay
-import com.doggy.clip_manager.core.editor.OverlaySpec
-import com.doggy.clip_manager.core.editor.OverlayTransform
-import com.doggy.clip_manager.core.editor.SpeedRange
-import com.doggy.clip_manager.core.editor.TextOverlay
-import com.doggy.clip_manager.core.editor.TextOverlayStyle
-import com.doggy.clip_manager.core.editor.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.FlipRange
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.OverlayTransform
+import com.doggy.clip_manager.feature.editor.engine.SpeedRange
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.TextOverlayStyle
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.model.ImageSource
 import kotlin.reflect.KProperty
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Backs one [EditorViewModel] field with [SavedStateHandle]: the initial value is decoded once at
- * construction and every assignment re-encodes and writes it back (F8). [decode] is required to
- * never throw for corrupt or missing values (Errors, C9, C10); this wrapper also catches any
- * exception [decode] fails to and falls back to [default] so one bad field cannot crash restore.
- */
 internal class PersistedField<T>(
     private val handle: SavedStateHandle,
     private val key: String,
@@ -65,7 +59,6 @@ internal fun decodeFrameMode(value: Any?): FrameMode =
 
 internal fun encodeTimeRange(range: TimeRange): Any = longArrayOf(range.startUs, range.endUs)
 
-/** Null means the saved value was missing or undecodable; callers pick a duration-aware fallback. */
 internal fun decodeTimeRange(value: Any?): TimeRange? = runCatching {
     val array = value as LongArray
     TimeRange(array[0], array[1])

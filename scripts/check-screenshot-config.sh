@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Screenshot tests are only an oracle while verify mode is on; a commit that drops it would make
-# every golden-backed test pass unconditionally.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
