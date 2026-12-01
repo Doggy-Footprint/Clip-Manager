@@ -43,7 +43,7 @@ internal fun PlayerPaneLayout(
     onToggleFavorite: () -> Unit = {},
     onAddBookmark: (positionMs: Long) -> Unit = {},
     onRemoveBookmark: (id: Long) -> Unit = {},
-    onSeekToBookmark: (positionMs: Long) -> Unit = {},
+    onSeekTo: (positionMs: Long) -> Unit = {},
     onSeekBack: () -> Unit = {},
     onSeekForward: () -> Unit = {},
     onPrevious: () -> Unit = {},
@@ -58,6 +58,22 @@ internal fun PlayerPaneLayout(
         if (seekFeedback == null) return@LaunchedEffect
         delay(SEEK_FEEDBACK_MS)
         seekFeedback = null
+    }
+    val levels = rememberDeviceLevels()
+    var swipeSession by remember { mutableStateOf<SwipeSession?>(null) }
+    var swipeFeedback by remember { mutableStateOf<SwipeFeedback?>(null) }
+    LaunchedEffect(swipeSession, swipeFeedback) {
+        if (swipeSession != null || swipeFeedback == null) return@LaunchedEffect
+        delay(SEEK_FEEDBACK_MS)
+        swipeFeedback = null
+    }
+    val onSwipe by rememberUpdatedState { intent: SwipeIntent ->
+        val session = swipeSession ?: SwipeSession(levels, uiState.positionMs, uiState.durationMs).also { swipeSession = it }
+        swipeFeedback = session.apply(intent)
+    }
+    val onSwipeEnd by rememberUpdatedState {
+        (swipeFeedback as? SwipeFeedback.Scrub)?.let { onSeekTo(it.targetMs) }
+        swipeSession = null
     }
     val onTap by rememberUpdatedState(onToggleControls)
     val onDoubleTap by rememberUpdatedState { zone: DoubleTapZone ->
@@ -79,7 +95,8 @@ internal fun PlayerPaneLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
-                .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) }),
+                .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) })
+                .playerSwipeGestures(enabled = uiState.opened, onSwipe = { onSwipe(it) }, onSwipeEnd = { onSwipeEnd() }),
             contentAlignment = Alignment.Center,
         ) {
             val paneWidth = maxWidth
@@ -103,12 +120,16 @@ internal fun PlayerPaneLayout(
             }
 
             seekFeedback?.let { feedback ->
-                SeekFeedbackBadge(
-                    feedback = feedback,
+                PlayerBadge(
+                    text = seekFeedbackText(feedback),
                     modifier = Modifier
                         .align(if (feedback.forward) Alignment.CenterEnd else Alignment.CenterStart)
                         .padding(horizontal = dimensionResource(R.dimen.feature_video_player_seek_feedback_margin)),
                 )
+            }
+
+            swipeFeedback?.let { feedback ->
+                PlayerBadge(text = swipeFeedbackText(feedback), modifier = Modifier.align(Alignment.Center))
             }
 
             AnimatedVisibility(
@@ -147,7 +168,7 @@ internal fun PlayerPaneLayout(
         if (bookmarkSheetVisible) {
             BookmarkSheet(
                 bookmarks = uiState.bookmarks,
-                onSeek = onSeekToBookmark,
+                onSeek = onSeekTo,
                 onRemove = onRemoveBookmark,
                 onDismiss = { bookmarkSheetVisible = false },
             )

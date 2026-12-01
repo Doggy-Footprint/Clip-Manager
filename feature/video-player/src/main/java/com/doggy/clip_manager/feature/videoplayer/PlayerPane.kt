@@ -212,7 +212,7 @@ private fun PlayerContent(
         onToggleFavorite = metadataViewModel::toggleFavorite,
         onAddBookmark = metadataViewModel::addBookmark,
         onRemoveBookmark = metadataViewModel::removeBookmark,
-        onSeekToBookmark = { positionMs ->
+        onSeekTo = { positionMs ->
             val target = positionMs.coerceIn(0L, maxOf(durationMs, 0L))
             player.seekTo(target, SeekMode.KEYFRAME)
             sliderPositionMs = target.toFloat()

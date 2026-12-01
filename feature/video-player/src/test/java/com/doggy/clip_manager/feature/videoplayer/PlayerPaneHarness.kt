@@ -86,7 +86,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onToggleFavorite = { calls.favoriteToggles++ },
                     onAddBookmark = { calls.added += it },
                     onRemoveBookmark = { calls.removed += it },
-                    onSeekToBookmark = { calls.sought += it },
+                    onSeekTo = { calls.sought += it },
                     onSeekBack = { calls.backs++ },
                     onSeekForward = { calls.forwards++ },
                     onPrevious = { calls.previous++ },
