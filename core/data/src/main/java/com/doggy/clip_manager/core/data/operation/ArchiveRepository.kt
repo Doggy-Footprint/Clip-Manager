@@ -130,7 +130,10 @@ open class ArchiveRepository @Inject constructor() {
         val raw = handler.readEntries(archive, null)
         if (raw.any { !ArchivePaths.isSafe(it.path) }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
         val tree = LinkedHashMap<String, EntrySource>()
-        raw.forEach { tree[ArchivePaths.normalize(it.path)] = if (it.isDirectory) EntrySource.Folder else EntrySource.Original(it.path, it.size) }
+        for (entry in raw) {
+            val path = ArchivePaths.normalize(entry.path)
+            if (path.isNotEmpty()) tree[path] = if (entry.isDirectory) EntrySource.Folder else EntrySource.Original(entry.path, entry.size)
+        }
         val scratch = mutableListOf<File>()
         val rewritten = File.createTempFile(".clip-edit", ".tmp", archive.parentFile)
         try {
