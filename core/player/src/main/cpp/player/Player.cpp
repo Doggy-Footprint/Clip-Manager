@@ -2,6 +2,7 @@
 
 #include <android/log.h>
 #include <android/native_window_jni.h>
+#include <dlfcn.h>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +13,12 @@
 #include "AudioDecoder.h"
 #include "CodecMap.h"
 #include "DecoderGate.h"
+#include "DisplayGeometry.h"
 #include "TimeStretch.h"
+
+extern "C" {
+#include <libavutil/display.h>
+}
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -30,6 +36,34 @@ constexpr int kAudioChannels = 2;
 constexpr int kFallbackSampleRate = 44100;
 
 const char *kindName(StreamKind kind) { return kind == StreamKind::Audio ? "audio" : "subtitle"; }
+
+double displayMatrixRotation(const AVStream *stream) {
+    size_t size = 0;
+    const uint8_t *matrix = av_stream_get_side_data(stream, AV_PKT_DATA_DISPLAYMATRIX, &size);
+    if (matrix == nullptr || size < 9 * sizeof(int32_t)) return NAN;
+    return av_display_rotation_get(reinterpret_cast<const int32_t *>(matrix));
+}
+
+int32_t windowTransformFor(int clockwiseDegrees) {
+    switch (clockwiseDegrees) {
+        case 90: return ANATIVEWINDOW_TRANSFORM_ROTATE_90;
+        case 180: return ANATIVEWINDOW_TRANSFORM_ROTATE_180;
+        case 270: return ANATIVEWINDOW_TRANSFORM_ROTATE_270;
+        default: return ANATIVEWINDOW_TRANSFORM_IDENTITY;
+    }
+}
+
+using SetBuffersTransformFn = int32_t (*)(ANativeWindow *, int32_t);
+
+SetBuffersTransformFn setBuffersTransform() {
+    static SetBuffersTransformFn fn = [] {
+        void *android = dlopen("libandroid.so", RTLD_NOW);
+        return android != nullptr
+                       ? reinterpret_cast<SetBuffersTransformFn>(dlsym(android, "ANativeWindow_setBuffersTransform"))
+                       : nullptr;
+    }();
+    return fn;
+}
 }
 
 Player::Player(JavaVM *vm) : vm_(vm) {}
@@ -53,12 +87,14 @@ bool Player::open(const std::string &path) {
     AVStream *videoStream = fmt_->streams[videoStreamIndex_];
     videoTimeBase_ = videoStream->time_base;
     videoParams_ = videoStream->codecpar;
-    videoWidth_ = videoParams_->width;
-    videoHeight_ = videoParams_->height;
     AVRational sar = av_guess_sample_aspect_ratio(fmt_, videoStream, nullptr);
-    if (sar.num > 0 && sar.den > 0 && sar.num != sar.den) {
-        videoWidth_ = static_cast<int>(av_rescale(videoWidth_, sar.num, sar.den));
-    }
+    DisplayGeometry geometry = displayGeometry(videoParams_->width, videoParams_->height, sar.num, sar.den,
+                                               displayMatrixRotation(videoStream));
+    videoWidth_ = geometry.width;
+    videoHeight_ = geometry.height;
+    videoRotation_ = geometry.clockwiseDegrees;
+    LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d", videoParams_->width, videoParams_->height,
+         videoWidth_, videoHeight_, videoRotation_);
     isMpegTs_ = fmt_->iformat && fmt_->iformat->name && std::strstr(fmt_->iformat->name, "mpegts");
     if (!mediaCodecMimeFor(videoParams_->codec_id) && !avcodec_find_decoder(videoParams_->codec_id)) {
         avformat_close_input(&fmt_);
@@ -116,6 +152,7 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
         AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, params->width);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, params->height);
+        if (videoRotation_ != 0) AMediaFormat_setInt32(format, "rotation-degrees", videoRotation_);
         if (id != AV_CODEC_ID_H264 && id != AV_CODEC_ID_HEVC && params->extradata_size > 0) {
             AMediaFormat_setBuffer(format, "csd-0", params->extradata, params->extradata_size);
         }
@@ -364,6 +401,7 @@ void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
     ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
+    if (SetBuffersTransformFn transform = setBuffersTransform()) transform(window_, windowTransformFor(videoRotation_));
     ANativeWindow_Buffer buffer;
     int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
     if (locked != 0) {

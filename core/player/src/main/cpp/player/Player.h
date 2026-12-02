@@ -93,6 +93,7 @@ private:
     int64_t durationMs_ = 0;
     int videoWidth_ = 0;
     int videoHeight_ = 0;
+    int videoRotation_ = 0;
     std::chrono::steady_clock::time_point seekStart_{};
 
     std::thread demuxThread_;
