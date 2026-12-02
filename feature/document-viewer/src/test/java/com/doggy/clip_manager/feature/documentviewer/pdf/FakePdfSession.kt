@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.documentviewer.pdf
 
 import android.graphics.Bitmap
+import java.io.IOException
 import kotlin.math.roundToInt
 
 internal data class RenderCall(val page: Int, val pageWidthPx: Int, val region: PageRegion)
@@ -8,6 +9,7 @@ internal data class RenderCall(val page: Int, val pageWidthPx: Int, val region: 
 internal class FakePdfSession(
     private val pages: List<PageSize>,
     private val openFailure: Exception? = null,
+    private val unreadablePages: Set<Int> = emptySet(),
 ) : PdfSession {
     var closeCount = 0
         private set
@@ -18,9 +20,13 @@ internal class FakePdfSession(
         return PdfInfo(pages.size, pages.first())
     }
 
-    override suspend fun pageSize(page: Int): PageSize = pages[page]
+    override suspend fun pageSize(page: Int): PageSize {
+        if (page in unreadablePages) throw IOException("cannot load page")
+        return pages[page]
+    }
 
     override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): Bitmap {
+        if (page in unreadablePages) throw IOException("cannot load page")
         renders += RenderCall(page, pageWidthPx, region)
         val size = pages[page]
         val width = (pageWidthPx * region.width).roundToInt().coerceAtLeast(1)

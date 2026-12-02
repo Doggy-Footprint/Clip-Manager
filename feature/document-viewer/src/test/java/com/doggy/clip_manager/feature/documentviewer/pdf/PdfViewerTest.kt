@@ -124,6 +124,20 @@ class PdfViewerTest {
     }
 
     @Test
+    fun aPageThatCannotBeRead_saysSo_whileThePagesAroundItRender() {
+        val cutShort = FakePdfSession(List(3) { PageSize(612, 792) }, unreadablePages = setOf(1))
+        show(cutShort)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 3"), 5_000)
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("이 페이지를 열 수 없습니다"), 5_000)
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+
+        composeTestRule.waitUntil(5_000) { cutShort.renders.any { it.page == 2 } }
+        assertTrue(cutShort.renders.any { it.page == 0 })
+    }
+
+    @Test
     fun doubleTap_zoomsAroundTheTapAndDoubleTapAgainZoomsBackOut() {
         show(fivePages)
         composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
