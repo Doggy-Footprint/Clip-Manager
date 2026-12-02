@@ -130,9 +130,9 @@ class OperationViewModel @Inject constructor(
         clearSelection()
     }
 
-    fun stage(move: Boolean) {
-        if (_selected.value.isEmpty()) return
-        _staged.value = _selected.value
+    fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
+        if (sources.isEmpty()) return
+        _staged.value = sources
         _stagedMove.value = move
         clearSelection()
     }
