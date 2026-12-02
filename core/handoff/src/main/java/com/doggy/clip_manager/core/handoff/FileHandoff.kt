@@ -10,13 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
-import com.doggy.clip_manager.core.data.operation.ArchiveException
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,10 +40,9 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
             copies.listFiles().orEmpty().filter { it.lastModified() < stale }.forEach { it.deleteRecursively() }
             sources.map { handoffFile(it) }
         }
-    } catch (e: IOException) {
-        toast(R.string.core_handoff_failed)
-        null
-    } catch (e: ArchiveException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         toast(R.string.core_handoff_failed)
         null
     }

@@ -15,6 +15,8 @@ import java.io.FileNotFoundException
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -197,6 +199,31 @@ class FileHandoffTest {
 
         assertNull(shadowOf(activity).nextStartedActivity)
         assertEquals("파일을 다른 앱에 넘길 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun anArchiveCopyThatFailsWithARuntimeException_showsAToastInsteadOfCrashing() = runTest {
+        val archive = zipOf("a.png" to byteArrayOf(1), "b.png" to byteArrayOf(2))
+
+        handoff.share(listOf(FileOperationSource.Archived(archive, "")))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("파일을 다른 앱에 넘길 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun aCancelledHandoff_staysCancelledWithoutAToast() = runTest {
+        val archive = zipOf("a.png" to byteArrayOf(1))
+
+        val sharing = launch {
+            cancel()
+            handoff.share(listOf(FileOperationSource.Archived(archive, "a.png")))
+        }
+        sharing.join()
+
+        assertTrue(sharing.isCancelled)
+        assertNull(ShadowToast.getTextOfLatestToast())
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     @Test
