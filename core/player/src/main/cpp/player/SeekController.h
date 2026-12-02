@@ -31,6 +31,10 @@ public:
         return requestLocked(renderedMs, 0);
     }
 
+    int64_t positionMs(int64_t renderedMs) {
+        return renderedMs;
+    }
+
     std::optional<SeekRequest> take() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_.has_value()) {
