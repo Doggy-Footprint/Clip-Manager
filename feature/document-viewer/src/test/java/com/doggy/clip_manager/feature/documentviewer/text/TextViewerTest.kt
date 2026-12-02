@@ -60,6 +60,24 @@ class TextViewerTest {
     }
 
     @Test
+    fun scrollingBackUpAfterReadingToTheEnd_keepsEveryLineOnScreen() {
+        val blocks = 60
+        open("long.log", (0 until blocks * LINES_PER_BLOCK).joinToString("\n") { "line $it" }.toByteArray())
+        composeTestRule.waitUntilAtLeastOneExists(hasText("line 0"), 5_000)
+        val list = composeTestRule.onNode(hasScrollToIndexAction())
+        for (block in 0 until blocks) {
+            list.performScrollToIndex(block * LINES_PER_BLOCK)
+            composeTestRule.waitUntilAtLeastOneExists(hasText("line ${block * LINES_PER_BLOCK}"), 5_000)
+        }
+        for (block in blocks - 1 downTo 1) {
+            val firstLine = block * LINES_PER_BLOCK
+            list.performScrollToIndex(firstLine - 8)
+            composeTestRule.waitUntilAtLeastOneExists(hasText("line ${firstLine - 8}"), 5_000)
+            composeTestRule.onNodeWithText("line $firstLine").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun windowsLineEndings_showWithoutCarriageReturns() {
         open("windows.txt", "first\r\nsecond\r\n".toByteArray())
         composeTestRule.waitUntilAtLeastOneExists(hasText("first"), 5_000)
