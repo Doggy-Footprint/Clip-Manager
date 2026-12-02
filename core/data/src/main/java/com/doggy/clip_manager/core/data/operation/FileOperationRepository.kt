@@ -339,14 +339,6 @@ private inline fun outcomeOf(source: FileOperationSource, block: () -> Operation
     OperationOutcome(source, error = e.message ?: "작업 실패")
 }
 
-private inline fun <T> untrustedResult(block: () -> T): Result<T> = try {
-    Result.success(block())
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    Result.failure(e)
-}
-
 private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
 
 private object NoOpMediaIdentityRepository : MediaIdentityRepository {

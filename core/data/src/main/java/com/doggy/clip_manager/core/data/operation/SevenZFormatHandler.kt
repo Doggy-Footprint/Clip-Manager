@@ -56,8 +56,21 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
 
     override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> =
         open(archive, password).use { file ->
-            file.entries.map { RawArchiveEntry(it.name.trimEnd('/'), it.isDirectory, if (it.hasStream()) it.size else 0L) }
+            file.namedEntries(archive).map { (name, entry) ->
+                RawArchiveEntry(name, entry.isDirectory, if (entry.hasStream()) entry.size else 0L)
+            }
         }
+
+    private fun SevenZFile.namedEntries(archive: File): List<Pair<String, SevenZArchiveEntry>> {
+        val all = entries.toList()
+        val taken = all.mapNotNullTo(HashSet()) { it.storedName() }
+        val stem = ArchiveFormats.stem(archive.name)
+        return all.map { entry ->
+            (entry.storedName() ?: nextFreeName(stem, taken, folder = true).also { taken += it }) to entry
+        }
+    }
+
+    private fun SevenZArchiveEntry.storedName(): String? = name?.trimEnd('/')?.ifEmpty { null }
 
     override fun isEncrypted(archive: File): Boolean = try {
         open(archive, null).close()
@@ -68,7 +81,7 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
 
     override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
         val file = open(archive, password)
-        val entries = file.entries.associateBy { it.name.trimEnd('/') }
+        val entries = file.namedEntries(archive).toMap()
         return object : ArchiveEntryReader {
             override fun open(path: String): InputStream =
                 file.getInputStream(entries[path] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
