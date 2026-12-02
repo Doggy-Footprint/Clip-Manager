@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -23,6 +24,17 @@ internal suspend fun transferFile(target: File, meter: TransferMeter, open: () -
     meter.startFile(target.name)
     open().use { input -> target.outputStream().use { input.pumpTo(it, meter) } }
     meter.finishFile()
+}
+
+internal fun InputStream.readAtMost(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(COPY_BUFFER_BYTES)
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return out.toByteArray()
+        if (read > limit - out.size()) throw ArchiveException(ArchiveFailure.TOO_LARGE)
+        out.write(buffer, 0, read)
+    }
 }
 
 internal fun crc32Of(input: InputStream): Long {

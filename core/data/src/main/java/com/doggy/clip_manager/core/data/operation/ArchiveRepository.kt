@@ -52,7 +52,7 @@ open class ArchiveRepository @Inject constructor() {
         withContext(Dispatchers.IO) {
             if (!ArchivePaths.isSafe(path)) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
             untrustedResult {
-                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readBytes() } }
+                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
             }.getOrElse { e -> throw e as? ArchiveException ?: ArchiveException(ArchiveFailure.CORRUPT) }
         }
 
