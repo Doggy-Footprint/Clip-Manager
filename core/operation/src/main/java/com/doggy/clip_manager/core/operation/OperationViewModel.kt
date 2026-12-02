@@ -246,7 +246,7 @@ class OperationViewModel @Inject constructor(
             }
             when (outcome) {
                 is TrashOutcome.Failed -> _message.value = outcome.error
-                is TrashOutcome.Trashed -> if (outcome.source is FileOperationSource.Local) trashed = trashed?.plus(outcome.entry)
+                is TrashOutcome.Trashed -> if (outcome.source !is FileOperationSource.Archived) trashed = trashed?.plus(outcome.entry)
             }
             remaining = remaining.drop(1)
         }
