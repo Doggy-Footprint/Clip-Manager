@@ -73,6 +73,19 @@ class ArchiveEntryNamesTest {
     }
 
     @Test
+    fun extract_tarPackedFromDotAfterAnEditInsideIt_unpacksTheEditedEntries() = runTest {
+        val dir = tempFolder.newFolder("dot-edit")
+        val archive = ArchiveFixtures.buildTarGz(File(dir, "dot.tar.gz"), dotTar)
+
+        archives.edit(archive, listOf(ArchiveEdit.Rename("a.txt", "c.txt"))).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow()
+
+        assertEquals(setOf("c.txt", "sub"), folder.list().orEmpty().toSet())
+        assertArrayEquals(payload(5, seed = 1), File(folder, "c.txt").readBytes())
+        assertArrayEquals(payload(7, seed = 2), File(folder, "sub/b.txt").readBytes())
+    }
+
+    @Test
     fun copyOrMove_aFolderOfATarPackedFromDot_copiesItsFiles() = runTest {
         val archive = ArchiveFixtures.buildTarGz(tempFolder.newFile("dot-copy.tar.gz"), dotTar)
         val destination = tempFolder.newFolder("dot-dest")
