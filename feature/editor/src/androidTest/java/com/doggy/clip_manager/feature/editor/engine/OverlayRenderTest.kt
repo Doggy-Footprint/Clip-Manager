@@ -42,7 +42,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B11_normal_appearsOnlyInsideItsOutputRange() {
+    fun overlay_appearsOnlyInsideItsOutputRange() {
         val output = render(
             EditEffects(overlays = listOf(imageOverlay("o1", TimeRange(3 * SEC, 6 * SEC)))),
         )
@@ -53,7 +53,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B11_edge_outputRangeIsNotShiftedByASpeedSegment() {
+    fun overlay_outputRangeIsNotShiftedByASpeedSegment() {
         val output = render(
             EditEffects(
                 speeds = listOf(SpeedRange(TimeRange(0, 4 * SEC), 2f)),
@@ -67,7 +67,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B6_normal_bothConcatStrategiesPlaceItInTheSameOutputRange() {
+    fun overlay_bothConcatStrategiesPlaceItInTheSameOutputRange() {
         val effects = EditEffects(overlays = listOf(imageOverlay("o1", TimeRange(3 * SEC, 6 * SEC))))
         val single = render(effects, ConcatStrategy.SINGLE_COMPOSITION)
         val concat = render(effects, ConcatStrategy.SEGMENT_CONCAT)
@@ -81,7 +81,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B7_error_unreadableImageFailsTheEdit() {
+    fun overlay_unreadableImageFailsTheEdit() {
         val missing = File(workDir, "absent.png")
         val output = startEdit(
             EditEffects(
@@ -97,7 +97,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B12_normal_textIsAnchoredAboveItsPositionPoint() {
+    fun overlay_textIsAnchoredAboveItsPositionPoint() {
         val output = render(
             EditEffects(
                 overlays = listOf(
@@ -126,7 +126,7 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun overlay_B12_normal_fontSizeScalesTheRenderedTextHeight() {
+    fun overlay_fontSizeScalesTheRenderedTextHeight() {
         val small = textBoxHeight(render(EditEffects(overlays = listOf(sizedText(24f)))))
         val large = textBoxHeight(render(EditEffects(overlays = listOf(sizedText(72f)))))
 

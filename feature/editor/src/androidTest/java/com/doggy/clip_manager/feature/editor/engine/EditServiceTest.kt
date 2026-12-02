@@ -88,7 +88,7 @@ class EditServiceTest {
     }
 
     @Test
-    fun start_C37_normal_publishesCurrentJobAndCancelableNotificationThenReachesTerminalState() {
+    fun start_publishesTheJobAndANotificationWhoseCancelActionCancelsIt() {
         grantPostNotificationsPermission()
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val spec = EditSpec(
@@ -117,7 +117,7 @@ class EditServiceTest {
     }
 
     @Test
-    fun onStartCommand_C38_normal_actionCancelIntentCancelsRunningJob() {
+    fun onStartCommand_actionCancelIntentCancelsRunningJob() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val spec = EditSpec(
             inputPath = input.absolutePath,
@@ -136,7 +136,7 @@ class EditServiceTest {
     }
 
     @Test
-    fun onTerminalState_C41_normal_serviceStopsForegroundClearsNotificationAndAcceptsNewJob() {
+    fun onTerminalState_serviceStopsForegroundClearsNotificationAndAcceptsNewJob() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val firstSpec = EditSpec(
             inputPath = input.absolutePath,
@@ -163,7 +163,7 @@ class EditServiceTest {
     }
 
     @Test
-    fun encodeDecodeStartSpec_C14_normal_roundTripsEveryEffectField() {
+    fun encodeDecodeStartSpec_roundTripsEveryEffectField() {
         val spec = EditSpec(
             inputPath = "/input.mp4",
             keepRanges = listOf(TimeRange(0, SEC), TimeRange(2 * SEC, 3 * SEC)),
@@ -180,7 +180,7 @@ class EditServiceTest {
     }
 
     @Test
-    fun decodeStartSpec_C14_error_missingPayloadReturnsNullWithoutStartingJob() {
+    fun decodeStartSpec_missingPayloadReturnsNullWithoutStartingJob() {
         val currentBefore = EditJobs.current.value
         val malformed = Intent(context, EditService::class.java).replaceExtras(Bundle())
 
@@ -189,14 +189,14 @@ class EditServiceTest {
     }
 
     @Test
-    fun decodeStartSpec_C14_error_partialFlipArraysReturnNullWithoutStartingJob() {
+    fun decodeStartSpec_partialFlipArraysReturnNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply { removeExtra(EditService.EXTRA_FLIP_HORIZONTAL) }
 
         assertDecodeRefuses(intent)
     }
 
     @Test
-    fun decodeStartSpec_C14_error_mismatchedFlipArraysReturnNullWithoutStartingJob() {
+    fun decodeStartSpec_mismatchedFlipArraysReturnNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply {
             putExtra(EditService.EXTRA_FLIP_ENDS, longArrayOf(SEC, 2 * SEC))
         }
@@ -205,14 +205,14 @@ class EditServiceTest {
     }
 
     @Test
-    fun decodeStartSpec_C14_error_partialSpeedArraysReturnNullWithoutStartingJob() {
+    fun decodeStartSpec_partialSpeedArraysReturnNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply { removeExtra(EditService.EXTRA_SPEED_VALUES) }
 
         assertDecodeRefuses(intent)
     }
 
     @Test
-    fun decodeStartSpec_C14_error_mismatchedSpeedArraysReturnNullWithoutStartingJob() {
+    fun decodeStartSpec_mismatchedSpeedArraysReturnNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply {
             putExtra(EditService.EXTRA_SPEED_VALUES, floatArrayOf(1.25f, 1.5f))
         }
@@ -221,14 +221,14 @@ class EditServiceTest {
     }
 
     @Test
-    fun decodeStartSpec_C14_error_nonPositiveFrameWidthReturnsNullWithoutStartingJob() {
+    fun decodeStartSpec_nonPositiveFrameWidthReturnsNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply { putExtra(EditService.EXTRA_FRAME_WIDTH, 0) }
 
         assertDecodeRefuses(intent)
     }
 
     @Test
-    fun decodeStartSpec_C14_error_outOfBoundsCropCoordinateReturnsNullWithoutStartingJob() {
+    fun decodeStartSpec_outOfBoundsCropCoordinateReturnsNullWithoutStartingJob() {
         val intent = validEffectsIntent().apply { putExtra(EditService.EXTRA_CROP_X, 1.01f) }
 
         assertDecodeRefuses(intent)

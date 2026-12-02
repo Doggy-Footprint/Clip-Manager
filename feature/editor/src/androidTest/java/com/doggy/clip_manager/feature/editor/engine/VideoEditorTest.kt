@@ -84,12 +84,12 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C29_normal_preciseSingleCompositionProducesTrimmedConcatenatedOutput() {
+    fun start_preciseSingleCompositionProducesTrimmedConcatenatedOutput() {
         assertPreciseTrimAndConcat(ConcatStrategy.SINGLE_COMPOSITION)
     }
 
     @Test
-    fun start_C29_normal_preciseSegmentConcatProducesTrimmedConcatenatedOutput() {
+    fun start_preciseSegmentConcatProducesTrimmedConcatenatedOutput() {
         assertPreciseTrimAndConcat(ConcatStrategy.SEGMENT_CONCAT)
     }
 
@@ -129,12 +129,12 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C30_normal_fastSingleCompositionSnapsToKeyframesAndPreservesInputBytes() {
+    fun start_fastSingleCompositionSnapsToKeyframesAndPreservesInputBytes() {
         assertFastSnapAndInputUntouched(ConcatStrategy.SINGLE_COMPOSITION)
     }
 
     @Test
-    fun start_C30_normal_fastSegmentConcatSnapsToKeyframesAndPreservesInputBytes() {
+    fun start_fastSegmentConcatSnapsToKeyframesAndPreservesInputBytes() {
         assertFastSnapAndInputUntouched(ConcatStrategy.SEGMENT_CONCAT)
     }
 
@@ -170,7 +170,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C31_normal_clippingSingleRangeKeepsOnlyThatSegment() {
+    fun start_clippingSingleRangeKeepsOnlyThatSegment() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val spec = EditSpec(
@@ -190,7 +190,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C32_normal_progressIsMonotonicAndEndsCompleted() {
+    fun start_progressIsMonotonicAndEndsCompleted() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val spec = EditSpec(
@@ -219,7 +219,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun cancel_C33_normal_runningJobCancelsAndLeavesNoOutputOrTempFiles() {
+    fun cancel_runningJobCancelsAndLeavesNoOutputOrTempFiles() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val cacheEntriesBefore = snapshotFiles(context.cacheDir)
         val editor = newEditor()
@@ -242,7 +242,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun cancel_C42_edge_cancelImmediatelyAfterStartEndsCancelledNotStuckIdle() {
+    fun cancel_immediatelyAfterStartEndsCancelledNotStuckIdle() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val cacheEntriesBefore = snapshotFiles(context.cacheDir)
         val store = CountingCoefficientStore()
@@ -266,7 +266,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun cancel_C34_edge_cancelAfterCompletionKeepsCompletedStateAndOutput() {
+    fun cancel_afterCompletionKeepsCompletedStateAndOutput() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val spec = EditSpec(
@@ -286,7 +286,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C35_error_missingInputFailsWithInputNotReadable() {
+    fun start_missingInputFailsWithInputNotReadable() {
         val missing = File(workDir, "does-not-exist.mp4")
         val entriesBefore = snapshotFiles(workDir)
         val editor = newEditor()
@@ -306,7 +306,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C36_error_fastModeWithVorbisAudioFailsWithUnsupportedStreamCopy() {
+    fun start_fastModeWithVorbisAudioFailsWithUnsupportedStreamCopy() {
         val input = copyFixture(FixtureAssets.FIXTURE_B)
         val entriesBefore = snapshotFiles(workDir)
         val editor = newEditor()
@@ -326,7 +326,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C7_error_zeroLengthRangeThrowsSynchronouslyWithoutChangingJobsCurrent() {
+    fun start_zeroLengthRangeThrowsSynchronouslyWithoutChangingJobsCurrent() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val currentBefore = EditJobs.current.value
         val entriesBefore = snapshotFiles(workDir)
@@ -345,7 +345,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C40_edge_completedJobRecordsExactArguments() {
+    fun start_aCompletedJobStoresOneBlendedPreciseTimingCoefficient() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val store = CountingCoefficientStore()
         val defaults = mapOf(CutMode.FAST to 50.0, CutMode.PRECISE to 500.0)
@@ -373,7 +373,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun cancel_C40_edge_cancelledJobDoesNotCallRecord() {
+    fun cancel_aCancelledJobStoresNoTimingCoefficient() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val store = CountingCoefficientStore()
         val editor = newEditor(store)
@@ -393,7 +393,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C40_edge_failedJobDoesNotCallRecord() {
+    fun start_aFailedJobStoresNoTimingCoefficient() {
         val missing = File(workDir, "does-not-exist.mp4")
         val store = CountingCoefficientStore()
         val editor = newEditor(store)
@@ -411,32 +411,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C11_edge_fastRequestWithValidEffectIsProcessedAsPrecise() {
-        val input = copyFixture(FixtureAssets.FIXTURE_A)
-        val editor = newEditor()
-        val spec = EditSpec(
-            inputPath = input.absolutePath,
-            keepRanges = listOf(TimeRange(1_500_000, 3 * SEC)),
-            cutMode = CutMode.FAST,
-            effects = EditEffects(
-                flips = listOf(FlipRange(TimeRange(0, SEC), horizontal = true, vertical = false)),
-            ),
-        )
-
-        val job = editor.start(spec)
-        val states = awaitStates(job)
-
-        val completed = states.last() as EditState.Completed
-        val output = File(completed.outputPath)
-        val durationUs = containerDurationUs(output.absolutePath)
-        assertTrue(
-            "expected ~1.5s (PRECISE, no snap), got ${durationUs}us",
-            kotlin.math.abs(durationUs - 1_500_000L) <= FRAME_TOLERANCE_US,
-        )
-    }
-
-    @Test
-    fun start_C7_error_invalidEffectThrowsSynchronouslyWithoutChangingJobsCurrentOrFiles() {
+    fun start_invalidEffectThrowsSynchronouslyWithoutChangingJobsCurrentOrFiles() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val currentBefore = EditJobs.current.value
         val entriesBefore = snapshotFiles(workDir)
@@ -455,7 +430,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_I7_normal_tinyExpectedDurationEventuallyReportsSlowerThanExpected() {
+    fun start_tinyExpectedDurationEventuallyReportsSlowerThanExpected() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val timeModel = ExpectedTimeModel(
             store = CountingCoefficientStore(),
@@ -481,22 +456,22 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C2_normal_cropSquareUsesExactNearestEvenDimensions() {
+    fun start_cropSquareUsesExactNearestEvenDimensions() {
         assertFrameLayout(FrameMode.CROP, 480 to 480, expectedTopLeft = Color.RED)
     }
 
     @Test
-    fun start_C2_normal_stretchSquareUsesExactNearestEvenDimensions() {
+    fun start_stretchSquareUsesExactNearestEvenDimensions() {
         assertFrameLayout(FrameMode.STRETCH, 480 to 480, expectedTopLeft = Color.RED)
     }
 
     @Test
-    fun start_C2_normal_fitSquareUsesBlackBarsAndExactNearestEvenDimensions() {
+    fun start_fitSquareUsesBlackBarsAndExactNearestEvenDimensions() {
         assertFrameLayout(FrameMode.FIT, 480 to 480, expectedTopLeft = Color.BLACK)
     }
 
     @Test
-    fun start_C13_boundary_oddRatioUsesNearestAreaPermittedEvenMultiplier() {
+    fun start_oddRatioUsesNearestAreaPermittedEvenMultiplier() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val job = editor.start(
@@ -513,7 +488,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C3_normal_horizontalFlipMovesRightPixelsToLeftOnly() {
+    fun start_horizontalFlipMovesRightPixelsToLeftOnly() {
         val output = renderEffects(
             EditEffects(flips = listOf(FlipRange(TimeRange(0, 10 * SEC), horizontal = true, vertical = false))),
         )
@@ -522,7 +497,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C3_normal_verticalFlipMovesBottomPixelsToTopOnly() {
+    fun start_verticalFlipMovesBottomPixelsToTopOnly() {
         val output = renderEffects(
             EditEffects(flips = listOf(FlipRange(TimeRange(0, 10 * SEC), horizontal = false, vertical = true))),
         )
@@ -531,7 +506,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C3_normal_bothAxisFlipMovesDiagonalPixelsToLeftTop() {
+    fun start_bothAxisFlipMovesDiagonalPixelsToLeftTop() {
         val output = renderEffects(
             EditEffects(flips = listOf(FlipRange(TimeRange(0, 10 * SEC), horizontal = true, vertical = true))),
         )
@@ -540,7 +515,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C8_edge_sameAxisOverlapCancelsWhileDifferentAxisComposes() {
+    fun start_sameAxisFlipOverlapCancelsWhileDifferentAxisComposes() {
         val output = renderEffects(
             EditEffects(
                 flips = listOf(
@@ -556,7 +531,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C4_normal_disjointSpeedRangesChangeDurationBySegmentFloorSum() {
+    fun start_disjointSpeedRangesChangeDurationBySegmentFloorSum() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val job = editor.start(
@@ -578,7 +553,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C5_normal_speedEffectPreservesOneKilohertzPitchAndAudioVideoAlignment() {
+    fun start_speedEffectPreservesOneKilohertzPitchAndAudioVideoAlignment() {
         val input = copyFixture(FixtureAssets.FIXTURE_EFFECTS)
         val editor = newEditor()
         val job = editor.start(
@@ -597,7 +572,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C10_edge_speedOnSilentInputChangesVideoDurationAndKeepsNoAudioTrack() {
+    fun start_speedOnSilentInputChangesVideoDurationAndKeepsNoAudioTrack() {
         val input = copyFixture(FixtureAssets.FIXTURE_EFFECTS_SILENT)
         val editor = newEditor()
         val job = editor.start(
@@ -615,7 +590,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C9_edge_effectOnlyInDeletedTimeLeavesOutputUnchangedButForcesPrecise() {
+    fun start_aFastRequestWithAnEffectOnlyInCutTimeRunsPreciseAndLeavesFramesUnchanged() {
         val input = copyFixture(FixtureAssets.FIXTURE_A)
         val editor = newEditor()
         val job = editor.start(
@@ -635,7 +610,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C6_boundary_cropCentersAtZeroAndOneKeepCropInsideSource() {
+    fun start_cropCentersAtZeroAndOneKeepCropInsideSource() {
         val atZero = renderEffects(
             EditEffects(frameLayout = FrameLayout.Ratio(1, 1, FrameMode.CROP, NormalizedPoint(0f, 0.5f))),
         )
@@ -648,7 +623,7 @@ class VideoEditorTest {
     }
 
     @Test
-    fun start_C12_edge_concatStrategiesMatchResolutionDurationAndRepresentativePixel() {
+    fun start_concatStrategiesMatchResolutionDurationPixelAndPitch() {
         val effects = EditEffects(
             frameLayout = FrameLayout.Ratio(1, 1, FrameMode.FIT),
             flips = listOf(FlipRange(TimeRange(0, 2 * SEC), horizontal = true, vertical = false)),
