@@ -16,7 +16,7 @@ internal fun endAction(mode: RepeatMode, hasNext: Boolean): EndAction = when (mo
 }
 
 internal fun isAtEnd(positionMs: Long, durationMs: Long, isSeeking: Boolean): Boolean =
-    durationMs > 0 && positionMs >= durationMs - END_TOLERANCE_MS
+    !isSeeking && durationMs > 0 && positionMs >= durationMs - END_TOLERANCE_MS
 
 internal fun reachedEnd(previousPositionMs: Long, positionMs: Long, durationMs: Long, isPlaying: Boolean, isSeeking: Boolean): Boolean =
     isPlaying && positionMs == previousPositionMs && isAtEnd(positionMs, durationMs, isSeeking)
