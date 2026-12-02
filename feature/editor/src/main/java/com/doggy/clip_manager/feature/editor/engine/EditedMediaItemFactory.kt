@@ -57,8 +57,8 @@ object EditedMediaItemFactory {
         sourceDurationUs: Long? = null,
     ): List<EditedMediaItem> {
         val overlayFactory = OverlayCompositionFactory(context)
-        var outputOffsetUs = outputOffsetStartUs
-        return segments.map { segment ->
+        val overlaysBySegment = EditPlanner.overlaysBySegment(segments, overlays, outputOffsetStartUs)
+        return segments.zip(overlaysBySegment) { segment, segmentOverlays ->
             val mediaItem = MediaItem.Builder()
                 .setUri(Uri.fromFile(File(inputPath)))
                 .setClippingConfiguration(
@@ -68,16 +68,7 @@ object EditedMediaItemFactory {
                         .build(),
                 )
                 .build()
-            val segmentOutUs = ((segment.range.endUs - segment.range.startUs) / segment.speed).toLong()
-            val segmentStartUs = outputOffsetUs
-            val videoEffects = buildVideoEffects(frameLayout, sourceWidth, sourceHeight, segment) +
-                overlayFactory.create(
-                    overlays.mapNotNull { overlay ->
-                        val start = maxOf(0L, overlay.range.startUs - segmentStartUs)
-                        val end = minOf(segmentOutUs, overlay.range.endUs - segmentStartUs)
-                        if (start < end) overlay.withRange(TimeRange(start, end)) else null
-                    },
-                )
+            val videoEffects = buildVideoEffects(frameLayout, sourceWidth, sourceHeight, segment) + overlayFactory.create(segmentOverlays)
             val builder = EditedMediaItem.Builder(mediaItem)
                 .setEffects(Effects(emptyList(), videoEffects))
             if (sourceDurationUs != null) {
@@ -95,7 +86,6 @@ object EditedMediaItemFactory {
                     ),
                 )
             }
-            outputOffsetUs += segmentOutUs
             builder.build()
         }
     }

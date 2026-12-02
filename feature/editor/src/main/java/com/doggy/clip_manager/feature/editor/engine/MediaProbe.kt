@@ -14,6 +14,20 @@ internal data class ProbeResult(
     val audioFormat: MediaFormat?,
 )
 
+internal data class TrackSummary(val mime: String?, val durationUs: Long?)
+
+internal data class TrackPick(val durationUs: Long, val videoTrack: Int?, val audioTrack: Int?)
+
+internal fun pickTracks(tracks: List<TrackSummary>): TrackPick {
+    val typed = tracks.withIndex().filter { it.value.mime != null }
+    fun firstOf(kind: String) = typed.firstOrNull { it.value.mime.orEmpty().startsWith(kind) }?.index
+    return TrackPick(
+        durationUs = typed.fold(0L) { longestUs, track -> maxOf(longestUs, track.value.durationUs ?: 0L) },
+        videoTrack = firstOf("video/"),
+        audioTrack = firstOf("audio/"),
+    )
+}
+
 internal val MUXER_COPYABLE_VIDEO_MIME = setOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC)
 internal val MUXER_COPYABLE_AUDIO_MIME = setOf(MediaFormat.MIMETYPE_AUDIO_AAC)
 
@@ -32,31 +46,20 @@ internal object MediaProbe {
                 throw InputNotReadableException("cannot open input: $path", e)
             }
 
-            var videoTrack = -1
-            var videoFormat: MediaFormat? = null
-            var audioTrack: Int? = null
-            var audioFormat: MediaFormat? = null
-            var durationUs = 0L
-            for (i in 0 until extractor.trackCount) {
-                val format = extractor.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-                if (format.containsKey(MediaFormat.KEY_DURATION)) {
-                    durationUs = maxOf(durationUs, format.getLong(MediaFormat.KEY_DURATION))
-                }
-                if (mime.startsWith("video/") && videoTrack == -1) {
-                    videoTrack = i
-                    videoFormat = format
-                } else if (mime.startsWith("audio/") && audioTrack == null) {
-                    audioTrack = i
-                    audioFormat = format
-                }
-            }
-            if (videoTrack == -1 || videoFormat == null) {
-                throw InputNotReadableException("no video track: $path")
-            }
+            val formats = (0 until extractor.trackCount).map(extractor::getTrackFormat)
+            val pick = pickTracks(
+                formats.map { format ->
+                    TrackSummary(
+                        mime = format.getString(MediaFormat.KEY_MIME),
+                        durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else null,
+                    )
+                },
+            )
+            val videoTrack = pick.videoTrack ?: throw InputNotReadableException("no video track: $path")
+            val videoFormat = formats[videoTrack]
             val width = videoFormat.getInteger(MediaFormat.KEY_WIDTH)
             val height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
-            return ProbeResult(durationUs, width, height, videoTrack, videoFormat, audioTrack, audioFormat)
+            return ProbeResult(pick.durationUs, width, height, videoTrack, videoFormat, pick.audioTrack, pick.audioTrack?.let(formats::get))
         } finally {
             extractor.release()
         }

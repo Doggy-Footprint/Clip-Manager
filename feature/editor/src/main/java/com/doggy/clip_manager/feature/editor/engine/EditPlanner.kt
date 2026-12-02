@@ -155,6 +155,9 @@ object EditPlanner {
     fun outputDurationUs(ranges: List<TimeRange>): Long =
         ranges.sumOf { it.endUs - it.startUs }
 
+    internal fun outputBoundariesUs(ranges: List<TimeRange>): List<Long> =
+        ranges.runningFold(0L) { outputUs, range -> outputUs + (range.endUs - range.startUs) }
+
     internal fun plan(durationUs: Long, keepRanges: List<TimeRange>, effects: EditEffects): EditPlan {
         validateEffects(effects, durationUs)
         val kept = normalizeKeepRanges(durationUs, keepRanges)
@@ -176,6 +179,20 @@ object EditPlanner {
 
     internal fun outputDurationUs(segments: List<EditSegment>): Long =
         segments.sumOf { segment -> ((segment.range.endUs - segment.range.startUs) / segment.speed).toLong() }
+
+    internal fun overlaysBySegment(segments: List<EditSegment>, overlays: List<OverlaySpec>, outputOffsetStartUs: Long): List<List<OverlaySpec>> {
+        var segmentStartUs = outputOffsetStartUs
+        return segments.map { segment ->
+            val segmentOutUs = ((segment.range.endUs - segment.range.startUs) / segment.speed).toLong()
+            val inSegment = overlays.mapNotNull { overlay ->
+                val start = maxOf(0L, overlay.range.startUs - segmentStartUs)
+                val end = minOf(segmentOutUs, overlay.range.endUs - segmentStartUs)
+                if (start < end) overlay.withRange(TimeRange(start, end)) else null
+            }
+            segmentStartUs += segmentOutUs
+            inSegment
+        }
+    }
 
     internal fun flipAt(flips: List<FlipRange>, timeUs: Long): Pair<Boolean, Boolean> {
         val matching = flips.filter { timeUs >= it.range.startUs && timeUs < it.range.endUs }
