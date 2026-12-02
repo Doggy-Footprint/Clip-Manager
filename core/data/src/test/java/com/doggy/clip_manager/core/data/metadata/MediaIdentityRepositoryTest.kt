@@ -54,7 +54,7 @@ class MediaIdentityRepositoryTest {
     private fun anyRowHas(table: String, value: String) = db.dump(table).any { row -> value in row }
 
     @Test
-    fun resolve_V3_R_hit_secondCallReturnsCachedFingerprintWithoutRecomputing() = runTest {
+    fun resolve_unchangedSizeAndMtime_returnsTheCachedFingerprintWithoutOpeningTheFile() = runTest {
         val a = patternBytes(100_000, 1)
         val f = file("hit.bin", a)
         val first = identity.resolve(f.absolutePath)
@@ -73,7 +73,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_changed_same_fp_mtimeOnlyChangeKeepsFingerprintAndMetadata() = runTest {
+    fun resolve_mtimeOnlyChange_keepsFingerprintAndMetadata() = runTest {
         val a = patternBytes(90_000, 2)
         val f = file("touch.bin", a)
         val fp = identity.resolve(f.absolutePath)!!
@@ -88,7 +88,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_changed_new_fp_C6_dataMovesToNewFingerprintAndOldIsEmpty() = runTest {
+    fun resolve_changedContent_movesMetadataToTheNewFingerprintAndEmptiesTheOld() = runTest {
         val a = patternBytes(100_000, 1)
         val b = patternBytes(100_500, 5)
         val f = file("edit.bin", a)
@@ -109,7 +109,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_E1_changed_sameSizeDifferentMtime_rekeysToNewFingerprint() = runTest {
+    fun resolve_changedContentWithSameSizeAndNewMtime_rekeysToNewFingerprint() = runTest {
         val a = patternBytes(100_000, 1)
         val b = patternBytes(100_000, 5)
         val f = file("same-size.bin", a)
@@ -127,7 +127,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_E1_changed_differentSizeSameMtime_rekeysToNewFingerprint() = runTest {
+    fun resolve_changedContentWithNewSizeAndSameMtime_rekeysToNewFingerprint() = runTest {
         val a = patternBytes(100_000, 1)
         val b = patternBytes(100_321, 5)
         val f = file("same-mtime.bin", a)
@@ -145,7 +145,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_E2_openThrowsOnExistingUncachedFile_returnsNullAndDbUnchanged() = runTest {
+    fun resolve_openThrowsOnExistingUncachedFile_returnsNullAndDbUnchanged() = runTest {
         val seeded = file("seed2.bin", patternBytes(66_000, 1))
         val seededFp = identity.resolve(seeded.absolutePath)!!
         meta.toggleFavorite(seededFp, MediaKind.VIDEO)
@@ -158,7 +158,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_E2_readFailsMidStreamOnCachedChangedFile_returnsNullAndOldMetadataIntact() = runTest {
+    fun resolve_readFailsMidStreamOnCachedChangedFile_returnsNullAndOldMetadataIntact() = runTest {
         val f = file("midfail.bin", patternBytes(100_000, 1))
         val oldFp = identity.resolve(f.absolutePath)!!
         meta.toggleFavorite(oldFp, MediaKind.VIDEO)
@@ -188,7 +188,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_new_path_known_fp_F4_movedFileKeepsFingerprintAndUpdatesLastKnownPath() = runTest {
+    fun resolve_movedFile_keepsFingerprintAndUpdatesLastKnownPath() = runTest {
         val a = patternBytes(80_000, 7)
         val old = file("before.bin", a)
         val oldPath = old.absolutePath
@@ -208,7 +208,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_new_path_new_fp_addsRowWithComputedFingerprint() = runTest {
+    fun resolve_newFile_addsRowWithComputedFingerprint() = runTest {
         file("known.bin", patternBytes(70_000, 1))
         identity.resolve(File(tmp.root, "known.bin").absolutePath)
         val rowsBefore = db.dump("file_identity").size
@@ -224,7 +224,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_missing_C9_nonexistentPathReturnsNullAndLeavesDatabaseUntouched() = runTest {
+    fun resolve_nonexistentPath_returnsNullAndLeavesDatabaseUntouched() = runTest {
         val seeded = file("seed.bin", patternBytes(66_000, 1))
         val fp = identity.resolve(seeded.absolutePath)!!
         meta.toggleFavorite(fp, MediaKind.VIDEO)
@@ -236,7 +236,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_missing_F6_directoryPathReturnsNullWithoutThrowing() = runTest {
+    fun resolve_directoryPath_returnsNullWithoutThrowing() = runTest {
         val dir = tmp.newFolder("a-directory")
         val before = db.dumpAll()
 
@@ -245,7 +245,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun resolve_V3_R_missing_C9_cachedFileDeletedReturnsNullAndKeepsMetadata() = runTest {
+    fun resolve_cachedFileDeleted_returnsNullAndKeepsMetadata() = runTest {
         val f = file("gone.bin", patternBytes(66_000, 4))
         val fp = identity.resolve(f.absolutePath)!!
         meta.toggleFavorite(fp, MediaKind.VIDEO)
@@ -281,7 +281,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun rekey_V4_target_empty_C6_everythingMovesToNewFingerprint() = runTest {
+    fun rekey_intoAnEmptyTarget_movesEverythingToTheNewFingerprint() = runTest {
         val s = rekeySetup(oldFav = true, oldMarks = listOf(2_000, 1_000), targetFav = false, targetMarks = emptyList())
 
         assertEquals(s.newFp, identity.resolve(s.path))
@@ -293,7 +293,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun rekey_V4_target_has_bookmarks_C7_bookmarksAreUnionedAndFavoriteOrdered() = runTest {
+    fun rekey_intoATargetWithBookmarks_unionsBookmarksInOrderAndKeepsTheFavorite() = runTest {
         val s = rekeySetup(oldFav = true, oldMarks = listOf(1_000, 3_000), targetFav = false, targetMarks = listOf(2_000))
 
         assertEquals(s.newFp, identity.resolve(s.path))
@@ -305,7 +305,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun rekey_V4_target_has_favorite_C7_targetFavoriteSurvivesOldNonFavorite() = runTest {
+    fun rekey_intoAFavoriteTarget_keepsTheFavoriteAlthoughTheOldFileWasNotOne() = runTest {
         val s = rekeySetup(oldFav = false, oldMarks = listOf(1_000), targetFav = true, targetMarks = emptyList())
 
         assertEquals(s.newFp, identity.resolve(s.path))
@@ -316,7 +316,7 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun rekey_V4_both_favorite_C7_favoriteStaysTrueNotToggled() = runTest {
+    fun rekey_whenBothAreFavorites_keepsTheFavoriteInsteadOfTogglingItOff() = runTest {
         val s = rekeySetup(oldFav = true, oldMarks = listOf(1_000), targetFav = true, targetMarks = listOf(2_000))
 
         assertEquals(s.newFp, identity.resolve(s.path))
@@ -357,11 +357,11 @@ class MediaIdentityRepositoryTest {
     }
 
     @Test
-    fun rekey_V5_failureWritingBookmarks_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("bookmark") }
+    fun rekey_failureWritingBookmarks_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("bookmark") }
 
     @Test
-    fun rekey_V5_failureWritingFavorite_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("favorite") }
+    fun rekey_failureWritingFavorite_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("favorite") }
 
     @Test
-    fun rekey_V5_failureWritingFileIdentity_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("file_identity") }
+    fun rekey_failureWritingFileIdentity_oldDataPreserved() = runTest { assertRekeyFailureRollsBack("file_identity") }
 }

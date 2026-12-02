@@ -15,12 +15,12 @@ class ContentFingerprintTest {
     private val base = patternBytes(200_000)
 
     @Test
-    fun V1_MR_same_content_equalFingerprintAcrossIndependentStreams() {
+    fun fingerprint_sameContentFromIndependentStreamsIsEqual() {
         assertEquals(fp(base), fp(base.copyOf()))
     }
 
     @Test
-    fun V1_MR_mid_diff_equal_bytesOutsideHeadAndTailDoNotChangeFingerprint() {
+    fun fingerprint_bytesOutsideHeadAndTailDoNotChangeIt() {
         for (index in listOf(65_536, 100_000, 134_463)) {
             val other = base.copyOf().also { it[index] = (it[index] + 1).toByte() }
             assertEquals("index=$index", fp(base), fp(other))
@@ -28,26 +28,26 @@ class ContentFingerprintTest {
     }
 
     @Test
-    fun V1_MR_head_diff_firstByteChangeChangesFingerprint() {
+    fun fingerprint_firstByteChangeChangesIt() {
         val other = base.copyOf().also { it[0] = (it[0] + 1).toByte() }
         assertNotEquals(fp(base), fp(other))
     }
 
     @Test
-    fun V1_MR_tail_diff_lastByteChangeChangesFingerprint() {
+    fun fingerprint_lastByteChangeChangesIt() {
         val other = base.copyOf().also { it[it.lastIndex] = (it[it.lastIndex] + 1).toByte() }
         assertNotEquals(fp(base), fp(other))
     }
 
     @Test
-    fun V1_MR_size_diff_sameHeadAndTailDifferentSizeChangesFingerprint() {
+    fun fingerprint_sameHeadAndTailWithADifferentSizeChangesIt() {
         val longer = base.copyOfRange(0, 100_000) + byteArrayOf(0x55) + base.copyOfRange(100_000, base.size)
         assertEquals(base.size + 1, longer.size)
         assertNotEquals(fp(base), fp(longer))
     }
 
     @Test
-    fun V2_boundarySizes_matchIndependentMessageDigestComputation() {
+    fun fingerprint_atChunkBoundarySizesMatchesAnIndependentDigest() {
         val seen = mutableSetOf<String>()
         for (size in listOf(0, 1, 65_535, 65_536, 65_537, 131_071, 131_072, 131_073)) {
             val bytes = patternBytes(size, seed = 3)
@@ -90,7 +90,7 @@ class ContentFingerprintTest {
     }
 
     @Test
-    fun V7_tenMiBInput_readsAtMostTwoChunksAndStillMatchesOracle() {
+    fun fingerprint_ofTenMiBReadsAtMostTwoChunksAndMatchesAnIndependentDigest() {
         val size = 10L * 1024 * 1024
         val counter = CountingStream.Counter()
 
