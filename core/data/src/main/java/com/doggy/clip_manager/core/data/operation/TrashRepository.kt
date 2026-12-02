@@ -62,6 +62,8 @@ class TrashRepository @Inject constructor(
 
     private val internalTrash: File = File(Environment.getExternalStorageDirectory(), TRASH_DIR_NAME)
 
+    private val folderForAppFiles: File get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
     private fun trashDirs(): List<File> = listOf(internalTrash) + readRemovableVolumes(context).map { File(it.root, TRASH_DIR_NAME) }
 
     private fun trashDirOf(source: FileOperationSource, volumes: List<StorageVolume>): File {
@@ -87,7 +89,7 @@ class TrashRepository @Inject constructor(
             name = source.name,
             originalParent = when (source) {
                 is FileOperationSource.Local -> source.file.parentFile?.absolutePath ?: ""
-                is FileOperationSource.Content -> ""
+                is FileOperationSource.Content -> folderForAppFiles.absolutePath
                 is FileOperationSource.Archived -> source.archive.absolutePath
             },
             archiveOrigin = (source as? FileOperationSource.Archived)?.archive?.absolutePath,
@@ -210,7 +212,7 @@ class TrashRepository @Inject constructor(
             TrashEntry(
                 id = obj.getString("id"),
                 name = obj.getString("name"),
-                originalParent = obj.getString("originalParent"),
+                originalParent = obj.getString("originalParent").ifEmpty { folderForAppFiles.absolutePath },
                 archiveOrigin = obj.optString("archiveOrigin", "").ifEmpty { null },
                 deletedAtMillis = obj.getLong("deletedAtMillis"),
             )
