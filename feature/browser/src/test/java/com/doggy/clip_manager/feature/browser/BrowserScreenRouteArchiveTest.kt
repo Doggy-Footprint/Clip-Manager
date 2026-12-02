@@ -139,6 +139,7 @@ class BrowserScreenRouteArchiveTest {
 
         composeTestRule.onNodeWithText("a.mp4").performTouchInput { longClick() }
         composeTestRule.onNodeWithText("b.mp4").performClick()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
         composeTestRule.onNodeWithTag("nameField").assertTextEquals("내장 저장소.zip")
     }
@@ -155,6 +156,7 @@ class BrowserScreenRouteArchiveTest {
 
         composeTestRule.onNodeWithText("a.mp4").performTouchInput { longClick() }
         composeTestRule.onNodeWithText("b.mp4").performClick()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
         composeTestRule.onNodeWithTag("nameField").assertTextEquals("trip.zip")
         composeTestRule.onNodeWithText("확인").performClick()

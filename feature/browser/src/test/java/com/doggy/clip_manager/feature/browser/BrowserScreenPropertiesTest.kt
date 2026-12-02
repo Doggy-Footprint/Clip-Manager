@@ -103,7 +103,8 @@ class BrowserScreenPropertiesTest {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.onNodeWithText("a.mp4").performClick()
         composeTestRule.onNodeWithText("b.mp4").performClick()
-        composeTestRule.onNodeWithContentDescription("정보").performClick()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
+        composeTestRule.onNodeWithText("정보").performClick()
 
         composeTestRule.waitUntil(5_000) { shows("(15 바이트)") }
         composeTestRule.onNodeWithText("2개").assertExists()
