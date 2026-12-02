@@ -21,6 +21,17 @@ class PlayerSeekButtonsTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
+    fun skipButtons_TP1_rewindGoesBackFiveSecondsAndForwardGoesAhead() {
+        val calls = Calls()
+        rule.setPlayer(harnessBaseState, calls)
+
+        rule.onNode(desc(Desc.REWIND)).performClick()
+        rule.onNode(desc(Desc.FORWARD)).performClick()
+
+        assertEquals(listOf(-5_000L, 5_000L), calls.skips)
+    }
+
+    @Test
     fun seekButtons_V11_emptyStack_bothDisabledAndClicksIgnored() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(canSeekBack = false, canSeekForward = false), calls)
