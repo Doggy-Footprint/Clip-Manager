@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.media_grid
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHost
@@ -92,7 +93,10 @@ fun MediaGridRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
+    val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    BackHandler(enabled = selectionMode && navigator.openState.overlay == null) { operations.clearSelection() }
 
     LaunchedEffect(kind) { viewModel.setKind(kind) }
     LaunchedEffect(permission.granted) {
