@@ -38,6 +38,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
@@ -273,6 +274,68 @@ class SelectionControlsTest {
         assertEveryButtonLabelOnOneLine()
         assertEquals(setOf("남은 충돌에 적용", "건너뛰기", "자동 이름 변경", "덮어쓰기", "취소"), buttons.map(::labelOf).toSet() - "")
     }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX3_selectionBarsInThePhoneLandscapeStrip() {
+        showAt(96.dp) {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                Surface {
+                    Column {
+                        SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {})
+                        SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {})
+                        SelectionTopBar(selectionMode = false, count = 0, onSelect = {}, onExit = {})
+                        SelectionBottomBar(true, {}, {}, {}, {}, {}, share = emptyList())
+                        PasteBar(onPaste = {})
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag(BAR).captureRoboImage("src/test/screenshots/SelectionBars_phone_landscape_strip.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX2_selectionBarOnAPhonePortraitSideWithItsMenuOpen() {
+        val photo = tempFolder.newFile("a.jpg")
+        showAt(311.dp) {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                Surface {
+                    SelectionBottomBar(true, {}, {}, {}, {}, {}, share = listOf(FileOperationSource.Local(photo)))
+                }
+            }
+        }
+        composeTestRule.onNodeWithContentDescription(MORE).performClick()
+        composeTestRule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/SelectionBottomBar_phone_portrait_more.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX5_conflictDialogOnAPhone() = captureConflictDialog("src/test/screenshots/ConflictDialog_phone.png")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun screenshot_EX5_conflictDialogOnATablet() = captureConflictDialog("src/test/screenshots/ConflictDialog_tablet.png")
+
+    private fun captureConflictDialog(path: String) {
+        composeTestRule.setContent {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                ConflictDialog(
+                    name = "counter_720p.mp4",
+                    applyRemaining = true,
+                    onApplyRemainingChange = {},
+                    onSkip = {},
+                    onAutoRename = {},
+                    onReplace = {},
+                    onCancel = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        captureScreenRoboImage(path)
+    }
+
 }
 
 private const val BAR = "bar"
