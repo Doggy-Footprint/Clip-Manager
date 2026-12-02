@@ -19,7 +19,7 @@ internal data class PageRegion(val left: Float, val top: Float, val right: Float
     }
 }
 
-internal data class PdfInfo(val pageCount: Int, val firstPageSize: PageSize)
+internal data class PdfInfo(val pageCount: Int, val placeholderSize: PageSize)
 
 internal interface PdfSession {
     suspend fun open(): PdfInfo

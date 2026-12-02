@@ -43,7 +43,7 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         dominantPage(spans, start + transform.toContentY(0f), start + transform.toContentY(zoom.viewport.height)) ?: 0
     }
 
-    fun sizeOf(page: Int): PageSize = sizes[page] ?: info.firstPageSize
+    fun sizeOf(page: Int): PageSize = sizes[page] ?: info.placeholderSize
 
     fun tileTrigger(geometry: PageGeometry): Any = listOf(
         zoom.zoom,

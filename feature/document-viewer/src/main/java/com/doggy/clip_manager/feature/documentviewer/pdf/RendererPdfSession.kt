@@ -34,14 +34,15 @@ internal class RendererPdfSession(
         descriptor = fd
         val opened = openEngine(fd)
         engine = opened
-        PdfInfo(opened.pageCount, if (opened.pageCount > 0) opened.sizeOf(0) else PageSize.LETTER)
+        PdfInfo(opened.pageCount, opened.placeholderSize())
     }
 
-    override suspend fun pageSize(page: Int): PageSize = withContext(renderThread) { opened().sizeOf(page) }
+    override suspend fun pageSize(page: Int): PageSize = withContext(renderThread) {
+        opened().readPage(page) { _, size -> size }
+    }
 
     override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): Bitmap = withContext(renderThread) {
-        opened().openReadable(page).use { pdfPage ->
-            val size = pdfPage.size(page)
+        opened().readPage(page) { pdfPage, size ->
             val pageHeightPx = pageWidthPx / size.aspectRatio
             val bitmap = Bitmap.createBitmap(
                 (region.width * pageWidthPx).roundToInt().coerceAtLeast(1),
@@ -60,16 +61,21 @@ internal class RendererPdfSession(
 
     private fun opened(): PdfEngine = checkNotNull(engine) { "PDF session is not open" }
 
-    private fun PdfEngine.sizeOf(page: Int): PageSize = openReadable(page).use { it.size(page) }
-
-    private fun PdfEngine.openReadable(page: Int): PdfEnginePage = try {
-        openPage(page)
-    } catch (e: IllegalStateException) {
-        throw IOException("page ${page + 1} cannot be loaded", e)
+    private fun PdfEngine.placeholderSize(): PageSize = try {
+        if (pageCount > 0) readPage(0) { _, size -> size } else PageSize.LETTER
+    } catch (e: IOException) {
+        PageSize.LETTER
     }
 
-    private fun PdfEnginePage.size(page: Int): PageSize =
-        if (width > 0 && height > 0) PageSize(width, height) else throw IOException("page ${page + 1} has no size")
+    private fun <T> PdfEngine.readPage(page: Int, read: (PdfEnginePage, PageSize) -> T): T = try {
+        openPage(page).use { pdfPage ->
+            val size = PageSize(pdfPage.width, pdfPage.height)
+            if (size.width <= 0 || size.height <= 0) throw IOException("page ${page + 1} has no size")
+            read(pdfPage, size)
+        }
+    } catch (e: RuntimeException) {
+        throw IOException("page ${page + 1} cannot be read", e)
+    }
 
     override suspend fun close() {
         withContext(NonCancellable + renderThread) {
