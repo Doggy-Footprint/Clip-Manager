@@ -191,15 +191,7 @@ open class FileOperationRepository @Inject constructor(
     }
 
     suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
-        withContext(Dispatchers.IO) {
-            try {
-                Result.success(extractBeside(archive, password, onProgress))
-            } catch (e: ArchiveException) {
-                Result.failure(e)
-            } catch (e: IOException) {
-                Result.failure(e)
-            }
-        }
+        withContext(Dispatchers.IO) { untrustedResult { extractBeside(archive, password, onProgress) } }
 
     private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): File {
         val parent = archive.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
@@ -271,17 +263,8 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> = withContext(Dispatchers.IO) {
-        try {
-            Result.success(writeZip(sources, target))
-        } catch (e: IOException) {
-            Result.failure(e)
-        } catch (e: ArchiveException) {
-            Result.failure(e)
-        } catch (e: SecurityException) {
-            Result.failure(e)
-        }
-    }
+    suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> =
+        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target) } }
 
     private suspend fun writeZip(sources: List<FileOperationSource>, target: File): File {
         val parent = target.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
@@ -334,6 +317,14 @@ open class FileOperationRepository @Inject constructor(
     }
 
     private fun crc32(file: File): Long = file.inputStream().use(::crc32Of)
+}
+
+private inline fun <T> untrustedResult(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
 }
 
 private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
