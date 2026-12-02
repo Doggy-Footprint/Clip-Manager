@@ -3,7 +3,6 @@ package com.doggy.clip_manager.feature.documentviewer.pdf
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.IOException
@@ -13,7 +12,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-internal class RendererPdfSession(private val file: File) : PdfSession {
+internal class RendererPdfSession(
+    private val file: File,
+    private val openEngine: (ParcelFileDescriptor) -> PdfEngine = ::FrameworkPdfEngine,
+) : PdfSession {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val renderThread = Dispatchers.IO.limitedParallelism(1)
 
@@ -21,7 +23,7 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
     private var descriptor: ParcelFileDescriptor? = null
 
     @Volatile
-    private var renderer: PdfRenderer? = null
+    private var engine: PdfEngine? = null
 
     @Volatile
     private var closed = false
@@ -30,8 +32,8 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
         check(!closed && descriptor == null) { "PDF session opens once" }
         val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         descriptor = fd
-        val opened = PdfRenderer(fd)
-        renderer = opened
+        val opened = openEngine(fd)
+        engine = opened
         PdfInfo(opened.pageCount, if (opened.pageCount > 0) opened.sizeOf(0) else PageSize.LETTER)
     }
 
@@ -39,7 +41,7 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
 
     override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): Bitmap = withContext(renderThread) {
         opened().openReadable(page).use { pdfPage ->
-            val size = pdfPage.size()
+            val size = pdfPage.size(page)
             val pageHeightPx = pageWidthPx / size.aspectRatio
             val bitmap = Bitmap.createBitmap(
                 (region.width * pageWidthPx).roundToInt().coerceAtLeast(1),
@@ -51,31 +53,31 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
                 setScale(pageWidthPx / size.width.toFloat(), pageHeightPx / size.height)
                 postTranslate(-region.left * pageWidthPx, -region.top * pageHeightPx)
             }
-            pdfPage.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            pdfPage.render(bitmap, transform)
             bitmap
         }
     }
 
-    private fun opened(): PdfRenderer = checkNotNull(renderer) { "PDF session is not open" }
+    private fun opened(): PdfEngine = checkNotNull(engine) { "PDF session is not open" }
 
-    private fun PdfRenderer.sizeOf(page: Int): PageSize = openReadable(page).use { it.size() }
+    private fun PdfEngine.sizeOf(page: Int): PageSize = openReadable(page).use { it.size(page) }
 
-    private fun PdfRenderer.openReadable(page: Int): PdfRenderer.Page = try {
+    private fun PdfEngine.openReadable(page: Int): PdfEnginePage = try {
         openPage(page)
     } catch (e: IllegalStateException) {
         throw IOException("page ${page + 1} cannot be loaded", e)
     }
 
-    private fun PdfRenderer.Page.size(): PageSize =
-        if (width > 0 && height > 0) PageSize(width, height) else throw IOException("page ${index + 1} has no size")
+    private fun PdfEnginePage.size(page: Int): PageSize =
+        if (width > 0 && height > 0) PageSize(width, height) else throw IOException("page ${page + 1} has no size")
 
     override suspend fun close() {
         withContext(NonCancellable + renderThread) {
             if (!closed) {
                 closed = true
-                renderer?.close()
+                engine?.close()
                 descriptor?.close()
-                renderer = null
+                engine = null
                 descriptor = null
             }
         }
