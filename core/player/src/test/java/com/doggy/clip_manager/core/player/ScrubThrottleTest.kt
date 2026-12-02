@@ -7,7 +7,7 @@ import org.junit.Test
 class ScrubThrottleTest {
 
     @Test
-    fun onDrag_C6_normal_firstDragAfterStartAlwaysSeeks() {
+    fun onDrag_firstDragAfterStartAlwaysSeeks() {
         val throttle = ScrubThrottle()
 
         throttle.onDragStart()
@@ -17,7 +17,7 @@ class ScrubThrottleTest {
     }
 
     @Test
-    fun onDrag_C7_boundary_deltaEqualToThresholdDoesNotSeek() {
+    fun onDrag_deltaEqualToThresholdDoesNotSeek() {
         val throttle = ScrubThrottle()
         throttle.onDragStart()
         throttle.onDrag(10000)
@@ -30,7 +30,7 @@ class ScrubThrottleTest {
     }
 
     @Test
-    fun onDrag_C8_boundary_deltaAboveThresholdSeeksAndUpdatesReferencePoint() {
+    fun onDrag_deltaAboveThresholdSeeksAndUpdatesReferencePoint() {
         val throttle = ScrubThrottle()
         throttle.onDragStart()
         throttle.onDrag(10000)
@@ -43,7 +43,7 @@ class ScrubThrottleTest {
     }
 
     @Test
-    fun onDrag_C9_normal_deltaMeasuredFromLastRequestedNotLastDragValue() {
+    fun onDrag_deltaMeasuredFromLastRequestedNotLastDragValue() {
         val throttle = ScrubThrottle()
         throttle.onDragStart()
         throttle.onDrag(10000)
@@ -56,7 +56,7 @@ class ScrubThrottleTest {
     }
 
     @Test
-    fun onDrag_C10_edge_stateResetsOnEachNewDrag() {
+    fun onDrag_stateResetsOnEachNewDrag() {
         val throttle = ScrubThrottle()
         throttle.onDragStart()
         throttle.onDrag(10000)
@@ -69,7 +69,7 @@ class ScrubThrottleTest {
     }
 
     @Test
-    fun onDrag_C11_edge_dragWithoutStartIsTreatedAsNewDrag() {
+    fun onDrag_dragWithoutStartIsTreatedAsNewDrag() {
         val throttle = ScrubThrottle()
 
         val result = throttle.onDrag(5000)
