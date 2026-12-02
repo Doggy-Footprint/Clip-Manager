@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
-import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
@@ -81,7 +80,7 @@ class ViewerFileActionsHostTest {
     }
 
     private fun handedOff(): Intent {
-        composeTestRule.waitUntil(IO_TIMEOUT_MS) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         return checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
@@ -92,10 +91,7 @@ class ViewerFileActionsHostTest {
     private fun read(uri: Uri): List<Byte> = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes().toList() }
 
     private fun awaitDeleted(file: File) {
-        composeTestRule.waitUntil(IO_TIMEOUT_MS) {
-            shadowOf(Looper.getMainLooper()).idle()
-            !file.exists() && !operations.busy.value
-        }
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { !file.exists() && !operations.busy.value }
     }
 
     @Test

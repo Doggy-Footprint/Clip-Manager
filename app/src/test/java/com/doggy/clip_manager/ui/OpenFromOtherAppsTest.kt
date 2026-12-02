@@ -88,7 +88,7 @@ class OpenFromOtherAppsTest {
 
         launch(view(clip, "video/mp4"))
 
-        compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.openedPaths.isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { ShadowNativePlayer.openedPaths.isNotEmpty() }
         assertArrayEquals(bytes, File(ShadowNativePlayer.openedPaths.single()).readBytes())
     }
 
@@ -98,7 +98,7 @@ class OpenFromOtherAppsTest {
 
         launch(view(Uri.fromFile(video), "video/mp4"))
 
-        compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.openedPaths.isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { ShadowNativePlayer.openedPaths.isNotEmpty() }
         assertEquals(listOf(video.canonicalPath), ShadowNativePlayer.openedPaths)
     }
 
@@ -227,7 +227,7 @@ class OpenFromOtherAppsTest {
     }
 
     private fun toasts(text: String) {
-        compose.waitUntil(TIMEOUT_MS) { ShadowToast.getTextOfLatestToast() == text }
+        compose.waitRunningMain(TIMEOUT_MS) { ShadowToast.getTextOfLatestToast() == text }
     }
 
     private companion object {
