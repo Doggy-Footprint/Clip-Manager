@@ -23,6 +23,7 @@ internal class FakePdfSession(
         val size = pages[page]
         val width = (pageWidthPx * region.width).roundToInt().coerceAtLeast(1)
         val height = (pageWidthPx / size.aspectRatio * region.height).roundToInt().coerceAtLeast(1)
+        check(width.toLong() * height * BYTES_PER_PIXEL <= PLATFORM_DRAW_LIMIT_BYTES) { "Canvas: trying to draw too large(${width}x$height) bitmap." }
         return RenderedPage(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888), size)
     }
 
@@ -30,3 +31,6 @@ internal class FakePdfSession(
         closeCount++
     }
 }
+
+private const val BYTES_PER_PIXEL = 4
+private const val PLATFORM_DRAW_LIMIT_BYTES = 100L * 1024 * 1024

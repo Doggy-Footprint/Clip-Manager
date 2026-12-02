@@ -64,6 +64,19 @@ class PdfViewerTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h900dp-xhdpi")
+    fun aVeryTallPage_staysUnderTheDrawLimit_andItsVisiblePartRendersAtScreenWidth() {
+        val receipt = FakePdfSession(listOf(PageSize(300, 14_400)))
+        show(receipt)
+        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("1페이지"), 5_000)
+        val pageWidthPx = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().size.width
+        composeTestRule.waitUntil(5_000) { receipt.renders.any { it.region != PageRegion.FULL } }
+        val tile = receipt.renders.last { it.region != PageRegion.FULL }
+        assertEquals(pageWidthPx, tile.pageWidthPx)
+        assertEquals(0f, tile.region.top, 0.001f)
+    }
+
+    @Test
     fun jumpToPage_bringsThatPageIntoViewAndUpdatesTheIndicator() {
         show(fivePages)
         composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
