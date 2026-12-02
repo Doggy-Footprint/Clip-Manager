@@ -4,12 +4,15 @@ import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -20,6 +23,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +48,7 @@ class BrowserScreenRouteSearchTest {
 
     private val navigator = RecordingNavigator()
     private lateinit var root: File
+    private lateinit var operations: OperationViewModel
 
     @Before
     fun showRoute() {
@@ -58,7 +63,7 @@ class BrowserScreenRouteSearchTest {
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
-        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
@@ -74,6 +79,16 @@ class BrowserScreenRouteSearchTest {
         composeTestRule.waitUntil(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performClick()
         composeTestRule.waitForIdle()
+    }
+
+    private fun longPress(text: String) {
+        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.onNodeWithText(text).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun selectedHidden(): List<FileOperationSource> = operations.selected.value.filter { source ->
+        source !is FileOperationSource.Local || !shows(source.file.name)
     }
 
     private fun search(query: String) {
@@ -124,5 +139,32 @@ class BrowserScreenRouteSearchTest {
         pressBack()
 
         composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") }
+    }
+
+    @Test
+    fun search_EX1_closingSearch_leavesNoHiddenResultSelected() {
+        search("trip")
+        longPress("trip.pdf")
+        composeTestRule.onNodeWithText("trip-notes.txt").performClick()
+        composeTestRule.waitUntil(5_000) { shows("선택 해제 (2)") }
+
+        composeTestRule.onNodeWithContentDescription("검색 닫기").performClick()
+        composeTestRule.waitUntil(5_000) { !searchOpen() && shows("photos") }
+
+        assertEquals(emptyList<FileOperationSource>(), selectedHidden())
+        assertFalse(shows("선택 해제 (2)"))
+    }
+
+    @Test
+    fun search_EX1_changingTheQuery_leavesNoHiddenResultSelected() {
+        search("trip")
+        longPress("trip.pdf")
+        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+
+        composeTestRule.onNode(hasSetTextAction()).performTextReplacement("trip-")
+        composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") && !shows("trip.pdf") }
+
+        assertEquals(emptyList<FileOperationSource>(), selectedHidden())
+        assertFalse(shows("선택 해제 (1)"))
     }
 }
