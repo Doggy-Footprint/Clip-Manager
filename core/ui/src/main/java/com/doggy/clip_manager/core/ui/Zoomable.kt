@@ -49,7 +49,6 @@ import kotlinx.coroutines.launch
 @Stable
 class ZoomState(
     val contentSize: Size,
-    val maxScale: Float = DEFAULT_MAX_SCALE,
     val doubleTapScale: Float = DEFAULT_DOUBLE_TAP_SCALE,
 ) {
     var transform: ZoomTransform by mutableStateOf(ZoomTransform.Identity)
@@ -57,7 +56,9 @@ class ZoomState(
 
     private var viewport: Size by mutableStateOf(Size.Zero)
 
-    private val frame: ZoomFrame get() = ZoomFrame(viewport, contentSize, maxScale)
+    private val frame: ZoomFrame get() = ZoomFrame(viewport, contentSize)
+
+    val maxScale: Float get() = frame.maxScale
 
     private val mutex = MutatorMutex()
 
@@ -98,7 +99,6 @@ class ZoomState(
     }
 
     private companion object {
-        const val DEFAULT_MAX_SCALE = 5f
         const val DEFAULT_DOUBLE_TAP_SCALE = 2.5f
     }
 }
