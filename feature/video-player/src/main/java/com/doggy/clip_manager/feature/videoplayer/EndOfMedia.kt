@@ -15,11 +15,11 @@ internal fun endAction(mode: RepeatMode, hasNext: Boolean): EndAction = when (mo
     RepeatMode.ALL -> if (hasNext) EndAction.NEXT else EndAction.FIRST
 }
 
-internal fun isAtEnd(positionMs: Long, durationMs: Long): Boolean =
+internal fun isAtEnd(positionMs: Long, durationMs: Long, isSeeking: Boolean): Boolean =
     durationMs > 0 && positionMs >= durationMs - END_TOLERANCE_MS
 
-internal fun reachedEnd(previousPositionMs: Long, positionMs: Long, durationMs: Long, isPlaying: Boolean): Boolean =
-    isPlaying && positionMs == previousPositionMs && isAtEnd(positionMs, durationMs)
+internal fun reachedEnd(previousPositionMs: Long, positionMs: Long, durationMs: Long, isPlaying: Boolean, isSeeking: Boolean): Boolean =
+    isPlaying && positionMs == previousPositionMs && isAtEnd(positionMs, durationMs, isSeeking)
 
 internal fun NativePlayer.finish(mode: RepeatMode, queue: PlayQueue?) {
     when (endAction(mode, queue?.has(1) == true)) {
