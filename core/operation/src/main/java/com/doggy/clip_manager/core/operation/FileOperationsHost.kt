@@ -19,18 +19,20 @@ import javax.inject.Inject
 
 internal class FileOperationsHost @Inject constructor() : RootContent {
     @Composable
-    override fun Content() {
-        val operations: OperationViewModel = hiltViewModel()
-        val consentRequest by operations.consentRequest.collectAsStateWithLifecycle()
-        val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-            operations.onConsentResult(result.resultCode == Activity.RESULT_OK)
-        }
-        LaunchedEffect(consentRequest) {
-            consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
-        }
-        TransferProgressHost(operations)
-        ArchivePasswordHost(operations)
+    override fun Content() = FileOperationsContent(hiltViewModel())
+}
+
+@Composable
+internal fun FileOperationsContent(operations: OperationViewModel) {
+    val consentRequest by operations.consentRequest.collectAsStateWithLifecycle()
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        operations.onConsentResult(result.resultCode == Activity.RESULT_OK)
     }
+    LaunchedEffect(consentRequest) {
+        consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+    }
+    TransferProgressHost(operations)
+    ArchivePasswordHost(operations)
 }
 
 @Module
