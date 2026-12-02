@@ -7,6 +7,7 @@
     <string name="feature_document_viewer_jump_cancel">취소</string>
     <string name="feature_document_viewer_pdf_failed">PDF를 열 수 없습니다</string>
     <string name="feature_document_viewer_pdf_protected">암호로 보호된 PDF는 열 수 없습니다</string>
+    <string name="feature_document_viewer_page_unreadable">이 페이지를 열 수 없습니다</string>
     <string name="feature_document_viewer_text_failed">파일을 읽을 수 없습니다</string>
     <string name="feature_document_viewer_text_smaller">글자 작게</string>
     <string name="feature_document_viewer_text_larger">글자 크게</string>

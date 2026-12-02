@@ -177,6 +177,13 @@ private fun PdfPage(state: PdfPagesState, page: Int, renderWidthPx: Int) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (page in state.unreadable) {
+            Text(
+                stringResource(R.string.feature_document_viewer_page_unreadable),
+                color = Color.DarkGray,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
         Canvas(Modifier.fillMaxSize()) {
             val tile = state.tiles[page]
             if (tile != null && tile.scale == state.zoom.zoom.scale) {
