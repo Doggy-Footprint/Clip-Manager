@@ -48,7 +48,7 @@ class BrowserViewModelVolumeTest {
     private val BrowserViewModel.state: BrowserUiState.Success get() = uiState.value as BrowserUiState.Success
 
     @Test
-    fun volume_X16_aCardIsARootOfItsOwnWithCrumbsFromItsLabel() = runTest {
+    fun volume_aCardIsARootOfItsOwnWithCrumbsFromItsLabel() = runTest {
         val viewModel = browse()
 
         viewModel.goTo(Place.Folder(card.root))
@@ -68,7 +68,7 @@ class BrowserViewModelVolumeTest {
     }
 
     @Test
-    fun volume_X16_ejectingTheCardYouAreInReturnsToInternalStorageAndNamesIt() = runTest {
+    fun volume_ejectingTheCardYouAreInReturnsToInternalStorageAndNamesIt() = runTest {
         val viewModel = browse()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
         viewModel.goTo(Place.Folder(dcim))
@@ -89,7 +89,7 @@ class BrowserViewModelVolumeTest {
     }
 
     @Test
-    fun volume_X16_ejectingAnotherVolumeLeavesYouWhereYouAre() = runTest {
+    fun volume_ejectingAnotherVolumeLeavesYouWhereYouAre() = runTest {
         val viewModel = browse()
         viewModel.goTo(Place.Folder(dcim))
 

@@ -103,7 +103,7 @@ class BrowserScreenRouteSearchTest {
     }
 
     @Test
-    fun search_X9_listsMatchesFromSubfoldersWithTheirFolder_andAFileOpensWithTheResultsAsItsQueue() {
+    fun search_listsMatchesFromSubfoldersWithTheirFolder_andAFileOpensWithTheResultsAsItsQueue() {
         search("TRIP")
         composeTestRule.waitUntil(5_000) { shows("trip.pdf") }
         composeTestRule.onNodeWithText("내장 저장소/photos").assertExists()
@@ -116,7 +116,7 @@ class BrowserScreenRouteSearchTest {
     }
 
     @Test
-    fun search_X9_aFolderResultOpensThatFolderAndClosesSearch() {
+    fun search_aFolderResultOpensThatFolderAndClosesSearch() {
         search("trip")
 
         tap("Trip2025")
@@ -126,7 +126,7 @@ class BrowserScreenRouteSearchTest {
     }
 
     @Test
-    fun search_X9_backClosesSearchBeforeLeavingTheFolder() {
+    fun search_backClosesSearchBeforeLeavingTheFolder() {
         tap("photos")
         composeTestRule.waitUntil(5_000) { shows("other.txt") }
         search("zzz")
@@ -142,7 +142,7 @@ class BrowserScreenRouteSearchTest {
     }
 
     @Test
-    fun search_EX1_closingSearch_leavesNoHiddenResultSelected() {
+    fun search_closingSearch_leavesNoHiddenResultSelected() {
         search("trip")
         longPress("trip.pdf")
         composeTestRule.onNodeWithText("trip-notes.txt").performClick()
@@ -156,7 +156,7 @@ class BrowserScreenRouteSearchTest {
     }
 
     @Test
-    fun search_EX1_changingTheQuery_leavesNoHiddenResultSelected() {
+    fun search_changingTheQuery_leavesNoHiddenResultSelected() {
         search("trip")
         longPress("trip.pdf")
         composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }

@@ -74,7 +74,7 @@ class BrowserScreenRoutePasswordTest {
     }
 
     @Test
-    fun openEncryptedZip_V13_tappingShowsPasswordDialog() {
+    fun openEncryptedZip_tappingShowsPasswordDialog() {
         val dir = tempFolder.newFolder("pw-root-1")
         copyFixture(dir)
         val browserViewModel = setUpRoute(dir)
@@ -87,7 +87,7 @@ class BrowserScreenRoutePasswordTest {
     }
 
     @Test
-    fun openEncryptedZip_V13_wrongPassword_showsWrongPasswordMessage() {
+    fun openEncryptedZip_wrongPassword_showsWrongPasswordMessage() {
         val dir = tempFolder.newFolder("pw-root-2")
         copyFixture(dir)
         val browserViewModel = setUpRoute(dir)
@@ -104,7 +104,7 @@ class BrowserScreenRoutePasswordTest {
     }
 
     @Test
-    fun openEncryptedZip_V13_correctPassword_showsEntries() {
+    fun openEncryptedZip_correctPassword_showsEntries() {
         val dir = tempFolder.newFolder("pw-root-3")
         copyFixture(dir)
         val browserViewModel = setUpRoute(dir)
@@ -121,7 +121,7 @@ class BrowserScreenRoutePasswordTest {
     }
 
     @Test
-    fun openEncryptedZip_V13_cancel_returnsToOriginalListing() {
+    fun openEncryptedZip_cancel_returnsToOriginalListing() {
         val dir = tempFolder.newFolder("pw-root-4")
         copyFixture(dir)
         val sibling = File(dir, "sibling.mp4").apply { writeBytes(ByteArray(1)) }

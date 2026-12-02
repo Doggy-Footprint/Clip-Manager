@@ -95,7 +95,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun setLayout_X15_reachesTheUiStateAndIsSaved() = runTest {
+    fun setLayout_reachesTheUiStateAndIsSaved() = runTest {
         val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 

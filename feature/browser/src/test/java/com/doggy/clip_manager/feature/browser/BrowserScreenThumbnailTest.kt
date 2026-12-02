@@ -101,15 +101,15 @@ class BrowserScreenThumbnailTest {
         assertEquals(emptyList<String>(), loaded)
     }
 
-    @Test fun row_V13_video_success_showsThumbnailInsteadOfIcon() = videoSuccess(false)
-    @Test fun row_V13_image_success_showsThumbnailInsteadOfIcon() = imageSuccess(false)
-    @Test fun row_V13_C17_loaderThrows_fallsBackToEntryIconWithoutCrash() = loaderThrows(false)
-    @Test fun row_V13_C17_loaderReturnsNull_fallsBackToEntryIcon() = loaderNull(false)
-    @Test fun row_V13_nonMedia_showsEntryIconAndNeverInvokesLoader() = nonMedia(false)
+    @Test fun row_videoThumbnailLoads_showsThumbnailInsteadOfIcon() = videoSuccess(false)
+    @Test fun row_imageThumbnailLoads_showsThumbnailInsteadOfIcon() = imageSuccess(false)
+    @Test fun row_loaderThrows_fallsBackToEntryIconWithoutCrash() = loaderThrows(false)
+    @Test fun row_loaderReturnsNull_fallsBackToEntryIcon() = loaderNull(false)
+    @Test fun row_nonMedia_showsEntryIconAndNeverInvokesLoader() = nonMedia(false)
 
-    @Test fun compact_V13_video_success_showsThumbnailInsteadOfIcon() = videoSuccess(true)
-    @Test fun compact_V13_image_success_showsThumbnailInsteadOfIcon() = imageSuccess(true)
-    @Test fun compact_V13_C17_loaderThrows_fallsBackToEntryIconWithoutCrash() = loaderThrows(true)
-    @Test fun compact_V13_C17_loaderReturnsNull_fallsBackToEntryIcon() = loaderNull(true)
-    @Test fun compact_V13_nonMedia_showsEntryIconAndNeverInvokesLoader() = nonMedia(true)
+    @Test fun compact_videoThumbnailLoads_showsThumbnailInsteadOfIcon() = videoSuccess(true)
+    @Test fun compact_imageThumbnailLoads_showsThumbnailInsteadOfIcon() = imageSuccess(true)
+    @Test fun compact_loaderThrows_fallsBackToEntryIconWithoutCrash() = loaderThrows(true)
+    @Test fun compact_loaderReturnsNull_fallsBackToEntryIcon() = loaderNull(true)
+    @Test fun compact_nonMedia_showsEntryIconAndNeverInvokesLoader() = nonMedia(true)
 }

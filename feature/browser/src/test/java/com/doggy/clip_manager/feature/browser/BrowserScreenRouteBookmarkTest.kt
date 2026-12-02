@@ -79,7 +79,7 @@ class BrowserScreenRouteBookmarkTest {
     }
 
     @Test
-    fun bookmark_X17_aFolderPinnedFromItsRowMenuIsOneTapAway() {
+    fun bookmark_aFolderPinnedFromItsRowMenuIsOneTapAway() {
         showRoute()
 
         runMenu("photos", "즐겨찾기에 추가")
@@ -96,7 +96,7 @@ class BrowserScreenRouteBookmarkTest {
     }
 
     @Test
-    fun bookmark_X17_unpinningFromTheRowMenuRemovesTheChip() {
+    fun bookmark_unpinningFromTheRowMenuRemovesTheChip() {
         bookmarkStore.stored = listOf(File(root, "photos"))
         showRoute()
         composeTestRule.waitUntil(5_000) { count("photos") == 2 }
@@ -108,7 +108,7 @@ class BrowserScreenRouteBookmarkTest {
     }
 
     @Test
-    fun bookmark_X17_theCurrentFolderIsPinnedFromTheFolderActions() {
+    fun bookmark_theCurrentFolderIsPinnedFromTheFolderActions() {
         showRoute()
         composeTestRule.onNode(clickable("music")).performClick()
         composeTestRule.waitUntil(5_000) { count("photos") == 0 }
@@ -127,7 +127,7 @@ class BrowserScreenRouteBookmarkTest {
     }
 
     @Test
-    fun bookmark_X17_aDeletedFolderShowsAsMissingAndTappingItForgetsIt() {
+    fun bookmark_aDeletedFolderShowsAsMissingAndTappingItForgetsIt() {
         bookmarkStore.stored = listOf(File(root, "music"), File(root, "gone"))
         showRoute()
         composeTestRule.waitUntil(5_000) { showsMissing("gone") && !showsMissing("music") }

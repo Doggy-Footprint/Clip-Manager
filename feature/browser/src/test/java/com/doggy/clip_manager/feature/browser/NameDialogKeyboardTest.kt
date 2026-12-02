@@ -44,7 +44,7 @@ class NameDialogKeyboardTest {
     }
 
     @Test
-    fun nameField_N1_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
+    fun nameField_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
         composeTestRule.setContent {
             NameDialog(NameRequest.NewFolder(File("/storage/emulated/0")), onSubmit = { NameChange.Failed }, onDismiss = {})
         }
@@ -54,7 +54,7 @@ class NameDialogKeyboardTest {
     }
 
     @Test
-    fun searchField_N1_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
+    fun searchField_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
         lateinit var root: View
         composeTestRule.setContent {
             root = LocalView.current

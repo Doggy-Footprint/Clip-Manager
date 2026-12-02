@@ -16,12 +16,12 @@ class BookmarkStoreTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun load_X17_withNothingSaved_isEmpty() {
+    fun load_withNothingSaved_isEmpty() {
         assertEquals(emptyList<File>(), SharedPreferencesBookmarkStore(context).load())
     }
 
     @Test
-    fun save_X17_thenLoadFromANewStore_keepsTheFoldersInOrder() {
+    fun save_thenLoadFromANewStore_keepsTheFoldersInOrder() {
         val folders = listOf(
             File("/storage/emulated/0/Movies"),
             File("/storage/emulated/0/DCIM/Camera"),

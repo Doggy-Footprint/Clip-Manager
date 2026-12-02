@@ -73,7 +73,7 @@ class BrowserScreenRouteGridTest {
     private fun top(text: String): Float = composeTestRule.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
 
     @Test
-    fun grid_X15_theToggleLaysEntriesOutSideBySideAndIsSaved() {
+    fun grid_theToggleLaysEntriesOutSideBySideAndIsSaved() {
         val store = InMemoryListingOptionsStore()
         showRoute(store)
         assertNotEquals(top("docs"), top("a.txt"))
@@ -92,7 +92,7 @@ class BrowserScreenRouteGridTest {
     }
 
     @Test
-    fun grid_X15_aCellOpensWithTheShownEntriesAsItsQueue() {
+    fun grid_aCellOpensWithTheShownEntriesAsItsQueue() {
         showRoute(InMemoryListingOptionsStore(layout = EntryLayout.GRID))
 
         composeTestRule.onNodeWithText("c.pdf").performClick()
@@ -109,7 +109,7 @@ class BrowserScreenRouteGridTest {
     }
 
     @Test
-    fun grid_X15_longPressingACellSelectsIt() {
+    fun grid_longPressingACellSelectsIt() {
         showRoute(InMemoryListingOptionsStore(layout = EntryLayout.GRID))
 
         composeTestRule.onNodeWithText("a.txt").performTouchInput { longClick() }
@@ -120,7 +120,7 @@ class BrowserScreenRouteGridTest {
     }
 
     @Test
-    fun grid_X15_theCellMenuRunsTheRowActions() {
+    fun grid_theCellMenuRunsTheRowActions() {
         showRoute(InMemoryListingOptionsStore(layout = EntryLayout.GRID))
 
         composeTestRule.onNodeWithContentDescription("a.txt 메뉴").performClick()
@@ -130,7 +130,7 @@ class BrowserScreenRouteGridTest {
     }
 
     @Test
-    fun grid_X15_searchResultsShowAsCells() {
+    fun grid_searchResultsShowAsCells() {
         showRoute(InMemoryListingOptionsStore(layout = EntryLayout.GRID))
         File(root, "docs/b-notes.txt").writeText("n")
 

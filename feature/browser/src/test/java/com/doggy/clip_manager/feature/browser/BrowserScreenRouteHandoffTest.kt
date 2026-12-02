@@ -109,7 +109,7 @@ class BrowserScreenRouteHandoffTest {
     private fun read(uri: Uri?): String? = uri?.let { app.contentResolver.openInputStream(it) }?.use { it.readBytes().decodeToString() }
 
     @Test
-    fun menu_X12_opensAFileWithAnotherApp() {
+    fun menu_opensAFileWithAnotherApp() {
         choose("notes.txt", "다른 앱으로 열기")
 
         val view = handedOff()
@@ -118,7 +118,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun menu_X12_sharesAFile() {
+    fun menu_sharesAFile() {
         choose("notes.txt", "공유")
 
         val send = handedOff()
@@ -127,7 +127,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun menu_X12_leavesOpenWithAndShareOutForAFolder() {
+    fun menu_leavesOpenWithAndShareOutForAFolder() {
         openMenu("album")
 
         composeTestRule.onNodeWithText("이름 바꾸기").assertExists()
@@ -136,7 +136,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun menu_X12_sharesAnEntryInsideAnArchive() {
+    fun menu_sharesAnEntryInsideAnArchive() {
         tap("bundle.zip")
 
         choose("page.txt", "공유")
@@ -147,7 +147,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun tap_X20_opensAFileNoViewerHandlesWithAnotherApp() {
+    fun tap_opensAFileNoViewerHandlesWithAnotherApp() {
         tap("unknown.xyz")
 
         val view = handedOff()
@@ -157,7 +157,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun tap_X20_opensAnEntryInsideAnArchiveThatNoViewerHandlesWithAnotherApp() {
+    fun tap_opensAnEntryInsideAnArchiveThatNoViewerHandlesWithAnotherApp() {
         tap("bundle.zip")
 
         tap("data.bin")
@@ -171,7 +171,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
-    fun tap_X20_leavesEntriesNoViewerHandlesOutOfTheArchivesOpenQueue() {
+    fun tap_leavesEntriesNoViewerHandlesOutOfTheArchivesOpenQueue() {
         tap("bundle.zip")
 
         tap("page.txt")

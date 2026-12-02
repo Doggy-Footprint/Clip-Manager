@@ -78,7 +78,7 @@ class BrowserScreenRouteBackTest {
     }
 
     @Test
-    fun back_G5_afterTheBrowserReturnsUnderAnOpenViewer_closesTheViewerAndStaysInTheFolder() {
+    fun back_afterTheBrowserReturnsUnderAnOpenViewer_closesTheViewerAndStaysInTheFolder() {
         val dir = tempFolder.newFolder("back-root")
         File(dir, "inner").mkdir()
         File(dir, "inner/notes.txt").writeText("n")
@@ -101,7 +101,7 @@ class BrowserScreenRouteBackTest {
     }
 
     @Test
-    fun back_EX4_inASubfolderWhileSelecting_endsTheSelectionAndStaysInTheFolder() {
+    fun back_inASubfolderWhileSelecting_endsTheSelectionAndStaysInTheFolder() {
         val dir = tempFolder.newFolder("back-root")
         File(dir, "inner").mkdir()
         File(dir, "inner/a.txt").writeText("a")
@@ -119,7 +119,7 @@ class BrowserScreenRouteBackTest {
     }
 
     @Test
-    fun back_EX4_atTheRootWhileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
+    fun back_atTheRootWhileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
         val dir = tempFolder.newFolder("back-root")
         File(dir, "a.txt").writeText("a")
         showRoute(dir)

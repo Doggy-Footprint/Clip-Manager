@@ -68,7 +68,7 @@ class BrowserScreenRouteBreadcrumbsTest {
     }
 
     @Test
-    fun breadcrumbs_X10_tappingASegmentOpensThatFolder() {
+    fun breadcrumbs_tappingASegmentOpensThatFolder() {
         val root = tempFolder.newFolder("crumbs-root")
         File(root, "a/b/c").mkdirs()
         File(root, "a/b/c/deep.txt").writeText("d")
@@ -88,7 +88,7 @@ class BrowserScreenRouteBreadcrumbsTest {
     }
 
     @Test
-    fun breadcrumbs_X10_continueIntoTheArchivePath() {
+    fun breadcrumbs_continueIntoTheArchivePath() {
         val root = tempFolder.newFolder("crumbs-archive")
         ZipOutputStream(File(root, "pack.zip").outputStream()).use { zip ->
             listOf("docs/", "docs/inner/").forEach { zip.putNextEntry(ZipEntry(it)); zip.closeEntry() }
@@ -116,7 +116,7 @@ class BrowserScreenRouteBreadcrumbsTest {
     }
 
     @Test
-    fun breadcrumbs_X10_keepTheCurrentFolderInView() {
+    fun breadcrumbs_keepTheCurrentFolderInView() {
         val names = listOf("first-folder-with-a-long-name", "second-folder-with-a-long-name", "third-folder-with-a-long-name")
         val root = tempFolder.newFolder("crumbs-long")
         File(root, names.joinToString("/")).mkdirs()

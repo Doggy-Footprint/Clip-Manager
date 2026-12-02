@@ -107,7 +107,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R1_aFolderOpensAtItsTop_andUpReturnsToWhereTheParentWasLeft() {
+    fun scroll_aFolderOpensAtItsTop_andUpReturnsToWhereTheParentWasLeft() {
         openScrolledFolder()
 
         composeTestRule.onNodeWithText(files.first()).assertIsDisplayed()
@@ -120,7 +120,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R1_aBreadcrumbOpensTheFolderAtItsTop() {
+    fun scroll_aBreadcrumbOpensTheFolderAtItsTop() {
         openScrolledFolder()
 
         tap("내장 저장소")
@@ -130,7 +130,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R1_reopeningAFolderLeftByUpStartsAtItsTop() {
+    fun scroll_reopeningAFolderLeftByUpStartsAtItsTop() {
         openScrolledFolder()
         scrollTo(20)
         pressBack()
@@ -143,7 +143,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R3_aNewSortOrderShowsTheFolderFromItsNewFirstEntry() {
+    fun scroll_aNewSortOrderShowsTheFolderFromItsNewFirstEntry() {
         showRoute(longTree())
 
         chooseDescending()
@@ -152,7 +152,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R3_showingHiddenFilesShowsTheFolderFromItsNewFirstEntry() {
+    fun scroll_showingHiddenFilesShowsTheFolderFromItsNewFirstEntry() {
         val root = longTree()
         File(root, ".hidden_dir").mkdir()
         showRoute(root)
@@ -166,7 +166,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R3_upAfterANewSortOrderShowsTheParentFromItsNewFirstEntry() {
+    fun scroll_upAfterANewSortOrderShowsTheParentFromItsNewFirstEntry() {
         val root = openScrolledFolder()
         chooseDescending()
 
@@ -178,7 +178,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R3_switchingBetweenListAndGridKeepsTheFirstVisibleEntry() {
+    fun scroll_switchingBetweenListAndGridKeepsTheFirstVisibleEntry() {
         showRoute(longTree())
         scrollTo(30)
 
@@ -192,7 +192,7 @@ class BrowserScreenRouteScrollTest {
     }
 
     @Test
-    fun scroll_R3_aReloadThatAddsAnEntryAboveKeepsTheFirstVisibleEntry() {
+    fun scroll_aReloadThatAddsAnEntryAboveKeepsTheFirstVisibleEntry() {
         val root = longTree()
         showRoute(root)
         scrollTo(30)
