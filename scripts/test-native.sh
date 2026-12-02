@@ -33,3 +33,4 @@ run_test time_stretch_test TimeStretch.cpp
 run_test tracks_test
 run_test subtitle_cues_test SubtitleCues.cpp
 run_test utf16_test
+run_test display_geometry_test
