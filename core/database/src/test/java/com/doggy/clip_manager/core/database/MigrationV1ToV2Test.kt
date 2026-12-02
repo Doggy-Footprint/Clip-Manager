@@ -42,7 +42,7 @@ class MigrationV1ToV2Test {
     }
 
     @Test
-    fun migrate_V6_C10_Q3_recentPlaybackRowsPreservedExactly() {
+    fun migrate_recentPlaybackRowsPreservedExactly() {
         val db = migrated()
 
         assertEquals(v1Rows.size, recentRows(db).size)
@@ -50,7 +50,7 @@ class MigrationV1ToV2Test {
     }
 
     @Test
-    fun migrate_V6_F7_newTablesExistAndAcceptInsertAndSelect() {
+    fun migrate_newTablesExistAndAcceptInsertAndSelect() {
         val db = migrated()
 
         for (table in listOf("file_identity", "favorite", "bookmark")) {
