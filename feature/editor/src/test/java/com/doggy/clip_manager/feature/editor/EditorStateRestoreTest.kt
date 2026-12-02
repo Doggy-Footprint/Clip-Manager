@@ -49,7 +49,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field01_editingNonDefaultIsRestored() {
+    fun restore_editingAndPathNonDefaultAreRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -60,18 +60,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field02_pathNonDefaultIsRestored() {
-        val handle = SavedStateHandle()
-        val original = EditorViewModel(handle)
-        original.begin("/a.mp4", 10 * SEC)
-
-        val restored = restoredFrom(handle)
-
-        assertFullyRestored(original, restored)
-    }
-
-    @Test
-    fun restore_obligationV2_normal_field03_durationUsNonDefaultIsRestored() {
+    fun restore_durationUsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 20 * SEC)
@@ -82,7 +71,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field04_selectionNonDefaultIsRestored() {
+    fun restore_selectionNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -94,7 +83,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field05_cutModeNonDefaultIsRestored() {
+    fun restore_cutModeNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -106,7 +95,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field06_ratioPresetNonDefaultIsRestored() {
+    fun restore_ratioPresetNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -118,7 +107,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field07_frameModeNonDefaultIsRestored() {
+    fun restore_frameModeNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -130,7 +119,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field08_flipsNonDefaultIsRestored() {
+    fun restore_flipsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -143,7 +132,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field09_speedsNonDefaultIsRestored() {
+    fun restore_speedsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -156,7 +145,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field10_overlaysNonDefaultIsRestored() {
+    fun restore_overlaysNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -168,7 +157,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field11_stowedOverlayIdsNonDefaultIsRestored() {
+    fun restore_stowedOverlayIdsNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -181,7 +170,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field12_selectedOverlayIdNonDefaultIsRestored() {
+    fun restore_selectedOverlayIdNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -194,7 +183,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_field13_fullscreenNonDefaultIsRestored() {
+    fun restore_fullscreenNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.toggleFullscreen()
@@ -205,7 +194,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_overlayKind1_everyTextOverlayStyleFieldNonDefaultIsRestored() {
+    fun restore_everyTextOverlayStyleFieldNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -228,7 +217,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun restore_obligationV2_normal_overlayKind2_everyOverlayTransformFieldNonDefaultIsRestored() {
+    fun restore_everyImageOverlayTransformFieldNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
         original.begin("/a.mp4", 10 * SEC)
@@ -250,7 +239,7 @@ class EditorStateRestoreTest {
     }
 
     @Test
-    fun toggleFullscreen_obligationV2_normal_case13_twoTogglesReturnToFalseAndRestoreKeepsIt() {
+    fun toggleFullscreen_twoTogglesReturnToFalseAndRestoreKeepsIt() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
 
