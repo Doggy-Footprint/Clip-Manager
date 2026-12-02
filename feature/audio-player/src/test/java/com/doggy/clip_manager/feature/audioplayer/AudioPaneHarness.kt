@@ -149,13 +149,13 @@ internal val appContext: Context get() = ApplicationProvider.getApplicationConte
 internal fun testPlayer(seed: Int = 7, extract: Extract = { error("not archived: $it") }): ExoPlayer =
     queuePlayer(appContext, extract, Random(seed))
 
-internal fun awaitUntil(condition: () -> Boolean) {
+internal fun awaitUntil(describe: () -> String = { "condition not met" }, condition: () -> Boolean) {
     repeat(500) {
         if (condition()) return
         ShadowLooper.idleMainLooper(10, TimeUnit.MILLISECONDS)
         Thread.sleep(2)
     }
-    check(condition()) { "condition not met" }
+    check(condition(), describe)
 }
 
 internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(navigator: FakeNavigator, player: Player) {
