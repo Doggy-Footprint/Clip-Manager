@@ -10,9 +10,16 @@ data class ArchiveListing(
     val failureReason: ArchiveFailure?,
 )
 
-enum class ArchiveFailure { PASSWORD_REQUIRED, WRONG_PASSWORD, CORRUPT, UNSUPPORTED_METHOD, UNSAFE_ENTRY, TOO_LARGE }
+enum class ArchiveFailure(val message: String) {
+    PASSWORD_REQUIRED("암호가 필요합니다"),
+    WRONG_PASSWORD("암호가 틀렸습니다"),
+    CORRUPT("압축 파일이 손상되었거나 형식이 올바르지 않습니다"),
+    UNSUPPORTED_METHOD("지원하지 않는 압축 방식입니다"),
+    UNSAFE_ENTRY("저장소 밖을 가리키는 위험한 항목이 들어 있습니다"),
+    TOO_LARGE("항목이 너무 커서 열 수 없습니다"),
+}
 
-class ArchiveException(val failure: ArchiveFailure) : Exception(failure.name)
+class ArchiveException(val failure: ArchiveFailure) : Exception(failure.message)
 
 sealed interface ArchiveEdit {
     data class Rename(val path: String, val newName: String) : ArchiveEdit
