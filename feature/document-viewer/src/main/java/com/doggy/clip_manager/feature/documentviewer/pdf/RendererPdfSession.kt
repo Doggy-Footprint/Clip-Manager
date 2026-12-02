@@ -31,13 +31,13 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
         descriptor = fd
         val opened = PdfRenderer(fd)
         renderer = opened
-        val first = if (opened.pageCount > 0) opened.openPage(0).use { PageSize(it.width, it.height) } else PageSize.LETTER
-        PdfInfo(opened.pageCount, first)
+        PdfInfo(opened.pageCount, if (opened.pageCount > 0) opened.sizeOf(0) else PageSize.LETTER)
     }
 
-    override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): RenderedPage = withContext(renderThread) {
-        val opened = checkNotNull(renderer) { "PDF session is not open" }
-        opened.openPage(page).use { pdfPage ->
+    override suspend fun pageSize(page: Int): PageSize = withContext(renderThread) { opened().sizeOf(page) }
+
+    override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): Bitmap = withContext(renderThread) {
+        opened().openPage(page).use { pdfPage ->
             val size = PageSize(pdfPage.width, pdfPage.height)
             val pageHeightPx = pageWidthPx / size.aspectRatio
             val bitmap = Bitmap.createBitmap(
@@ -51,9 +51,13 @@ internal class RendererPdfSession(private val file: File) : PdfSession {
                 postTranslate(-region.left * pageWidthPx, -region.top * pageHeightPx)
             }
             pdfPage.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            RenderedPage(bitmap, size)
+            bitmap
         }
     }
+
+    private fun opened(): PdfRenderer = checkNotNull(renderer) { "PDF session is not open" }
+
+    private fun PdfRenderer.sizeOf(page: Int): PageSize = openPage(page).use { PageSize(it.width, it.height) }
 
     override suspend fun close() {
         withContext(NonCancellable + renderThread) {

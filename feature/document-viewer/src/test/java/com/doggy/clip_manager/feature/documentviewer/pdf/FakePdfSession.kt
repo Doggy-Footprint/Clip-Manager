@@ -18,13 +18,15 @@ internal class FakePdfSession(
         return PdfInfo(pages.size, pages.first())
     }
 
-    override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): RenderedPage {
+    override suspend fun pageSize(page: Int): PageSize = pages[page]
+
+    override suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion): Bitmap {
         renders += RenderCall(page, pageWidthPx, region)
         val size = pages[page]
         val width = (pageWidthPx * region.width).roundToInt().coerceAtLeast(1)
         val height = (pageWidthPx / size.aspectRatio * region.height).roundToInt().coerceAtLeast(1)
         check(width.toLong() * height * BYTES_PER_PIXEL <= PLATFORM_DRAW_LIMIT_BYTES) { "Canvas: trying to draw too large(${width}x$height) bitmap." }
-        return RenderedPage(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888), size)
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     }
 
     override suspend fun close() {

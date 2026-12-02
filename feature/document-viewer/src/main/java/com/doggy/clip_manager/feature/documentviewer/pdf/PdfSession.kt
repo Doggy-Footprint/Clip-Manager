@@ -21,12 +21,12 @@ internal data class PageRegion(val left: Float, val top: Float, val right: Float
 
 internal data class PdfInfo(val pageCount: Int, val firstPageSize: PageSize)
 
-internal data class RenderedPage(val bitmap: Bitmap, val size: PageSize)
-
 internal interface PdfSession {
     suspend fun open(): PdfInfo
 
-    suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion = PageRegion.FULL): RenderedPage
+    suspend fun pageSize(page: Int): PageSize
+
+    suspend fun render(page: Int, pageWidthPx: Int, region: PageRegion = PageRegion.FULL): Bitmap
 
     suspend fun close()
 }

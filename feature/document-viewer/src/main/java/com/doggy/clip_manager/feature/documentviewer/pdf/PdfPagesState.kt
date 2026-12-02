@@ -9,11 +9,14 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 
 internal const val PAGE_CACHE_BYTES = 64L * 1024 * 1024
 internal const val MAX_BASE_WIDTH_PX = 1600
+internal const val MAX_BASE_PIXELS = 4L * 1024 * 1024
 private const val SHARP_ENOUGH = 1.1f
 
 internal class PageTile(val scale: Float, val region: PageRegion, val image: ImageBitmap)
@@ -48,11 +51,11 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         list.layoutInfo.visibleItemsInfo.map { bitmaps[it.index]?.width },
     )
 
-    suspend fun renderBase(page: Int, widthPx: Int) {
+    suspend fun renderBase(page: Int, screenWidthPx: Int) {
+        val size = sizes[page] ?: session.pageSize(page).also { sizes[page] = it }
+        val widthPx = size.baseWidthPx(screenWidthPx)
         if (bitmaps[page]?.width == widthPx) return
-        val rendered = session.render(page, widthPx)
-        sizes[page] = rendered.size
-        bitmaps.put(page, rendered.bitmap)
+        bitmaps.put(page, session.render(page, widthPx))
     }
 
     suspend fun refreshTiles(geometry: PageGeometry) {
@@ -70,7 +73,7 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         tiles.keys.filter { it !in wanted || tiles[it]?.scale != transform.scale }.forEach { tiles.remove(it) }
         requests.forEach { request ->
             val rendered = session.render(request.page, request.pageWidthPx, request.region)
-            tiles[request.page] = PageTile(transform.scale, request.region, rendered.bitmap.asImageBitmap())
+            tiles[request.page] = PageTile(transform.scale, request.region, rendered.asImageBitmap())
         }
     }
 
@@ -78,3 +81,6 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         zoom.jumpTo(page)
     }
 }
+
+internal fun PageSize.baseWidthPx(screenWidthPx: Int): Int =
+    min(screenWidthPx, sqrt(MAX_BASE_PIXELS * aspectRatio.toDouble()).toInt()).coerceAtLeast(1)
