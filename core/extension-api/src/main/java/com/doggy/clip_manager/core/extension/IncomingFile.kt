@@ -33,7 +33,6 @@ data class IncomingFile(
             "image/*" to ViewerKind.IMAGE,
             "text/*" to ViewerKind.TEXT,
             "application/pdf" to ViewerKind.PDF,
-            "application/zip" to ViewerKind.CBZ,
             "application/x-cbz" to ViewerKind.CBZ,
             "application/vnd.comicbook+zip" to ViewerKind.CBZ,
         )
