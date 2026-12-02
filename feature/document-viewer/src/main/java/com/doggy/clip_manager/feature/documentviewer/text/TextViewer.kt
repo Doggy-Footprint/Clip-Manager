@@ -14,6 +14,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,7 +90,10 @@ internal fun TextViewer(file: File, encoding: TextEncoding, modifier: Modifier =
             ) {
                 items(count = document.index.lineCount) { line ->
                     val block = document.index.blockOf(line)
-                    LaunchedEffect(document, block) { document.request(block) }
+                    DisposableEffect(document, block) {
+                        document.retain(block)
+                        onDispose { document.release(block) }
+                    }
                     TextLine(
                         text = document.line(line).orEmpty(),
                         matches = find.result.matches.onLine(line),
