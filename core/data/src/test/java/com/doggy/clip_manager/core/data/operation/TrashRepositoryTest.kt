@@ -108,6 +108,25 @@ class TrashRepositoryTest {
     }
 
     @Test
+    fun delete_anArchiveEntryNamedLikeTheLedger_keepsEveryEarlierEntryListedAndRestorable() = runTest {
+        val repository = newRepository()
+        val note = File(tempFolder.newFolder("notes"), "note.txt").apply { writeText("local bytes") }
+        repository.delete(listOf(FileOperationSource.Local(note)))
+        val archive = ArchiveFixtures.buildZip(
+            File(tempFolder.newFolder("zips"), "bundle.zip"),
+            mapOf("metadata.json" to "{\"not\":\"a ledger\"}".toByteArray()),
+        )
+
+        val outcome = repository.delete(listOf(FileOperationSource.Archived(archive, "metadata.json"))).single()
+
+        assertTrue("archive entry was not trashed: $outcome", outcome is TrashOutcome.Trashed)
+        val listed = repository.list()
+        assertEquals(setOf("note.txt", "metadata.json"), listed.map { it.name }.toSet())
+        assertEquals("local bytes", repository.restore(listed.single { it.name == "note.txt" }.id).getOrThrow().readText())
+        assertEquals("{\"not\":\"a ledger\"}", repository.restore(listed.single { it.name == "metadata.json" }.id).getOrThrow().readText())
+    }
+
+    @Test
     fun restore_V9_nameCollisionAtDestination_usesRestoreSuffix() = runTest {
         val repository = newRepository()
         val originalDir = tempFolder.newFolder("collision-parent")

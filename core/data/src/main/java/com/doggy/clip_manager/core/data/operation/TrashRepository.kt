@@ -97,7 +97,7 @@ class TrashRepository @Inject constructor(
         return try {
             writingTrash { writeMetadata(trashDir, ledger + entry) }
             try {
-                moveToTrash(source, payload, trashDir)
+                moveToTrash(source, payload)
             } catch (e: Exception) {
                 payload.deleteRecursively()
                 writingTrash { writeMetadata(trashDir, ledger) }
@@ -111,7 +111,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    private suspend fun moveToTrash(source: FileOperationSource, payload: File, trashDir: File) {
+    private suspend fun moveToTrash(source: FileOperationSource, payload: File) {
         when (source) {
             is FileOperationSource.Local -> if (!source.file.renameTo(payload)) {
                 writingTrash { source.file.copyRecursively(payload, overwrite = true) }
@@ -124,13 +124,7 @@ class TrashRepository @Inject constructor(
                 resolver.deleteWithConsent(uri)
             }
             is FileOperationSource.Archived -> {
-                val result = archives.extract(source.archive, source.path, trashDir, source.password)
-                val produced = result.getOrElse { throw it }
-                val extracted = produced.firstOrNull() ?: throw IllegalStateException("추출 실패")
-                if (extracted != payload) {
-                    writingTrash { extracted.copyRecursively(payload, overwrite = true) }
-                    extracted.deleteRecursively()
-                }
+                archives.unpack(source.archive, source.path, source.password, payload, TransferMeter())
                 val editResult = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
                 editResult.exceptionOrNull()?.let { throw it }
             }

@@ -28,17 +28,15 @@ internal class LocalFileRepository @Inject constructor(
     override val removableVolumes: StateFlow<List<StorageVolume>> = mounted.asStateFlow()
 
     init {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(receiverContext: Context, intent: Intent) {
-                    mounted.value = readRemovableVolumes(receiverContext)
-                }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context, intent: Intent) {
+                mounted.value = readRemovableVolumes(context)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, volumeChanges(), Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                context.registerReceiver(receiver, volumeChanges())
-            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, volumeChanges(), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, volumeChanges())
         }
     }
 
