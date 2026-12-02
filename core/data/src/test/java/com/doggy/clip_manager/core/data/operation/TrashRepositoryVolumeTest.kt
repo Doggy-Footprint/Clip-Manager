@@ -47,7 +47,7 @@ class TrashRepositoryVolumeTest {
         File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it != "metadata.json" }
 
     @Test
-    fun delete_X16_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack() = runTest {
+    fun delete_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack() = runTest {
         val dir = File(card, "DCIM").apply { mkdirs() }
         val clip = File(dir, "clip.mp4").apply { writeText("card bytes") }
 
@@ -67,7 +67,7 @@ class TrashRepositoryVolumeTest {
     }
 
     @Test
-    fun delete_X16_internalAndCardFilesEachGoToTheirOwnVolumesTrash() = runTest {
+    fun delete_internalAndCardFilesEachGoToTheirOwnVolumesTrash() = runTest {
         val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
             parentFile?.mkdirs()
             writeText("internal")

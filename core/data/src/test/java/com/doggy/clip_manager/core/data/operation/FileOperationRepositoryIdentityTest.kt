@@ -33,7 +33,7 @@ class FileOperationRepositoryIdentityTest {
     }
 
     @Test
-    fun copyOrMove_V8_moveSuccess_C8_onMovedCalledOnceWithSourceAndDestinationPaths() = runTest {
+    fun copyOrMove_moveSuccess_onMovedCalledOnceWithSourceAndDestinationPaths() = runTest {
         val identity = RecordingIdentity()
         val repository = FileOperationRepository(context, archives, identity)
         val source = tmp.newFile("m.bin").apply { writeBytes("move".toByteArray()) }
@@ -51,7 +51,7 @@ class FileOperationRepositoryIdentityTest {
     }
 
     @Test
-    fun copyOrMove_V8_moveFailure_noOnMovedCall() = runTest {
+    fun copyOrMove_moveFailure_noOnMovedCall() = runTest {
         val identity = RecordingIdentity()
         val repository = object : FileOperationRepository(context, archives, identity) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
@@ -72,7 +72,7 @@ class FileOperationRepositoryIdentityTest {
     }
 
     @Test
-    fun copyOrMove_V8_copy_noOnMovedCall() = runTest {
+    fun copyOrMove_copy_noOnMovedCall() = runTest {
         val identity = RecordingIdentity()
         val repository = FileOperationRepository(context, archives, identity)
         val source = tmp.newFile("c.bin").apply { writeBytes("copy".toByteArray()) }

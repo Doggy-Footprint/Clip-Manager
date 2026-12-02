@@ -41,7 +41,7 @@ class TrashRepositoryTest {
     private fun newRepository() = TrashRepository(context, archives, clock)
 
     @Test
-    fun expire_V9_boundaryAges_retainsUnderSevenDaysAndExpiresAtAndOverSevenDays() = runTest {
+    fun expire_boundaryAges_retainsUnderSevenDaysAndExpiresAtAndOverSevenDays() = runTest {
         val repository = newRepository()
         val base = 10_000_000_000L
 
@@ -70,7 +70,7 @@ class TrashRepositoryTest {
     }
 
     @Test
-    fun restore_V9_regularEntry_restoresToOriginalParentAndRemovesFromTrash() = runTest {
+    fun restore_regularEntry_restoresToOriginalParentAndRemovesFromTrash() = runTest {
         val repository = newRepository()
         val originalDir = tempFolder.newFolder("original-parent")
         val bytes = "regular-restore".toByteArray()
@@ -90,7 +90,7 @@ class TrashRepositoryTest {
     }
 
     @Test
-    fun restore_V9_archiveOriginEntry_restoresIntoArchiveParentAsOrdinaryFile() = runTest {
+    fun restore_archiveOriginEntry_restoresIntoArchiveParentAsOrdinaryFile() = runTest {
         val repository = newRepository()
         val archiveDir = tempFolder.newFolder("archive-parent")
         val entryBytes = "archived-content".toByteArray()
@@ -161,7 +161,7 @@ class TrashRepositoryTest {
     }
 
     @Test
-    fun restore_V9_nameCollisionAtDestination_usesRestoreSuffix() = runTest {
+    fun restore_nameCollisionAtDestination_usesRestoreSuffix() = runTest {
         val repository = newRepository()
         val originalDir = tempFolder.newFolder("collision-parent")
         val bytes = "collide-me".toByteArray()
@@ -184,7 +184,7 @@ class TrashRepositoryTest {
     }
 
     @Test
-    fun restore_V9_unavailableDestination_keepsTrashEntryAndReportsFailure() = runTest {
+    fun restore_unavailableDestination_keepsTrashEntryAndReportsFailure() = runTest {
         val repository = newRepository()
         val originalDir = tempFolder.newFolder("vanishing-parent")
         val bytes = "orphaned".toByteArray()
