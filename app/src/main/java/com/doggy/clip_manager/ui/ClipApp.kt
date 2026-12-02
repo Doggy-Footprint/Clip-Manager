@@ -6,11 +6,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -89,11 +94,11 @@ fun ClipApp() {
 
     Surface(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-            BoxWithConstraints(Modifier.safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
                 if (takeover != null && takeoverMode == TakeoverMode.WINDOW) {
                     val outerMaxWidth = maxWidth
                     val outerMaxHeight = maxHeight
-                    Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().imePadding()) {
                         takeover.Main(Modifier.fillMaxSize())
                         if (panelOpen) {
                             val panelWidth = dimensionResource(R.dimen.floating_panel_width)
@@ -157,7 +162,7 @@ fun ClipApp() {
                     else -> LayerLayout.WIDE
                 }
                 val settingsShown = layout != LayerLayout.FULLSCREEN && effectiveTab == TabKey.Settings
-                Row(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize().imePadding()) {
                     if (layout != LayerLayout.FULLSCREEN) {
                         TabLayer(
                             selected = effectiveTab,
