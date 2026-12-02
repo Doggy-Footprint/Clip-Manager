@@ -25,7 +25,7 @@ class TrashDialogTest {
     )
 
     @Test
-    fun restore_V11_invokesOnRestoreWithEntryId() {
+    fun restoreButton_invokesOnRestoreWithTheEntryId() {
         val singleEntry = listOf(entries[0])
         var restoredId: String? = null
         composeTestRule.setContent {
@@ -39,7 +39,7 @@ class TrashDialogTest {
     }
 
     @Test
-    fun empty_V11_invokesOnEmpty() {
+    fun emptyButton_invokesOnEmpty() {
         var emptied = false
         composeTestRule.setContent {
             TrashDialog(entries = entries, onRestore = {}, onEmpty = { emptied = true }, onDismiss = {})
