@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -130,6 +131,20 @@ class ArchiveEntryNamesTest {
         assertArrayEquals(payload(3, seed = 1), File(folder, "what_.txt").readBytes())
         assertArrayEquals(payload(4, seed = 2), File(folder, "EP 1_ pilot/clip_1_.mp4").readBytes())
         assertArrayEquals(payload(6, seed = 4), File(folder, "ok.txt").readBytes())
+    }
+
+    @Test
+    fun listAndExtract_topLevelEntryWithAColonAfterItsFirstCharacter_keepsTheArchiveWhole() = runTest {
+        val dir = tempFolder.newFolder("colon-second")
+        val archive = ArchiveFixtures.buildZip(File(dir, "episodes.zip"), mapOf("1: intro.mp4" to payload(3, seed = 1), "ok.txt" to payload(4, seed = 2)))
+
+        val listing = archives.list(archive)
+        val folder = files.extract(archive, password = null).getOrThrow()
+
+        assertEquals(listOf("1: intro.mp4", "ok.txt"), listing.entries.map { it.path })
+        assertFalse(listing.readOnly)
+        assertEquals(setOf("1_ intro.mp4", "ok.txt"), folder.list().orEmpty().toSet())
+        assertArrayEquals(payload(3, seed = 1), File(folder, "1_ intro.mp4").readBytes())
     }
 
     @Test
