@@ -36,6 +36,10 @@ public:
         return rendered_ < latest_.generation ? latest_.positionMs : renderedMs;
     }
 
+    bool isSeeking() const {
+        return false;
+    }
+
     std::optional<SeekRequest> take() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_.has_value()) {
