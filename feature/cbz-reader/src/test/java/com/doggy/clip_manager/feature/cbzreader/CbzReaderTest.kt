@@ -162,7 +162,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_offCenter_toOn_showsTopBarWithTitle_badgeUnchanged() {
+    fun centerTap_fromUiOff_showsTopBarWithTitle_badgeUnchanged() {
         setReader(3, title = "My Title")
         goToPage(2)
         assertTopBar(false, "My Title")
@@ -172,7 +172,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_onCenter_toOff_hidesTopBar() {
+    fun centerTap_fromUiOn_hidesTopBar() {
         setReader(3)
         tapCenter()
         assertTopBar(true)
@@ -182,7 +182,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_offStrip_opensPreview() {
+    fun stripTap_fromUiOff_opensPreview() {
         setReader(5)
         assertPreview(false)
         tapStrip()
@@ -190,7 +190,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_onStrip_opensPreview() {
+    fun stripTap_fromUiOn_opensPreview() {
         setReader(5)
         tapCenter()
         assertTopBar(true)
@@ -199,7 +199,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_previewThumb_fromUiOff_goesToPage_closesPreview_uiStaysOff() {
+    fun previewThumb_fromUiOff_goesToPage_closesPreview_uiStaysOff() {
         setReader(8)
         tapStrip()
         thumb(4).performClick()
@@ -210,7 +210,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_previewThumb_fromUiOn_goesToPage_closesPreview_uiStaysOn() {
+    fun previewThumb_fromUiOn_goesToPage_closesPreview_uiStaysOn() {
         setReader(8)
         tapCenter()
         tapStrip()
@@ -233,15 +233,15 @@ class CbzReaderTest {
         assertBadge("3/5")
     }
 
-    @Test fun o2_previewCenterTap_uiOff_onlyCloses() = previewDismiss(false) { tapCenter() }
-    @Test fun o2_previewCenterTap_uiOn_onlyCloses() = previewDismiss(true) { tapCenter() }
-    @Test fun o2_previewLeftTap_uiOff_onlyCloses() = previewDismiss(false) { tapLeft() }
-    @Test fun o2_previewLeftTap_uiOn_onlyCloses() = previewDismiss(true) { tapLeft() }
-    @Test fun o2_previewRightTap_uiOff_onlyCloses() = previewDismiss(false) { tapRight() }
-    @Test fun o2_previewRightTap_uiOn_onlyCloses() = previewDismiss(true) { tapRight() }
+    @Test fun previewCenterTap_uiOff_onlyCloses() = previewDismiss(false) { tapCenter() }
+    @Test fun previewCenterTap_uiOn_onlyCloses() = previewDismiss(true) { tapCenter() }
+    @Test fun previewLeftTap_uiOff_onlyCloses() = previewDismiss(false) { tapLeft() }
+    @Test fun previewLeftTap_uiOn_onlyCloses() = previewDismiss(true) { tapLeft() }
+    @Test fun previewRightTap_uiOff_onlyCloses() = previewDismiss(false) { tapRight() }
+    @Test fun previewRightTap_uiOn_onlyCloses() = previewDismiss(true) { tapRight() }
 
     @Test
-    fun o2_previewOpen_scrollsToCurrentPage() {
+    fun previewOpen_scrollsToCurrentPage() {
         setReader(40)
         goToPage(30)
         tapStrip()
@@ -257,17 +257,17 @@ class CbzReaderTest {
         assertBadge(expected)
     }
 
-    @Test fun o3_page1_tapLeft_ignored() = atPage(1, action = { tapLeft() }, expected = "1/3")
-    @Test fun o3_page1_tapRight_next() = atPage(1, action = { tapRight() }, expected = "2/3")
-    @Test fun o3_page1_swipeLeft_next() = atPage(1, action = { swipeLeft() }, expected = "2/3")
-    @Test fun o3_page1_swipeRight_ignored() = atPage(1, action = { swipeRight() }, expected = "1/3")
-    @Test fun o3_pageN_tapLeft_prev() = atPage(3, action = { tapLeft() }, expected = "2/3")
-    @Test fun o3_pageN_tapRight_ignored() = atPage(3, action = { tapRight() }, expected = "3/3")
-    @Test fun o3_pageN_swipeLeft_ignored() = atPage(3, action = { swipeLeft() }, expected = "3/3")
-    @Test fun o3_pageN_swipeRight_prev() = atPage(3, action = { swipeRight() }, expected = "2/3")
+    @Test fun firstPage_tapLeft_ignored() = atPage(1, action = { tapLeft() }, expected = "1/3")
+    @Test fun firstPage_tapRight_next() = atPage(1, action = { tapRight() }, expected = "2/3")
+    @Test fun firstPage_swipeLeft_next() = atPage(1, action = { swipeLeft() }, expected = "2/3")
+    @Test fun firstPage_swipeRight_ignored() = atPage(1, action = { swipeRight() }, expected = "1/3")
+    @Test fun lastPage_tapLeft_prev() = atPage(3, action = { tapLeft() }, expected = "2/3")
+    @Test fun lastPage_tapRight_ignored() = atPage(3, action = { tapRight() }, expected = "3/3")
+    @Test fun lastPage_swipeLeft_ignored() = atPage(3, action = { swipeLeft() }, expected = "3/3")
+    @Test fun lastPage_swipeRight_prev() = atPage(3, action = { swipeRight() }, expected = "2/3")
 
     @Test
-    fun o3_singlePage_allInputsIgnored() {
+    fun singlePage_allInputsIgnored() {
         setReader(1)
         assertBadge("1/1")
         tapLeft(); assertBadge("1/1")
@@ -276,13 +276,13 @@ class CbzReaderTest {
         swipeRight(); assertBadge("1/1")
     }
 
-    @Test fun o3_swipeLeft_47dp_noChange() = atPage(1, action = { swipeLeft(47f) }, expected = "1/3")
-    @Test fun o3_swipeLeft_49dp_next() = atPage(1, action = { swipeLeft(49f) }, expected = "2/3")
-    @Test fun o3_swipeRight_47dp_noChange() = atPage(2, action = { swipeRight(47f) }, expected = "2/3")
-    @Test fun o3_swipeRight_49dp_prev() = atPage(2, action = { swipeRight(49f) }, expected = "1/3")
+    @Test fun swipeLeft_47dp_noChange() = atPage(1, action = { swipeLeft(47f) }, expected = "1/3")
+    @Test fun swipeLeft_49dp_next() = atPage(1, action = { swipeLeft(49f) }, expected = "2/3")
+    @Test fun swipeRight_47dp_noChange() = atPage(2, action = { swipeRight(47f) }, expected = "2/3")
+    @Test fun swipeRight_49dp_prev() = atPage(2, action = { swipeRight(49f) }, expected = "1/3")
 
     @Test
-    fun o3_navigation_loadsNewMainPageWithNullMaxSide() {
+    fun navigation_loadsTheNewMainPageAtFullSize() {
         setReader(3)
         tapRight()
         composeTestRule.waitForIdle()
@@ -290,7 +290,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_badge_boundsEqualOnAndOff_andTopLeft() {
+    fun badge_staysInTheSameTopLeftSpotWithUiOnAndOff() {
         setReader(3)
         goToPage(2)
         val off = composeTestRule.onNodeWithTag(BADGE).getUnclippedBoundsInRoot()
@@ -305,7 +305,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_stripShade_onlyWhenUiOn() {
+    fun stripShade_showsOnlyWhenUiOn() {
         setReader(3)
         composeTestRule.onAllNodes(hasTestTag(SHADE)).assertCountEquals(0)
         tapCenter()
@@ -326,7 +326,7 @@ class CbzReaderTest {
         hasClickAction() and !hasTestTag(READER) and !hasAnyAncestor(hasTestTag(READER))
 
     @Test
-    fun o4_noPrevNextControls_closeOnlyInTheVisibleTopBar() {
+    fun noPrevNextControls_closeOnlyInTheVisibleTopBar() {
         setReader(3, title = "book")
         goToPage(2)
         composeTestRule.onAllNodes(navLabelMatcher, useUnmergedTree = true).assertCountEquals(0)
@@ -339,7 +339,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_closeTap_closesWithoutTurningThePage() {
+    fun closeTap_closesWithoutTurningThePage() {
         setReader(3)
         goToPage(2)
         tapCenter()
@@ -351,7 +351,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_thumbnailsRequestBoundedSize_mainPageRequestsFull() {
+    fun thumbnailsRequestBoundedSize_mainPageRequestsFull() {
         setReader(6)
         composeTestRule.waitForIdle()
         assertTrue("main page requested with null: $calls", calls.contains(0 to null))
@@ -366,7 +366,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_thumbnails_loadedLazily() {
+    fun thumbnails_loadedLazily() {
         setReader(300)
         tapStrip()
         composeTestRule.waitForIdle()
@@ -422,7 +422,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o4_viewerScreen_title_stripsLastExtension() {
+    fun viewerScreen_title_stripsLastExtension() {
         val cbz = makeZip("my.book.cbz", mapOf("p1.png" to pngBytes(), "p2.png" to pngBytes()))
         openViewer(cbz)
         composeTestRule.waitUntilAtLeastOneExists(badgeMatcher("1/2"), 5_000)
@@ -436,7 +436,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o5_loadPageReturnsNull_badgeAndNavigationWork() {
+    fun loadPageReturnsNull_badgeAndNavigationWork() {
         setReader(3, loader = { i, m -> calls.add(i to m); null })
         assertBadge("1/3")
         tapRight(); assertBadge("2/3")
@@ -445,7 +445,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o5_loadPageThrows_badgeAndNavigationWork() {
+    fun loadPageThrows_badgeAndNavigationWork() {
         setReader(3, loader = { i, m -> calls.add(i to m); throw IllegalStateException("decode failed") })
         assertBadge("1/3")
         tapRight(); assertBadge("2/3")
@@ -454,7 +454,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o5_thumbnailFailures_leaveOtherThumbsAndJumpWorking() {
+    fun thumbnailFailures_leaveOtherThumbsAndJumpWorking() {
         val loader: suspend (Int, Int?) -> Bitmap? = { i, m ->
             calls.add(i to m)
             when {
@@ -480,7 +480,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o5_viewerScreen_noImageEntries_showsEmptyMessage() {
+    fun viewerScreen_noImageEntries_showsEmptyMessage() {
         val cbz = makeZip("empty.cbz", mapOf("readme.txt" to "x".toByteArray()))
         openViewer(cbz)
         composeTestRule.waitUntilAtLeastOneExists(hasText("이미지가 없습니다"), 5_000)
@@ -490,7 +490,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o5_viewerScreen_zeroEntryArchive_showsEmptyMessage() {
+    fun viewerScreen_zeroEntryArchive_showsEmptyMessage() {
         val f = File(tempFolder.root, "zero.cbz")
         f.writeBytes(byteArrayOf(0x50, 0x4B, 0x05, 0x06) + ByteArray(18))
         openViewer(f)
@@ -499,7 +499,7 @@ class CbzReaderTest {
     }
 
     @Test
-    fun o2_thumbnailCell_minWidth48dp_whileLoading() {
+    fun thumbnailCell_isAtLeast48dpWideWhileLoading() {
         setReader(5, loader = { i, m -> calls.add(i to m); if (m == null) bitmap() else kotlinx.coroutines.awaitCancellation() })
         tapStrip()
         composeTestRule.waitForIdle()
@@ -519,7 +519,7 @@ class CbzReaderTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_stripTop_2pxAbove_doesNotOpenPreview() {
+    fun atXhdpi_tap2pxAboveTheStripTop_doesNotOpenPreview() {
         setReader(3)
         assertXhdpi()
         val (w, h) = size()
@@ -530,7 +530,7 @@ class CbzReaderTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_stripTop_2pxBelow_opensPreview() {
+    fun atXhdpi_tap2pxBelowTheStripTop_opensPreview() {
         setReader(3)
         assertXhdpi()
         val (w, h) = size()
@@ -541,7 +541,7 @@ class CbzReaderTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_shadeHeight_is24dp() {
+    fun atXhdpi_shadeIs24dpTall() {
         setReader(3)
         assertXhdpi()
         tapCenter()
@@ -550,7 +550,7 @@ class CbzReaderTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_thumbHeight_is96dp() {
+    fun atXhdpi_thumbnailsAre96dpTall() {
         setReader(5)
         assertXhdpi()
         tapStrip()
@@ -560,7 +560,7 @@ class CbzReaderTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_thumbMinWidth48dp_whileLoading() {
+    fun atXhdpi_thumbnailCellIsAtLeast48dpWideWhileLoading() {
         setReader(5, loader = { i, m -> calls.add(i to m); if (m == null) bitmap() else kotlinx.coroutines.awaitCancellation() })
         assertXhdpi()
         tapStrip()
@@ -573,19 +573,19 @@ class CbzReaderTest {
     }
 
     @Test @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_swipeLeft_47dp_noChange() { assertXhdpiAfter { atPage(1, action = { swipeLeft(47f) }, expected = "1/3") } }
+    fun atXhdpi_swipeLeft_47dp_noChange() { assertXhdpiAfter { atPage(1, action = { swipeLeft(47f) }, expected = "1/3") } }
     @Test @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_swipeLeft_49dp_next() { assertXhdpiAfter { atPage(1, action = { swipeLeft(49f) }, expected = "2/3") } }
+    fun atXhdpi_swipeLeft_49dp_next() { assertXhdpiAfter { atPage(1, action = { swipeLeft(49f) }, expected = "2/3") } }
     @Test @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_swipeRight_47dp_noChange() { assertXhdpiAfter { atPage(2, action = { swipeRight(47f) }, expected = "2/3") } }
+    fun atXhdpi_swipeRight_47dp_noChange() { assertXhdpiAfter { atPage(2, action = { swipeRight(47f) }, expected = "2/3") } }
     @Test @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_swipeRight_49dp_prev() { assertXhdpiAfter { atPage(2, action = { swipeRight(49f) }, expected = "1/3") } }
+    fun atXhdpi_swipeRight_49dp_prev() { assertXhdpiAfter { atPage(2, action = { swipeRight(49f) }, expected = "1/3") } }
 
     private fun assertXhdpiAfter(body: () -> Unit) { body(); assertXhdpi() }
 
     @Test
     @Config(sdk = [35], qualifiers = "xhdpi")
-    fun o7_thumbMaxSidePx_within96dpInPx() {
+    fun atXhdpi_thumbnailsRequestAtMost96dpInPx() {
         setReader(6)
         assertXhdpi()
         tapStrip()
