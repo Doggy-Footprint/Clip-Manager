@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.operation
 
 import android.content.Context
+import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
@@ -191,6 +192,26 @@ class OperationViewModelTest {
         awaitUntil { consentViewModel.consentRequest.value == null && !consentViewModel.busy.value }
         assertTrue("a denied consent must be reported as a failure/message, not silently dropped", consentViewModel.message.value != null)
         assertTrue("the source must be kept when consent is denied", TestConsentContentProvider.stillPresent("denied-1"))
+    }
+
+    @Test
+    fun delete_ofAContentFileOfferingUndo_thenUndo_bringsTheFileBack() {
+        Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
+        val uri = TestConsentContentProvider.register("undo-1", "photo-bytes".toByteArray())
+        val consentViewModel = newConsentViewModel()
+
+        consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "photo.jpg")), offerUndo = true)
+        awaitUntil { consentViewModel.consentRequest.value != null }
+        consentViewModel.onConsentResult(granted = true)
+        awaitUntil { consentViewModel.undoableTrash.value.isNotEmpty() }
+
+        assertEquals(listOf("photo.jpg"), consentViewModel.undoableTrash.value.map { it.name })
+        consentViewModel.undoTrash(consentViewModel.undoableTrash.value)
+        val restored = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "photo.jpg")
+        awaitUntil { restored.exists() && !consentViewModel.busy.value }
+
+        assertEquals("photo-bytes", restored.readText())
+        assertNull(consentViewModel.message.value)
     }
 
     private fun stageContentMove(consentViewModel: OperationViewModel, id: String, name: String, text: String) {
