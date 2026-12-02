@@ -102,7 +102,7 @@ class MediaGridSelectionShareZipTest {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     @Test
-    fun share_X11_handsEverySelectedFileToTheShareSheet() {
+    fun share_handsEverySelectedFileToTheShareSheet() {
         selectBoth()
 
         composeTestRule.onNodeWithText("공유").assertIsEnabled().performClick()
@@ -117,7 +117,7 @@ class MediaGridSelectionShareZipTest {
     }
 
     @Test
-    fun zip_X14_prefillsTheTabNameForSeveralItemsAndTheItemNameForOne() {
+    fun zip_prefillsTheTabNameForSeveralItemsAndTheItemNameForOne() {
         selectBoth()
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
@@ -138,7 +138,7 @@ class MediaGridSelectionShareZipTest {
     }
 
     @Test
-    fun zip_X14_rejectsWhatTheBrowserRejectsWithTheSameMessage() {
+    fun zip_rejectsWhatTheBrowserRejectsWithTheSameMessage() {
         File(zipDir, "taken.zip").writeBytes(ByteArray(1))
         selectBoth()
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
@@ -155,7 +155,7 @@ class MediaGridSelectionShareZipTest {
     }
 
     @Test
-    fun zip_X14_writesTheZipUnderTheChosenNameInTheStatedFolder() {
+    fun zip_writesTheZipUnderTheChosenNameInTheStatedFolder() {
         selectBoth()
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()

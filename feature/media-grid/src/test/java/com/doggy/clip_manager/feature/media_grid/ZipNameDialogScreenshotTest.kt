@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 class ZipNameDialogScreenshotTest {
 
     @Test
-    fun prefilledName_X14_normal() {
+    fun dialog_showsThePrefilledZipName() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             ClipTheme(dynamicColor = false) {

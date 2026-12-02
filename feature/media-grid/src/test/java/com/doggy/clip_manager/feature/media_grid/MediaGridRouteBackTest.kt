@@ -46,7 +46,7 @@ class MediaGridRouteBackTest {
     )
 
     @Test
-    fun back_EX4_whileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
+    fun back_whileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val media = object : MediaRepository {
             override suspend fun query(query: MediaQuery): List<MediaEntry> = listOf(clip)

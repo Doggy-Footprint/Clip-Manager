@@ -48,7 +48,7 @@ class MediaGridViewModelTest {
     }
 
     @Test
-    fun setKindThenReload_C3_normal_updatesStateToRepositoryVideoResults() = runTest {
+    fun setKindThenReload_updatesStateToRepositoryVideoResults() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
@@ -62,7 +62,7 @@ class MediaGridViewModelTest {
     }
 
     @Test
-    fun setKind_C4_normal_reQueriesWithNewKindAndUpdatesState() = runTest {
+    fun setKind_reQueriesWithNewKindAndUpdatesState() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
@@ -77,7 +77,7 @@ class MediaGridViewModelTest {
     }
 
     @Test
-    fun reload_C14_normal_reQueriesCurrentKindAndPicksUpChangedRepositoryResult() = runTest {
+    fun reload_reQueriesCurrentKindAndPicksUpChangedRepositoryResult() = runTest {
         val repository = MutableMediaRepository(videoEntries)
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
