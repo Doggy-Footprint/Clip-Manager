@@ -30,7 +30,7 @@ class TabLayerTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun extensionLabelDisplayed_andClickReportsExtensionKey_c8() {
+    fun extensionLabelDisplayed_andClickReportsExtensionKey() {
         val extension = FakeTabExtension(id = "ext-a", order = 0, labelText = "ExtA")
         var received: TabKey? = null
 
@@ -51,7 +51,7 @@ class TabLayerTest {
     }
 
     @Test
-    fun clickSettingsItem_reportsSettingsKey_c9() {
+    fun clickSettingsItem_reportsSettingsKey() {
         var received: TabKey? = null
 
         composeTestRule.setContent {
@@ -109,7 +109,7 @@ class TabLayerTest {
     }
 
     @Test
-    fun settingsSelected_settingsItemIsSelected_f2() {
+    fun settingsSelected_settingsItemIsSelected() {
         composeTestRule.setContent {
             TabLayer(
                 selected = TabKey.Settings,
@@ -129,7 +129,7 @@ class TabLayerTest {
     }
 
     @Test
-    fun builtInSelected_settingsItemIsNotSelected_f2() {
+    fun builtInSelected_settingsItemIsNotSelected() {
         composeTestRule.setContent {
             TabLayer(
                 selected = TabKey.Tab("files"),

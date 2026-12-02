@@ -37,7 +37,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun oneClick_hiTransitionsToBye_c10() {
+    fun oneClick_hiTransitionsToBye() {
         composeTestRule.setContent {
             SettingsScreen(sections = emptyList())
         }
@@ -48,7 +48,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun twoClicks_returnsToHi_c10() {
+    fun twoClicks_returnsToHi() {
         composeTestRule.setContent {
             SettingsScreen(sections = emptyList())
         }
@@ -60,7 +60,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun threeClicks_backToBye_c10() {
+    fun threeClicks_backToBye() {
         composeTestRule.setContent {
             SettingsScreen(sections = emptyList())
         }
@@ -73,7 +73,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun clickThenConfigurationChangeRestore_labelStaysBye_c11() {
+    fun clickThenConfigurationChangeRestore_labelStaysBye() {
         val restorationTester = StateRestorationTester(composeTestRule)
 
         restorationTester.setContent {
@@ -89,7 +89,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun sectionsRenderBelowClicker_inGivenOrder_c12() {
+    fun sectionsRenderBelowClicker_inGivenOrder() {
         val s1 = FakeSettingsSection(id = "s1", order = 1, titleText = "S1")
         val s2 = FakeSettingsSection(id = "s2", order = 2, titleText = "S2")
 
