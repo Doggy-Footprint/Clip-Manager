@@ -177,7 +177,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
             if (sample != null) {
                 try {
                     zipFile.setPassword(password)
-                    zipFile.getInputStream(sample).use(::crc32Of)
+                    zipFile.getInputStream(sample).use { it.drain() }
                 } catch (e: Zip4jException) {
                     throw zip4jFailure(e)
                 } catch (e: Exception) {

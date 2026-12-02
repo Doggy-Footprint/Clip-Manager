@@ -163,7 +163,7 @@ class FileOperationRepositoryStreamingTest {
         lateinit var job: Job
         val cancelsWhileVerifying = object : FileOperationRepository(context, archives) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
-            public override fun verify(source: FileOperationSource, destination: File): Boolean = true.also { job.cancel() }
+            public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = true.also { job.cancel() }
         }
 
         job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {

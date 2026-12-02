@@ -116,7 +116,7 @@ open class ArchiveRepository @Inject constructor() {
             val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
             untrustedResult {
                 ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
-                    reader.storedCrc(path) ?: reader.open(path).use(::crc32Of)
+                    reader.storedCrc(path) ?: reader.open(path).use { crc32Of(it) }
                 }
             }.getOrNull()
         }

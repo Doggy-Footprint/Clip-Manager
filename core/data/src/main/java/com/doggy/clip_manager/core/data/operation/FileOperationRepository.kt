@@ -88,7 +88,10 @@ open class FileOperationRepository @Inject constructor(
         val verified = withPartial(directory) { staging ->
             val staged = File(staging.apply { mkdir() }, name)
             materialize(source, staged, meter)
-            verify(source, staged).also { if (it) moveIntoPlace(staged, target) }
+            verify(source, staged).also { verified ->
+                currentCoroutineContext().ensureActive()
+                if (verified) moveIntoPlace(staged, target)
+            }
         }
         if (!verified) return OperationOutcome(source, error = "검증 실패")
         if (move) {
@@ -307,7 +310,7 @@ open class FileOperationRepository @Inject constructor(
 
     protected open fun moveWithinVolume(from: File, to: File): Boolean = from.renameTo(to)
 
-    protected open fun verify(source: FileOperationSource, destination: File): Boolean {
+    protected open suspend fun verify(source: FileOperationSource, destination: File): Boolean {
         if (!destination.exists() || !destination.canRead()) return false
         return when (source) {
             is FileOperationSource.Local -> {
@@ -318,15 +321,13 @@ open class FileOperationRepository @Inject constructor(
             is FileOperationSource.Content -> true
             is FileOperationSource.Archived -> {
                 if (destination.isDirectory) return true
-                val expected = kotlinx.coroutines.runBlocking {
-                    archives.checksum(source.archive, source.path, source.password)
-                }
+                val expected = archives.checksum(source.archive, source.path, source.password)
                 expected == null || expected == crc32(destination)
             }
         }
     }
 
-    private fun crc32(file: File): Long = file.inputStream().use(::crc32Of)
+    private suspend fun crc32(file: File): Long = file.inputStream().use { crc32Of(it) }
 }
 
 private inline fun outcomeOf(source: FileOperationSource, block: () -> OperationOutcome): OperationOutcome = try {
