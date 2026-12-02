@@ -16,11 +16,13 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class FileHandoff(private val context: Context, private val archives: ArchiveRepository = ArchiveRepository()) {
     private val authority = "${context.packageName}.handoff"
+    private val copies = File(context.cacheDir, "handoff")
 
     suspend fun share(sources: List<FileOperationSource>) {
         if (sources.isEmpty()) return
@@ -34,7 +36,11 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
     }
 
     private suspend fun resolve(sources: List<FileOperationSource>): List<HandoffFile>? = try {
-        withContext(Dispatchers.IO) { sources.map { handoffFile(it) } }
+        withContext(Dispatchers.IO) {
+            val stale = System.currentTimeMillis() - COPY_LIFETIME_MS
+            copies.listFiles().orEmpty().filter { it.lastModified() < stale }.forEach { it.deleteRecursively() }
+            sources.map { handoffFile(it) }
+        }
     } catch (e: IOException) {
         toast(R.string.core_handoff_failed)
         null
@@ -51,11 +57,8 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
         is FileOperationSource.Archived -> HandoffFile(contentUri(extract(source)), mimeTypeOf(source.name))
     }
 
-    private suspend fun extract(source: FileOperationSource.Archived): File {
-        val bytes = archives.open(source.archive, source.path, source.password)
-        val dir = File(context.cacheDir, "handoff/${UUID.randomUUID()}").apply { mkdirs() }
-        return File(dir, source.name).apply { writeBytes(bytes) }
-    }
+    private suspend fun extract(source: FileOperationSource.Archived): File =
+        archives.extract(source.archive, source.path, File(copies, UUID.randomUUID().toString()), source.password).getOrThrow().single()
 
     private fun contentUri(file: File): Uri = FileProvider.getUriForFile(context, authority, file)
 
@@ -69,6 +72,10 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
 
     private fun toast(@StringRes message: Int) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        val COPY_LIFETIME_MS = TimeUnit.HOURS.toMillis(1)
     }
 }
 
