@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <deque>
+#include <optional>
 #include <vector>
 
 using clip::AudioWriter;
@@ -25,8 +26,11 @@ struct FakeSink {
     int writesBeforeDisconnect = -1;
     int writesBeforeDisconnectAfterReopen = -1;
     std::deque<bool> reopenResults;
+    std::optional<int64_t> queued;
     int reopens = 0;
     std::vector<int16_t> played;
+
+    std::optional<int64_t> queuedFrames() const { return queued; }
 
     SinkWrite write(const int16_t *data, int frames) {
         if (!hasStream) return {SinkStatus::Unavailable, 0};
@@ -201,6 +205,36 @@ void test_PL7_boundary_seekInTheMiddleOfAChunkDropsItsStaleTail() {
     assert(sink.played == std::vector<int16_t>(chunk.begin(), chunk.begin() + 100 * kChannels));
 }
 
+void test_PL8_normal_clockTrailsTheWrittenAudioByWhatTheOutputStillHolds() {
+    FakeSink sink;
+    sink.queued = 9600;
+    FakeHost host;
+
+    write(sink, host, pcm(1000), 10.0, 1.0);
+
+    assert(host.clock.size() == 1);
+    assert(near(host.clock[0], 9.8));
+}
+
+void test_PL8_normal_heldAudioCountsAtThePlaybackSpeed() {
+    FakeSink sink;
+    sink.queued = 9600;
+    FakeHost host;
+
+    write(sink, host, pcm(1000), 10.0, 2.0);
+
+    assert(near(host.clock[0], 9.6));
+}
+
+void test_PL8_boundary_outputWithoutTimestampsKeepsTheWrittenPosition() {
+    FakeSink sink;
+    FakeHost host;
+
+    write(sink, host, pcm(1000), 10.0, 1.0);
+
+    assert(near(host.clock[0], 10.0));
+}
+
 }
 
 int main() {
@@ -213,6 +247,9 @@ int main() {
     test_PL1_edge_streamThatDropsRightAfterEveryReopenIsPacedNotSpun();
     test_PL7_normal_pausingInTheMiddleOfAChunkKeepsItsTailForResume();
     test_PL7_boundary_seekInTheMiddleOfAChunkDropsItsStaleTail();
+    test_PL8_normal_clockTrailsTheWrittenAudioByWhatTheOutputStillHolds();
+    test_PL8_normal_heldAudioCountsAtThePlaybackSpeed();
+    test_PL8_boundary_outputWithoutTimestampsKeepsTheWrittenPosition();
 
     std::printf("AudioWriter tests: all passed\n");
     return 0;
