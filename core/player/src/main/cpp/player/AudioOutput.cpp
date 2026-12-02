@@ -5,11 +5,14 @@
 #include <dlfcn.h>
 
 #define LOG_TAG "ClipPlayer"
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 
 namespace clip {
 
 namespace {
+constexpr int64_t kWriteTimeoutNanos = 100'000'000LL;
+
 using CreateStreamBuilderFn = aaudio_result_t (*)(AAudioStreamBuilder **);
 using SetDirectionFn = void (*)(AAudioStreamBuilder *, aaudio_direction_t);
 using SetSampleRateFn = void (*)(AAudioStreamBuilder *, int32_t);
@@ -60,74 +63,95 @@ AAudioApi *g_api = nullptr;
 }
 
 bool AudioOutput::open(JavaVM *vm, int sampleRate, int channels) {
+    std::lock_guard<std::mutex> lock(mutex_);
     vm_ = vm;
-    if (android_get_device_api_level() >= 26 && openAAudio(sampleRate, channels)) {
-        usingAAudio_ = true;
-        return true;
-    }
-    JNIEnv *env = nullptr;
-    if (vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        return false;
-    }
-    usingAAudio_ = false;
-    return openAudioTrack(env, sampleRate, channels);
+    sampleRate_ = sampleRate;
+    channels_ = channels;
+    return openLocked();
 }
 
-bool AudioOutput::openAAudio(int sampleRate, int channels) {
+bool AudioOutput::reopen() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    closeLocked();
+    bool opened = openLocked();
+    LOGI("audio output reopen ok=%d aaudio=%d started=%d", opened ? 1 : 0, usingAAudio_ ? 1 : 0, wantStarted_ ? 1 : 0);
+    return opened;
+}
+
+bool AudioOutput::openLocked() {
+    if (android_get_device_api_level() >= 26 && openAAudio()) {
+        usingAAudio_ = true;
+    } else {
+        usingAAudio_ = false;
+        JNIEnv *jni = env();
+        if (jni == nullptr || !openAudioTrack(jni)) return false;
+    }
+    if (wantStarted_) startLocked();
+    return true;
+}
+
+bool AudioOutput::openAAudio() {
     aaudioLib_ = dlopen("libaaudio.so", RTLD_NOW);
     if (!aaudioLib_) return false;
 
     static AAudioApi api;
     if (!loadAAudioApi(aaudioLib_, &api)) {
-        dlclose(aaudioLib_);
-        aaudioLib_ = nullptr;
+        closeAAudio();
         return false;
     }
     g_api = &api;
 
-    if (api.createStreamBuilder(&builder_) != AAUDIO_OK || builder_ == nullptr) {
+    AAudioStreamBuilder *builder = nullptr;
+    if (api.createStreamBuilder(&builder) != AAUDIO_OK || builder == nullptr) {
+        closeAAudio();
         return false;
     }
-    api.setDirection(builder_, AAUDIO_DIRECTION_OUTPUT);
-    api.setSampleRate(builder_, sampleRate);
-    api.setChannelCount(builder_, channels);
-    api.setFormat(builder_, AAUDIO_FORMAT_PCM_I16);
-    api.setPerformanceMode(builder_, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
-
-    if (api.openStream(builder_, &stream_) != AAUDIO_OK || stream_ == nullptr) {
-        api.deleteBuilder(builder_);
-        builder_ = nullptr;
+    api.setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
+    api.setSampleRate(builder, sampleRate_);
+    api.setChannelCount(builder, channels_);
+    api.setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+    api.setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    aaudio_result_t opened = api.openStream(builder, &stream_);
+    api.deleteBuilder(builder);
+    if (opened != AAUDIO_OK || stream_ == nullptr) {
+        stream_ = nullptr;
+        closeAAudio();
         return false;
     }
     return true;
 }
 
-bool AudioOutput::openAudioTrack(JNIEnv *env, int sampleRate, int channels) {
+void AudioOutput::closeAAudio() {
+    if (stream_ && g_api) g_api->closeStream(stream_);
+    stream_ = nullptr;
+    if (aaudioLib_) dlclose(aaudioLib_);
+    aaudioLib_ = nullptr;
+}
+
+bool AudioOutput::openAudioTrack(JNIEnv *env) {
     jclass audioTrackClass = env->FindClass("android/media/AudioTrack");
     if (!audioTrackClass) {
         env->ExceptionClear();
         return false;
     }
-    jclass audioFormatClass = env->FindClass("android/media/AudioFormat");
     jmethodID minBufferSizeMethod = env->GetStaticMethodID(
             audioTrackClass, "getMinBufferSize", "(III)I");
-    jint channelConfig = channels >= 2 ? 12 : 4;
+    jint channelConfig = channels_ >= 2 ? 12 : 4;
     jint encoding = 2;
     jint minBufferSize = env->CallStaticIntMethod(
-            audioTrackClass, minBufferSizeMethod, sampleRate, channelConfig, encoding);
+            audioTrackClass, minBufferSizeMethod, sampleRate_, channelConfig, encoding);
     if (minBufferSize <= 0) minBufferSize = 4096;
 
     jmethodID ctor = env->GetMethodID(audioTrackClass, "<init>", "(IIIIII)V");
     jobject local = env->NewObject(
-            audioTrackClass, ctor, 3, sampleRate, channelConfig, encoding, minBufferSize * 2, 1);
+            audioTrackClass, ctor, 3, sampleRate_, channelConfig, encoding, minBufferSize * 2, 1);
+    env->DeleteLocalRef(audioTrackClass);
     if (!local) {
         env->ExceptionClear();
         return false;
     }
     track_ = env->NewGlobalRef(local);
     env->DeleteLocalRef(local);
-    env->DeleteLocalRef(audioTrackClass);
-    if (audioFormatClass) env->DeleteLocalRef(audioFormatClass);
 
     jclass trackClass = env->GetObjectClass(track_);
     writeMethod_ = env->GetMethodID(trackClass, "write", "([SII)I");
@@ -138,65 +162,69 @@ bool AudioOutput::openAudioTrack(JNIEnv *env, int sampleRate, int channels) {
     return true;
 }
 
-void AudioOutput::write(const int16_t *data, int frames) {
+JNIEnv *AudioOutput::env() const {
+    JNIEnv *jni = nullptr;
+    if (vm_ == nullptr || vm_->GetEnv(reinterpret_cast<void **>(&jni), JNI_VERSION_1_6) != JNI_OK) return nullptr;
+    return jni;
+}
+
+SinkWrite AudioOutput::write(const int16_t *data, int frames) {
     if (usingAAudio_) {
-        if (stream_ && g_api) g_api->write(stream_, data, frames, 100'000'000LL);
-        return;
+        if (!stream_ || !g_api) return {SinkStatus::Unavailable, 0};
+        aaudio_result_t written = g_api->write(stream_, data, frames, kWriteTimeoutNanos);
+        if (written >= 0) return {SinkStatus::Written, written};
+        LOGW("audio output write failed result=%d", written);
+        return {SinkStatus::Disconnected, 0};
     }
-    if (!track_ || !vm_) return;
-    JNIEnv *env = nullptr;
-    if (vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) return;
-    int samples = frames * 2;
-    jshortArray array = env->NewShortArray(samples);
-    env->SetShortArrayRegion(array, 0, samples, reinterpret_cast<const jshort *>(data));
-    env->CallIntMethod(track_, writeMethod_, array, 0, samples);
-    env->DeleteLocalRef(array);
+    JNIEnv *jni = env();
+    if (!track_ || jni == nullptr) return {SinkStatus::Unavailable, 0};
+    int samples = frames * channels_;
+    jshortArray array = jni->NewShortArray(samples);
+    jni->SetShortArrayRegion(array, 0, samples, reinterpret_cast<const jshort *>(data));
+    jint written = jni->CallIntMethod(track_, writeMethod_, array, 0, samples);
+    jni->DeleteLocalRef(array);
+    if (written >= 0) return {SinkStatus::Written, written / channels_};
+    LOGW("audio output write failed result=%d", written);
+    return {SinkStatus::Disconnected, 0};
 }
 
 void AudioOutput::start() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    wantStarted_ = true;
+    startLocked();
+}
+
+void AudioOutput::startLocked() {
     if (usingAAudio_) {
         if (stream_ && g_api) g_api->requestStart(stream_);
-    } else if (track_ && vm_) {
-        JNIEnv *env = nullptr;
-        if (vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
-            env->CallVoidMethod(track_, playMethod_);
-        }
+    } else if (JNIEnv *jni = track_ ? env() : nullptr) {
+        jni->CallVoidMethod(track_, playMethod_);
     }
 }
 
 void AudioOutput::stop() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    wantStarted_ = false;
     if (usingAAudio_) {
         if (stream_ && g_api) g_api->requestStop(stream_);
-    } else if (track_ && vm_) {
-        JNIEnv *env = nullptr;
-        if (vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
-            env->CallVoidMethod(track_, stopMethod_);
-        }
+    } else if (JNIEnv *jni = track_ ? env() : nullptr) {
+        jni->CallVoidMethod(track_, stopMethod_);
     }
 }
 
 void AudioOutput::close() {
-    if (usingAAudio_) {
-        if (stream_ && g_api) {
-            g_api->closeStream(stream_);
-            stream_ = nullptr;
-        }
-        if (builder_ && g_api) {
-            g_api->deleteBuilder(builder_);
-            builder_ = nullptr;
-        }
-        if (aaudioLib_) {
-            dlclose(aaudioLib_);
-            aaudioLib_ = nullptr;
-        }
-    } else if (track_ && vm_) {
-        JNIEnv *env = nullptr;
-        if (vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK) {
-            env->CallVoidMethod(track_, releaseMethod_);
-            env->DeleteGlobalRef(track_);
-        }
-        track_ = nullptr;
+    std::lock_guard<std::mutex> lock(mutex_);
+    closeLocked();
+}
+
+void AudioOutput::closeLocked() {
+    closeAAudio();
+    if (!track_) return;
+    if (JNIEnv *jni = env()) {
+        jni->CallVoidMethod(track_, releaseMethod_);
+        jni->DeleteGlobalRef(track_);
     }
+    track_ = nullptr;
 }
 
 }

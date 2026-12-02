@@ -580,10 +580,26 @@ void Player::videoLoop() {
     if (frame) av_frame_free(&frame);
 }
 
+struct Player::AudioHost {
+    Player &player;
+    uint64_t generation;
+
+    WriterGate gate() const {
+        if (!player.running_ || player.seekController_.isStale(generation)) return WriterGate::Abandon;
+        return player.playing_ ? WriterGate::Write : WriterGate::Wait;
+    }
+
+    void setClock(double mediaSeconds) { player.clock_.set(mediaSeconds); }
+
+    void sleepSeconds(double seconds) const { std::this_thread::sleep_for(std::chrono::duration<double>(seconds)); }
+};
+
 void Player::audioLoop() {
+    JNIEnv *env = nullptr;
+    bool attached = vm_->AttachCurrentThread(&env, nullptr) == JNI_OK;
     int outSampleRate = audioOutputRate_;
     audioOutput_.open(vm_, outSampleRate, kAudioChannels);
-    if (playing_) audioOutput_.start();
+    AudioWriter<AudioOutput> writer(audioOutput_, outSampleRate, kAudioChannels);
 
     AudioDecoder decoder(outSampleRate, kAudioChannels);
     DecoderGate gate;
@@ -623,7 +639,7 @@ void Player::audioLoop() {
             stretch.reset();
         }
         decoder.decode(packet, [&](const int16_t *pcm, int frames, double pts) {
-            if (seekController_.isStale(tagged.generation) || !playing_) return;
+            if (seekController_.isStale(tagged.generation)) return;
             double speed = clock_.rate();
             if (speed != loggedSpeed) {
                 stretch.setSpeed(speed);
@@ -641,8 +657,8 @@ void Player::audioLoop() {
                          static_cast<long long>(mediaStart * 1000), static_cast<long long>(clock_.get() * 1000));
                     switchedStream = -1;
                 }
-                clock_.set(mediaStart);
-                audioOutput_.write(stretched.data(), outFrames);
+                AudioHost host{*this, tagged.generation};
+                writer.write(host, stretched.data(), outFrames, mediaStart, speed);
             }
             loggedIn += frames;
             loggedOut += outFrames;
@@ -656,6 +672,7 @@ void Player::audioLoop() {
         });
         av_packet_free(&packet);
     }
+    if (attached) vm_->DetachCurrentThread();
 }
 
 void Player::closeVideoDecoder() {

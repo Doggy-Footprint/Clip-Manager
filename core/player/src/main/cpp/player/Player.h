@@ -52,6 +52,8 @@ public:
     void release();
 
 private:
+    struct AudioHost;
+
     void demuxLoop();
     void videoLoop();
     void audioLoop();

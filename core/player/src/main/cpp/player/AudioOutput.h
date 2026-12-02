@@ -2,28 +2,40 @@
 
 #include <cstdint>
 #include <jni.h>
+#include <mutex>
 
 #include <aaudio/AAudio.h>
+
+#include "AudioWriter.h"
 
 namespace clip {
 
 class AudioOutput {
 public:
     bool open(JavaVM *vm, int sampleRate, int channels);
-    void write(const int16_t *data, int frames);
+    SinkWrite write(const int16_t *data, int frames);
+    bool reopen();
     void start();
     void stop();
     void close();
     ~AudioOutput() { close(); }
 
 private:
-    bool openAAudio(int sampleRate, int channels);
-    bool openAudioTrack(JNIEnv *env, int sampleRate, int channels);
+    bool openLocked();
+    void startLocked();
+    void closeLocked();
+    bool openAAudio();
+    void closeAAudio();
+    bool openAudioTrack(JNIEnv *env);
+    JNIEnv *env() const;
 
+    std::mutex mutex_;
     JavaVM *vm_ = nullptr;
+    int sampleRate_ = 0;
+    int channels_ = 0;
+    bool wantStarted_ = false;
 
     void *aaudioLib_ = nullptr;
-    AAudioStreamBuilder *builder_ = nullptr;
     AAudioStream *stream_ = nullptr;
 
     jobject track_ = nullptr;
