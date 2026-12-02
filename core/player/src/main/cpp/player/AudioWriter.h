@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 
 namespace clip {
 
@@ -32,7 +33,8 @@ public:
                 host.sleepSeconds(kWaitSeconds);
                 continue;
             }
-            host.setClock(mediaStart + done * speed / sampleRate_);
+            std::optional<int64_t> held = sink_.queuedFrames();
+            host.setClock(mediaStart + (done - held.value_or(0)) * speed / sampleRate_);
             SinkWrite result = sink_.write(data + static_cast<int64_t>(done) * channels_, frames - done);
             if (result.status == SinkStatus::Written) {
                 done += result.frames;

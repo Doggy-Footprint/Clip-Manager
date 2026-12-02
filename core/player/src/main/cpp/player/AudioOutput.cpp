@@ -3,6 +3,9 @@
 #include <android/api-level.h>
 #include <android/log.h>
 #include <dlfcn.h>
+#include <time.h>
+
+#include <algorithm>
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -25,6 +28,8 @@ using RequestStartFn = aaudio_result_t (*)(AAudioStream *);
 using RequestStopFn = aaudio_result_t (*)(AAudioStream *);
 using CloseStreamFn = aaudio_result_t (*)(AAudioStream *);
 using WriteFn = aaudio_result_t (*)(AAudioStream *, const void *, int32_t, int64_t);
+using GetTimestampFn = aaudio_result_t (*)(AAudioStream *, clockid_t, int64_t *, int64_t *);
+using GetFramesWrittenFn = int64_t (*)(AAudioStream *);
 
 struct AAudioApi {
     CreateStreamBuilderFn createStreamBuilder;
@@ -39,6 +44,8 @@ struct AAudioApi {
     RequestStopFn requestStop;
     CloseStreamFn closeStream;
     WriteFn write;
+    GetTimestampFn getTimestamp;
+    GetFramesWrittenFn getFramesWritten;
 };
 
 bool loadAAudioApi(void *lib, AAudioApi *api) {
@@ -54,6 +61,8 @@ bool loadAAudioApi(void *lib, AAudioApi *api) {
     api->requestStop = reinterpret_cast<RequestStopFn>(dlsym(lib, "AAudioStream_requestStop"));
     api->closeStream = reinterpret_cast<CloseStreamFn>(dlsym(lib, "AAudioStream_close"));
     api->write = reinterpret_cast<WriteFn>(dlsym(lib, "AAudioStream_write"));
+    api->getTimestamp = reinterpret_cast<GetTimestampFn>(dlsym(lib, "AAudioStream_getTimestamp"));
+    api->getFramesWritten = reinterpret_cast<GetFramesWrittenFn>(dlsym(lib, "AAudioStream_getFramesWritten"));
     return api->createStreamBuilder && api->setDirection && api->setSampleRate && api->setChannelCount &&
            api->setFormat && api->setPerformanceMode && api->openStream && api->deleteBuilder &&
            api->requestStart && api->requestStop && api->closeStream && api->write;
@@ -186,6 +195,18 @@ SinkWrite AudioOutput::write(const int16_t *data, int frames) {
     if (written >= 0) return {SinkStatus::Written, written / channels_};
     LOGW("audio output write failed result=%d", written);
     return {SinkStatus::Disconnected, 0};
+}
+
+std::optional<int64_t> AudioOutput::queuedFrames() const {
+    if (!usingAAudio_ || !stream_ || !g_api || !g_api->getTimestamp || !g_api->getFramesWritten) return std::nullopt;
+    int64_t presentedFrame = 0;
+    int64_t presentedNanos = 0;
+    if (g_api->getTimestamp(stream_, CLOCK_MONOTONIC, &presentedFrame, &presentedNanos) != AAUDIO_OK) return std::nullopt;
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    int64_t nowNanos = static_cast<int64_t>(now.tv_sec) * 1'000'000'000LL + now.tv_nsec;
+    int64_t playingFrame = presentedFrame + (nowNanos - presentedNanos) * sampleRate_ / 1'000'000'000LL;
+    return std::clamp<int64_t>(g_api->getFramesWritten(stream_) - playingFrame, 0, sampleRate_);
 }
 
 void AudioOutput::start() {

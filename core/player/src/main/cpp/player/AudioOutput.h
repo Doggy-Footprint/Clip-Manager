@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <jni.h>
 #include <mutex>
+#include <optional>
 
 #include <aaudio/AAudio.h>
 
@@ -14,6 +15,7 @@ class AudioOutput {
 public:
     bool open(JavaVM *vm, int sampleRate, int channels);
     SinkWrite write(const int16_t *data, int frames);
+    std::optional<int64_t> queuedFrames() const;
     bool reopen();
     void start();
     void stop();
