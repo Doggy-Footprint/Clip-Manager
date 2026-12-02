@@ -99,7 +99,37 @@ class OpenFromOtherAppsTest {
         launch(view(Uri.fromFile(video), "video/mp4"))
 
         compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.openedPaths.isNotEmpty() }
-        assertEquals(listOf(video.path), ShadowNativePlayer.openedPaths)
+        assertEquals(listOf(video.canonicalPath), ShadowNativePlayer.openedPaths)
+    }
+
+    @Test
+    fun filePathIntoTheAppsPrivateFiles_isRefused() {
+        val secret = privateFile()
+
+        launch(view(Uri.fromFile(secret), "text/plain"))
+
+        refuses()
+    }
+
+    @Test
+    fun filePathClimbingOutOfStorage_isRefused() {
+        val secret = privateFile()
+        val storage = Environment.getExternalStorageDirectory().apply { mkdirs() }.canonicalFile
+        val climb = generateSequence(storage) { it.parentFile }.count() - 1
+        val escape = File(storage, "../".repeat(climb) + secret.canonicalPath.removePrefix("/"))
+
+        launch(view(Uri.fromFile(escape), "text/plain"))
+
+        refuses()
+    }
+
+    @Test
+    fun ourOwnHandoffUriPointingAtPrivateFiles_isRefused() {
+        val secret = privateFile()
+
+        launch(view(Uri.parse("content://${app.packageName}.handoff/root${secret.canonicalPath}"), "text/plain"))
+
+        refuses()
     }
 
     @Test
@@ -188,6 +218,14 @@ class OpenFromOtherAppsTest {
         compose.onNode(hasText(text, substring = true)).assertIsDisplayed()
     }
 
+    private fun privateFile(): File = File(app.filesDir, "secret.txt").apply { writeText(SECRET) }
+
+    private fun refuses() {
+        toasts(OPEN_FAILED)
+        compose.waitForIdle()
+        compose.onNode(hasText(SECRET, substring = true)).assertDoesNotExist()
+    }
+
     private fun toasts(text: String) {
         compose.waitUntil(TIMEOUT_MS) { ShadowToast.getTextOfLatestToast() == text }
     }
@@ -197,5 +235,6 @@ class OpenFromOtherAppsTest {
         const val SETTINGS = "설정"
         const val CLOSE = "뒤로"
         const val OPEN_FAILED = "이 파일을 열 수 없습니다"
+        const val SECRET = "app private settings"
     }
 }

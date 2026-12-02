@@ -53,6 +53,7 @@ android {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.extensionApi)
     implementation(projects.core.handoff)
@@ -68,7 +69,6 @@ dependencies {
         .filter { it.path.startsWith(":feature:") || it.path.startsWith(":ext:") }
         .forEach { module -> implementation(project(module.path)) }
 
-    testImplementation(projects.core.data)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)

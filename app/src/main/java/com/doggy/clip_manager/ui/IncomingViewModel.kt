@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.R
+import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.extension.OpenRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,10 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
-class IncomingViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
+class IncomingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    storage: FileRepository,
+) : ViewModel() {
     private val views = Channel<Pair<Uri, String?>>(Channel.UNLIMITED)
     private val opened = Channel<OpenRequest>(Channel.UNLIMITED)
-    private val files = IncomingFiles(context.contentResolver)
+    private val files = IncomingFiles(context, storage)
 
     val requests: Flow<OpenRequest> = opened.receiveAsFlow()
 
