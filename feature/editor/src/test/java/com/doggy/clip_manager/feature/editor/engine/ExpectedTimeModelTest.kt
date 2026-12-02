@@ -19,7 +19,7 @@ private class FakeCoefficientStore : CoefficientStore {
 class ExpectedTimeModelTest {
 
     @Test
-    fun expectedMs_C26_normal_emptyStoreFallsBackToDefaultCoefficient() {
+    fun expectedMs_emptyStoreFallsBackToDefaultCoefficient() {
         val model = ExpectedTimeModel(
             store = FakeCoefficientStore(),
             defaults = mapOf(CutMode.PRECISE to 1000.0),
@@ -31,7 +31,7 @@ class ExpectedTimeModelTest {
     }
 
     @Test
-    fun record_C27_normal_blendsWithAlphaAndAffectsFutureResolutionScaledEstimate() {
+    fun record_blendsWithAlphaAndAffectsFutureResolutionScaledEstimate() {
         val store = FakeCoefficientStore()
         val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1000.0))
 
@@ -44,7 +44,7 @@ class ExpectedTimeModelTest {
     }
 
     @Test
-    fun record_C28_edge_zeroOutputDurationLeavesStoreUnchanged() {
+    fun record_zeroOutputDurationLeavesStoreUnchanged() {
         val store = FakeCoefficientStore()
         val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1000.0))
 
@@ -54,7 +54,7 @@ class ExpectedTimeModelTest {
     }
 
     @Test
-    fun record_C28_edge_zeroAreaLeavesStoreUnchanged() {
+    fun record_zeroAreaLeavesStoreUnchanged() {
         val store = FakeCoefficientStore()
         val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.FAST to 500.0))
 
@@ -64,7 +64,7 @@ class ExpectedTimeModelTest {
     }
 
     @Test
-    fun record_C28_edge_zeroOutputDurationDoesNotOverwriteExistingValue() {
+    fun record_zeroOutputDurationDoesNotOverwriteExistingValue() {
         val store = FakeCoefficientStore()
         val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1000.0))
         model.record(CutMode.PRECISE, outputDurationUs = 10 * SEC, width = 1920, height = 1080, actualMs = 20_000)
