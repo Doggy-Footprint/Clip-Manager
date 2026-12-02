@@ -37,3 +37,4 @@ run_test display_geometry_test
 run_test audio_writer_test
 run_test frame_pacer_test
 run_test media_timeline_test
+run_test decode_timestamps_test
