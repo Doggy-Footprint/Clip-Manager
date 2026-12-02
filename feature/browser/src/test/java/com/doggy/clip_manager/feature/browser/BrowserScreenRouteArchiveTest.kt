@@ -252,4 +252,17 @@ class BrowserScreenRouteArchiveTest {
 
         composeTestRule.waitUntil(5_000) { shows("a") && composeTestRule.onNodeWithText("a").isDisplayed() }
     }
+
+    @Test
+    fun open_aBrokenArchive_explainsWhyInPlainWords() {
+        val dir = tempFolder.newFolder("broken")
+        File(dir, "broken.zip").writeText("not a zip at all")
+        showRoute(dir)
+
+        composeTestRule.onNodeWithText("broken.zip").performClick()
+
+        composeTestRule.waitUntil(5_000) { shows("압축을 열 수 없습니다") }
+        assertEquals(true, shows("압축 파일이 손상되었거나 형식이 올바르지 않습니다"))
+        assertEquals(false, shows("CORRUPT"))
+    }
 }
