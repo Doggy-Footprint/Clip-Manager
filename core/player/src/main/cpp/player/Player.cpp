@@ -241,7 +241,7 @@ void Player::setSpeed(double speed) {
     LOGI("playback speed set speed=%.2f", clamped);
 }
 
-int64_t Player::positionMs() const { return opened_ ? positionMs_.load() : 0; }
+int64_t Player::positionMs() const { return opened_ ? seekController_.positionMs(positionMs_.load()) : 0; }
 
 int64_t Player::durationMs() const { return opened_ ? durationMs_ : 0; }
 
