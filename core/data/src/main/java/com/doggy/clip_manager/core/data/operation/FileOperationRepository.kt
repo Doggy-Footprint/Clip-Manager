@@ -43,7 +43,7 @@ open class FileOperationRepository @Inject constructor(
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
-        val baseName = source.name
+        val baseName = if (destination is OperationDestination.Directory) onDiskName(source.name) else source.name
         val existingNames = existingNamesAt(destination)
         var finalName = baseName
         if (existingNames.contains(baseName)) {

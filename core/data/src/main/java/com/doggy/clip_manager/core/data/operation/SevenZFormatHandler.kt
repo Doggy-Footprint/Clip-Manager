@@ -81,12 +81,12 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
 
     override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
         val file = open(archive, password)
-        val entries = file.namedEntries(archive).toMap()
+        val entries = file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry }
         return object : ArchiveEntryReader {
             override fun open(path: String): InputStream =
-                file.getInputStream(entries[path] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
+                file.getInputStream(entries[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
 
-            override fun storedCrc(path: String): Long? = entries[path]?.takeIf { it.hasCrc }?.crcValue
+            override fun storedCrc(path: String): Long? = entries[ArchivePaths.normalize(path)]?.takeIf { it.hasCrc }?.crcValue
 
             override fun close() = file.close()
         }

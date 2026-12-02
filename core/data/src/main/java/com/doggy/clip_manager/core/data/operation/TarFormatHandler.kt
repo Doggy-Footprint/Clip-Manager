@@ -85,10 +85,11 @@ private class TarEntryReader(private val reopen: () -> TarArchiveInputStream) : 
     private var tar = reopen()
 
     override fun open(path: String): InputStream {
-        if (!seek(path)) {
+        val wanted = ArchivePaths.normalize(path)
+        if (!seek(wanted)) {
             tar.close()
             tar = reopen()
-            if (!seek(path)) throw ArchiveException(ArchiveFailure.CORRUPT)
+            if (!seek(wanted)) throw ArchiveException(ArchiveFailure.CORRUPT)
         }
         return object : FilterInputStream(tar) {
             override fun close() = Unit
@@ -99,10 +100,10 @@ private class TarEntryReader(private val reopen: () -> TarArchiveInputStream) : 
 
     override fun close() = tar.close()
 
-    private fun seek(path: String): Boolean {
+    private fun seek(wanted: String): Boolean {
         while (true) {
             val entry = tar.nextEntry ?: return false
-            if (entry.name.trimEnd('/') == path) return true
+            if (ArchivePaths.normalize(entry.name) == wanted) return true
         }
     }
 }

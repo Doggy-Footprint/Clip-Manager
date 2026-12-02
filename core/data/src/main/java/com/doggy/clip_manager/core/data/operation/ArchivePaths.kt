@@ -1,7 +1,8 @@
 package com.doggy.clip_manager.core.data.operation
 
 internal object ArchivePaths {
-    fun normalize(path: String): String = path.trim('/', '\\').replace('\\', '/')
+    fun normalize(path: String): String =
+        path.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
 
     fun isSafe(path: String): Boolean {
         val normalized = normalize(path)

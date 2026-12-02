@@ -13,6 +13,23 @@ sealed interface NameChange {
 
 private const val MAX_NAME_BYTES = 255
 
+private val refusedOnSharedStorage = Regex("""[\x00-\x1F\x7F"*/:<>?\\|]""")
+
+internal fun onDiskName(name: String): String = name.replace(refusedOnSharedStorage, "_")
+
+internal class DiskPaths {
+    private val mapped = HashMap<String, String>()
+    private val taken = HashMap<String, MutableSet<String>>()
+
+    fun of(path: String): String = mapped[path] ?: run {
+        val parent = path.substringBeforeLast('/', "")
+        val diskParent = if (parent.isEmpty()) "" else of(parent)
+        val used = taken.getOrPut(diskParent) { HashSet() }
+        val name = nextFreeName(onDiskName(path.substringAfterLast('/')), used).also { used += it }
+        (if (diskParent.isEmpty()) name else "$diskParent/$name").also { mapped[path] = it }
+    }
+}
+
 internal sealed interface ParsedName {
     data class Valid(val name: String) : ParsedName
     data class Invalid(val reason: InvalidNameReason) : ParsedName

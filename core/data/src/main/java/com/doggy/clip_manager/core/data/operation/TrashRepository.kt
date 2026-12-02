@@ -93,7 +93,7 @@ class TrashRepository @Inject constructor(
             archiveOrigin = (source as? FileOperationSource.Archived)?.archive?.absolutePath,
             deletedAtMillis = clock(),
         )
-        val payload = File(trashDir, "${entry.id}_${entry.name}")
+        val payload = payloadOf(trashDir, entry)
         return try {
             writingTrash { writeMetadata(trashDir, ledger + entry) }
             try {
@@ -137,12 +137,12 @@ class TrashRepository @Inject constructor(
                 .firstOrNull { (_, entries) -> entries.any { it.id == id } }
                 ?: throw NoSuchElementException("휴지통 항목을 찾을 수 없습니다")
             val entry = metadata.first { it.id == id }
-            val payload = File(trashDir, "${entry.id}_${entry.name}")
+            val payload = payloadOf(trashDir, entry)
             if (!payload.exists()) throw IllegalStateException("복원할 파일이 없습니다")
             val destDir = if (entry.archiveOrigin != null) File(entry.archiveOrigin).parentFile else File(entry.originalParent)
             if (destDir == null) throw IllegalStateException("복원 대상 폴더를 확인할 수 없습니다")
             destDir.mkdirs()
-            val name = restoreName(entry.name, destDir)
+            val name = restoreName(onDiskName(entry.name), destDir)
             val target = File(destDir, name)
             if (!payload.renameTo(target)) {
                 payload.copyRecursively(target, overwrite = false)
@@ -183,7 +183,7 @@ class TrashRepository @Inject constructor(
             val metadata = readMetadata(trashDir).toMutableList()
             val expired = metadata.filter { now - it.deletedAtMillis >= TRASH_MAX_AGE_MILLIS }
             for (entry in expired) {
-                File(trashDir, "${entry.id}_${entry.name}").deleteRecursively()
+                payloadOf(trashDir, entry).deleteRecursively()
                 metadata.remove(entry)
             }
             if (expired.isNotEmpty()) writeMetadata(trashDir, metadata)
@@ -192,6 +192,8 @@ class TrashRepository @Inject constructor(
     }
 
     private suspend fun <T> editLedger(edit: suspend () -> T): T = withContext(Dispatchers.IO) { ledgerLock.withLock { edit() } }
+
+    private fun payloadOf(trashDir: File, entry: TrashEntry): File = File(trashDir, "${entry.id}_${onDiskName(entry.name)}")
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
 

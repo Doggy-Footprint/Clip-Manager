@@ -64,7 +64,7 @@ open class ArchiveRepository @Inject constructor() {
         val staging = Files.createTempDirectory(destination.toPath(), ".clip_extract").toFile()
         try {
             val name = ArchivePaths.normalize(path).substringAfterLast('/')
-            unpack(archive, path, password, if (name.isEmpty()) staging else File(staging, name), TransferMeter())
+            unpack(archive, path, password, if (name.isEmpty()) staging else File(staging, onDiskName(name)), TransferMeter())
             return staging.listFiles().orEmpty().map { child ->
                 File(destination, child.name).also { Files.move(child.toPath(), it.toPath(), StandardCopyOption.REPLACE_EXISTING) }
             }
@@ -95,10 +95,11 @@ open class ArchiveRepository @Inject constructor() {
         if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
         if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
         val meter = meterFor(selected)
+        val disk = DiskPaths()
         handler.reader(archive, password).use { reader ->
             for (entry in selected) {
                 val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')
-                val out = if (relative.isEmpty()) target else File(target, relative)
+                val out = if (relative.isEmpty()) target else File(target, disk.of(relative))
                 if (entry.isDirectory) {
                     out.mkdirs()
                 } else {
