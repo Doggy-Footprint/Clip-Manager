@@ -24,6 +24,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.ViewerState
+import com.doggy.clip_manager.ui.fakes.PhotoRowsProvider
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
@@ -33,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -199,6 +201,25 @@ class ViewerFileActionsHostTest {
 
         assertNull(navigator.openState.overlay)
         composeTestRule.onNodeWithContentDescription("파일 메뉴").assertDoesNotExist()
+    }
+
+    @Test
+    fun delete_ofAPhotoFromTheImagesTab_trashesItsFileAndUndoPutsItBack() {
+        PhotoRowsProvider.clear()
+        Robolectric.buildContentProvider(PhotoRowsProvider::class.java).create(PhotoRowsProvider.AUTHORITY)
+        val file = tempFolder.newFile("IMG_0001.jpg").apply { writeBytes(byteArrayOf(9)) }
+        val photo = OpenRequest.Image(PhotoRowsProvider.add(file).toString())
+        navigator.open(photo, listOf(photo))
+        showOpenViewer()
+
+        choose("삭제")
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.undoableTrash.value.isNotEmpty() }
+        assertFalse(file.exists())
+        operations.undoTrash(operations.undoableTrash.value)
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { file.exists() && !operations.busy.value }
+
+        assertEquals(listOf<Byte>(9), file.readBytes().toList())
+        PhotoRowsProvider.clear()
     }
 
     @Test
