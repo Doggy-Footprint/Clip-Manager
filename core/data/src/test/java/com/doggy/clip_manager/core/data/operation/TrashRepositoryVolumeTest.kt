@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -115,5 +116,35 @@ class TrashRepositoryVolumeTest {
         assertTrue(outcome is TrashOutcome.Failed)
         assertEquals("card bytes", clip.readText())
         assertEquals(emptyList<String>(), payloadsIn(card))
+    }
+
+    @Test
+    fun delete_toATrashOnAReadOnlyCard_saysSoInAPlainSentence() = runTest {
+        val trash = File(card, ".clip_trash").apply { mkdirs() }
+        val clip = File(card, "clip.mp4").apply { writeText("card bytes") }
+        trash.setWritable(false)
+
+        val outcome = try {
+            repository.delete(listOf(FileOperationSource.Local(clip))).single()
+        } finally {
+            trash.setWritable(true)
+        }
+
+        assertEquals(TrashOutcome.Failed(FileOperationSource.Local(clip), TRASH_UNWRITABLE), outcome)
+        assertEquals("card bytes", clip.readText())
+    }
+
+    @Test
+    fun delete_aFileThatIsAlreadyGone_isNotBlamedOnTheTrash() = runTest {
+        val gone = File(card, "gone.mp4")
+
+        val outcome = repository.delete(listOf(FileOperationSource.Local(gone))).single() as TrashOutcome.Failed
+
+        assertNotEquals(TRASH_UNWRITABLE, outcome.error)
+        assertTrue(repository.list().isEmpty())
+    }
+
+    private companion object {
+        const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."
     }
 }

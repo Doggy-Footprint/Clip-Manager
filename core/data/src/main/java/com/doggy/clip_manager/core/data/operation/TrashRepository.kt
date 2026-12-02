@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.UUID
 import javax.inject.Inject
@@ -39,6 +40,15 @@ sealed interface TrashOutcome {
 
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 private const val TRASH_DIR_NAME = ".clip_trash"
+private const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."
+
+private inline fun <T> writingTrash(write: () -> T): T = try {
+    write()
+} catch (e: NoSuchFileException) {
+    throw e
+} catch (e: IOException) {
+    throw IOException(TRASH_UNWRITABLE, e)
+}
 
 @Singleton
 class TrashRepository @Inject constructor(
@@ -85,12 +95,12 @@ class TrashRepository @Inject constructor(
         )
         val payload = File(trashDir, "${entry.id}_${entry.name}")
         return try {
-            writeMetadata(trashDir, ledger + entry)
+            writingTrash { writeMetadata(trashDir, ledger + entry) }
             try {
                 moveToTrash(source, payload, trashDir)
             } catch (e: Exception) {
                 payload.deleteRecursively()
-                writeMetadata(trashDir, ledger)
+                writingTrash { writeMetadata(trashDir, ledger) }
                 throw e
             }
             TrashOutcome.Trashed(source, entry)
@@ -104,13 +114,13 @@ class TrashRepository @Inject constructor(
     private suspend fun moveToTrash(source: FileOperationSource, payload: File, trashDir: File) {
         when (source) {
             is FileOperationSource.Local -> if (!source.file.renameTo(payload)) {
-                source.file.copyRecursively(payload, overwrite = true)
+                writingTrash { source.file.copyRecursively(payload, overwrite = true) }
                 source.file.deleteRecursively()
             }
             is FileOperationSource.Content -> {
                 val uri = Uri.parse(source.uri)
                 val input = resolver.openInputStream(uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
-                input.use { from -> payload.outputStream().use { from.copyTo(it) } }
+                input.use { from -> writingTrash { payload.outputStream().use { from.copyTo(it) } } }
                 resolver.deleteWithConsent(uri)
             }
             is FileOperationSource.Archived -> {
@@ -118,7 +128,7 @@ class TrashRepository @Inject constructor(
                 val produced = result.getOrElse { throw it }
                 val extracted = produced.firstOrNull() ?: throw IllegalStateException("추출 실패")
                 if (extracted != payload) {
-                    extracted.copyRecursively(payload, overwrite = true)
+                    writingTrash { extracted.copyRecursively(payload, overwrite = true) }
                     extracted.deleteRecursively()
                 }
                 val editResult = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
