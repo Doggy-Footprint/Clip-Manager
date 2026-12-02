@@ -116,6 +116,9 @@ bool Player::open(const std::string &path) {
     subtitleDecoders_.open(fmt_, tracks_);
 
     durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
+    timeline_ = MediaTimeline(fmt_->start_time != AV_NOPTS_VALUE ? fmt_->start_time : 0);
+    LOGI("timeline start_us=%lld duration_ms=%lld", static_cast<long long>(timeline_.streamMicros(0)),
+         static_cast<long long>(durationMs_));
     clock_.set(0.0);
     opened_ = true;
     running_ = true;
@@ -252,7 +255,7 @@ bool Player::selectAudioTrack(int streamIndex) {
 }
 
 std::string Player::subtitleText(int streamIndex, int64_t positionMs) const {
-    return opened_ ? subtitleCues_.textAt(streamIndex, positionMs) : "";
+    return opened_ ? subtitleCues_.textAt(streamIndex, timeline_.streamMs(positionMs)) : "";
 }
 
 void Player::recordVideoPacket(const AVPacket *packet) {
@@ -313,9 +316,8 @@ void Player::executeSeek(const SeekRequest &request) {
     seekStart_ = std::chrono::steady_clock::now();
     bool seeked = false;
     if (isMpegTs_) {
-        AVStream *stream = fmt_->streams[videoStreamIndex_];
-        int64_t startPts = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
-        int64_t targetPts = startPts + av_rescale_q(request.positionMs, AVRational{1, 1000}, videoTimeBase_);
+        int64_t targetPts =
+                av_rescale_q(timeline_.streamMicros(request.positionMs), AVRational{1, AV_TIME_BASE}, videoTimeBase_);
         auto keyframe = findKeyframeAtOrBefore(targetPts, request.generation);
         if (seekController_.isStale(request.generation)) return;
         if (keyframe) {
@@ -323,7 +325,7 @@ void Player::executeSeek(const SeekRequest &request) {
         }
     }
     if (!seeked) {
-        av_seek_frame(fmt_, -1, request.positionMs * 1000, AVSEEK_FLAG_BACKWARD);
+        av_seek_frame(fmt_, -1, timeline_.streamMicros(request.positionMs), AVSEEK_FLAG_BACKWARD);
     }
     lastKeyframePts_ = AV_NOPTS_VALUE;
     awaitingVideoKeyframe_ = true;
@@ -422,7 +424,7 @@ void Player::drainHwOutput(uint64_t generation) {
     if (outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) hwOutputSeen_ = true;
     if (outputIndex < 0) return;
     hwOutputSeen_ = true;
-    double pts = info.presentationTimeUs / 1000000.0;
+    double pts = timeline_.positionSeconds(info.presentationTimeUs / 1000000.0);
     bool render = !seekController_.isStale(generation);
     if (render && pendingImmediateFrame_) {
         clock_.set(pts);
@@ -547,7 +549,7 @@ void Player::videoLoop() {
                 av_frame_unref(frame);
                 continue;
             }
-            double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : frame->pts * av_q2d(videoTimeBase_);
+            double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : timeline_.positionSeconds(frame->pts * av_q2d(videoTimeBase_));
             if (pendingImmediateFrame_) {
                 renderSwFrame(frame);
                 clock_.set(pts);
@@ -637,7 +639,7 @@ void Player::audioLoop() {
                 loggedIn = 0;
                 loggedOut = 0;
             }
-            double mediaStart = pts - stretch.bufferedSeconds();
+            double mediaStart = timeline_.positionSeconds(pts) - stretch.bufferedSeconds();
             stretched.clear();
             stretch.process(pcm, frames, &stretched);
             int outFrames = static_cast<int>(stretched.size() / kAudioChannels);

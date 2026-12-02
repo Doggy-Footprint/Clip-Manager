@@ -23,6 +23,7 @@ extern "C" {
 #include "Clock.h"
 #include "FramePacer.h"
 #include "MediaStreams.h"
+#include "MediaTimeline.h"
 #include "PacketQueue.h"
 #include "SeekController.h"
 #include "SubtitleCues.h"
@@ -94,6 +95,7 @@ private:
     std::atomic<int64_t> positionMs_{0};
     FramePacer pacer_{clock_, seekController_, running_, playing_};
     int64_t durationMs_ = 0;
+    MediaTimeline timeline_;
     int videoWidth_ = 0;
     int videoHeight_ = 0;
     int videoRotation_ = 0;
