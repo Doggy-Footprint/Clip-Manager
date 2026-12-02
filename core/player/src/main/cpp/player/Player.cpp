@@ -389,14 +389,6 @@ void Player::demuxLoop() {
     }
 }
 
-void Player::pacePresentation(double ptsSeconds) {
-    while (running_ && playing_) {
-        double wait = clock_.wallSecondsUntil(ptsSeconds);
-        if (wait <= 0.005) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(static_cast<int64_t>(wait * 1000), 20)));
-    }
-}
-
 void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
@@ -441,8 +433,7 @@ void Player::drainHwOutput(uint64_t generation) {
              static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                      std::chrono::steady_clock::now() - seekStart_).count()));
     } else if (render) {
-        pacePresentation(pts);
-        render = !seekController_.isStale(generation);
+        render = pacer_.waitFor(pts, generation);
         if (render) {
             positionMs_ = static_cast<int64_t>(pts * 1000);
             seekController_.markRendered(generation);
@@ -567,8 +558,7 @@ void Player::videoLoop() {
                      static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - seekStart_).count()));
             } else {
-                pacePresentation(pts);
-                if (!seekController_.isStale(tagged.generation)) {
+                if (pacer_.waitFor(pts, tagged.generation)) {
                     renderSwFrame(frame);
                     positionMs_ = static_cast<int64_t>(pts * 1000);
                     seekController_.markRendered(tagged.generation);

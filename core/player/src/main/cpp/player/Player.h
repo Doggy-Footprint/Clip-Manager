@@ -21,6 +21,7 @@ extern "C" {
 
 #include "AudioOutput.h"
 #include "Clock.h"
+#include "FramePacer.h"
 #include "MediaStreams.h"
 #include "PacketQueue.h"
 #include "SeekController.h"
@@ -69,7 +70,6 @@ private:
     void drainHwOutput(uint64_t generation);
     bool hwDecoderStalled();
     void renderSwFrame(AVFrame *frame);
-    void pacePresentation(double ptsSeconds);
 
     JavaVM *vm_;
 
@@ -92,6 +92,7 @@ private:
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
+    FramePacer pacer_{clock_, seekController_, running_, playing_};
     int64_t durationMs_ = 0;
     int videoWidth_ = 0;
     int videoHeight_ = 0;

@@ -21,7 +21,7 @@ public:
         : clock_(clock), seeks_(seeks), running_(running), playing_(playing) {}
 
     bool waitFor(double ptsSeconds, uint64_t generation) const {
-        while (running_ && playing_) {
+        while (running_ && playing_ && !seeks_.isStale(generation)) {
             double wait = clock_.wallSecondsUntil(ptsSeconds);
             if (wait <= kDueSeconds) break;
             std::this_thread::sleep_for(std::chrono::duration<double>(std::min(wait, kMaxSleepSeconds)));
