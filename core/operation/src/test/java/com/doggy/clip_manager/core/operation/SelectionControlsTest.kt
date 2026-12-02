@@ -197,7 +197,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionBar_EX3_inThePhoneLandscapeStrip_keepsEveryActionWholeAndReachable() {
+    fun selectionBar_inThePhoneLandscapeStrip_keepsEveryActionWholeAndReachable() {
         showBottomBarAt(96.dp)
 
         assertEveryButtonWholeInsideTheBar()
@@ -205,7 +205,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionBar_EX2_atAPhonePortraitSide_keepsEveryActionWholeAndReachable() {
+    fun selectionBar_atAPhonePortraitSide_keepsEveryActionWholeAndReachable() {
         showBottomBarAt(311.dp)
 
         assertEveryButtonWholeInsideTheBar()
@@ -213,7 +213,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionBar_EX2_atAPhonePortraitSideWithLargeText_keepsEveryActionWholeAndReachable() {
+    fun selectionBar_atAPhonePortraitSideWithLargeText_keepsEveryActionWholeAndReachable() {
         showBottomBarAt(311.dp, fontScale = 1.3f)
 
         assertEveryButtonWholeInsideTheBar()
@@ -221,7 +221,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionBar_EX2_atTheWideSide_showsEveryActionInTheBar() {
+    fun selectionBar_atTheWideSide_showsEveryActionInTheBar() {
         showBottomBarAt(360.dp)
 
         assertEveryButtonWholeInsideTheBar()
@@ -229,7 +229,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionTopBar_EX3_inThePhoneLandscapeStrip_keepsExitAndSelectAllWhole() {
+    fun selectionTopBar_inThePhoneLandscapeStrip_keepsExitAndSelectAllWhole() {
         showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {}) }
 
         assertEveryButtonWholeInsideTheBar()
@@ -237,7 +237,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun selectionTopBar_EX3_inThePhoneLandscapeStripWithoutSelectAll_keepsExitWhole() {
+    fun selectionTopBar_inThePhoneLandscapeStripWithoutSelectAll_keepsExitWhole() {
         showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}) }
 
         assertEveryButtonWholeInsideTheBar()
@@ -245,7 +245,7 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun pasteBar_EX3_inThePhoneLandscapeStrip_keepsPasteWhole() {
+    fun pasteBar_inThePhoneLandscapeStrip_keepsPasteWhole() {
         showAt(96.dp, fontScale = 1.3f) { PasteBar(onPaste = {}) }
 
         assertEveryButtonWholeInsideTheBar()
@@ -254,7 +254,7 @@ class SelectionControlsTest {
 
     @Test
     @Config(qualifiers = "w384dp-h854dp-480dpi")
-    fun conflictDialog_EX5_onAPhone_keepsEveryChoiceWhole() {
+    fun conflictDialog_onAPhone_keepsEveryChoiceWhole() {
         composeTestRule.setContent {
             ConflictDialog(
                 name = "counter_720p.mp4",
@@ -277,7 +277,7 @@ class SelectionControlsTest {
 
     @Test
     @Config(qualifiers = "w384dp-h854dp-480dpi")
-    fun screenshot_EX3_selectionBarsInThePhoneLandscapeStrip() {
+    fun screenshot_selectionBarsInThePhoneLandscapeStrip() {
         showAt(96.dp) {
             ClipTheme(darkTheme = false, dynamicColor = false) {
                 Surface {
@@ -296,7 +296,7 @@ class SelectionControlsTest {
 
     @Test
     @Config(qualifiers = "w384dp-h854dp-480dpi")
-    fun screenshot_EX2_selectionBarOnAPhonePortraitSideWithItsMenuOpen() {
+    fun screenshot_selectionBarOnAPhonePortraitSideWithItsMenuOpen() {
         val photo = tempFolder.newFile("a.jpg")
         showAt(311.dp) {
             ClipTheme(darkTheme = false, dynamicColor = false) {
@@ -312,11 +312,11 @@ class SelectionControlsTest {
 
     @Test
     @Config(qualifiers = "w384dp-h854dp-480dpi")
-    fun screenshot_EX5_conflictDialogOnAPhone() = captureConflictDialog("src/test/screenshots/ConflictDialog_phone.png")
+    fun screenshot_conflictDialogOnAPhone() = captureConflictDialog("src/test/screenshots/ConflictDialog_phone.png")
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-240dpi")
-    fun screenshot_EX5_conflictDialogOnATablet() = captureConflictDialog("src/test/screenshots/ConflictDialog_tablet.png")
+    fun screenshot_conflictDialogOnATablet() = captureConflictDialog("src/test/screenshots/ConflictDialog_tablet.png")
 
     private fun captureConflictDialog(path: String) {
         composeTestRule.setContent {
