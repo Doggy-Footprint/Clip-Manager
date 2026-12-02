@@ -227,6 +227,8 @@ void Player::pause() {
 
 bool Player::isPlaying() const { return playing_; }
 
+bool Player::isSeeking() const { return opened_ && seekController_.isSeeking(); }
+
 void Player::seekTo(int64_t positionMs, int mode) {
     if (!opened_) return;
     uint64_t generation = seekController_.request(positionMs, mode);
