@@ -105,6 +105,7 @@ open class FileOperationRepository @Inject constructor(
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
+        if (landsInside(source, destination, name)) throw IllegalArgumentException(INTO_ITSELF)
         val staging = Files.createTempDirectory("clip_stage").toFile()
         try {
             val payload = (source as? FileOperationSource.Local)?.file
@@ -119,6 +120,14 @@ open class FileOperationRepository @Inject constructor(
         }
         return OperationOutcome(source, destinationName = name)
     }
+
+    private fun landsInside(source: FileOperationSource, destination: OperationDestination.ArchiveDirectory, name: String): Boolean =
+        when (source) {
+            is FileOperationSource.Local -> destination.archive.canonicalFile.startsWith(source.file.canonicalFile)
+            is FileOperationSource.Content -> false
+            is FileOperationSource.Archived -> source.archive.canonicalFile == destination.archive.canonicalFile &&
+                ArchivePaths.isUnder(ArchivePaths.normalize("${destination.path}/$name"), source.path)
+        }
 
     private suspend fun materialize(source: FileOperationSource, target: File, meter: TransferMeter) = when (source) {
         is FileOperationSource.Local -> copyLocal(source.file, target, meter)
