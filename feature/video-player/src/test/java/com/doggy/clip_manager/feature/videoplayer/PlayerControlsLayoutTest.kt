@@ -68,13 +68,13 @@ class PlayerControlsLayoutTest {
     }
 
     @Test
-    fun controls_V11_F11_tablet_displayedNonOverlappingAndHistoryRightOfNext() = check()
+    fun controls_onATablet_showWithoutOverlapAndHistoryRightOfNext() = check()
 
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-port-420dpi")
     @Test
-    fun controls_V11_F11_phonePortrait411_displayedNonOverlappingAndHistoryRightOfNext() = check()
+    fun controls_onA411dpPhonePortrait_showWithoutOverlapAndHistoryRightOfNext() = check()
 
     @Config(sdk = [35], qualifiers = "w360dp-h640dp-port-480dpi")
     @Test
-    fun controls_V11_F11_phonePortrait360_displayedNonOverlappingAndHistoryRightOfNext() = check()
+    fun controls_onA360dpPhonePortrait_showWithoutOverlapAndHistoryRightOfNext() = check()
 }

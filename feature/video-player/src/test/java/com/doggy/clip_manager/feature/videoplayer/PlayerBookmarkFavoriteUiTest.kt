@@ -37,7 +37,7 @@ class PlayerBookmarkFavoriteUiTest {
     private fun left(d: String) = rule.onNode(desc(d)).getBoundsInRoot().left
 
     @Test
-    fun topBar_V12_F13_actionOrderIsBookmarkFavoriteEditMore() {
+    fun topBar_actionOrderIsBookmarkFavoriteEditMore() {
         rule.setPlayer(harnessBaseState, Calls())
 
         val xs = listOf(Desc.BOOKMARK, Desc.FAVORITE, Desc.EDIT, Desc.MORE).map { left(it) }
@@ -46,38 +46,38 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun topBar_V12_F13_editHiddenWhenNoStartEditCallbackMoreAlwaysShown() {
+    fun topBar_withoutAnEditCallback_hidesEditAndKeepsMore() {
         rule.setPlayer(harnessBaseState, Calls(), withEdit = false)
         rule.onAllNodes(desc(Desc.EDIT)).assertCountEquals(0)
         rule.onNode(desc(Desc.MORE)).assertExists()
     }
 
     @Test
-    fun favorite_V12_selectedSemanticsFollowIsFavorite() {
+    fun favorite_isSelectedWhenTheFileIsAFavorite() {
         rule.setPlayer(harnessBaseState.copy(isFavorite = true), Calls())
         rule.onNode(desc(Desc.FAVORITE)).assertIsSelected()
     }
 
     @Test
-    fun favorite_V12_notSelectedWhenNotFavorite() {
+    fun favorite_isNotSelectedWhenTheFileIsNotAFavorite() {
         rule.setPlayer(harnessBaseState.copy(isFavorite = false), Calls())
         rule.onNode(desc(Desc.FAVORITE)).assertIsNotSelected()
     }
 
     @Test
-    fun topBar_V12_F13_badgeShowsGigabytesText() {
+    fun topBar_sizeBadgeShowsGigabytes() {
         rule.setPlayer(harnessBaseState.copy(sizeBytes = 1_610_612_736L), Calls())
         rule.onNodeWithText("1.5 GB", substring = true).assertExists()
     }
 
     @Test
-    fun topBar_V12_F13_badgeShowsMegabytesText() {
+    fun topBar_sizeBadgeShowsMegabytes() {
         rule.setPlayer(harnessBaseState.copy(sizeBytes = 734_003_200L), Calls())
         rule.onNodeWithText("700.0 MB", substring = true).assertExists()
     }
 
     @Test
-    fun bookmark_V12_F14_tapAddsAtCurrentPositionAndDoesNotOpenSheet() {
+    fun bookmark_tapAddsAtCurrentPositionAndDoesNotOpenSheet() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(bookmarks = marks), calls)
 
@@ -88,7 +88,7 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun bookmark_V12_F14_longPressOpensSheetWithoutAdding() {
+    fun bookmark_longPressOpensSheetWithoutAdding() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(bookmarks = marks), calls)
 
@@ -101,7 +101,7 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun sheet_V12_F14_itemTapSeeksToThatBookmark() {
+    fun sheet_itemTapSeeksToThatBookmark() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(bookmarks = marks), calls)
         rule.onNode(desc(Desc.BOOKMARK)).performTouchInput { longClick() }
@@ -114,7 +114,7 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun sheet_V12_F14_deleteRemovesThatBookmarkById() {
+    fun sheet_deleteRemovesThatBookmarkById() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(bookmarks = marks), calls)
         rule.onNode(desc(Desc.BOOKMARK)).performTouchInput { longClick() }
@@ -127,7 +127,7 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun buttons_V12_F15_C18_fingerprintNullDisablesBookmarkAndFavorite() {
+    fun buttons_withoutAFingerprint_disableBookmarkAndFavorite() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(metadataEnabled = false), calls)
 
@@ -139,7 +139,7 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun buttons_V12_F15_fingerprintResolvedEnablesAndFavoriteInvokesToggle() {
+    fun buttons_withAFingerprint_enableBookmarkAndFavoriteTogglesIt() {
         val calls = Calls()
         rule.setPlayer(harnessBaseState.copy(metadataEnabled = true), calls)
 
@@ -150,19 +150,19 @@ class PlayerBookmarkFavoriteUiTest {
     }
 
     @Test
-    fun track_V12_F14_oneMarkerPerBookmark() {
+    fun track_oneMarkerPerBookmark() {
         rule.setPlayer(harnessBaseState.copy(bookmarks = marks), Calls())
         rule.onAllNodesWithTag(Desc.MARKER_TAG, useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test
-    fun track_V12_F14_noBookmarksNoMarkers() {
+    fun track_withoutBookmarks_showsNoMarkers() {
         rule.setPlayer(harnessBaseState.copy(bookmarks = emptyList()), Calls())
         rule.onAllNodesWithTag(Desc.MARKER_TAG, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
-    fun screenshot_V12_C16_viewerTopBarAndSeekButtonsLayout() {
+    fun viewerBars_layOutTheTopBarActionsAndSeekButtons() {
         rule.setPlayer(
             harnessBaseState.copy(bookmarks = marks, isFavorite = true, canSeekBack = true, canSeekForward = true),
             Calls(),

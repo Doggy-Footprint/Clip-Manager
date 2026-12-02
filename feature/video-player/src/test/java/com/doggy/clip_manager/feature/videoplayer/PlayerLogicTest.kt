@@ -7,70 +7,70 @@ import org.junit.Test
 
 class PlayerLogicTest {
     @Test
-    fun skipTargetMs_S1_normal_forwardSkipAddsDelta() {
+    fun skipTargetMs_forwardSkipAddsDelta() {
         val result = skipTargetMs(positionMs = 10_000, deltaMs = 5_000, durationMs = 60_000)
 
         assertEquals(15_000L, result)
     }
 
     @Test
-    fun skipTargetMs_S1_normal_backwardSkipSubtractsDelta() {
+    fun skipTargetMs_backwardSkipSubtractsDelta() {
         val result = skipTargetMs(positionMs = 10_000, deltaMs = -5_000, durationMs = 60_000)
 
         assertEquals(5_000L, result)
     }
 
     @Test
-    fun skipTargetMs_S2_boundary_belowZeroClampsToZero() {
+    fun skipTargetMs_belowZeroClampsToZero() {
         val result = skipTargetMs(positionMs = 3_000, deltaMs = -5_000, durationMs = 60_000)
 
         assertEquals(0L, result)
     }
 
     @Test
-    fun skipTargetMs_S2_boundary_aboveDurationClampsToDuration() {
+    fun skipTargetMs_aboveDurationClampsToDuration() {
         val result = skipTargetMs(positionMs = 58_000, deltaMs = 5_000, durationMs = 60_000)
 
         assertEquals(60_000L, result)
     }
 
     @Test
-    fun skipTargetMs_S3_edge_zeroDurationClampsToZero() {
+    fun skipTargetMs_zeroDurationClampsToZero() {
         val result = skipTargetMs(positionMs = 0, deltaMs = 5_000, durationMs = 0)
 
         assertEquals(0L, result)
     }
 
     @Test
-    fun skipTargetMs_S3_edge_negativeDurationClampsToZero() {
+    fun skipTargetMs_negativeDurationClampsToZero() {
         val result = skipTargetMs(positionMs = 1_000, deltaMs = 5_000, durationMs = -100)
 
         assertEquals(0L, result)
     }
 
     @Test
-    fun shouldAutoHide_H1_normal_visiblePlayingNotDraggingReturnsTrue() {
+    fun shouldAutoHide_visibleAndPlayingAndNotDraggingReturnsTrue() {
         val result = shouldAutoHide(controlsVisible = true, isPlaying = true, isDragging = false)
 
         assertTrue(result)
     }
 
     @Test
-    fun shouldAutoHide_H2_boundary_controlsHiddenReturnsFalse() {
+    fun shouldAutoHide_controlsHiddenReturnsFalse() {
         val result = shouldAutoHide(controlsVisible = false, isPlaying = true, isDragging = false)
 
         assertFalse(result)
     }
 
     @Test
-    fun shouldAutoHide_H2_boundary_notPlayingReturnsFalse() {
+    fun shouldAutoHide_notPlayingReturnsFalse() {
         val result = shouldAutoHide(controlsVisible = true, isPlaying = false, isDragging = false)
 
         assertFalse(result)
     }
 
     @Test
-    fun shouldAutoHide_H2_boundary_isDraggingReturnsFalse() {
+    fun shouldAutoHide_whileDraggingReturnsFalse() {
         val result = shouldAutoHide(controlsVisible = true, isPlaying = true, isDragging = true)
 
         assertFalse(result)
