@@ -10,7 +10,7 @@ data class ArchiveListing(
     val failureReason: ArchiveFailure?,
 )
 
-enum class ArchiveFailure { PASSWORD_REQUIRED, WRONG_PASSWORD, CORRUPT, UNSUPPORTED_METHOD, UNSAFE_ENTRY }
+enum class ArchiveFailure { PASSWORD_REQUIRED, WRONG_PASSWORD, CORRUPT, UNSUPPORTED_METHOD, UNSAFE_ENTRY, TOO_LARGE }
 
 class ArchiveException(val failure: ArchiveFailure) : Exception(failure.name)
 

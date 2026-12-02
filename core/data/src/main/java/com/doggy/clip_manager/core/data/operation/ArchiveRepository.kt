@@ -8,6 +8,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 
+internal const val OPEN_ENTRY_MAX_BYTES = 32 * 1024 * 1024
+
 open class ArchiveRepository @Inject constructor() {
 
     fun isArchive(file: File): Boolean = ArchiveFormats.detect(file.name) != null
