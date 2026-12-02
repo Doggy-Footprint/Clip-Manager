@@ -21,6 +21,7 @@ extern "C" {
 
 #include "AudioOutput.h"
 #include "Clock.h"
+#include "DecodeTimestamps.h"
 #include "FramePacer.h"
 #include "MediaStreams.h"
 #include "MediaTimeline.h"
@@ -121,6 +122,7 @@ private:
     bool hwOutputSeen_ = false;
     bool hwInputQueued_ = false;
     std::chrono::steady_clock::duration hwTimeWithoutOutput_{};
+    DecodeTimestamps decodeTimestamps_;
     AMediaCodec *videoCodec_ = nullptr;
     AVCodecContext *videoCtx_ = nullptr;
     AVBSFContext *bsf_ = nullptr;

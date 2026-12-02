@@ -53,6 +53,11 @@ int32_t windowTransformFor(int clockwiseDegrees) {
     }
 }
 
+std::optional<int64_t> microsOf(int64_t ticks, AVRational timeBase) {
+    if (ticks == AV_NOPTS_VALUE) return std::nullopt;
+    return av_rescale_q(ticks, timeBase, AVRational{1, 1000000});
+}
+
 using SetBuffersTransformFn = int32_t (*)(ANativeWindow *, int32_t);
 
 SetBuffersTransformFn setBuffersTransform() {
@@ -135,6 +140,7 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
     hwOutputSeen_ = false;
     hwInputQueued_ = false;
     hwTimeWithoutOutput_ = {};
+    decodeTimestamps_.flush();
 
     if (mime && !hwDecoderDisabled_) {
         bool alreadyAnnexB = fmt_->iformat != nullptr && fmt_->iformat->name != nullptr &&
@@ -368,7 +374,7 @@ void Player::demuxLoop() {
                     continue;
                 }
                 awaitingVideoKeyframe_ = false;
-                firstKeyframePts_ = packet->pts;
+                firstKeyframePts_ = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
             }
             videoQueue_.push(packet, currentGeneration);
         } else if (route == PacketRoute::Audio) {
@@ -424,7 +430,7 @@ void Player::drainHwOutput(uint64_t generation) {
     if (outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) hwOutputSeen_ = true;
     if (outputIndex < 0) return;
     hwOutputSeen_ = true;
-    double pts = timeline_.positionSeconds(info.presentationTimeUs / 1000000.0);
+    double pts = timeline_.positionSeconds(decodeTimestamps_.output(info.presentationTimeUs) / 1000000.0);
     bool render = !seekController_.isStale(generation);
     if (render && pendingImmediateFrame_) {
         clock_.set(pts);
@@ -463,9 +469,8 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
             uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
             size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
             std::memcpy(buffer, packet->data, copySize);
-            int64_t ptsUs = packet->pts == AV_NOPTS_VALUE
-                                    ? 0
-                                    : static_cast<int64_t>(packet->pts * av_q2d(videoTimeBase_) * 1000000.0);
+            int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
+                                                    microsOf(packet->dts, videoTimeBase_));
             AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
             if (!hwInputQueued_) {
                 hwInputQueued_ = true;
@@ -534,6 +539,7 @@ void Player::videoLoop() {
         }
         if (admission == PacketAdmission::FlushThenFeed) {
             if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
+            decodeTimestamps_.flush();
             if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
 
@@ -549,7 +555,9 @@ void Player::videoLoop() {
                 av_frame_unref(frame);
                 continue;
             }
-            double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : timeline_.positionSeconds(frame->pts * av_q2d(videoTimeBase_));
+            int64_t ticks = frame->best_effort_timestamp;
+            double pts = ticks == AV_NOPTS_VALUE ? clock_.get()
+                                                 : timeline_.positionSeconds(ticks * av_q2d(videoTimeBase_));
             if (pendingImmediateFrame_) {
                 renderSwFrame(frame);
                 clock_.set(pts);
