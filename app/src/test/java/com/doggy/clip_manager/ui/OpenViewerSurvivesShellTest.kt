@@ -3,6 +3,7 @@ package com.doggy.clip_manager.ui
 import android.Manifest
 import android.app.Application
 import android.os.Environment
+import android.os.Looper
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -128,7 +129,10 @@ class OpenViewerSurvivesShellTest {
         diskIo.hold()
         open(VIDEO)
         diskIo.release()
-        compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.playing }
+        compose.waitUntil(TIMEOUT_MS) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            ShadowNativePlayer.playing
+        }
 
         clickRail(SETTINGS)
 
