@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.cbzreader
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -152,25 +153,22 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
         initialDirection = books.direction,
         loadPage = { index, maxSidePx ->
             withContext(Dispatchers.IO) {
-                runCatching {
-                    val bytes = books.page(pages, index)
-                    if (maxSidePx == null) {
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } else {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        var sample = 1
-                        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSidePx) sample *= 2
-                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                    }
-                }.getOrNull()
+                runCatching { decodePage(books.page(pages, index), maxSidePx) }.getOrNull()
             }
         },
         onClose = onClose,
         onPageChange = onPageChange,
         onDirectionChange = { books.direction = it },
     )
+}
+
+internal fun decodePage(bytes: ByteArray, maxSidePx: Int?): Bitmap? {
+    if (maxSidePx == null) return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSidePx) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
 @Module
