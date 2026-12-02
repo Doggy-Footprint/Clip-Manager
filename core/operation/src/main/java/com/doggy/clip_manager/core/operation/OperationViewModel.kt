@@ -389,7 +389,7 @@ class OperationViewModel @Inject constructor(
             is PendingConsent.PasteRetry -> {
                 val session = paste ?: return
                 if (!granted) session.dropNext()
-                launchPaste { runPasteQueue(session, if (granted) ConflictPolicy.REPLACE else null) }
+                launchPaste { runPasteQueue(session, null) }
             }
             is PendingConsent.DeleteRetry -> viewModelScope.launch {
                 runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable)

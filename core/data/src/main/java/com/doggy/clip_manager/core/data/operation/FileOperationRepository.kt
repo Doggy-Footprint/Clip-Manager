@@ -54,17 +54,18 @@ open class FileOperationRepository @Inject constructor(
                 ConflictPolicy.REPLACE -> Unit
             }
         }
-        return try {
+        return outcomeOf(source) {
             when (destination) {
                 is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, move, meter)
                 is OperationDestination.ArchiveDirectory -> intoArchive(source, destination, finalName, move, meter)
             }
-        } catch (e: ConsentRequiredException) {
-            throw e
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            OperationOutcome(source, error = e.message ?: "작업 실패")
+        }
+    }
+
+    suspend fun finishMove(source: FileOperationSource): OperationOutcome = withContext(Dispatchers.IO) {
+        outcomeOf(source) {
+            deleteSource(source)
+            OperationOutcome(source)
         }
     }
 
@@ -326,6 +327,16 @@ open class FileOperationRepository @Inject constructor(
     }
 
     private fun crc32(file: File): Long = file.inputStream().use(::crc32Of)
+}
+
+private inline fun outcomeOf(source: FileOperationSource, block: () -> OperationOutcome): OperationOutcome = try {
+    block()
+} catch (e: ConsentRequiredException) {
+    throw e
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    OperationOutcome(source, error = e.message ?: "작업 실패")
 }
 
 private inline fun <T> untrustedResult(block: () -> T): Result<T> = try {

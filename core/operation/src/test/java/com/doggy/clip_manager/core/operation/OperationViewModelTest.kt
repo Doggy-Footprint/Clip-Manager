@@ -192,4 +192,46 @@ class OperationViewModelTest {
         assertTrue("a denied consent must be reported as a failure/message, not silently dropped", consentViewModel.message.value != null)
         assertTrue("the source must be kept when consent is denied", TestConsentContentProvider.stillPresent("denied-1"))
     }
+
+    private fun stageContentMove(consentViewModel: OperationViewModel, id: String, name: String, text: String) {
+        Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
+        val uri = TestConsentContentProvider.register(id, text.toByteArray())
+        consentViewModel.enterSelection()
+        consentViewModel.toggle(FileOperationSource.Content(uri.toString(), name))
+        consentViewModel.stage(move = true)
+    }
+
+    private fun copiesOf(text: String): List<String> = destinationDir.listFiles().orEmpty().filter { it.readText() == text }.map { it.name }
+
+    @Test
+    fun paste_V8_moveRenamedAroundAnExistingFile_keepsThatFileAfterConsent() {
+        val consentViewModel = newConsentViewModel()
+        stageContentMove(consentViewModel, "moved-1", "a.txt", "moved-a")
+        consentViewModel.paste(OperationDestination.Directory(destinationDir))
+        awaitUntil { consentViewModel.conflict.value != null }
+
+        consentViewModel.resolveConflict(ConflictPolicy.AUTO_RENAME, applyRemaining = false)
+        awaitUntil { consentViewModel.consentRequest.value != null }
+        consentViewModel.onConsentResult(granted = true)
+
+        awaitUntil { consentViewModel.message.value != null }
+        assertEquals("the user's own a.txt must survive the retry", "existing-a", File(destinationDir, "a.txt").readText())
+        assertEquals("the move must land exactly once", 1, copiesOf("moved-a").size)
+        assertFalse("the source must be gone once consent is given", TestConsentContentProvider.stillPresent("moved-1"))
+    }
+
+    @Test
+    fun paste_V8_moveToAFreeName_finishesAfterConsentWithoutAPrompt() {
+        val consentViewModel = newConsentViewModel()
+        stageContentMove(consentViewModel, "moved-2", "fresh.txt", "moved-fresh")
+        consentViewModel.paste(OperationDestination.Directory(destinationDir))
+        awaitUntil { consentViewModel.consentRequest.value != null }
+
+        consentViewModel.onConsentResult(granted = true)
+
+        awaitUntil { consentViewModel.message.value != null }
+        assertNull("the retry must not ask about the copy it already made", consentViewModel.conflict.value)
+        assertEquals(listOf("fresh.txt"), copiesOf("moved-fresh"))
+        assertFalse("the source must be gone once consent is given", TestConsentContentProvider.stillPresent("moved-2"))
+    }
 }
