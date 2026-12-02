@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -89,7 +90,7 @@ class MediaGridScreenSelectionTest {
 
         composeTestRule.onNodeWithText("복사").assertIsNotEnabled()
         composeTestRule.onNodeWithText("이동").assertIsNotEnabled()
-        composeTestRule.onNodeWithText("ZIP").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("더보기").assertIsNotEnabled()
         composeTestRule.onNodeWithText("삭제").assertIsNotEnabled()
 
         composeTestRule.onNodeWithText(entries[0].displayName).performClick()
