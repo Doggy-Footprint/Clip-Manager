@@ -10,6 +10,8 @@ import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,6 +19,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Singleton
 
 data class TrashEntry(
     val id: String,
@@ -37,12 +40,15 @@ sealed interface TrashOutcome {
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 private const val TRASH_DIR_NAME = ".clip_trash"
 
+@Singleton
 class TrashRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
     private val clock: () -> Long,
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
+
+    private val ledgerLock = Mutex()
 
     private val internalTrash: File = File(Environment.getExternalStorageDirectory(), TRASH_DIR_NAME)
 
@@ -61,7 +67,7 @@ class TrashRepository @Inject constructor(
 
     suspend fun delete(sources: List<FileOperationSource>): List<TrashOutcome> = withContext(Dispatchers.IO) {
         val volumes = readRemovableVolumes(context)
-        sources.map { source -> deleteOne(source, trashDirOf(source, volumes)) }
+        sources.map { source -> editLedger { deleteOne(source, trashDirOf(source, volumes)) } }
     }
 
     private suspend fun deleteOne(source: FileOperationSource, trashDir: File): TrashOutcome {
@@ -121,7 +127,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    suspend fun restore(id: String): Result<File> = withContext(Dispatchers.IO) {
+    suspend fun restore(id: String): Result<File> = editLedger {
         runCatching {
             val (trashDir, metadata) = trashDirs().map { it to readMetadata(it).toMutableList() }
                 .firstOrNull { (_, entries) -> entries.any { it.id == id } }
@@ -158,7 +164,7 @@ class TrashRepository @Inject constructor(
         return candidate
     }
 
-    suspend fun empty(): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun empty(): Result<Unit> = editLedger {
         runCatching {
             trashDirs().filter { it.isDirectory }.forEach { trashDir ->
                 trashDir.listFiles()?.forEach { file -> if (file != metadataFileOf(trashDir)) file.deleteRecursively() }
@@ -167,7 +173,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    suspend fun expire(): Int = withContext(Dispatchers.IO) {
+    suspend fun expire(): Int = editLedger {
         val now = clock()
         trashDirs().sumOf { trashDir ->
             val metadata = readMetadata(trashDir).toMutableList()
@@ -180,6 +186,8 @@ class TrashRepository @Inject constructor(
             expired.size
         }
     }
+
+    private suspend fun <T> editLedger(edit: suspend () -> T): T = withContext(Dispatchers.IO) { ledgerLock.withLock { edit() } }
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
 
