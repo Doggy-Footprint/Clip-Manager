@@ -30,7 +30,7 @@ class EditorToolboxViewModelTest {
     private fun newViewModel() = EditorViewModel(SavedStateHandle())
 
     @Test
-    fun stow_obligationV1_normal_case1_addedThenStowedOverlayStaysInOverlaysAndExportSpec() {
+    fun stow_addedThenStowedOverlayStaysInOverlaysAndExportSpec() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -46,7 +46,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun stow_obligationV1_normal_case2_stowingTheSelectedOverlayClearsTheSelection() {
+    fun stow_theSelectedOverlayClearsTheSelection() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -60,7 +60,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun select_obligationV1_normal_case3_selectingAStowedOverlayIsIgnored() {
+    fun select_aStowedOverlayIsIgnored() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -76,7 +76,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun unstow_obligationV1_normal_case4_removesFromToolboxAndSelectsTheOverlay() {
+    fun unstow_removesFromToolboxAndSelectsTheOverlay() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
@@ -90,7 +90,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun remove_obligationV1_edge_case5_removingAStowedOverlayDropsItFromOverlaysAndToolbox() {
+    fun remove_aStowedOverlayDropsFromOverlaysAndToolbox() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
@@ -104,7 +104,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun begin_obligationV1_edge_case6_openingADifferentFileEmptiesTheToolbox() {
+    fun begin_openingADifferentFileEmptiesTheToolbox() {
         val viewModel = newViewModel()
         viewModel.begin("/a.mp4", 10 * SEC)
         viewModel.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
@@ -118,7 +118,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun stow_obligationV1_error_case7_anUnknownIdIsIgnoredWithoutChangingState() {
+    fun stow_anUnknownIdIsIgnoredWithoutChangingState() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -136,7 +136,7 @@ class EditorToolboxViewModelTest {
     }
 
     @Test
-    fun unstow_obligationV1_error_case7_anUnknownIdIsIgnoredWithoutChangingState() {
+    fun unstow_anUnknownIdIsIgnoredWithoutChangingState() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))

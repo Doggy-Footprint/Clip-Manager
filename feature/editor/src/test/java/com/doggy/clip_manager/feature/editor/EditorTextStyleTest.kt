@@ -27,7 +27,7 @@ class EditorTextStyleTest {
     private fun newViewModel() = EditorViewModel(SavedStateHandle())
 
     @Test
-    fun TEXT_PALETTE_obligationV4_boundary_case12_hasEightOpaqueUniqueColorsIncludingWhiteAndBlack() {
+    fun textPalette_hasEightOpaqueUniqueColorsIncludingWhiteAndBlack() {
         assertEquals(8, TEXT_PALETTE.size)
         assertTrue("every palette color must be fully opaque", TEXT_PALETTE.all { (it and 0xff000000L) == 0xff000000L })
         assertEquals("palette colors must be unique", TEXT_PALETTE.size, TEXT_PALETTE.toSet().size)
@@ -36,12 +36,12 @@ class EditorTextStyleTest {
     }
 
     @Test
-    fun backgroundOf_obligationV4_boundary_case12_appliesAlpha0x80ToTheSameRgbOnALiteralInput() {
+    fun backgroundOf_appliesAlpha0x80ToTheSameRgbOnALiteralInput() {
         assertEquals(0x80123456L, backgroundOf(0xff123456L))
     }
 
     @Test
-    fun backgroundOf_obligationV4_boundary_case12_matchesTheFormulaOnTheFirstAndLastPaletteEntries() {
+    fun backgroundOf_appliesAlpha0x80ToTheFirstAndLastPaletteEntries() {
         val first = TEXT_PALETTE.first()
         val last = TEXT_PALETTE.last()
 
@@ -50,7 +50,7 @@ class EditorTextStyleTest {
     }
 
     @Test
-    fun update_obligationV4_normal_case11_paletteColorNonNullBackgroundAndLeftAlignReflectInExportSpec() {
+    fun update_paletteColorNonNullBackgroundAndLeftAlignReflectInExportSpec() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -75,7 +75,7 @@ class EditorTextStyleTest {
     }
 
     @Test
-    fun update_obligationV4_boundary_nullBackgroundReflectsAsNullInExportSpec() {
+    fun update_nullBackgroundReflectsAsNullInExportSpec() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
@@ -88,7 +88,7 @@ class EditorTextStyleTest {
     }
 
     @Test
-    fun update_obligationV4_boundary_centerAlignedTrueReflectsInExportSpec() {
+    fun update_centerAlignedTrueReflectsInExportSpec() {
         val viewModel = newViewModel()
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.addTextOverlay("hello")
