@@ -11,6 +11,14 @@ internal fun skipTargetMs(positionMs: Long, deltaMs: Long, durationMs: Long): Lo
     return (positionMs + deltaMs).coerceIn(0L, maxOf(durationMs, 0L))
 }
 
+private const val RESUME_MARGIN_MS = 5_000L
+
+internal fun resumePositionMs(lastPositionMs: Long?, durationMs: Long): Long {
+    if (lastPositionMs == null || durationMs <= 0) return 0L
+    val resumable = lastPositionMs >= RESUME_MARGIN_MS && lastPositionMs <= durationMs - RESUME_MARGIN_MS
+    return if (resumable) lastPositionMs else 0L
+}
+
 internal fun shouldAutoHide(controlsVisible: Boolean, isPlaying: Boolean, isDragging: Boolean): Boolean {
     return controlsVisible && isPlaying && !isDragging
 }
@@ -29,4 +37,10 @@ internal data class PlayerUiState(
     val metadataEnabled: Boolean = false,
     val canSeekBack: Boolean = false,
     val canSeekForward: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val hasNext: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val info: VideoInfo? = null,
+    val subtitles: Subtitles = Subtitles.NONE,
+    val subtitleText: String? = null,
 )

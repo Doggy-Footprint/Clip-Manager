@@ -1,0 +1,125 @@
+package com.doggy.clip_manager.feature.videoplayer
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.nio.charset.Charset
+
+class SubtitlesTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val twoCues = """
+        1
+        00:00:01,000 --> 00:00:02,500
+        첫 번째 자막
+
+        2
+        00:00:03,000 --> 00:00:04,000
+        Second line
+    """.trimIndent()
+
+    @Test
+    fun parse_readsIndexedCuesInOrder() {
+        assertEquals(
+            listOf(SubtitleCue(1_000, 2_500, "첫 번째 자막"), SubtitleCue(3_000, 4_000, "Second line")),
+            parseSrt(twoCues),
+        )
+    }
+
+    @Test
+    fun parse_utf8WithBomAndCrLf_matchesPlainUtf8() {
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + twoCues.replace("\n", "\r\n").toByteArray()
+
+        assertEquals(parseSrt(twoCues), parseSrt(decodeSubtitle(bom)))
+    }
+
+    @Test
+    fun parse_keepsEveryLineOfAMultiLineCueAndStripsMarkup() {
+        val srt = """
+            1
+            01:02:03,040 --> 01:02:05,000
+            {\an8}<i>위쪽</i>
+            <font color="#ffff00">두 번째 줄</font>
+        """.trimIndent()
+
+        assertEquals(listOf(SubtitleCue(3_723_040, 3_725_000, "위쪽\n두 번째 줄")), parseSrt(srt))
+    }
+
+    @Test
+    fun parse_skipsMalformedBlocksAndKeepsTheRest() {
+        val srt = """
+            1
+            00:00:0x,000 --> 00:00:02,000
+            bad timing
+
+            2
+            00:00:05,000 --> 00:00:04,000
+            ends before it starts
+
+            3
+            00:00:06,000 --> 00:00:07,000
+
+            garbage without timing
+
+            4
+            00:00:08,000 --> 00:00:09,000
+            kept
+        """.trimIndent()
+
+        assertEquals(listOf(SubtitleCue(8_000, 9_000, "kept")), parseSrt(srt))
+    }
+
+    @Test
+    fun parse_cuesWithoutBlankLineBetween_doNotSwallowTheNextIndex() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nA\n2\n00:00:03.5 --> 00:00:04,000\nB\n"
+
+        assertEquals(listOf(SubtitleCue(1_000, 2_000, "A"), SubtitleCue(3_500, 4_000, "B")), parseSrt(srt))
+    }
+
+    @Test
+    fun decode_legacyKoreanFile_fallsBackFromUtf8() {
+        val bytes = "1\n00:00:01,000 --> 00:00:02,000\n한국어 자막\n".toByteArray(Charset.forName("EUC-KR"))
+
+        assertEquals("한국어 자막", parseSrt(decodeSubtitle(bytes)).single().text)
+    }
+
+    @Test
+    fun textAt_showsTheCueOnlyInsideItsInterval() {
+        val track = SubtitleTrack(parseSrt(twoCues))
+
+        assertNull(track.textAt(999))
+        assertEquals("첫 번째 자막", track.textAt(1_000))
+        assertEquals("첫 번째 자막", track.textAt(2_499))
+        assertNull(track.textAt(2_500))
+        assertEquals("Second line", track.textAt(3_500))
+        assertNull(track.textAt(10_000))
+    }
+
+    @Test
+    fun textAt_overlappingCues_stackInStartOrder() {
+        val track = SubtitleTrack(listOf(SubtitleCue(2_000, 6_000, "late"), SubtitleCue(1_000, 5_000, "early")))
+
+        assertEquals("early\nlate", track.textAt(3_000))
+    }
+
+    @Test
+    fun sidecar_loadsSrtWithTheVideoBaseName() {
+        val video = temp.newFile("movie.mp4")
+        temp.newFile("movie.srt").writeText(twoCues)
+        temp.newFile("other.srt").writeText(twoCues.replace("Second", "Other"))
+
+        assertEquals("Second line", loadSidecarSubtitles(video.path)?.textAt(3_500))
+    }
+
+    @Test
+    fun sidecar_missingOrEmptyGivesNoTrack() {
+        val video = temp.newFile("lonely.mp4")
+        assertNull(loadSidecarSubtitles(video.path))
+
+        temp.newFile("lonely.srt").writeText("not a subtitle")
+        assertNull(loadSidecarSubtitles(video.path))
+    }
+}

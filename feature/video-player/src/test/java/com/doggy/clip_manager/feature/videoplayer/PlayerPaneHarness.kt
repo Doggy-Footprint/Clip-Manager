@@ -20,6 +20,8 @@ internal object Desc {
     const val MORE = "퀵 메뉴"
     const val SEEK_BACK = "이전 탐색 위치로"
     const val SEEK_FORWARD = "다음 탐색 위치로"
+    const val PREVIOUS = "이전 파일"
+    const val NEXT = "다음 파일"
     const val DELETE = "북마크 삭제"
     const val MARKER_TAG = "bookmarkMarker"
 }
@@ -33,6 +35,13 @@ internal class Calls {
     var favoriteToggles = 0
     var backs = 0
     var forwards = 0
+    var previous = 0
+    var next = 0
+    val skips = mutableListOf<Long>()
+    var controlToggles = 0
+    var playbackToggles = 0
+    val repeatModes = mutableListOf<RepeatMode>()
+    val subtitleToggles = mutableListOf<Boolean>()
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -49,6 +58,7 @@ internal val harnessBaseState = PlayerUiState(
     metadataEnabled = true,
     canSeekBack = false,
     canSeekForward = false,
+    info = VideoInfo("/sdcard/test/video/Test Video.mp4", 1920, 1080),
 )
 
 internal fun bookmark(id: Long, positionMs: Long) =
@@ -64,9 +74,9 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
             Surface {
                 PlayerPaneLayout(
                     uiState = state,
-                    onToggleControls = {},
-                    onTogglePlayback = {},
-                    onSkip = {},
+                    onToggleControls = { calls.controlToggles++ },
+                    onTogglePlayback = { calls.playbackToggles++ },
+                    onSkip = { calls.skips += it },
                     onSeekChange = {},
                     onSeekFinished = {},
                     videoContent = { modifier -> Box(modifier.fillMaxSize().background(Color.DarkGray)) },
@@ -79,6 +89,10 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onSeekToBookmark = { calls.sought += it },
                     onSeekBack = { calls.backs++ },
                     onSeekForward = { calls.forwards++ },
+                    onPrevious = { calls.previous++ },
+                    onNext = { calls.next++ },
+                    onRepeatModeChange = { calls.repeatModes += it },
+                    onSubtitlesEnabledChange = { calls.subtitleToggles += it },
                 )
             }
         }

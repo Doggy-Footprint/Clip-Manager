@@ -1,0 +1,114 @@
+package com.doggy.clip_manager.feature.videoplayer
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.ui.SizeBadge
+import com.doggy.clip_manager.core.ui.ViewerTopBar
+
+@Composable
+internal fun PlayerTopBar(
+    uiState: PlayerUiState,
+    onAddBookmark: (positionMs: Long) -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onStartEdit: (() -> Unit)?,
+    onOpenQuickMenu: () -> Unit,
+) {
+    val contentColor = colorResource(R.color.feature_video_player_content)
+    val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
+    val favoriteColor = colorResource(R.color.feature_video_player_favorite)
+    val scrimColor = colorResource(R.color.feature_video_player_scrim)
+    val iconColors = playerIconColors()
+    ViewerTopBar(
+        title = uiState.title,
+        contentColor = contentColor,
+        badges = {
+            uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
+        },
+        actions = {
+            BookmarkButton(
+                enabled = uiState.metadataEnabled,
+                color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
+                onClick = { onAddBookmark(uiState.positionMs) },
+                onLongClick = onOpenBookmarks,
+            )
+            IconButton(
+                onClick = onToggleFavorite,
+                enabled = uiState.metadataEnabled,
+                colors = iconColors,
+                modifier = Modifier.semantics { selected = uiState.isFavorite },
+            ) {
+                Icon(
+                    imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
+                    contentDescription = stringResource(R.string.feature_video_player_favorite),
+                    tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
+                )
+            }
+            if (onStartEdit != null) {
+                IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
+                    Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
+                }
+            }
+            IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
+                Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(scrimColor, Color.Transparent)))
+            .padding(
+                horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
+                vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
+            ),
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BookmarkButton(
+    enabled: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(dimensionResource(R.dimen.feature_video_player_action_button_size))
+            .combinedClickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.feature_video_player_bookmark_add),
+                onLongClickLabel = stringResource(R.string.feature_video_player_bookmark_open_list),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Icon(
+            imageVector = ClipIcons.Bookmark,
+            contentDescription = stringResource(R.string.feature_video_player_bookmark_add),
+            tint = color,
+            modifier = Modifier.size(dimensionResource(R.dimen.feature_video_player_action_icon_size)),
+        )
+    }
+}

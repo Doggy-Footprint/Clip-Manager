@@ -2,42 +2,7 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,57 +13,39 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.res.ResourcesCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.SeekMode
+import com.doggy.clip_manager.core.player.NativePlayer
 import com.doggy.clip_manager.core.player.ScrubThrottle
 import com.doggy.clip_manager.core.player.SeekHistory
-import com.doggy.clip_manager.core.ui.SizeBadge
-import com.doggy.clip_manager.core.ui.ViewerTopBar
-import com.doggy.clip_manager.core.ui.formatTime
 import kotlinx.coroutines.delay
 import java.io.File
 
 private const val CONTROLS_AUTO_HIDE_MS = 5_000L
-private const val SKIP_STEP_MS = 5_000L
-private const val CONTROL_BUTTON_COUNT = 7
+private const val SUBTITLE_POLL_MS = 50L
 
 @Composable
-fun PlayerPane(
+internal fun PlayerPane(
     path: String?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
     onStartEdit: ((durationUs: Long) -> Unit)? = null,
     sizeBytes: Long? = null,
+    queue: PlayQueue? = null,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
+    HideSystemBars(hidden = isFullscreen)
     if (path == null) {
         EmptyState(
             icon = ClipIcons.Video,
@@ -111,18 +58,20 @@ fun PlayerPane(
         viewModel.open(path)
         metadataViewModel.bind(path, MediaKind.VIDEO)
     }
+    DisposableEffect(viewModel) { onDispose { viewModel.saveProgress() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveProgress() }
     val currentPath = viewModel.path ?: return
     key(currentPath) {
-        Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, isFullscreen, onToggleFullscreen, onStartEdit) }
+        Box(modifier) { PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, isFullscreen, onToggleFullscreen, onStartEdit) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerContent(
     viewModel: PlayerViewModel,
     metadataViewModel: MediaMetadataViewModel,
     sizeBytes: Long?,
+    queue: PlayQueue?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onStartEdit: ((durationUs: Long) -> Unit)?,
@@ -140,6 +89,13 @@ private fun PlayerContent(
 
     DisposableEffect(player) { onDispose { player.pause() } }
 
+    LaunchedEffect(viewModel.resumedAtMs) {
+        if (viewModel.resumedAtMs == null) return@LaunchedEffect
+        seekHistory.record(0)
+        canSeekBack = seekHistory.canBack
+        canSeekForward = seekHistory.canForward
+    }
+
     var sliderPositionMs by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(player.isPlaying()) }
@@ -148,10 +104,29 @@ private fun PlayerContent(
     var interactionCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isDragging) {
+        var previousPositionMs = -1L
         while (!isDragging) {
-            sliderPositionMs = player.positionMs().toFloat()
+            val positionMs = player.positionMs()
+            sliderPositionMs = positionMs.toFloat()
             isPlaying = player.isPlaying()
+            if (reachedEnd(previousPositionMs, positionMs, durationMs, isPlaying)) {
+                player.finish(viewModel.repeatMode, queue)
+                isPlaying = player.isPlaying()
+            }
+            previousPositionMs = positionMs
             delay(200)
+        }
+    }
+
+    val subtitleTrack = viewModel.subtitles
+    val subtitlesEnabled = viewModel.subtitlesEnabled
+    var subtitleText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(subtitleTrack, subtitlesEnabled) {
+        subtitleText = null
+        if (subtitleTrack == null || !subtitlesEnabled) return@LaunchedEffect
+        while (true) {
+            subtitleText = subtitleTrack.textAt(player.positionMs())
+            delay(SUBTITLE_POLL_MS)
         }
     }
 
@@ -176,12 +151,27 @@ private fun PlayerContent(
         metadataEnabled = fingerprint != null,
         canSeekBack = canSeekBack,
         canSeekForward = canSeekForward,
+        hasPrevious = queue?.has(-1) == true,
+        hasNext = queue?.has(1) == true,
+        repeatMode = viewModel.repeatMode,
+        subtitles = when {
+            subtitleTrack == null -> Subtitles.NONE
+            subtitlesEnabled -> Subtitles.SHOWN
+            else -> Subtitles.HIDDEN
+        },
+        subtitleText = subtitleText,
+        info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
     )
 
     PlayerPaneLayout(
         uiState = uiState,
         onToggleControls = { controlsVisible = !controlsVisible },
+        onPrevious = { queue?.move(-1) },
+        onNext = { queue?.move(1) },
+        onRepeatModeChange = { viewModel.repeatMode = it },
+        onSubtitlesEnabledChange = { viewModel.subtitlesEnabled = it },
         onTogglePlayback = {
+            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs)) player.seekTo(0, SeekMode.KEYFRAME)
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()
             interactionCount++
@@ -246,387 +236,28 @@ private fun PlayerContent(
             canSeekForward = seekHistory.canForward
             interactionCount++
         },
-        videoContent = { modifier ->
-            AndroidView(
-                modifier = modifier,
-                factory = { context ->
-                    SurfaceView(context).apply {
-                        holder.addCallback(object : SurfaceHolder.Callback {
-                            override fun surfaceCreated(holder: SurfaceHolder) {
-                                player.setSurface(holder.surface)
-                            }
+        videoContent = { modifier -> PlayerSurface(player, modifier) },
+    )
+}
 
-                            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-
-                            override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                player.setSurface(null)
-                            }
-                        })
+@Composable
+private fun PlayerSurface(player: NativePlayer, modifier: Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            SurfaceView(context).apply {
+                holder.addCallback(object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        player.setSurface(holder.surface)
                     }
-                },
-            )
+
+                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+
+                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        player.setSurface(null)
+                    }
+                })
+            }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun PlayerPaneLayout(
-    uiState: PlayerUiState,
-    onToggleControls: () -> Unit,
-    onTogglePlayback: () -> Unit,
-    onSkip: (deltaMs: Long) -> Unit,
-    onSeekChange: (positionMs: Float) -> Unit,
-    onSeekFinished: () -> Unit,
-    videoContent: @Composable (Modifier) -> Unit,
-    isFullscreen: Boolean = false,
-    onToggleFullscreen: () -> Unit = {},
-    onStartEdit: (() -> Unit)? = null,
-    onToggleFavorite: () -> Unit = {},
-    onAddBookmark: (positionMs: Long) -> Unit = {},
-    onRemoveBookmark: (id: Long) -> Unit = {},
-    onSeekToBookmark: (positionMs: Long) -> Unit = {},
-    onSeekBack: () -> Unit = {},
-    onSeekForward: () -> Unit = {},
-) {
-    var bookmarkSheetVisible by remember { mutableStateOf(false) }
-    val markerColor = colorResource(R.color.feature_video_player_bookmark_marker)
-    val favoriteColor = colorResource(R.color.feature_video_player_favorite)
-    val backgroundColor = colorResource(R.color.feature_video_player_background)
-    val contentColor = colorResource(R.color.feature_video_player_content)
-    val scrimColor = colorResource(R.color.feature_video_player_scrim)
-    val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
-    val iconColors = IconButtonDefaults.iconButtonColors(
-        contentColor = contentColor,
-        disabledContentColor = seekInactiveColor,
-    )
-
-    ClipTheme(darkTheme = true) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(backgroundColor)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onToggleControls() },
-            contentAlignment = Alignment.Center,
-        ) {
-            val controlSpacingRatio = ResourcesCompat.getFloat(
-                LocalContext.current.resources,
-                R.dimen.feature_video_player_control_spacing_ratio,
-            )
-            val paneWidth = maxWidth
-            val controlSpacing = paneWidth * controlSpacingRatio
-            if (uiState.opened) {
-                val aspectRatio = uiState.videoAspectRatio
-                val videoModifier = if (aspectRatio != null) {
-                    Modifier.aspectRatio(
-                        aspectRatio,
-                        matchHeightConstraintsFirst = matchHeightFirst(maxWidth.value, maxHeight.value, aspectRatio),
-                    )
-                } else {
-                    Modifier.fillMaxSize()
-                }
-                videoContent(videoModifier)
-            } else {
-                Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
-            }
-
-            AnimatedVisibility(
-                visible = uiState.controlsVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    ViewerTopBar(
-                        title = uiState.title,
-                        contentColor = contentColor,
-                        badges = {
-                            uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
-                        },
-                        actions = {
-                            BookmarkButton(
-                                enabled = uiState.metadataEnabled,
-                                color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
-                                onClick = { onAddBookmark(uiState.positionMs) },
-                                onLongClick = { bookmarkSheetVisible = true },
-                            )
-                            IconButton(
-                                onClick = onToggleFavorite,
-                                enabled = uiState.metadataEnabled,
-                                colors = iconColors,
-                                modifier = Modifier.semantics { selected = uiState.isFavorite },
-                            ) {
-                                Icon(
-                                    imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
-                                    contentDescription = stringResource(R.string.feature_video_player_favorite),
-                                    tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
-                                )
-                            }
-                            if (onStartEdit != null) {
-                                IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
-                                    Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
-                                }
-                            }
-                            IconButton(onClick = {}, colors = iconColors) {
-                                Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(scrimColor, Color.Transparent)))
-                            .padding(
-                                horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
-                                vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
-                            ),
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, scrimColor)))
-                            .padding(
-                                horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
-                                vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
-                            ),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = formatTime(uiState.positionMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = contentColor,
-                            )
-                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
-                            val valueMax = if (uiState.durationMs > 0) uiState.durationMs.toFloat() else 1f
-                            val thumbSize = dimensionResource(R.dimen.feature_video_player_seek_thumb_size)
-                            val trackHeight = dimensionResource(R.dimen.feature_video_player_seek_track_height)
-                            val markerWidth = dimensionResource(R.dimen.feature_video_player_bookmark_marker_width)
-                            val markerHeight = dimensionResource(R.dimen.feature_video_player_bookmark_marker_height)
-                            Slider(
-                                value = uiState.positionMs.toFloat(),
-                                valueRange = 0f..valueMax,
-                                enabled = uiState.opened,
-                                onValueChange = onSeekChange,
-                                onValueChangeFinished = onSeekFinished,
-                                thumb = { Spacer(Modifier.size(thumbSize)) },
-                                track = {
-                                    val fraction = (uiState.positionMs / valueMax).coerceIn(0f, 1f)
-                                    BoxWithConstraints(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(maxOf(trackHeight, markerHeight)),
-                                        contentAlignment = Alignment.CenterStart,
-                                    ) {
-                                        Canvas(modifier = Modifier.fillMaxWidth().height(trackHeight)) {
-                                            val centerY = size.height / 2
-                                            val filledX = size.width * fraction
-                                            drawLine(seekInactiveColor, Offset(0f, centerY), Offset(size.width, centerY), size.height)
-                                            drawLine(contentColor, Offset(0f, centerY), Offset(filledX, centerY), size.height)
-                                            drawCircle(contentColor, thumbSize.toPx() / 2, Offset(filledX, centerY))
-                                        }
-                                        uiState.bookmarks.forEach { bookmark ->
-                                            val markerFraction = (bookmark.position / valueMax).coerceIn(0f, 1f)
-                                            Box(
-                                                Modifier
-                                                    .offset(x = maxWidth * markerFraction - markerWidth / 2)
-                                                    .size(markerWidth, markerHeight)
-                                                    .background(markerColor)
-                                                    .testTag("bookmarkMarker"),
-                                            )
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
-                            Text(
-                                text = formatTime(uiState.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = contentColor,
-                            )
-                        }
-                        val buttonSize = dimensionResource(R.dimen.feature_video_player_control_button_size)
-                        val iconSize = dimensionResource(R.dimen.feature_video_player_control_icon_size)
-                        val fullscreenSize = dimensionResource(R.dimen.feature_video_player_action_button_size)
-                        val rowWidth = paneWidth - dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal) * 2
-                        val fitsCentered = rowWidth >= buttonSize * CONTROL_BUTTON_COUNT +
-                            controlSpacing * (CONTROL_BUTTON_COUNT - 1) + fullscreenSize * 2
-                        val density = LocalDensity.current
-                        fun Dp.floorToPx(): Dp = with(density) { toPx().toInt().toDp() }
-                        val shrunkSize = minOf(buttonSize, (rowWidth - fullscreenSize) / CONTROL_BUTTON_COUNT).floorToPx()
-                        val shrunkSpacing = ((rowWidth - fullscreenSize - shrunkSize * CONTROL_BUTTON_COUNT) /
-                            (CONTROL_BUTTON_COUNT - 1)).coerceIn(0.dp, controlSpacing).floorToPx()
-                        val controls: @Composable (Dp, Dp) -> Unit = { size, icon ->
-                            PlayerControlButton(ClipIcons.SkipPrevious, R.string.feature_video_player_previous, false, iconColors, size, icon) {}
-                            PlayerControlButton(ClipIcons.Replay5, R.string.feature_video_player_rewind, uiState.opened, iconColors, size, icon) {
-                                onSkip(-SKIP_STEP_MS)
-                            }
-                            PlayerControlButton(
-                                icon = if (uiState.isPlaying) ClipIcons.Pause else ClipIcons.Play,
-                                description = if (uiState.isPlaying) R.string.feature_video_player_pause else R.string.feature_video_player_play,
-                                enabled = uiState.opened,
-                                colors = iconColors,
-                                buttonSize = size,
-                                iconSize = icon,
-                                onClick = onTogglePlayback,
-                            )
-                            PlayerControlButton(ClipIcons.Forward5, R.string.feature_video_player_forward, uiState.opened, iconColors, size, icon) {
-                                onSkip(SKIP_STEP_MS)
-                            }
-                            PlayerControlButton(ClipIcons.SkipNext, R.string.feature_video_player_next, false, iconColors, size, icon) {}
-                            PlayerControlButton(
-                                ClipIcons.HistoryBack, R.string.feature_video_player_history_back, uiState.canSeekBack, iconColors,
-                                size, icon, onSeekBack,
-                            )
-                            PlayerControlButton(
-                                ClipIcons.HistoryForward, R.string.feature_video_player_history_forward, uiState.canSeekForward,
-                                iconColors, size, icon, onSeekForward,
-                            )
-                        }
-                        val fullscreenButton: @Composable (Modifier) -> Unit = { modifier ->
-                            IconButton(onClick = onToggleFullscreen, colors = iconColors, modifier = modifier.size(fullscreenSize)) {
-                                Icon(
-                                    imageVector = if (isFullscreen) ClipIcons.FullscreenExit else ClipIcons.Fullscreen,
-                                    contentDescription = stringResource(
-                                        if (isFullscreen) R.string.feature_video_player_exit_fullscreen else R.string.feature_video_player_fullscreen,
-                                    ),
-                                )
-                            }
-                        }
-                        if (fitsCentered) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(controlSpacing, Alignment.CenterHorizontally),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { controls(buttonSize, iconSize) }
-                                fullscreenButton(Modifier.align(Alignment.CenterEnd))
-                            }
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(shrunkSpacing, Alignment.CenterHorizontally),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f),
-                                ) { controls(shrunkSize, (iconSize * (shrunkSize / buttonSize)).floorToPx()) }
-                                fullscreenButton(Modifier)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (bookmarkSheetVisible) {
-            BookmarkSheet(
-                bookmarks = uiState.bookmarks,
-                onSeek = onSeekToBookmark,
-                onRemove = onRemoveBookmark,
-                onDismiss = { bookmarkSheetVisible = false },
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BookmarkButton(
-    enabled: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(dimensionResource(R.dimen.feature_video_player_action_button_size))
-            .combinedClickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.feature_video_player_bookmark_add),
-                onLongClickLabel = stringResource(R.string.feature_video_player_bookmark_open_list),
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-    ) {
-        Icon(
-            imageVector = ClipIcons.Bookmark,
-            contentDescription = stringResource(R.string.feature_video_player_bookmark_add),
-            tint = color,
-            modifier = Modifier.size(dimensionResource(R.dimen.feature_video_player_action_icon_size)),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BookmarkSheet(
-    bookmarks: List<Bookmark>,
-    onSeek: (Long) -> Unit,
-    onRemove: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val itemPadding = dimensionResource(R.dimen.feature_video_player_bookmark_sheet_item_padding)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = stringResource(R.string.feature_video_player_bookmark_list_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = itemPadding),
-        )
-        if (bookmarks.isEmpty()) {
-            Text(
-                text = stringResource(R.string.feature_video_player_bookmark_empty),
-                modifier = Modifier.padding(itemPadding),
-            )
-        }
-        LazyColumn {
-            items(bookmarks, key = { it.id }) { bookmark ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onSeek(bookmark.position)
-                            onDismiss()
-                        }
-                        .padding(start = itemPadding),
-                ) {
-                    Text(text = formatTime(bookmark.position), modifier = Modifier.weight(1f))
-                    IconButton(onClick = { onRemove(bookmark.id) }) {
-                        Icon(ClipIcons.Trash, stringResource(R.string.feature_video_player_bookmark_delete))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerControlButton(
-    icon: ImageVector,
-    @StringRes description: Int,
-    enabled: Boolean,
-    colors: IconButtonColors,
-    buttonSize: Dp,
-    iconSize: Dp,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = colors,
-        modifier = Modifier.size(buttonSize),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(description),
-            modifier = Modifier.size(iconSize),
-        )
-    }
 }

@@ -32,7 +32,13 @@ internal class VideoViewer @Inject constructor(
                     sources.localFile(request.source).let { LocalVideo(it.absolutePath, it.length()) }
                 }
                 ViewerFrame(state, onClose = navigator::closeOverlay, modifier = modifier) { video ->
-                    PlayerPane(path = video.path, isFullscreen = false, onToggleFullscreen = {}, sizeBytes = video.sizeBytes)
+                    PlayerPane(
+                        path = video.path,
+                        isFullscreen = false,
+                        onToggleFullscreen = {},
+                        sizeBytes = video.sizeBytes,
+                        queue = PlayQueue(navigator, request),
+                    )
                 }
             }
             is OpenRequest.Video, null -> {
@@ -43,6 +49,7 @@ internal class VideoViewer @Inject constructor(
                     isFullscreen = navigator.isFullscreen,
                     onToggleFullscreen = { navigator.setFullscreen(!navigator.isFullscreen) },
                     onStartEdit = { durationUs -> path?.let { startEditing(it, durationUs) } },
+                    queue = request?.let { PlayQueue(navigator, it) },
                     modifier = modifier,
                 )
             }
