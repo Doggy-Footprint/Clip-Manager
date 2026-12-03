@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 
 @Composable
 fun ViewerTopBar(
@@ -47,5 +51,20 @@ fun ViewerTopBar(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+@Composable
+fun ViewerCloseBar(
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentColor: Color = LocalContentColor.current,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        IconButton(onClick = onClose) {
+            Icon(ClipIcons.ArrowBack, contentDescription = stringResource(R.string.core_ui_viewer_close), tint = contentColor)
+        }
+        ViewerTopBar(title = title, badges = {}, actions = {}, modifier = Modifier.weight(1f), contentColor = contentColor)
     }
 }

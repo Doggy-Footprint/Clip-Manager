@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.cbzreader
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -21,10 +22,11 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -61,7 +63,7 @@ class CbzReaderTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -87,7 +89,7 @@ class CbzReaderTest {
         composeTestRule.setContent {
             density = LocalDensity.current
             Box(Modifier.size(300.dp, 440.dp)) {
-                CbzReader(title = title, pageCount = pageCount, loadPage = loader, modifier = Modifier.fillMaxSize())
+                CbzReader(title = title, pageCount = pageCount, loadPage = loader, onClose = { closed++ }, modifier = Modifier.fillMaxSize())
             }
         }
         composeTestRule.waitForIdle()
@@ -292,6 +294,8 @@ class CbzReaderTest {
         val on = composeTestRule.onNodeWithTag(BADGE).getUnclippedBoundsInRoot()
         assertEquals(off, on)
         assertTrue("badge in upper-left quadrant: $on", on.left < 150.dp && on.top < 220.dp)
+        val bar = composeTestRule.onNodeWithTag(TOP_BAR).getUnclippedBoundsInRoot()
+        assertTrue("badge $on below top bar $bar", on.top >= bar.bottom)
         assertBadge("2/3")
     }
 
@@ -305,9 +309,9 @@ class CbzReaderTest {
         composeTestRule.onAllNodes(hasTestTag(SHADE)).assertCountEquals(0)
     }
 
-    private val navKeywords = listOf("이전", "다음", "뒤로", "back", "previous", "next", "skip")
+    private val navKeywords = listOf("이전", "다음", "previous", "next", "skip")
 
-    private val navLabelMatcher = SemanticsMatcher("has prev/next/back label") { node ->
+    private val navLabelMatcher = SemanticsMatcher("has prev/next label") { node ->
         val cd = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         val tx = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
         (cd + tx).any { s -> navKeywords.any { k -> s.contains(k, ignoreCase = true) } }
@@ -317,14 +321,28 @@ class CbzReaderTest {
         hasClickAction() and !hasTestTag(READER) and !hasAnyAncestor(hasTestTag(READER))
 
     @Test
-    fun o4_noPrevNextBackControls_inReader_uiOffAndOn() {
+    fun o4_noPrevNextControls_closeOnlyInTheVisibleTopBar() {
         setReader(3, title = "book")
         goToPage(2)
         composeTestRule.onAllNodes(navLabelMatcher, useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodes(hasContentDescription(CLOSE)).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
         tapCenter()
         composeTestRule.onAllNodes(navLabelMatcher, useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodes(hasContentDescription(CLOSE) and hasAnyAncestor(hasTestTag(TOP_BAR))).assertCountEquals(1)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
+    }
+
+    @Test
+    fun o4_closeTap_closesWithoutTurningThePage() {
+        setReader(3)
+        goToPage(2)
+        tapCenter()
+        composeTestRule.onNode(hasContentDescription(CLOSE)).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, closed)
+        assertBadge("2/3")
+        assertTopBar(true)
     }
 
     @Test
@@ -363,15 +381,43 @@ class CbzReaderTest {
         return f
     }
 
+    private var closed = 0
+
     private fun openViewer(file: File) {
         val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository())
         composeTestRule.setContent {
-            CbzViewerScreen(source = FileOperationSource.Local(file), onClose = {}, books = books)
+            CbzViewerScreen(source = FileOperationSource.Local(file), onClose = { closed++ }, books = books)
         }
     }
 
+    private fun openTwoPageBook() {
+        openViewer(makeZip("book.cbz", mapOf("p1.png" to pngBytes(), "p2.png" to pngBytes())))
+        composeTestRule.waitUntilAtLeastOneExists(badgeMatcher("1/2"), 5_000)
+    }
+
     @Test
-    fun o4_viewerScreen_title_stripsLastExtension_andNoBackButton() {
+    fun viewerScreen_pages_systemBackCloses() {
+        openTwoPageBook()
+
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun viewerScreen_pages_topBarHasCloseControlThatCloses() {
+        openTwoPageBook()
+        tapCenter()
+
+        composeTestRule.onNode(hasContentDescription(CLOSE) and hasAnyAncestor(hasTestTag(TOP_BAR))).performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun o4_viewerScreen_title_stripsLastExtension() {
         val cbz = makeZip("my.book.cbz", mapOf("p1.png" to pngBytes(), "p2.png" to pngBytes()))
         openViewer(cbz)
         composeTestRule.waitUntilAtLeastOneExists(badgeMatcher("1/2"), 5_000)
@@ -434,6 +480,8 @@ class CbzReaderTest {
         openViewer(cbz)
         composeTestRule.waitUntilAtLeastOneExists(hasText("이미지가 없습니다"), 5_000)
         composeTestRule.onNodeWithTag(READER).assertDoesNotExist()
+        composeTestRule.onNode(hasContentDescription(CLOSE)).performClick()
+        assertEquals(1, closed)
     }
 
     @Test
@@ -548,5 +596,6 @@ class CbzReaderTest {
         const val TOP_BAR = "cbz_top_bar"
         const val SHADE = "cbz_preview_strip_shade"
         const val PREVIEW = "cbz_preview"
+        const val CLOSE = "뒤로"
     }
 }

@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.doggy.clip_manager.core.ui.ViewerCloseBar
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -66,6 +67,7 @@ internal fun CbzReader(
     title: String,
     pageCount: Int,
     loadPage: suspend (index: Int, maxSidePx: Int?) -> Bitmap?,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pageIndex by remember { mutableIntStateOf(0) }
@@ -138,24 +140,18 @@ internal fun CbzReader(
         }
 
         if (uiVisible) {
-            Box(
-                Modifier
+            ViewerCloseBar(
+                title = title,
+                onClose = onClose,
+                contentColor = Color.White,
+                modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.6f))
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .height(48.dp)
+                    .height(TOP_BAR_HEIGHT)
                     .testTag("cbz_top_bar"),
-            ) {
-                Text(
-                    title,
-                    color = Color.White,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 88.dp, end = 16.dp),
-                )
-            }
+            )
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -171,6 +167,7 @@ internal fun CbzReader(
             Modifier
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = TOP_BAR_HEIGHT)
                 .padding(8.dp)
                 .background(Color.Gray, RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -217,3 +214,5 @@ internal fun CbzReader(
         }
     }
 }
+
+private val TOP_BAR_HEIGHT = 48.dp
