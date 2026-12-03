@@ -81,7 +81,7 @@ class BrowserViewModelVolumeTest {
         assertEquals(listOf("Music"), viewModel.state.entries.map { it.file.name })
         assertEquals(listOf(usb), viewModel.state.volumes)
         assertEquals(card, viewModel.lostVolume.value)
-        assertNull(viewModel.search.value)
+        viewModel.search.first { it == null }
 
         viewModel.consumeLostVolume()
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -118,12 +119,14 @@ class MediaGridSelectionShareZipTest {
     @Test
     fun zip_X14_prefillsTheTabNameForSeveralItemsAndTheItemNameForOne() {
         selectBoth()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
         composeTestRule.onNodeWithText("ZIP 만들기").assertIsDisplayed()
         composeTestRule.onNodeWithText("동영상.zip").assertIsDisplayed()
         composeTestRule.onNodeWithText("취소").performClick()
 
         composeTestRule.onNodeWithText(fileB.name).performClick()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
         composeTestRule.onNodeWithText("beach.zip").assertIsDisplayed()
     }
@@ -138,6 +141,7 @@ class MediaGridSelectionShareZipTest {
     fun zip_X14_rejectsWhatTheBrowserRejectsWithTheSameMessage() {
         File(zipDir, "taken.zip").writeBytes(ByteArray(1))
         selectBoth()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
 
         submitShows("  ", "이름을 입력하세요")
@@ -153,6 +157,7 @@ class MediaGridSelectionShareZipTest {
     @Test
     fun zip_X14_writesTheZipUnderTheChosenNameInTheStatedFolder() {
         selectBoth()
+        composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("ZIP").performClick()
         composeTestRule.onNodeWithText("${zipDir.path}에 저장됩니다").assertIsDisplayed()
 

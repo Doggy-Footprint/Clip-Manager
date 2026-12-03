@@ -37,13 +37,12 @@ internal object FastMuxEditor {
             }
             ConcatStrategy.SEGMENT_CONCAT -> {
                 val segmentFiles = keepRanges.indices.map { index -> File(tempDir, "segment_$index.mp4") }
+                val boundariesUs = EditPlanner.outputBoundariesUs(keepRanges)
                 try {
-                    var producedUs = 0L
                     keepRanges.forEachIndexed { index, range ->
-                        muxRanges(inputPath, listOf(range), segmentFiles[index].path, totalOutUs, producedUs, onProgress)
-                        producedUs += range.endUs - range.startUs
+                        muxRanges(inputPath, listOf(range), segmentFiles[index].path, totalOutUs, boundariesUs[index], onProgress)
                     }
-                    concatSegments(inputPath, segmentFiles, keepRanges, outputPath)
+                    concatSegments(inputPath, segmentFiles, boundariesUs, outputPath)
                     currentCoroutineContext().ensureActive()
                 } finally {
                     segmentFiles.forEach { it.delete() }
@@ -79,9 +78,9 @@ internal object FastMuxEditor {
 
             val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val bufferInfo = MediaCodec.BufferInfo()
-            var ptsBaseUs = 0L
+            val boundariesUs = EditPlanner.outputBoundariesUs(ranges)
 
-            for (range in ranges) {
+            for ((index, range) in ranges.withIndex()) {
                 extractor.seekTo(range.startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 while (true) {
                     currentCoroutineContext().ensureActive()
@@ -95,12 +94,11 @@ internal object FastMuxEditor {
                     buffer.clear()
                     val size = extractor.readSampleData(buffer, 0)
                     if (size < 0) break
-                    bufferInfo.set(0, size, ptsBaseUs + (sampleTime - range.startUs), toBufferFlags(extractor.sampleFlags))
+                    bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - range.startUs), toBufferFlags(extractor.sampleFlags))
                     muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
                     if (!extractor.advance()) break
                 }
-                ptsBaseUs += range.endUs - range.startUs
-                onProgress(((progressBaseUs + ptsBaseUs).toFloat() / totalOutUs).coerceIn(0f, 1f))
+                onProgress(((progressBaseUs + boundariesUs[index + 1]).toFloat() / totalOutUs).coerceIn(0f, 1f))
             }
         } finally {
             if (muxerStarted) {
@@ -114,7 +112,7 @@ internal object FastMuxEditor {
         }
     }
 
-    private fun concatSegments(inputPath: String, segmentFiles: List<File>, ranges: List<TimeRange>, outputPath: String) {
+    private fun concatSegments(inputPath: String, segmentFiles: List<File>, boundariesUs: List<Long>, outputPath: String) {
         val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var muxerStarted = false
         try {
@@ -135,7 +133,6 @@ internal object FastMuxEditor {
 
             val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val bufferInfo = MediaCodec.BufferInfo()
-            var offsetUs = 0L
 
             segmentFiles.forEachIndexed { index, segmentFile ->
                 val extractor = MediaExtractor()
@@ -167,12 +164,11 @@ internal object FastMuxEditor {
                     buffer.clear()
                     val size = extractor.readSampleData(buffer, 0)
                     if (size < 0) break
-                    bufferInfo.set(0, size, offsetUs + (sampleTime - startUs), toBufferFlags(extractor.sampleFlags))
+                    bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - startUs), toBufferFlags(extractor.sampleFlags))
                     muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
                     if (!extractor.advance()) break
                 }
                 extractor.release()
-                offsetUs += ranges[index].endUs - ranges[index].startUs
             }
         } finally {
             if (muxerStarted) {

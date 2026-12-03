@@ -7,9 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -17,6 +19,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -40,13 +43,14 @@ class BrowserScreenRouteBackTest {
 
     private val navigator = RecordingNavigator()
     private var browserShown by mutableStateOf(true)
+    private lateinit var operations: OperationViewModel
 
     private fun showRoute(dir: File) {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
-        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }
             if (browserShown) BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
@@ -59,6 +63,12 @@ class BrowserScreenRouteBackTest {
     private fun tap(text: String) {
         composeTestRule.waitUntil(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun longPress(text: String) {
+        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.onNodeWithText(text).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
     }
 
@@ -88,5 +98,37 @@ class BrowserScreenRouteBackTest {
         pressBack()
 
         composeTestRule.waitUntil(5_000) { shows("inner") && !shows("notes.txt") }
+    }
+
+    @Test
+    fun back_EX4_inASubfolderWhileSelecting_endsTheSelectionAndStaysInTheFolder() {
+        val dir = tempFolder.newFolder("back-root")
+        File(dir, "inner").mkdir()
+        File(dir, "inner/a.txt").writeText("a")
+        File(dir, "inner/b.txt").writeText("b")
+        showRoute(dir)
+        tap("inner")
+        longPress("a.txt")
+        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+
+        pressBack()
+
+        assertFalse(operations.selectionMode.value)
+        assertEquals(emptyList<Any>(), operations.selected.value)
+        assertEquals(true, shows("a.txt") && shows("b.txt"))
+    }
+
+    @Test
+    fun back_EX4_atTheRootWhileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
+        val dir = tempFolder.newFolder("back-root")
+        File(dir, "a.txt").writeText("a")
+        showRoute(dir)
+        longPress("a.txt")
+        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+
+        pressBack()
+
+        assertFalse(operations.selectionMode.value)
+        assertFalse(composeTestRule.activity.isFinishing)
     }
 }

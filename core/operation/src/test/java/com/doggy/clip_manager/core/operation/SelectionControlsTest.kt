@@ -4,21 +4,45 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
+import kotlin.math.ceil
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -45,6 +69,58 @@ class SelectionControlsTest {
         composeTestRule.setContent {
             SelectionBottomBar(enabled = true, onCopy = {}, onMove = {}, onZip = {}, onDelete = {}, onInfo = {}, share = share)
         }
+    }
+
+    private fun showAt(width: Dp, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        composeTestRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Box(Modifier.width(width).testTag(BAR)) { content() }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun showBottomBarAt(width: Dp, fontScale: Float = 1f) {
+        val photo = tempFolder.newFile("a.jpg")
+        showAt(width, fontScale) {
+            SelectionBottomBar(true, {}, {}, {}, {}, {}, share = listOf(FileOperationSource.Local(photo)))
+        }
+    }
+
+    private fun labelOf(node: SemanticsNode): String =
+        node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+            ?: node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ").orEmpty()
+
+    private fun assertEveryButtonWholeInsideTheBar() {
+        val bar = composeTestRule.onNodeWithTag(BAR).fetchSemanticsNode().boundsInRoot
+        val smallest = with(composeTestRule.density) { SMALLEST_BUTTON_FACE.toPx() }
+        composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { node ->
+            val bounds = node.boundsInRoot
+            assertTrue("${labelOf(node)} is ${bounds.width}px wide", bounds.width >= smallest - 0.5f)
+            assertTrue("${labelOf(node)} leaves the bar: $bounds outside $bar", bounds.left >= bar.left - 0.5f && bounds.right <= bar.right + 0.5f)
+        }
+        assertEveryButtonLabelOnOneLine()
+    }
+
+    private fun assertEveryButtonLabelOnOneLine() {
+        val labelled = hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        composeTestRule.onAllNodes(labelled).fetchSemanticsNodes().forEach { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.single()
+            val natural = ceil(layout.multiParagraph.intrinsics.maxIntrinsicWidth).toInt()
+            assertTrue("${layout.layoutInput.text} wraps or is cut", layout.lineCount == 1 && layout.size.width >= natural)
+        }
+    }
+
+    private fun reachableLabels(): Set<String> {
+        val shown = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map(::labelOf).toSet()
+        if (MORE !in shown) return shown
+        composeTestRule.onNodeWithContentDescription(MORE).performClick()
+        composeTestRule.waitForIdle()
+        val inMenu = composeTestRule.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map(::labelOf)
+        return shown - MORE + inMenu
     }
 
     private fun sharedStreams(): List<Uri> {
@@ -119,4 +195,150 @@ class SelectionControlsTest {
         composeTestRule.waitForIdle()
         composeTestRule.onRoot().captureRoboImage("src/test/screenshots/SelectionBottomBar_share.png")
     }
+
+    @Test
+    fun selectionBar_EX3_inThePhoneLandscapeStrip_keepsEveryActionWholeAndReachable() {
+        showBottomBarAt(96.dp)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(BOTTOM_ACTIONS, reachableLabels())
+    }
+
+    @Test
+    fun selectionBar_EX2_atAPhonePortraitSide_keepsEveryActionWholeAndReachable() {
+        showBottomBarAt(311.dp)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(BOTTOM_ACTIONS, reachableLabels())
+    }
+
+    @Test
+    fun selectionBar_EX2_atAPhonePortraitSideWithLargeText_keepsEveryActionWholeAndReachable() {
+        showBottomBarAt(311.dp, fontScale = 1.3f)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(BOTTOM_ACTIONS, reachableLabels())
+    }
+
+    @Test
+    fun selectionBar_EX2_atTheWideSide_showsEveryActionInTheBar() {
+        showBottomBarAt(360.dp)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(BOTTOM_ACTIONS, composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map(::labelOf).toSet())
+    }
+
+    @Test
+    fun selectionTopBar_EX3_inThePhoneLandscapeStrip_keepsExitAndSelectAllWhole() {
+        showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {}) }
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("전체 선택", "선택 해제 (12)"), reachableLabels())
+    }
+
+    @Test
+    fun selectionTopBar_EX3_inThePhoneLandscapeStripWithoutSelectAll_keepsExitWhole() {
+        showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}) }
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("선택 해제 (12)"), reachableLabels())
+    }
+
+    @Test
+    fun pasteBar_EX3_inThePhoneLandscapeStrip_keepsPasteWhole() {
+        showAt(96.dp, fontScale = 1.3f) { PasteBar(onPaste = {}) }
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("붙여넣기"), reachableLabels())
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun conflictDialog_EX5_onAPhone_keepsEveryChoiceWhole() {
+        composeTestRule.setContent {
+            ConflictDialog(
+                name = "counter_720p.mp4",
+                applyRemaining = false,
+                onApplyRemainingChange = {},
+                onSkip = {},
+                onAutoRename = {},
+                onReplace = {},
+                onCancel = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        val smallest = with(composeTestRule.density) { SMALLEST_BUTTON_FACE.toPx() }
+        val buttons = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        buttons.forEach { node -> assertTrue("${labelOf(node)} is ${node.boundsInRoot.width}px wide", node.boundsInRoot.width >= smallest - 0.5f) }
+        assertEveryButtonLabelOnOneLine()
+        assertEquals(setOf("남은 충돌에 적용", "건너뛰기", "자동 이름 변경", "덮어쓰기", "취소"), buttons.map(::labelOf).toSet() - "")
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX3_selectionBarsInThePhoneLandscapeStrip() {
+        showAt(96.dp) {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                Surface {
+                    Column {
+                        SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {})
+                        SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {})
+                        SelectionTopBar(selectionMode = false, count = 0, onSelect = {}, onExit = {})
+                        SelectionBottomBar(true, {}, {}, {}, {}, {}, share = emptyList())
+                        PasteBar(onPaste = {})
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag(BAR).captureRoboImage("src/test/screenshots/SelectionBars_phone_landscape_strip.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX2_selectionBarOnAPhonePortraitSideWithItsMenuOpen() {
+        val photo = tempFolder.newFile("a.jpg")
+        showAt(311.dp) {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                Surface {
+                    SelectionBottomBar(true, {}, {}, {}, {}, {}, share = listOf(FileOperationSource.Local(photo)))
+                }
+            }
+        }
+        composeTestRule.onNodeWithContentDescription(MORE).performClick()
+        composeTestRule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/SelectionBottomBar_phone_portrait_more.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun screenshot_EX5_conflictDialogOnAPhone() = captureConflictDialog("src/test/screenshots/ConflictDialog_phone.png")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun screenshot_EX5_conflictDialogOnATablet() = captureConflictDialog("src/test/screenshots/ConflictDialog_tablet.png")
+
+    private fun captureConflictDialog(path: String) {
+        composeTestRule.setContent {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                ConflictDialog(
+                    name = "counter_720p.mp4",
+                    applyRemaining = true,
+                    onApplyRemainingChange = {},
+                    onSkip = {},
+                    onAutoRename = {},
+                    onReplace = {},
+                    onCancel = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        captureScreenRoboImage(path)
+    }
+
 }
+
+private const val BAR = "bar"
+private const val MORE = "더보기"
+private val SMALLEST_BUTTON_FACE = 40.dp
+private val BOTTOM_ACTIONS = setOf("공유", "복사", "이동", "ZIP", "삭제", "정보")

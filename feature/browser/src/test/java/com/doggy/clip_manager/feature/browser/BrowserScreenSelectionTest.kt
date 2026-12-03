@@ -151,7 +151,7 @@ class BrowserScreenSelectionTest {
 
         composeTestRule.onNodeWithText("복사").assertIsNotEnabled()
         composeTestRule.onNodeWithText("이동").assertIsNotEnabled()
-        composeTestRule.onNodeWithText("ZIP").assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("더보기").assertIsNotEnabled()
         composeTestRule.onNodeWithText("삭제").assertIsNotEnabled()
     }
 

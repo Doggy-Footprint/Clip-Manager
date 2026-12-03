@@ -48,7 +48,7 @@ import org.robolectric.annotation.GraphicsMode
     sdk = [29],
     qualifiers = "w1280dp-h800dp-land-mdpi",
     instrumentedPackages = ["com.doggy.clip_manager.core.player"],
-    shadows = [ShadowNativePlayer::class],
+    shadows = [ShadowNativePlayer::class, ShadowClockedAudioTrack::class],
 )
 class OpenViewerSurvivesShellTest {
 

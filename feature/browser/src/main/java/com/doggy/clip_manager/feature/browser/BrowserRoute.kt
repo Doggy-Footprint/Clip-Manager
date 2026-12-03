@@ -51,6 +51,7 @@ fun BrowserScreenRoute(
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
     val created by operations.created.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
+    val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
@@ -95,8 +96,12 @@ fun BrowserScreenRoute(
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.overlay != null
-    BackHandler(enabled = permission.granted && !viewerOpen && (activeSearch != null || !isAtRoot)) {
-        if (activeSearch != null) viewModel.setSearch(null) else viewModel.navigateUp()
+    BackHandler(enabled = permission.granted && !viewerOpen && (selectionMode || activeSearch != null || !isAtRoot)) {
+        when {
+            selectionMode -> operations.clearSelection()
+            activeSearch != null -> viewModel.setSearch(null)
+            else -> viewModel.navigateUp()
+        }
     }
 
     Box(modifier.fillMaxSize()) {

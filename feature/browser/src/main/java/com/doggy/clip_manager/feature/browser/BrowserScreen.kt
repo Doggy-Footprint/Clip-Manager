@@ -89,7 +89,7 @@ internal fun BrowserScreen(
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
     DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
-    LaunchedEffect(success?.currentDir, success?.archive?.path) { operations?.leaveScreen() }
+    LaunchedEffect(success?.currentDir, success?.archive?.path, search?.query) { operations?.leaveScreen() }
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
