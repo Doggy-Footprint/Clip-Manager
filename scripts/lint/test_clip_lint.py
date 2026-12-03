@@ -44,10 +44,11 @@ class Repo:
         )
         return proc.returncode, proc.stdout + proc.stderr
 
-    def commit(self) -> None:
+    def commit(self) -> str:
         git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
         subprocess.run([*git, "commit", "-qm", "x"], cwd=self.root, check=True)
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
 
 
 def kt(module: str, name: str, body: str) -> tuple[str, str]:
@@ -371,6 +372,53 @@ class BaselineTest(unittest.TestCase):
         code, out = self.repo.run()
         self.assertEqual(code, 1)
         self.assertIn("allowance grew 2 -> 3", out)
+
+
+class ChangeScopeTest(unittest.TestCase):
+    def test_a_change_stays_in_one_feature_or_in_core_and_app(self):
+        alpha = f"feature/alpha/src/main/java/{PKG}/feature/alpha/A.kt"
+        beta = f"feature/beta/src/main/java/{PKG}/feature/beta/B.kt"
+        core = f"core/model/src/main/java/{PKG}/core/model/M.kt"
+        app = f"app/src/main/java/{PKG}/App.kt"
+        alpha_test = f"feature/alpha/src/test/java/{PKG}/feature/alpha/AT.kt"
+        beta_test = f"feature/beta/src/test/java/{PKG}/feature/beta/BT.kt"
+        beta_golden = "feature/beta/src/test/screenshots/Bar_phone.png"
+        cases = [
+            ("one feature with its tests, build file, docs and scripts",
+             [alpha, alpha_test, "feature/alpha/build.gradle.kts", "feature/alpha/lint-baseline.txt", "README.md", "gradle/libs.versions.toml", "scripts/run.sh"], None),
+            ("core and app with the feature tests and screenshots they break", [core, app, alpha_test, beta_test, beta_golden], None),
+            ("tests only, across every unit", [alpha_test, beta_test, f"core/model/src/test/java/{PKG}/core/model/MT.kt", f"app/src/test/java/{PKG}/AppT.kt"], None),
+            ("two features", [alpha, beta], "main code of feature/alpha, feature/beta"),
+            ("a feature's build file and another feature", ["feature/alpha/build.gradle.kts", beta], "main code of feature/alpha, feature/beta"),
+            ("a feature and core", [alpha, core, alpha_test], "main code of feature/alpha and of core/model"),
+            ("a feature and app", [alpha, app], "main code of feature/alpha and of app"),
+            ("a feature and another feature's screenshots", [alpha, beta_golden], "main code of feature/alpha and files of feature/beta"),
+            ("a feature and a core test", [alpha, f"core/model/src/test/java/{PKG}/core/model/MT.kt"], "main code of feature/alpha and files of core/model"),
+        ]
+        for case, paths, expected in cases:
+            with self.subTest(case):
+                self.assertEqual(clip_lint.change_scope_problem(paths), expected)
+
+    def test_the_commits_since_the_base_are_judged_and_uncommitted_work_is_not(self):
+        cases = [
+            ("a feature and core committed", True, [("feature/alpha", "More"), ("core/model", "Extra")], 1),
+            ("one feature committed", True, [("feature/alpha", "More")], 0),
+            ("a feature and core only staged", False, [("feature/alpha", "More"), ("core/model", "Extra")], 0),
+        ]
+        for case, commit, files, expected in cases:
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                repo = Repo(tmp)
+                base = repo.commit()
+                for module, name in files:
+                    repo.write(*kt(module, name, f"class {name}\n"))
+                if commit:
+                    repo.commit()
+                    code, out = repo.run("--against", base)
+                else:
+                    subprocess.run(["git", "add", "-A"], cwd=repo.root, check=True)
+                    code, out = repo.run()
+                self.assertEqual(code, expected, out)
+                self.assertEqual("[iso/one-unit-per-change]" in out, expected == 1, out)
 
 
 if __name__ == "__main__":

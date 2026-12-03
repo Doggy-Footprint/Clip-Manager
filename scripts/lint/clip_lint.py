@@ -29,6 +29,7 @@ RULES = {
     "iso/single-consumer-core": "Only one feature uses this core module. Move it under that feature so the feature owns it.",
     "iso/shared-file-metadata": "A Room entity keyed by a file fingerprint belongs in core/database, so rekey() can move it with the rest of the file's metadata in one transaction. Keep feature-only state in the feature's own database.",
     "iso/res-prefix": "Feature resources must start with feature_<module>_ so parallel features cannot collide in the merged R.",
+    "iso/one-unit-per-change": "A change edits the main code of one feature, or of core and app, never both and never two features. Land the core part alone first, then each feature in its own change. A core change may update the feature tests and screenshots it breaks.",
     "fp/suppression": "FP-4.3: fix the warning instead of suppressing it.",
     "fp/test-skip": "FP-4.2: a skipped or assumed-away test proves nothing. Make the test deterministic or delete it.",
     "fp/spec-code-test-name": "A test name must say what the test checks. A spec code such as V1, PL9, c3, obligationV2, field01 or case4 means nothing without the spec. Name the subject, the condition and the result, and put any code-to-name map in the commit message.",
@@ -320,12 +321,49 @@ def baselines_at(root: Path, rev: str) -> Counter:
     return merged
 
 
+CHANGE_SCOPE = "iso/one-unit-per-change"
+
+
+def change_unit(path: str) -> str | None:
+    parts = path.split("/")
+    if parts[0] in ("core", "feature") and len(parts) > 2:
+        return "/".join(parts[:2])
+    return "app" if parts[0] == "app" else None
+
+
+def is_main_code(path: str) -> bool:
+    return "/src/main/" in path or path.endswith("/build.gradle.kts")
+
+
+def change_scope_problem(paths: list[str]) -> str | None:
+    units = {p: change_unit(p) for p in paths}
+    main_units = {u for p, u in units.items() if u and is_main_code(p)}
+    features = sorted(u for u in main_units if u.startswith("feature/"))
+    platform = sorted(main_units - set(features))
+    if len(features) > 1:
+        return "main code of " + ", ".join(features)
+    if features and platform:
+        return f"main code of {features[0]} and of {', '.join(platform)}"
+    if features:
+        others = sorted({u for u in units.values() if u and u != features[0]})
+        if others:
+            return f"main code of {features[0]} and files of {', '.join(others)}"
+    return None
+
+
+def committed_paths(root: Path, against: str) -> list[str]:
+    r = subprocess.run(
+        ["git", "diff", "--name-only", "--no-renames", f"{against}...HEAD"], cwd=root, capture_output=True, text=True
+    )
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=None)
     ap.add_argument("--update-baseline", action="store_true")
     ap.add_argument("--strip-comments", action="store_true", help="delete every comment the fp/comment rule finds")
-    ap.add_argument("--against", default="HEAD", help="revision whose baselines may not grow")
+    ap.add_argument("--against", default="HEAD", help="revision the commits since are checked against: baselines may not grow and the commits stay in one unit")
     args = ap.parse_args(argv)
     root = Path(args.root or subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 
@@ -390,6 +428,9 @@ def main(argv: list[str] | None = None) -> int:
         for (rule, f), n in sorted(baselined.items()):
             if rule in old_rules and n > old[(rule, f)]:
                 failures.append(f"{f}: [guard/baseline-growth] FP-4.6: {rule} allowance grew {old[(rule, f)]} -> {n} versus {args.against}. Fix the code; never raise a baseline.")
+    scope = change_scope_problem(committed_paths(root, args.against))
+    if scope:
+        failures.append(f"[{CHANGE_SCOPE}] {RULES[CHANGE_SCOPE]} (the commits since {args.against} touch {scope})")
 
     for line in failures:
         print(line)
