@@ -98,6 +98,11 @@ class TextViewerTest {
         return layouts.single().layoutInput.style.fontSize
     }
 
+    private fun assertLineOnScreenOnceLoaded(text: String) {
+        composeTestRule.waitUntilAtLeastOneExists(hasText(text), 5_000)
+        composeTestRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
     @Test
     fun find_countsMatchesAndStepsThroughThemWithWraparound() {
         open("notes.txt", (0 until 400).joinToString("\n") { if (it in setOf(10, 200, 350)) "needle at $it" else "line $it" }.toByteArray())
@@ -105,16 +110,16 @@ class TextViewerTest {
         composeTestRule.onNodeWithContentDescription("찾기").performClick()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("NEEDLE")
         composeTestRule.waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
-        composeTestRule.onNodeWithText("needle at 10").assertIsDisplayed()
+        assertLineOnScreenOnceLoaded("needle at 10")
         composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("2/3"), 5_000)
-        composeTestRule.onNodeWithText("needle at 200").assertIsDisplayed()
+        assertLineOnScreenOnceLoaded("needle at 200")
         composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("3/3"), 5_000)
-        composeTestRule.onNodeWithText("needle at 350").assertIsDisplayed()
+        assertLineOnScreenOnceLoaded("needle at 350")
         composeTestRule.onNodeWithContentDescription("다음 결과").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
-        composeTestRule.onNodeWithText("needle at 10").assertIsDisplayed()
+        assertLineOnScreenOnceLoaded("needle at 10")
         composeTestRule.onNodeWithContentDescription("이전 결과").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("3/3"), 5_000)
     }
