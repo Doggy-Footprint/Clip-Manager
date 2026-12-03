@@ -1,0 +1,66 @@
+package com.doggy.clip_manager.feature.videoplayer
+
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+@Implements(className = "com.doggy.clip_manager.core.player.NativePlayer")
+class ShadowTrackPlayer {
+    @Implementation
+    fun nativeOpen(path: String): Long = 1L
+
+    @Implementation
+    fun nativeDurationMs(handle: Long): Long = 7_000L
+
+    @Implementation
+    fun nativePositionMs(handle: Long): Long = POSITION_MS
+
+    @Implementation
+    fun nativePlay(handle: Long) {
+        playing = true
+    }
+
+    @Implementation
+    fun nativePause(handle: Long) {
+        playing = false
+    }
+
+    @Implementation
+    fun nativeIsPlaying(handle: Long): Boolean = playing
+
+    @Implementation
+    fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 2, 0, 1, 3, 1, 1)
+
+    @Implementation
+    fun nativeTrackLabels(handle: Long): Array<String> = arrayOf("eng", "", "kor", "", "", "")
+
+    @Implementation
+    fun nativeAudioTrack(handle: Long): Int = audioTrack
+
+    @Implementation
+    fun nativeSelectAudioTrack(handle: Long, streamIndex: Int): Boolean {
+        selectedAudio += streamIndex
+        audioTrack = streamIndex
+        return true
+    }
+
+    @Implementation
+    fun nativeSubtitleText(handle: Long, streamIndex: Int, positionMs: Long): String? =
+        "내장 자막 $streamIndex".takeIf { positionMs == POSITION_MS }
+
+    companion object {
+        const val POSITION_MS = 1_000L
+        var playing = false
+        var audioTrack = 1
+        val selectedAudio = mutableListOf<Int>()
+
+        fun reset() {
+            playing = false
+            audioTrack = 1
+            selectedAudio.clear()
+        }
+
+        @JvmStatic
+        @Implementation
+        fun __staticInitializer__() = Unit
+    }
+}

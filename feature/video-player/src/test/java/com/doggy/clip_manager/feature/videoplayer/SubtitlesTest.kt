@@ -111,7 +111,7 @@ class SubtitlesTest {
         temp.newFile("movie.srt").writeText(twoCues)
         temp.newFile("other.srt").writeText(twoCues.replace("Second", "Other"))
 
-        assertEquals("Second line", loadSidecarSubtitles(video.path)?.textAt(3_500))
+        assertEquals("Second line", loadSidecarSubtitles(video.path)?.track?.textAt(3_500))
     }
 
     @Test

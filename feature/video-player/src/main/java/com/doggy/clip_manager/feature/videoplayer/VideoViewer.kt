@@ -8,6 +8,7 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.VideoEditor
 import com.doggy.clip_manager.core.extension.ViewerProvider
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.ui.LocalViewerFileActions
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.rememberViewerState
 import dagger.Binds
@@ -50,6 +51,7 @@ internal class VideoViewer @Inject constructor(
                     onToggleFullscreen = { navigator.setFullscreen(!navigator.isFullscreen) },
                     onStartEdit = { durationUs -> path?.let { startEditing(it, durationUs) } },
                     queue = request?.let { PlayQueue(navigator, it) },
+                    fileActions = LocalViewerFileActions.current,
                     modifier = modifier,
                 )
             }

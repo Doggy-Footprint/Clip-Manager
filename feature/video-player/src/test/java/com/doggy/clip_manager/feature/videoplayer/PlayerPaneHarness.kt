@@ -12,6 +12,9 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.player.MediaTrack
+import com.doggy.clip_manager.core.player.TrackKind
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
@@ -41,7 +44,12 @@ internal class Calls {
     var controlToggles = 0
     var playbackToggles = 0
     val repeatModes = mutableListOf<RepeatMode>()
-    val subtitleToggles = mutableListOf<Boolean>()
+    val audioTracks = mutableListOf<Int>()
+    val subtitleChoices = mutableListOf<SubtitleChoice>()
+    var shares = 0
+    var openWiths = 0
+    var deletes = 0
+    val fileActions = ViewerFileActions(onShare = { shares++ }, onOpenWith = { openWiths++ }, onDelete = { deletes++ })
     val aspectModes = mutableListOf<AspectMode>()
     val speeds = mutableListOf<Float>()
 }
@@ -63,6 +71,20 @@ internal val harnessBaseState = PlayerUiState(
     info = VideoInfo("/sdcard/test/video/Test Video.mp4", 1920, 1080),
 )
 
+internal val fixtureTracks = TrackChoices(
+    audio = listOf(
+        MediaTrack(1, TrackKind.AUDIO, language = "eng", title = null, playable = true),
+        MediaTrack(2, TrackKind.AUDIO, language = "kor", title = null, playable = true),
+    ),
+    selectedAudio = 1,
+    subtitles = listOf(
+        MediaTrack(3, TrackKind.SUBTITLE, language = null, title = null, playable = true),
+        MediaTrack(4, TrackKind.SUBTITLE, language = "jpn", title = "PGS", playable = false),
+    ),
+    externalSubtitle = "Test Video.srt",
+    subtitle = SubtitleChoice.Embedded(3),
+)
+
 internal fun bookmark(id: Long, positionMs: Long) =
     Bookmark(id = id, fingerprint = "fp", kind = MediaKind.VIDEO, position = positionMs)
 
@@ -70,6 +92,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
     state: PlayerUiState,
     calls: Calls,
     withEdit: Boolean = true,
+    withFileActions: Boolean = false,
 ) {
     setContent {
         ClipTheme(dynamicColor = false) {
@@ -94,7 +117,9 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onPrevious = { calls.previous++ },
                     onNext = { calls.next++ },
                     onRepeatModeChange = { calls.repeatModes += it },
-                    onSubtitlesEnabledChange = { calls.subtitleToggles += it },
+                    onAudioTrackChange = { calls.audioTracks += it },
+                    onSubtitleChange = { calls.subtitleChoices += it },
+                    fileActions = if (withFileActions) calls.fileActions else null,
                     onAspectModeChange = { calls.aspectModes += it },
                     onSpeedChange = { calls.speeds += it },
                 )

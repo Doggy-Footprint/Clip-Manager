@@ -12,28 +12,30 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.doggy.clip_manager.core.ui.SizeUnit
+import com.doggy.clip_manager.core.ui.ViewerFileActions
 import com.doggy.clip_manager.core.ui.formatSize
 import com.doggy.clip_manager.core.ui.formatTime
 import java.io.File
 import java.util.Locale
 import com.doggy.clip_manager.core.ui.R as CoreUiR
+
+private const val DISABLED_ALPHA = 0.38f
 
 internal data class VideoInfo(val path: String, val widthPx: Int, val heightPx: Int)
 
@@ -44,8 +46,10 @@ internal fun averageBitrateMbps(sizeBytes: Long?, durationMs: Long): Double? =
 @Composable
 internal fun QuickMenuSheet(
     uiState: PlayerUiState,
+    fileActions: ViewerFileActions?,
     onRepeatModeChange: (RepeatMode) -> Unit,
-    onSubtitlesEnabledChange: (Boolean) -> Unit,
+    onAudioTrackChange: (streamIndex: Int) -> Unit,
+    onSubtitleChange: (SubtitleChoice) -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onDismiss: () -> Unit,
@@ -53,24 +57,25 @@ internal fun QuickMenuSheet(
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = padding)) {
+            fileActions?.let { FileActionsRow(it, onDismiss) }
             SectionTitle(R.string.feature_video_player_speed_title)
             SpeedChoices(uiState.speed, onSpeedChange)
+            AudioTrackSection(uiState.tracks, onAudioTrackChange)
+            SubtitleSection(uiState.tracks, onSubtitleChange)
             SectionTitle(R.string.feature_video_player_repeat_title)
             Column(Modifier.selectableGroup()) {
                 RepeatMode.entries.forEach { mode ->
                     val (title, summary) = repeatLabels(mode)
-                    ChoiceRow(title, summary, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
+                    LabeledChoiceRow(title, summary, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
                 }
             }
             SectionTitle(R.string.feature_video_player_aspect_title)
             Column(Modifier.selectableGroup()) {
                 AspectMode.entries.forEach { mode ->
                     val (title, summary) = aspectLabels(mode)
-                    ChoiceRow(title, summary, selected = uiState.aspectMode == mode) { onAspectModeChange(mode) }
+                    LabeledChoiceRow(title, summary, selected = uiState.aspectMode == mode) { onAspectModeChange(mode) }
                 }
             }
-            SectionTitle(R.string.feature_video_player_subtitles_title)
-            SubtitlesSwitch(uiState.subtitles, onSubtitlesEnabledChange)
             SectionTitle(R.string.feature_video_player_info_title)
             videoInfoRows(uiState).forEach { (label, value) ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = padding / 4)) {
@@ -88,7 +93,7 @@ internal fun QuickMenuSheet(
 }
 
 @Composable
-private fun SectionTitle(@StringRes title: Int) {
+internal fun SectionTitle(@StringRes title: Int) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     Text(
         text = stringResource(title),
@@ -112,22 +117,27 @@ private fun aspectLabels(mode: AspectMode): Pair<Int, Int?> = when (mode) {
 }
 
 @Composable
-private fun ChoiceRow(@StringRes title: Int, @StringRes summary: Int?, selected: Boolean, onClick: () -> Unit) {
+private fun LabeledChoiceRow(@StringRes title: Int, @StringRes summary: Int?, selected: Boolean, onClick: () -> Unit) {
+    ChoiceRow(stringResource(title), summary?.let { stringResource(it) }, selected, onClick = onClick)
+}
+
+@Composable
+internal fun ChoiceRow(title: String, summary: String?, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
             .padding(horizontal = padding, vertical = padding / 4),
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Spacer(Modifier.width(padding))
-        Column {
-            Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
             if (summary != null) {
                 Text(
-                    text = stringResource(summary),
+                    text = summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -146,31 +156,6 @@ private fun SpeedChoices(current: Float, onSpeedChange: (Float) -> Unit) {
         PLAYBACK_SPEEDS.forEach { speed ->
             FilterChip(selected = speed == current, onClick = { onSpeedChange(speed) }, label = { Text(speedLabel(speed)) })
         }
-    }
-}
-
-@Composable
-private fun SubtitlesSwitch(subtitles: Subtitles, onEnabledChange: (Boolean) -> Unit) {
-    val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
-    val shown = subtitles == Subtitles.SHOWN
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = shown, enabled = subtitles != Subtitles.NONE, role = Role.Switch, onValueChange = onEnabledChange)
-            .padding(horizontal = padding),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.feature_video_player_subtitles_show), style = MaterialTheme.typography.bodyLarge)
-            if (subtitles == Subtitles.NONE) {
-                Text(
-                    text = stringResource(R.string.feature_video_player_subtitles_none),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Switch(checked = shown, onCheckedChange = null, enabled = subtitles != Subtitles.NONE)
     }
 }
 

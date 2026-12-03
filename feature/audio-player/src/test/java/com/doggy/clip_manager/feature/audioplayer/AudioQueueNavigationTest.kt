@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
@@ -47,6 +49,24 @@ class AudioQueueNavigationTest {
     @Test
     fun middleOfQueue_bothButtonsEnabled() {
         rule.setScreen(FakeNavigator(second, queue), player)
+
+        rule.onNodeWithContentDescription("이전 파일").assertIsEnabled()
+        rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()
+    }
+
+    @Test
+    fun aQueueLoadedBeforeTheScreenListens_stillEnablesBothButtons() {
+        val session = FakePlayer(first)
+        rule.setContent {
+            val snapshot = rememberSnapshot(session)
+            remember {
+                session.update {
+                    setPlaylist(listOf(first, second, third).map { SimpleBasePlayer.MediaItemData.Builder(it.mediaId).setMediaItem(it.mediaItem()).build() })
+                    setCurrentMediaItemIndex(1)
+                }
+            }
+            AudioPlayerPane(pausedPane.copy(canPrevious = snapshot.canPrevious, canNext = snapshot.canNext), RecordingControls())
+        }
 
         rule.onNodeWithContentDescription("이전 파일").assertIsEnabled()
         rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()

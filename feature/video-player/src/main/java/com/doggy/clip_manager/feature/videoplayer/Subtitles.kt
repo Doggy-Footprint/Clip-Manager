@@ -15,6 +15,8 @@ private val MARKUP = Regex("""<[^>]*>|\{\\[^}]*\}""")
 
 internal data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)
 
+internal data class ExternalSubtitles(val fileName: String, val track: SubtitleTrack)
+
 internal class SubtitleTrack(cues: List<SubtitleCue>) {
     private val cues = cues.sortedBy { it.startMs }
 
@@ -71,14 +73,15 @@ private fun sidecarSubtitle(videoPath: String): File? {
     return File(video.parentFile, video.nameWithoutExtension + ".srt").takeIf { it.isFile }
 }
 
-internal fun loadSidecarSubtitles(videoPath: String): SubtitleTrack? {
+internal fun loadSidecarSubtitles(videoPath: String): ExternalSubtitles? {
     val file = sidecarSubtitle(videoPath)?.takeIf { it.length() in 1..MAX_SUBTITLE_BYTES } ?: return null
     val bytes = try {
         file.readBytes()
     } catch (_: IOException) {
         return null
     }
-    return SubtitleTrack(parseSrt(decodeSubtitle(bytes))).takeUnless { it.isEmpty }
+    val track = SubtitleTrack(parseSrt(decodeSubtitle(bytes))).takeUnless { it.isEmpty } ?: return null
+    return ExternalSubtitles(file.name, track)
 }
 
 private fun MatchResult.millis(first: Int): Long {

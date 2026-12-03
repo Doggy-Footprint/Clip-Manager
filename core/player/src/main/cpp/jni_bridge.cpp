@@ -1,9 +1,22 @@
 #include <jni.h>
 
+#include <string>
+#include <vector>
+
 #include "player/Player.h"
+#include "player/Utf16.h"
 
 namespace {
 JavaVM *g_vm = nullptr;
+constexpr int kTrackIdFields = 3;
+constexpr int kTrackLabelFields = 2;
+
+clip::Player *playerOf(jlong handle) { return reinterpret_cast<clip::Player *>(handle); }
+
+jstring javaString(JNIEnv *env, const std::string &utf8) {
+    std::u16string utf16 = clip::utf8ToUtf16(utf8);
+    return env->NewString(reinterpret_cast<const jchar *>(utf16.data()), static_cast<jsize>(utf16.size()));
+}
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *             ) {
@@ -74,6 +87,55 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeVideoWidth(JNIEnv *,
 JNIEXPORT jint JNICALL
 Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeVideoHeight(JNIEnv *, jobject, jlong handle) {
     return reinterpret_cast<clip::Player *>(handle)->videoHeight();
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeTrackIds(JNIEnv *env, jobject, jlong handle) {
+    const std::vector<clip::StreamInfo> &tracks = playerOf(handle)->tracks();
+    std::vector<jint> ids;
+    ids.reserve(tracks.size() * kTrackIdFields);
+    for (const clip::StreamInfo &track : tracks) {
+        ids.push_back(track.index);
+        ids.push_back(track.kind == clip::StreamKind::Audio ? 0 : 1);
+        ids.push_back(track.playable ? 1 : 0);
+    }
+    jintArray array = env->NewIntArray(static_cast<jsize>(ids.size()));
+    if (array != nullptr) env->SetIntArrayRegion(array, 0, static_cast<jsize>(ids.size()), ids.data());
+    return array;
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeTrackLabels(JNIEnv *env, jobject, jlong handle) {
+    const std::vector<clip::StreamInfo> &tracks = playerOf(handle)->tracks();
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray array = env->NewObjectArray(static_cast<jsize>(tracks.size() * kTrackLabelFields), stringClass, nullptr);
+    env->DeleteLocalRef(stringClass);
+    if (array == nullptr) return nullptr;
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        const std::string *labels[kTrackLabelFields] = {&tracks[i].language, &tracks[i].title};
+        for (int field = 0; field < kTrackLabelFields; ++field) {
+            jstring label = javaString(env, *labels[field]);
+            env->SetObjectArrayElement(array, static_cast<jsize>(i * kTrackLabelFields + field), label);
+            env->DeleteLocalRef(label);
+        }
+    }
+    return array;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeAudioTrack(JNIEnv *, jobject, jlong handle) {
+    return playerOf(handle)->audioTrack();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSelectAudioTrack(JNIEnv *, jobject, jlong handle, jint streamIndex) {
+    return playerOf(handle)->selectAudioTrack(streamIndex);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSubtitleText(JNIEnv *env, jobject, jlong handle, jint streamIndex, jlong positionMs) {
+    std::string text = playerOf(handle)->subtitleText(streamIndex, positionMs);
+    return text.empty() ? nullptr : javaString(env, text);
 }
 
 JNIEXPORT void JNICALL

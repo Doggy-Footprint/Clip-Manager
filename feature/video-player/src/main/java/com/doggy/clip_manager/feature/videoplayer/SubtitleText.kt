@@ -11,8 +11,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextAlign
 
-internal enum class Subtitles { NONE, SHOWN, HIDDEN }
-
 @Composable
 internal fun SubtitleText(text: String, controlsVisible: Boolean, modifier: Modifier = Modifier) {
     val shadowRadius = dimensionResource(R.dimen.feature_video_player_subtitle_shadow_radius).value

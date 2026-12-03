@@ -10,19 +10,22 @@
 #include <chrono>
 #include <string>
 #include <thread>
+#include <vector>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavcodec/bsf.h>
 #include <libavformat/avformat.h>
-#include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 }
 
 #include "AudioOutput.h"
 #include "Clock.h"
+#include "MediaStreams.h"
 #include "PacketQueue.h"
 #include "SeekController.h"
+#include "SubtitleCues.h"
+#include "Tracks.h"
 
 namespace clip {
 
@@ -42,6 +45,10 @@ public:
     int64_t durationMs() const;
     int videoWidth() const;
     int videoHeight() const;
+    const std::vector<StreamInfo> &tracks() const;
+    int audioTrack() const;
+    bool selectAudioTrack(int streamIndex);
+    std::string subtitleText(int streamIndex, int64_t positionMs) const;
     void release();
 
 private:
@@ -55,7 +62,6 @@ private:
     void recordVideoPacket(const AVPacket *packet);
     bool initVideoDecoder(AVCodecParameters *params);
     void closeVideoDecoder();
-    void closeAudioDecoder();
     void renderHwFrame(AVPacket *packet, uint64_t generation);
     void feedAndDrainHw(AVPacket *packet, uint64_t generation);
     void drainHwOutput(uint64_t generation);
@@ -67,9 +73,11 @@ private:
 
     AVFormatContext *fmt_ = nullptr;
     int videoStreamIndex_ = -1;
-    int audioStreamIndex_ = -1;
     AVRational videoTimeBase_{1, 1};
-    AVRational audioTimeBase_{1, 1};
+    TrackTable tracks_;
+    AudioTrackSelector audioTrack_;
+    SubtitleDecoders subtitleDecoders_;
+    SubtitleCues subtitleCues_;
 
     PacketQueue videoQueue_;
     PacketQueue audioQueue_;
@@ -113,8 +121,7 @@ private:
     struct SwsContext *sws_ = nullptr;
 
     bool hasAudio_ = false;
-    AVCodecContext *audioCtx_ = nullptr;
-    SwrContext *swr_ = nullptr;
+    int audioOutputRate_ = 0;
     AudioOutput audioOutput_;
 };
 

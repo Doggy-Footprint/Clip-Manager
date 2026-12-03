@@ -37,7 +37,7 @@ internal data class PlayerUiState(
     val hasNext: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val info: VideoInfo? = null,
-    val subtitles: Subtitles = Subtitles.NONE,
+    val tracks: TrackChoices = TrackChoices(),
     val subtitleText: String? = null,
     val speed: Float = NORMAL_SPEED,
 )
