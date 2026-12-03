@@ -1,0 +1,15 @@
+<resources>
+    <string name="feature_image_viewer_info">정보</string>
+    <string name="feature_image_viewer_info_close">닫기</string>
+    <string name="feature_image_viewer_info_name">이름</string>
+    <string name="feature_image_viewer_info_resolution">해상도</string>
+    <string name="feature_image_viewer_info_resolution_value">%1$d × %2$d</string>
+    <string name="feature_image_viewer_info_size">크기</string>
+    <string name="feature_image_viewer_info_modified">수정한 날짜</string>
+    <string name="feature_image_viewer_info_type">형식</string>
+    <string name="feature_image_viewer_info_taken">촬영한 날짜</string>
+    <string name="feature_image_viewer_info_camera">카메라</string>
+    <string name="feature_image_viewer_info_orientation">방향</string>
+    <string name="feature_image_viewer_info_degrees">%1$d°</string>
+    <string name="feature_image_viewer_info_degrees_mirrored">%1$d°, 좌우 반전</string>
+</resources>

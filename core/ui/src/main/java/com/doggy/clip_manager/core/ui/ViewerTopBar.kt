@@ -60,11 +60,12 @@ fun ViewerCloseBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     contentColor: Color = LocalContentColor.current,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         IconButton(onClick = onClose) {
             Icon(ClipIcons.ArrowBack, contentDescription = stringResource(R.string.core_ui_viewer_close), tint = contentColor)
         }
-        ViewerTopBar(title = title, badges = {}, actions = {}, modifier = Modifier.weight(1f), contentColor = contentColor)
+        ViewerTopBar(title = title, badges = {}, actions = actions, modifier = Modifier.weight(1f), contentColor = contentColor)
     }
 }

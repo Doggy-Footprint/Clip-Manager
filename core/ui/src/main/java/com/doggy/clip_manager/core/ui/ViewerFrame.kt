@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +46,7 @@ fun <T> ViewerFrame(
     modifier: Modifier = Modifier,
     title: String = "",
     immersive: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -52,7 +54,7 @@ fun <T> ViewerFrame(
         Box(modifier.fillMaxSize()) { content(state.value) }
     } else {
         Column(modifier.fillMaxSize()) {
-            ViewerCloseBar(title = title, onClose = onClose, modifier = Modifier.fillMaxWidth())
+            ViewerCloseBar(title = title, onClose = onClose, modifier = Modifier.fillMaxWidth(), actions = actions)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state) {
                     ViewerState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))

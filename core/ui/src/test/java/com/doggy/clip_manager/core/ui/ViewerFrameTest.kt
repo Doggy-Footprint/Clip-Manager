@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -87,6 +89,20 @@ class ViewerFrameTest {
         }
 
         composeTestRule.onNodeWithText("notes.txt").assertExists()
+    }
+
+    @Test
+    fun closeBar_carriesTheViewersActions() {
+        var pressed = 0
+        composeTestRule.setContent {
+            ViewerFrame(ViewerState.Ready(Unit), onClose = {}, title = "photo.jpg", actions = {
+                IconButton(onClick = { pressed++ }) { Text("info") }
+            }) {}
+        }
+
+        composeTestRule.onNodeWithText("info").performClick()
+
+        assertEquals(1, pressed)
     }
 
     @Test
