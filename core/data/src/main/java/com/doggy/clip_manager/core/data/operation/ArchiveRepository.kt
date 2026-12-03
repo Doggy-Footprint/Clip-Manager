@@ -84,12 +84,28 @@ open class ArchiveRepository @Inject constructor() {
         }
     }
 
-    internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) = withContext(Dispatchers.IO) {
+    internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) =
+        unpackSelected(archive, path, password, target) { meter }
+
+    internal suspend fun unpackAll(archive: File, password: CharArray?, target: File, onProgress: (TransferProgress) -> Unit) =
+        unpackSelected(archive, "", password, target) { entries ->
+            val files = entries.filterNot { it.isDirectory }
+            TransferMeter(files.sumOf { it.size.coerceAtLeast(0L) }, files.size, onProgress).also { onProgress(it.progress) }
+        }
+
+    private suspend fun unpackSelected(
+        archive: File,
+        path: String,
+        password: CharArray?,
+        target: File,
+        meterFor: (List<RawArchiveEntry>) -> TransferMeter,
+    ) = withContext(Dispatchers.IO) {
         val handler = handlerOf(archive)
         val prefix = ArchivePaths.normalize(path)
         val selected = handler.readEntries(archive, password).filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
         if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
         if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        val meter = meterFor(selected)
         handler.reader(archive, password).use { reader ->
             for (entry in selected) {
                 val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')

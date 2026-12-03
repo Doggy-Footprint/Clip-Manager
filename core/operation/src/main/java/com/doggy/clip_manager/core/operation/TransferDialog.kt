@@ -26,10 +26,16 @@ import kotlinx.coroutines.delay
 
 private const val SHOW_AFTER_MILLIS = 500L
 
+enum class TransferKind(val title: String) {
+    COPY("복사 중"),
+    MOVE("이동 중"),
+    EXTRACT("압축 푸는 중"),
+}
+
 @Composable
 internal fun TransferProgressHost(operations: OperationViewModel) {
     val progress by operations.transfer.collectAsStateWithLifecycle()
-    val move by operations.stagedMove.collectAsStateWithLifecycle()
+    val kind by operations.transferKind.collectAsStateWithLifecycle()
     val running = progress != null
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(running) {
@@ -40,16 +46,16 @@ internal fun TransferProgressHost(operations: OperationViewModel) {
         }
     }
     val current = progress
-    if (shown && current != null) TransferDialog(current, move, onCancel = operations::cancelTransfer)
+    if (shown && current != null) TransferDialog(current, kind, onCancel = operations::cancelTransfer)
 }
 
 @Composable
-fun TransferDialog(progress: TransferProgress, move: Boolean, onCancel: () -> Unit) {
+fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text(if (move) "이동 중" else "복사 중") },
+        title = { Text(kind.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(progress.currentName ?: "준비 중…", maxLines = 1, overflow = TextOverflow.Ellipsis)

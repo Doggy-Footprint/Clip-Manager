@@ -33,12 +33,15 @@
     <string name="feature_browser_search_close">검색 닫기</string>
     <string name="feature_browser_search_empty">일치하는 항목이 없습니다</string>
     <string name="feature_browser_storage_root">내장 저장소</string>
+    <string name="feature_browser_volume_lost">%1$s 연결이 해제되어 내장 저장소로 돌아왔습니다</string>
     <string name="feature_browser_layout_grid">격자로 보기</string>
     <string name="feature_browser_layout_list">목록으로 보기</string>
     <string name="feature_browser_open_as_folder">폴더로 열기</string>
     <string name="feature_browser_copy">복사</string>
     <string name="feature_browser_move">이동</string>
-    <string name="feature_browser_zip">ZIP</string>
+    <string name="feature_browser_zip">압축 (ZIP)</string>
+    <string name="feature_browser_zip_failed">ZIP 파일을 만들지 못했습니다</string>
+    <string name="feature_browser_extract">압축 풀기</string>
     <string name="feature_browser_delete">삭제</string>
     <string name="feature_browser_info">정보</string>
     <string name="feature_browser_bookmark_add">즐겨찾기에 추가</string>

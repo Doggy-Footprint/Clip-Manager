@@ -16,8 +16,8 @@ import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.handoff.R as HandoffR
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import java.io.File
 
 private class MenuItem(@StringRes val label: Int, val run: () -> Unit)
 
@@ -36,8 +36,9 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
         actions.bookmark?.let { MenuItem(bookmarkLabel(it.bookmarked), it.toggle) },
         MenuItem(R.string.feature_browser_copy) { operations.toggle(source); operations.stage(move = false) },
         MenuItem(R.string.feature_browser_move) { operations.toggle(source); operations.stage(move = true) },
-        MenuItem(R.string.feature_browser_zip) {
-            operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip"))
+        actions.onZip?.let { MenuItem(R.string.feature_browser_zip, it) },
+        (source as? FileOperationSource.Local)?.file?.takeIf { isArchiveName(it.name) }?.let { archive ->
+            MenuItem(R.string.feature_browser_extract) { operations.extract(archive) }
         },
         MenuItem(R.string.feature_browser_delete) { operations.delete(listOf(source), offerUndo = true) },
         MenuItem(R.string.feature_browser_info) { operations.showProperties(listOf(source)) },

@@ -4,7 +4,10 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import com.doggy.clip_manager.core.data.repository.readRemovableVolumes
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.StorageVolume
+import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,6 +35,7 @@ sealed interface TrashOutcome {
 }
 
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
+private const val TRASH_DIR_NAME = ".clip_trash"
 
 class TrashRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -40,28 +44,45 @@ class TrashRepository @Inject constructor(
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
-    private val trashDir: File = File(Environment.getExternalStorageDirectory(), ".clip_trash")
-    private val metadataFile: File = File(trashDir, "metadata.json")
+    private val internalTrash: File = File(Environment.getExternalStorageDirectory(), TRASH_DIR_NAME)
 
-    suspend fun list(): List<TrashEntry> = withContext(Dispatchers.IO) { readMetadata() }
+    private fun trashDirs(): List<File> = listOf(internalTrash) + readRemovableVolumes(context).map { File(it.root, TRASH_DIR_NAME) }
+
+    private fun trashDirOf(source: FileOperationSource, volumes: List<StorageVolume>): File {
+        val file = when (source) {
+            is FileOperationSource.Local -> source.file
+            is FileOperationSource.Archived -> source.archive
+            is FileOperationSource.Content -> return internalTrash
+        }
+        return volumes.holding(file)?.let { File(it.root, TRASH_DIR_NAME) } ?: internalTrash
+    }
+
+    suspend fun list(): List<TrashEntry> = withContext(Dispatchers.IO) { trashDirs().flatMap(::readMetadata) }
 
     suspend fun delete(sources: List<FileOperationSource>): List<TrashOutcome> = withContext(Dispatchers.IO) {
-        trashDir.mkdirs()
-        val metadata = readMetadata().toMutableList()
+        val volumes = readRemovableVolumes(context)
+        val ledgers = LinkedHashMap<File, MutableList<TrashEntry>>()
         try {
-            sources.map { source -> deleteOne(source, metadata) }
+            sources.map { source ->
+                val trashDir = trashDirOf(source, volumes)
+                val metadata = ledgers.getOrPut(trashDir) {
+                    trashDir.mkdirs()
+                    readMetadata(trashDir).toMutableList()
+                }
+                deleteOne(source, trashDir, metadata)
+            }
         } finally {
-            writeMetadata(metadata)
+            ledgers.forEach { (trashDir, metadata) -> writeMetadata(trashDir, metadata) }
         }
     }
 
-    private suspend fun deleteOne(source: FileOperationSource, metadata: MutableList<TrashEntry>): TrashOutcome {
+    private suspend fun deleteOne(source: FileOperationSource, trashDir: File, metadata: MutableList<TrashEntry>): TrashOutcome {
         val name = source.name
         val id = UUID.randomUUID().toString()
         val payload = File(trashDir, "${id}_$name")
         return try {
             when (source) {
-                is FileOperationSource.Local -> {
+                is FileOperationSource.Local -> if (!source.file.renameTo(payload)) {
                     source.file.copyRecursively(payload, overwrite = true)
                     source.file.deleteRecursively()
                 }
@@ -102,8 +123,10 @@ class TrashRepository @Inject constructor(
 
     suspend fun restore(id: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val metadata = readMetadata().toMutableList()
-            val entry = metadata.firstOrNull { it.id == id } ?: throw NoSuchElementException("휴지통 항목을 찾을 수 없습니다")
+            val (trashDir, metadata) = trashDirs().map { it to readMetadata(it).toMutableList() }
+                .firstOrNull { (_, entries) -> entries.any { it.id == id } }
+                ?: throw NoSuchElementException("휴지통 항목을 찾을 수 없습니다")
+            val entry = metadata.first { it.id == id }
             val payload = File(trashDir, "${entry.id}_${entry.name}")
             if (!payload.exists()) throw IllegalStateException("복원할 파일이 없습니다")
             val destDir = if (entry.archiveOrigin != null) File(entry.archiveOrigin).parentFile else File(entry.originalParent)
@@ -111,10 +134,12 @@ class TrashRepository @Inject constructor(
             destDir.mkdirs()
             val name = restoreName(entry.name, destDir)
             val target = File(destDir, name)
-            payload.copyRecursively(target, overwrite = false)
-            payload.deleteRecursively()
+            if (!payload.renameTo(target)) {
+                payload.copyRecursively(target, overwrite = false)
+                payload.deleteRecursively()
+            }
             metadata.remove(entry)
-            writeMetadata(metadata)
+            writeMetadata(trashDir, metadata)
             target
         }
     }
@@ -135,24 +160,31 @@ class TrashRepository @Inject constructor(
 
     suspend fun empty(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            trashDir.listFiles()?.forEach { file -> if (file != metadataFile) file.deleteRecursively() }
-            writeMetadata(emptyList())
+            trashDirs().filter { it.isDirectory }.forEach { trashDir ->
+                trashDir.listFiles()?.forEach { file -> if (file != metadataFileOf(trashDir)) file.deleteRecursively() }
+                writeMetadata(trashDir, emptyList())
+            }
         }
     }
 
     suspend fun expire(): Int = withContext(Dispatchers.IO) {
-        val metadata = readMetadata().toMutableList()
         val now = clock()
-        val expired = metadata.filter { now - it.deletedAtMillis >= TRASH_MAX_AGE_MILLIS }
-        for (entry in expired) {
-            File(trashDir, "${entry.id}_${entry.name}").deleteRecursively()
-            metadata.remove(entry)
+        trashDirs().sumOf { trashDir ->
+            val metadata = readMetadata(trashDir).toMutableList()
+            val expired = metadata.filter { now - it.deletedAtMillis >= TRASH_MAX_AGE_MILLIS }
+            for (entry in expired) {
+                File(trashDir, "${entry.id}_${entry.name}").deleteRecursively()
+                metadata.remove(entry)
+            }
+            if (expired.isNotEmpty()) writeMetadata(trashDir, metadata)
+            expired.size
         }
-        if (expired.isNotEmpty()) writeMetadata(metadata)
-        expired.size
     }
 
-    private fun readMetadata(): List<TrashEntry> {
+    private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
+
+    private fun readMetadata(trashDir: File): List<TrashEntry> {
+        val metadataFile = metadataFileOf(trashDir)
         if (!metadataFile.exists()) return emptyList()
         val array = try {
             JSONArray(metadataFile.readText())
@@ -171,7 +203,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    private fun writeMetadata(entries: List<TrashEntry>) {
+    private fun writeMetadata(trashDir: File, entries: List<TrashEntry>) {
         trashDir.mkdirs()
         val array = JSONArray()
         for (entry in entries) {
@@ -186,6 +218,7 @@ class TrashRepository @Inject constructor(
         }
         val tempFile = Files.createTempFile(trashDir.toPath(), "metadata", ".tmp").toFile()
         tempFile.writeText(array.toString())
+        val metadataFile = metadataFileOf(trashDir)
         if (!tempFile.renameTo(metadataFile)) {
             tempFile.copyTo(metadataFile, overwrite = true)
             tempFile.delete()

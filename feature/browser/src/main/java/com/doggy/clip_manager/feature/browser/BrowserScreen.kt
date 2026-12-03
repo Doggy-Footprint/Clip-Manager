@@ -41,6 +41,7 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PasteBar
@@ -84,7 +85,7 @@ internal fun BrowserScreen(
 ) {
     val success = uiState as? BrowserUiState.Success
     val shown = search?.results ?: success?.entries.orEmpty()
-    val rootLabel = stringResource(R.string.feature_browser_storage_root)
+    val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
     DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
     LaunchedEffect(success?.currentDir, success?.archive?.path) { operations?.leaveScreen() }
@@ -109,6 +110,7 @@ internal fun BrowserScreen(
         val source = sourceOf(entry)
         val local = success?.archive == null
         val file = !entry.isDirectory
+        val zipFolder = if (local) entry.file.parentFile else success?.currentDir
         return EntryActions(
             source = source,
             selected = entry.file.absolutePath == selectedPath || (operations != null && selected.contains(source)),
@@ -116,6 +118,7 @@ internal fun BrowserScreen(
             onLongClick = { operations?.beginSelection(source) },
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
+            onZip = zipFolder?.let { dir -> { nameRequest = NameRequest.Zip(listOf(source), dir) } },
             bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
@@ -191,9 +194,17 @@ internal fun BrowserScreen(
                     ?: stringResource(R.string.feature_browser_title),
                 onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
             )
-            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(rootLabel), onCrumbClick = onPlaceClick)
-            if (permissionGranted && onToggleBookmark != null && bookmarks.isNotEmpty()) {
-                BookmarkBar(bookmarks, current = success?.location, onOpen = { onPlaceClick(Place.Folder(it)) }, onForget = onToggleBookmark)
+            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
+            val storages = success?.takeIf { it.volumes.isNotEmpty() }?.let { Storages(StorageVolume(internalLabel, it.root), it.volumes, it.volumeRoot) }
+            val pinned = if (onToggleBookmark != null) bookmarks else emptyList()
+            if (permissionGranted && (storages != null || pinned.isNotEmpty())) {
+                PlacesBar(
+                    storages = storages,
+                    bookmarks = pinned,
+                    current = success?.location,
+                    onOpen = { onPlaceClick(Place.Folder(it)) },
+                    onForget = { onToggleBookmark?.invoke(it) },
+                )
             }
         }
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -236,7 +247,7 @@ internal fun BrowserScreen(
                                         operations = operations,
                                         thumbnailLoader = thumbnailLoader,
                                         showHidden = success.options.showHidden,
-                                        location = search?.let { locationOf(entry.file, success.root, rootLabel) },
+                                        location = search?.let { locationOf(entry.file, success.volumeRoot, success.rootLabel(internalLabel)) },
                                     )
                                     HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                                 }
@@ -252,10 +263,7 @@ internal fun BrowserScreen(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
                     onMove = { operations.stage(move = true) },
-                    onZip = {
-                        val dir = success?.currentDir ?: File(".")
-                        operations.zip(selected, File(dir, "archive_${System.currentTimeMillis()}.zip"))
-                    },
+                    onZip = { success?.let { nameRequest = NameRequest.Zip(selected, it.currentDir) } },
                     onDelete = { operations.delete(selected, offerUndo = true) },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
@@ -278,6 +286,7 @@ internal fun BrowserScreen(
                 when (request) {
                     is NameRequest.Rename -> operations.rename(request.entry.file, name)
                     is NameRequest.NewFolder -> operations.createFolder(request.parent, name)
+                    is NameRequest.Zip -> operations.zip(request.sources, request.parent, name)
                 }
             },
             onDismiss = { nameRequest = null },

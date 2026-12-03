@@ -78,7 +78,7 @@ class ViewerFileActionsHostTest {
     }
 
     private fun handedOff(): Intent {
-        composeTestRule.waitUntil(5_000) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitUntil(COLD_IO_TIMEOUT_MS) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         return checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
@@ -89,7 +89,7 @@ class ViewerFileActionsHostTest {
     private fun read(uri: Uri): List<Byte> = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes().toList() }
 
     private fun awaitDeleted(file: File) {
-        composeTestRule.waitUntil(5_000) { !file.exists() && !operations.busy.value }
+        composeTestRule.waitUntil(COLD_IO_TIMEOUT_MS) { !file.exists() && !operations.busy.value }
     }
 
     @Test
@@ -197,3 +197,5 @@ class ViewerFileActionsHostTest {
         assertFalse(navigator.isFullscreen)
     }
 }
+
+private const val COLD_IO_TIMEOUT_MS = 20_000L

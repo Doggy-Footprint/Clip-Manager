@@ -47,17 +47,23 @@ internal interface ArchiveEntryReader : Closeable {
 internal enum class ArchiveFormat { ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_XZ }
 
 internal object ArchiveFormats {
-    fun detect(fileName: String): ArchiveFormat? {
-        val name = fileName.lowercase()
-        return when {
-            name.endsWith(".zip") || name.endsWith(".cbz") -> ArchiveFormat.ZIP
-            name.endsWith(".7z") -> ArchiveFormat.SEVEN_Z
-            name.endsWith(".tar.gz") || name.endsWith(".tgz") -> ArchiveFormat.TAR_GZ
-            name.endsWith(".tar.xz") -> ArchiveFormat.TAR_XZ
-            name.endsWith(".tar") -> ArchiveFormat.TAR
-            else -> null
-        }
-    }
+    private val suffixes = listOf(
+        ".zip" to ArchiveFormat.ZIP,
+        ".cbz" to ArchiveFormat.ZIP,
+        ".7z" to ArchiveFormat.SEVEN_Z,
+        ".tar.gz" to ArchiveFormat.TAR_GZ,
+        ".tgz" to ArchiveFormat.TAR_GZ,
+        ".tar.xz" to ArchiveFormat.TAR_XZ,
+        ".tar" to ArchiveFormat.TAR,
+    )
+
+    private fun suffixOf(fileName: String): Pair<String, ArchiveFormat>? =
+        suffixes.firstOrNull { (suffix, _) -> fileName.endsWith(suffix, ignoreCase = true) }
+
+    fun detect(fileName: String): ArchiveFormat? = suffixOf(fileName)?.second
+
+    fun stem(fileName: String): String =
+        suffixOf(fileName)?.let { (suffix, _) -> fileName.dropLast(suffix.length) }?.ifEmpty { null } ?: fileName
 
     fun handlerFor(format: ArchiveFormat): ArchiveFormatHandler = when (format) {
         ArchiveFormat.ZIP -> ZipFormatHandler

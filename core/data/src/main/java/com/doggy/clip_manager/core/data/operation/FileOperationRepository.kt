@@ -165,17 +165,41 @@ open class FileOperationRepository @Inject constructor(
         return false
     }
 
-    suspend fun createFolder(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
+    suspend fun claimName(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
         when (val parsed = parseEntryName(name)) {
             is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
-            is ParsedName.Valid -> {
-                val target = File(parent, parsed.name)
-                when {
-                    target.exists() -> NameChange.AlreadyExists
-                    target.mkdir() -> NameChange.Done(target)
-                    else -> NameChange.Failed
-                }
+            is ParsedName.Valid -> File(parent, parsed.name).let { if (it.exists()) NameChange.AlreadyExists else NameChange.Done(it) }
+        }
+    }
+
+    suspend fun createFolder(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
+        when (val claim = claimName(parent, name)) {
+            is NameChange.Done -> if (claim.file.mkdir()) claim else NameChange.Failed
+            else -> claim
+        }
+    }
+
+    suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
+        withContext(Dispatchers.IO) {
+            try {
+                Result.success(extractBeside(archive, password, onProgress))
+            } catch (e: ArchiveException) {
+                Result.failure(e)
+            } catch (e: IOException) {
+                Result.failure(e)
             }
+        }
+
+    private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): File {
+        val parent = archive.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
+        val staging = File(parent, ".${UUID.randomUUID()}$PARTIAL_SUFFIX")
+        try {
+            archives.unpackAll(archive, password, staging, onProgress)
+            val target = File(parent, uniqueName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
+            if (!staging.renameTo(target)) throw IOException("${target.name} 폴더를 만들 수 없습니다")
+            return target
+        } finally {
+            staging.deleteRecursively()
         }
     }
 
@@ -227,9 +251,9 @@ open class FileOperationRepository @Inject constructor(
             archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') }.toSet()
     }
 
-    private fun uniqueName(name: String, existing: Set<String>): String {
+    private fun uniqueName(name: String, existing: Set<String>, folder: Boolean = false): String {
         if (!existing.contains(name)) return name
-        val dot = name.lastIndexOf('.')
+        val dot = if (folder) -1 else name.lastIndexOf('.')
         val base = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
         var index = 2

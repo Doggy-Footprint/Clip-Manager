@@ -49,8 +49,11 @@ fun BrowserScreenRoute(
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
+    val created by operations.created.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
+    val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
     val activeSearch = search.takeIf { !compact }
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
@@ -70,6 +73,11 @@ fun BrowserScreenRoute(
         snackbarHostState.showSnackbar(text)
         operations.consumeMessage()
     }
+    LaunchedEffect(lostVolumeText) {
+        val text = lostVolumeText ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.consumeLostVolume()
+    }
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
@@ -79,6 +87,11 @@ fun BrowserScreenRoute(
         } else {
             operations.consumeUndoableTrash()
         }
+    }
+    LaunchedEffect(created) {
+        val file = created ?: return@LaunchedEffect
+        reveal = setOf(file.absolutePath)
+        operations.consumeCreated()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.overlay != null

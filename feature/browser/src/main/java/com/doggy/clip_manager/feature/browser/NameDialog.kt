@@ -27,12 +27,14 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.doggy.clip_manager.core.data.operation.InvalidNameReason
 import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import kotlinx.coroutines.launch
 import java.io.File
 
 internal sealed interface NameRequest {
     data class Rename(val entry: FileEntry) : NameRequest
     data class NewFolder(val parent: File) : NameRequest
+    data class Zip(val sources: List<FileOperationSource>, val parent: File) : NameRequest
 }
 
 internal val fileNameKeyboard = KeyboardOptions(
@@ -45,6 +47,7 @@ internal val fileNameKeyboard = KeyboardOptions(
 private fun titleOf(request: NameRequest): Int = when (request) {
     is NameRequest.Rename -> R.string.feature_browser_rename
     is NameRequest.NewFolder -> R.string.feature_browser_new_folder
+    is NameRequest.Zip -> R.string.feature_browser_zip
 }
 
 private fun initialValue(request: NameRequest): TextFieldValue = when (request) {
@@ -54,6 +57,10 @@ private fun initialValue(request: NameRequest): TextFieldValue = when (request) 
         TextFieldValue(name, TextRange(0, stem))
     }
     is NameRequest.NewFolder -> TextFieldValue()
+    is NameRequest.Zip -> {
+        val stem = request.sources.singleOrNull()?.name ?: request.parent.name
+        TextFieldValue("$stem.zip", TextRange(0, stem.length))
+    }
 }
 
 @StringRes
@@ -63,6 +70,7 @@ private fun failureMessage(change: NameChange, request: NameRequest): Int? = whe
     NameChange.Failed -> when (request) {
         is NameRequest.Rename -> R.string.feature_browser_rename_failed
         is NameRequest.NewFolder -> R.string.feature_browser_new_folder_failed
+        is NameRequest.Zip -> R.string.feature_browser_zip_failed
     }
     is NameChange.InvalidName -> when (change.reason) {
         InvalidNameReason.EMPTY -> R.string.feature_browser_name_empty

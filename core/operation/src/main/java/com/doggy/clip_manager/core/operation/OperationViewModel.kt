@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.data.operation.TrashOutcome
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +79,15 @@ class OperationViewModel @Inject constructor(
     private val _transfer = MutableStateFlow<TransferProgress?>(null)
     val transfer: StateFlow<TransferProgress?> = _transfer.asStateFlow()
 
+    private val _transferKind = MutableStateFlow(TransferKind.COPY)
+    val transferKind: StateFlow<TransferKind> = _transferKind.asStateFlow()
+
+    private val _passwordRequest = MutableStateFlow<ArchivePasswordRequest?>(null)
+    val passwordRequest: StateFlow<ArchivePasswordRequest?> = _passwordRequest.asStateFlow()
+
+    private val _created = MutableStateFlow<File?>(null)
+    val created: StateFlow<File?> = _created.asStateFlow()
+
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
     private fun bumpRefresh() {
@@ -86,6 +96,7 @@ class OperationViewModel @Inject constructor(
 
     private var paste: PasteSession? = null
     private var pasteJob: Job? = null
+    private var extraction: Job? = null
     private var pendingConsent: PendingConsent? = null
 
     fun enterSelection() {
@@ -136,6 +147,7 @@ class OperationViewModel @Inject constructor(
         val session = PasteSession(fileOperationRepository, _staged.value, destination, _stagedMove.value) { _transfer.value = it }
         paste = session
         _busy.value = true
+        _transferKind.value = if (_stagedMove.value) TransferKind.MOVE else TransferKind.COPY
         _transfer.value = session.progress
         launchPaste {
             session.measure()
@@ -188,6 +200,7 @@ class OperationViewModel @Inject constructor(
     }
 
     fun cancelTransfer() {
+        extraction?.let { it.cancel(); return }
         val job = pasteJob ?: return
         val session = paste ?: return
         pasteJob = null
@@ -278,6 +291,9 @@ class OperationViewModel @Inject constructor(
         _properties.value = null
     }
 
+    suspend fun zip(sources: List<FileOperationSource>, parent: File, name: String): NameChange =
+        fileOperationRepository.claimName(parent, name).also { if (it is NameChange.Done) zip(sources, it.file) }
+
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty()) return
         viewModelScope.launch {
@@ -285,11 +301,49 @@ class OperationViewModel @Inject constructor(
             val result = fileOperationRepository.zip(sources, target)
             result.exceptionOrNull()?.let { _message.value = it.message ?: "ZIP 생성 실패" }
             _busy.value = false
-            if (result.isSuccess) {
+            result.onSuccess {
                 clearSelection()
+                _created.value = it
                 bumpRefresh()
             }
         }
+    }
+
+    fun extract(archive: File, password: CharArray? = null) {
+        if (_busy.value) return
+        _busy.value = true
+        _transferKind.value = TransferKind.EXTRACT
+        _transfer.value = TransferProgress()
+        extraction = viewModelScope.launch {
+            try {
+                fileOperationRepository.extract(archive, password) {
+                    _passwordRequest.value = null
+                    _transfer.value = it
+                }.onSuccess {
+                    _created.value = it
+                    bumpRefresh()
+                }.onFailure { error ->
+                    val ask = passwordRequestFor(archive, error)
+                    _passwordRequest.value = ask
+                    if (ask == null) _message.value = "압축을 풀 수 없습니다: ${error.message}"
+                }
+            } catch (e: CancellationException) {
+                _message.value = "취소됨"
+                throw e
+            } finally {
+                extraction = null
+                _transfer.value = null
+                _busy.value = false
+            }
+        }
+    }
+
+    fun dismissPasswordRequest() {
+        _passwordRequest.value = null
+    }
+
+    fun consumeCreated() {
+        _created.value = null
     }
 
     fun openTrash() {

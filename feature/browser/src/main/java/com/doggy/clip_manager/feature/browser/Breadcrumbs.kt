@@ -30,12 +30,12 @@ internal sealed interface Place {
 
 internal data class Crumb(val label: String, val place: Place)
 
-internal fun BrowserUiState.Success.crumbs(rootLabel: String): List<Crumb> {
-    val folders = currentDir.relativeToOrNull(root)?.invariantSeparatorsPath.orEmpty()
+internal fun BrowserUiState.Success.crumbs(internalLabel: String): List<Crumb> {
+    val folders = currentDir.relativeToOrNull(volumeRoot)?.invariantSeparatorsPath.orEmpty()
         .split('/')
         .filter { it.isNotEmpty() }
-        .runningFold(root) { parent, name -> File(parent, name) }
-    val local = folders.mapIndexed { index, dir -> Crumb(if (index == 0) rootLabel else dir.name, Place.Folder(dir)) }
+        .runningFold(volumeRoot) { parent, name -> File(parent, name) }
+    val local = folders.mapIndexed { index, dir -> Crumb(if (index == 0) rootLabel(internalLabel) else dir.name, Place.Folder(dir)) }
     val inside = archive?.let { location ->
         val paths = location.path.split('/').filter { it.isNotEmpty() }.runningReduce { parent, name -> "$parent/$name" }
         listOf(Crumb(location.archive.name, Place.InArchive(""))) + paths.map { Crumb(it.substringAfterLast('/'), Place.InArchive(it)) }

@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.ChildCount
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -138,6 +139,28 @@ class BrowserScreenScreenshotTest {
             ),
             onToggleBookmark = {},
         )
+    }
+
+    @Test
+    fun volumes() {
+        val card = StorageVolume("SD 카드", File("/storage/1A2B-3C4D"))
+        val trip = File(card.root, "DCIM/Trip")
+        capture("volumes") {
+            BrowserScreen(
+                uiState = BrowserUiState.Success(
+                    currentDir = trip,
+                    root = storage,
+                    entries = entries.map { it.copy(file = File(trip, it.file.name)) },
+                    volumes = listOf(card, StorageVolume("USB 드라이브", File("/storage/5E6F-7A8B"))),
+                ),
+                permissionGranted = true,
+                onRequestPermission = {},
+                onEntryClick = {},
+                onNavigateUp = {},
+                bookmarks = listOf(Bookmark(movies, missing = false)),
+                onToggleBookmark = {},
+            )
+        }
     }
 
     @Test
