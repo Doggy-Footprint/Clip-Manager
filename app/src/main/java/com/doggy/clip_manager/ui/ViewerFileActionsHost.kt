@@ -2,6 +2,7 @@ package com.doggy.clip_manager.ui
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,13 +51,18 @@ internal fun ViewerFileActionsHost(
 private suspend fun OpenRequest.source(resolver: ContentResolver): FileOperationSource = when (this) {
     is OpenRequest.Video -> FileOperationSource.Local(File(path))
     is OpenRequest.File -> source
-    is OpenRequest.Image -> FileOperationSource.Content(uri, withContext(Dispatchers.IO) { resolver.displayName(Uri.parse(uri)) })
+    is OpenRequest.Image -> withContext(Dispatchers.IO) { resolver.photoSource(Uri.parse(uri)) }
 }
 
-private fun ContentResolver.displayName(uri: Uri): String =
-    query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        ?: uri.lastPathSegment.orEmpty()
+private fun ContentResolver.photoSource(uri: Uri): FileOperationSource =
+    column(uri, MediaStore.MediaColumns.DATA)?.let(::File)?.takeIf { it.isFile }?.let { FileOperationSource.Local(it) }
+        ?: FileOperationSource.Content(uri.toString(), column(uri, OpenableColumns.DISPLAY_NAME) ?: uri.lastPathSegment.orEmpty())
+
+private fun ContentResolver.column(uri: Uri, name: String): String? =
+    query(uri, arrayOf(name), null, null, null)?.use { cursor ->
+        val index = cursor.getColumnIndex(name)
+        if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getString(index) else null
+    }
 
 private fun ShellNavigator.closeDeleted(request: OpenRequest) {
     val slot = when (request) {

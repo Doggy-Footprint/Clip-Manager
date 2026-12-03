@@ -163,7 +163,7 @@ class FileOperationRepositoryStreamingTest {
         lateinit var job: Job
         val cancelsWhileVerifying = object : FileOperationRepository(context, archives) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
-            public override fun verify(source: FileOperationSource, destination: File): Boolean = true.also { job.cancel() }
+            public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = true.also { job.cancel() }
         }
 
         job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
@@ -177,6 +177,26 @@ class FileOperationRepositoryStreamingTest {
         job.join()
 
         assertArrayEquals(bytes, source.readBytes())
+    }
+
+    @Test
+    fun copyReplacing_cancelledWhileVerifying_keepsTheOlderFileAndLeavesNothingElse() = runTest {
+        val source = tempFolder.newFile("big.bin").apply { writeBytes(payload(COPY_BUFFER_BYTES * 8)) }
+        val destination = tempFolder.newFolder("dest")
+        val older = File(destination, "big.bin").apply { writeText("older") }
+
+        val cancelled = cancelWhen({ it.filesDone == 1 }) { meter ->
+            repository.copyOrMove(
+                listOf(FileOperationSource.Local(source)),
+                OperationDestination.Directory(destination),
+                ConflictPolicy.REPLACE,
+                meter = meter,
+            )
+        }
+
+        assertTrue("the copy must stop when cancelled", cancelled)
+        assertEquals("older", older.readText())
+        assertEquals(listOf("big.bin"), destination.list().orEmpty().toList())
     }
 
     @Test

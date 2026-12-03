@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.min
@@ -83,6 +84,8 @@ private suspend fun AwaitPointerEventScope.awaitPress(down: PointerInputChange, 
     var claimed = false
     var last = down.position
     while (true) {
+        val beforeChildren = awaitPointerEvent(PointerEventPass.Initial)
+        if (beforeChildren.changes.any { it.id == down.id && !it.pressed && it.isConsumed }) return null
         val event = awaitPointerEvent()
         claimed = claimed || event.changes.any { it.id != down.id && it.pressed }
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null

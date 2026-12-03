@@ -1,6 +1,6 @@
 package com.doggy.clip_manager.core.data
 
-internal object NaturalOrder : Comparator<String> {
+object NaturalOrder : Comparator<String> {
     override fun compare(a: String, b: String): Int {
         var i = 0
         var j = 0

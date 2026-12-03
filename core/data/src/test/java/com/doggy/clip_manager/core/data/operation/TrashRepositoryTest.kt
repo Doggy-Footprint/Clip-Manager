@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
+import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
@@ -18,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -124,6 +126,38 @@ class TrashRepositoryTest {
         assertEquals(setOf("note.txt", "metadata.json"), listed.map { it.name }.toSet())
         assertEquals("local bytes", repository.restore(listed.single { it.name == "note.txt" }.id).getOrThrow().readText())
         assertEquals("{\"not\":\"a ledger\"}", repository.restore(listed.single { it.name == "metadata.json" }.id).getOrThrow().readText())
+    }
+
+    private val downloads: File get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+    @Test
+    fun restore_ofATrashedContentFile_putsItBackInDownload() = runTest {
+        TestMediaContentProvider.reset()
+        Robolectric.buildContentProvider(TestMediaContentProvider::class.java).create(TestMediaContentProvider.AUTHORITY)
+        val bytes = "photo-bytes".toByteArray()
+        val uri = TestMediaContentProvider.register("photo", "IMG_0009.jpg", bytes)
+        val repository = newRepository()
+
+        val trashed = repository.delete(listOf(FileOperationSource.Content(uri.toString(), "IMG_0009.jpg"))).single()
+        val restored = repository.restore((trashed as TrashOutcome.Trashed).entry.id)
+
+        assertEquals(File(downloads, "IMG_0009.jpg"), restored.getOrThrow())
+        assertArrayEquals(bytes, File(downloads, "IMG_0009.jpg").readBytes())
+        TestMediaContentProvider.reset()
+    }
+
+    @Test
+    fun restore_ofAnEntryALedgerKeptWithoutItsFolder_putsItInDownload() = runTest {
+        val trashDir = File(Environment.getExternalStorageDirectory(), ".clip_trash").apply { mkdirs() }
+        File(trashDir, "legacy-id_IMG_0010.jpg").writeText("legacy")
+        File(trashDir, "metadata.json").writeText(
+            """[{"id":"legacy-id","name":"IMG_0010.jpg","originalParent":"","archiveOrigin":"","deletedAtMillis":0}]""",
+        )
+
+        val restored = newRepository().restore("legacy-id")
+
+        assertEquals(File(downloads, "IMG_0010.jpg"), restored.getOrThrow())
+        assertEquals("legacy", File(downloads, "IMG_0010.jpg").readText())
     }
 
     @Test

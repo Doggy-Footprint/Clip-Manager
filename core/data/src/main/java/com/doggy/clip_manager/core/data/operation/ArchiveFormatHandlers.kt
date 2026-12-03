@@ -177,7 +177,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
             if (sample != null) {
                 try {
                     zipFile.setPassword(password)
-                    zipFile.getInputStream(sample).use(::crc32Of)
+                    zipFile.getInputStream(sample).use { it.drain() }
                 } catch (e: Zip4jException) {
                     throw zip4jFailure(e)
                 } catch (e: Exception) {
@@ -222,6 +222,14 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
 }
 
 private class ZipEntryReader(private val zipFile: ZipFile, private val hasPassword: Boolean) : ArchiveEntryReader {
+    private val headers: Map<String, FileHeader> by lazy {
+        try {
+            zipFile.fileHeaders.associateBy { ArchivePaths.normalize(it.fileName) }
+        } catch (e: Zip4jException) {
+            throw zip4jFailure(e)
+        }
+    }
+
     override fun open(path: String): InputStream {
         val header = header(path)
         if (header.isEncrypted && !hasPassword) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
@@ -236,9 +244,5 @@ private class ZipEntryReader(private val zipFile: ZipFile, private val hasPasswo
 
     override fun close() = zipFile.close()
 
-    private fun header(path: String): FileHeader = try {
-        zipFile.getFileHeader(path)
-    } catch (e: Zip4jException) {
-        throw zip4jFailure(e)
-    } ?: throw ArchiveException(ArchiveFailure.CORRUPT)
+    private fun header(path: String): FileHeader = headers[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT)
 }

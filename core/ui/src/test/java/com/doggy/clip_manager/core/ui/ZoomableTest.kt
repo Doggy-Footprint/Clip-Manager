@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import kotlin.math.min
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,6 +72,25 @@ class ZoomableTest {
         composeTestRule.waitForIdle()
 
         assertEquals(zoom.maxScale, zoom.transform.scale, 0.001f)
+    }
+
+    @Test
+    fun pinch_onALongScreenshot_reachesItsOriginalPixels() {
+        val screenshot = Size(1080f, 12000f)
+        val zoom = ZoomState(screenshot)
+        composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
+
+        repeat(2) {
+            composeTestRule.onNodeWithTag("zoom").performTouchInput {
+                pinch(center - Offset(10f, 0f), center - Offset(150f, 0f), center + Offset(10f, 0f), center + Offset(150f, 0f))
+            }
+            composeTestRule.waitForIdle()
+        }
+
+        val viewport = composeTestRule.onNodeWithTag("zoom").fetchSemanticsNode().size
+        val fit = min(viewport.width / screenshot.width, viewport.height / screenshot.height)
+        val shownWidth = screenshot.width * fit * zoom.transform.scale
+        assertTrue("shown $shownWidth px wide", shownWidth >= screenshot.width)
     }
 
     @Test

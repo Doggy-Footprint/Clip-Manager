@@ -136,20 +136,56 @@ class OpenStateTest {
     }
 
     @Test
-    fun saverRoundTrip_keepsWhatIsShownAndDropsTheQueues() {
+    fun saverRoundTrip_keepsBothSlotsAndTheirQueues() {
+        val notesB = OpenRequest.File(FileOperationSource.Local(File("/docs/b.txt")))
+        val notesC = OpenRequest.File(FileOperationSource.Local(File("/docs/c.txt")))
         val state = OpenState()
             .open(clipA, listOf(clipA, clipB))
-            .open(photo1, listOf(photo1, photo2))
+            .open(notesB, listOf(notes, photo1, notesB, notesC))
 
         val restored = restore(save(state))
 
         assertEquals(clipA.path, restored.video)
-        assertEquals(photo1, restored.current)
-        assertNull(restored.adjacent(photo1, 1))
-        assertNull(restored.adjacent(clipA, 1))
+        assertEquals(notesB, restored.current)
+        assertEquals(notes, restored.adjacent(notesB, -1))
+        assertEquals(notesC, restored.adjacent(notesB, 1))
+        assertEquals(clipB, restored.adjacent(clipA, 1))
     }
 
-    private fun save(state: OpenState): Any = requireNotNull(with(OpenState.Saver) { SaverScope { true }.save(state) })
+    @Test
+    fun saverRoundTrip_keepsAFileOverlayFromEverySource() {
+        val book = OpenRequest.File(FileOperationSource.Content("content://downloads/7", "book.pdf"))
+        val page = OpenRequest.File(FileOperationSource.Archived(File("/comics/a.cbz"), "p/1.png"))
+        val overlays = listOf(song, notes, book, page, photo1)
+
+        val restored = overlays.map { restore(save(OpenState().open(clipA).open(it))).overlay }
+
+        assertEquals(overlays, restored)
+    }
+
+    @Test
+    fun saverRoundTrip_dropsAnArchiveEntryOpenedWithAPassword() {
+        val locked = OpenRequest.File(FileOperationSource.Archived(File("/comics/locked.zip"), "p/1.png", "secret".toCharArray()))
+
+        val restored = restore(save(OpenState().open(clipA).open(locked, listOf(locked))))
+
+        assertNull(restored.overlay)
+        assertEquals(clipA.path, restored.video)
+    }
+
+    @Test
+    fun saverRoundTrip_ofALongQueue_keepsFiftyNeighborsOfTheSameKindOnEachSide() {
+        val photos = (0 until 1000).map { OpenRequest.Image("content://media/external/images/media/$it") }
+        val queue = photos.flatMap { listOf(it, notes) }
+
+        val restored = restore(save(OpenState().open(photos[500], queue)))
+
+        assertEquals(photos.subList(450, 551), restored.overlaySlot?.queue)
+        assertEquals(photos[499], restored.adjacent(photos[500], -1))
+    }
+
+    private fun save(state: OpenState): Any =
+        requireNotNull(with(OpenState.Saver) { SaverScope { value -> value is ArrayList<*> && value.all { it is String } }.save(state) })
 
     private fun restore(saved: Any): OpenState = requireNotNull(OpenState.Saver.restore(saved))
 }

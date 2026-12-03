@@ -105,6 +105,36 @@ class OperationViewModelExplorerTest {
     }
 
     @Test
+    fun stage_withNamedSources_stagesOnlyThoseAndEndsTheSelection() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+        val c = FileOperationSource.Local(File("/storage/c.mp4"))
+        viewModel.beginSelection(a)
+        viewModel.beginSelection(b)
+
+        viewModel.stage(move = true, sources = listOf(c))
+
+        assertEquals(listOf(c), viewModel.staged.value)
+        assertTrue(viewModel.stagedMove.value)
+        assertFalse(viewModel.selectionMode.value)
+        assertEquals(emptyList<FileOperationSource>(), viewModel.selected.value)
+    }
+
+    @Test
+    fun stage_withoutNamedSources_stagesTheSelection() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+        viewModel.beginSelection(a)
+        viewModel.beginSelection(b)
+
+        viewModel.stage(move = false)
+
+        assertEquals(listOf(a, b), viewModel.staged.value)
+        assertFalse(viewModel.stagedMove.value)
+        assertFalse(viewModel.selectionMode.value)
+    }
+
+    @Test
     fun selectAll_selectsEveryGivenSourceOnce() {
         val a = FileOperationSource.Local(File("/storage/a.mp4"))
         val b = FileOperationSource.Local(File("/storage/b.mp4"))

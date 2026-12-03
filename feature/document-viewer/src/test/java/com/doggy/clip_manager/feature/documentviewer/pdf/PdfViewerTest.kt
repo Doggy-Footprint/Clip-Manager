@@ -64,6 +64,19 @@ class PdfViewerTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h900dp-xhdpi")
+    fun aVeryTallPage_staysUnderTheDrawLimit_andItsVisiblePartRendersAtScreenWidth() {
+        val receipt = FakePdfSession(listOf(PageSize(300, 14_400)))
+        show(receipt)
+        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("1페이지"), 5_000)
+        val pageWidthPx = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().size.width
+        composeTestRule.waitUntil(5_000) { receipt.renders.any { it.region != PageRegion.FULL } }
+        val tile = receipt.renders.last { it.region != PageRegion.FULL }
+        assertEquals(pageWidthPx, tile.pageWidthPx)
+        assertEquals(0f, tile.region.top, 0.001f)
+    }
+
+    @Test
     fun jumpToPage_bringsThatPageIntoViewAndUpdatesTheIndicator() {
         show(fivePages)
         composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
@@ -108,6 +121,20 @@ class PdfViewerTest {
         show(locked)
         composeTestRule.waitUntilAtLeastOneExists(hasText("암호로 보호된 PDF는 열 수 없습니다"), 5_000)
         assertTrue(locked.renders.isEmpty())
+    }
+
+    @Test
+    fun aPageThatCannotBeRead_saysSo_whileThePagesAroundItRender() {
+        val cutShort = FakePdfSession(List(3) { PageSize(612, 792) }, unreadablePages = setOf(1))
+        show(cutShort)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 3"), 5_000)
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("이 페이지를 열 수 없습니다"), 5_000)
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+
+        composeTestRule.waitUntil(5_000) { cutShort.renders.any { it.page == 2 } }
+        assertTrue(cutShort.renders.any { it.page == 0 })
     }
 
     @Test

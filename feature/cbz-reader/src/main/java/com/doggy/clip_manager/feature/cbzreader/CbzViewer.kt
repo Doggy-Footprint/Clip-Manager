@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.cbzreader
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.doggy.clip_manager.core.data.NaturalOrder
+import com.doggy.clip_manager.core.data.operation.ArchiveEntry
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.SourceReader
@@ -74,13 +77,19 @@ internal class CbzBooks @Inject constructor(
             null -> Unit
             else -> error(reason.message)
         }
-        val images = listing.entries
-            .filter { !it.isDirectory && ViewerKind.of(it.path) == ViewerKind.IMAGE }
-            .sortedBy { it.path.lowercase() }
-            .map { it.path }
+        val images = imagePaths(archiveFile, listing.entries, password).sortedWith(NaturalOrder)
         val startPage = store.lastPage(source.bookKey)?.coerceIn(0, max(images.size - 1, 0)) ?: 0
         return CbzContent.Pages(archiveFile, images, password, startPage)
     }
+
+    private suspend fun imagePaths(archive: File, entries: List<ArchiveEntry>, password: CharArray?): List<String> =
+        entries.filterNot { it.isHidden }.flatMap { entry ->
+            when {
+                entry.isDirectory -> imagePaths(archive, archives.list(archive, entry.path, password).entries, password)
+                ViewerKind.of(entry.path) == ViewerKind.IMAGE -> listOf(entry.path)
+                else -> emptyList()
+            }
+        }
 
     fun savePage(source: FileOperationSource, page: Int) = store.savePage(source.bookKey, page)
 
@@ -152,25 +161,30 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
         initialDirection = books.direction,
         loadPage = { index, maxSidePx ->
             withContext(Dispatchers.IO) {
-                runCatching {
-                    val bytes = books.page(pages, index)
-                    if (maxSidePx == null) {
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } else {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        var sample = 1
-                        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSidePx) sample *= 2
-                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                    }
-                }.getOrNull()
+                runCatching { decodePage(books.page(pages, index), maxSidePx) }.getOrNull()
             }
         },
         onClose = onClose,
         onPageChange = onPageChange,
         onDirectionChange = { books.direction = it },
     )
+}
+
+private const val PAGE_MAX_PIXELS = 16L * 1024 * 1024
+private const val MAC_METADATA_FOLDER = "__MACOSX"
+
+private val ArchiveEntry.isHidden: Boolean
+    get() = path.substringAfterLast('/').let { it.startsWith(".") || it == MAC_METADATA_FOLDER }
+
+internal fun decodePage(bytes: ByteArray, maxSidePx: Int?): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while ((bounds.outWidth / sample).toLong() * (bounds.outHeight / sample) > PAGE_MAX_PIXELS) sample *= 2
+    if (maxSidePx != null) {
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSidePx) sample *= 2
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
 @Module

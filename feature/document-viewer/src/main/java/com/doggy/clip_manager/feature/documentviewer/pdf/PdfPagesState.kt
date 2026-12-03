@@ -6,14 +6,19 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.IOException
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 
 internal const val PAGE_CACHE_BYTES = 64L * 1024 * 1024
 internal const val MAX_BASE_WIDTH_PX = 1600
+internal const val MAX_BASE_PIXELS = 4L * 1024 * 1024
 private const val SHARP_ENOUGH = 1.1f
 
 internal class PageTile(val scale: Float, val region: PageRegion, val image: ImageBitmap)
@@ -27,6 +32,7 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
     private val sizes = mutableStateMapOf<Int, PageSize>()
     val bitmaps = PageCache<Bitmap>(PAGE_CACHE_BYTES) { it.allocationByteCount.toLong() }
     val tiles = mutableStateMapOf<Int, PageTile>()
+    val unreadable = mutableStateSetOf<Int>()
     val zoom = PdfZoomState(list, scope)
 
     val currentPage: Int by derivedStateOf {
@@ -48,11 +54,10 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         list.layoutInfo.visibleItemsInfo.map { bitmaps[it.index]?.width },
     )
 
-    suspend fun renderBase(page: Int, widthPx: Int) {
-        if (bitmaps[page]?.width == widthPx) return
-        val rendered = session.render(page, widthPx)
-        sizes[page] = rendered.size
-        bitmaps.put(page, rendered.bitmap)
+    suspend fun renderBase(page: Int, screenWidthPx: Int) = reading(page) {
+        val size = sizes[page] ?: session.pageSize(page).also { sizes[page] = it }
+        val widthPx = size.baseWidthPx(screenWidthPx)
+        if (bitmaps[page]?.width != widthPx) bitmaps.put(page, session.render(page, widthPx))
     }
 
     suspend fun refreshTiles(geometry: PageGeometry) {
@@ -69,8 +74,18 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         val wanted = requests.mapTo(HashSet()) { it.page }
         tiles.keys.filter { it !in wanted || tiles[it]?.scale != transform.scale }.forEach { tiles.remove(it) }
         requests.forEach { request ->
-            val rendered = session.render(request.page, request.pageWidthPx, request.region)
-            tiles[request.page] = PageTile(transform.scale, request.region, rendered.bitmap.asImageBitmap())
+            reading(request.page) {
+                val rendered = session.render(request.page, request.pageWidthPx, request.region)
+                tiles[request.page] = PageTile(transform.scale, request.region, rendered.asImageBitmap())
+            }
+        }
+    }
+
+    private suspend fun reading(page: Int, read: suspend () -> Unit) {
+        try {
+            read()
+        } catch (e: IOException) {
+            unreadable += page
         }
     }
 
@@ -78,3 +93,6 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
         zoom.jumpTo(page)
     }
 }
+
+internal fun PageSize.baseWidthPx(screenWidthPx: Int): Int =
+    min(screenWidthPx, sqrt(MAX_BASE_PIXELS * aspectRatio.toDouble()).toInt()).coerceAtLeast(1)

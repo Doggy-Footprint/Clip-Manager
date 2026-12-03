@@ -8,8 +8,12 @@ import android.provider.OpenableColumns
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -24,6 +28,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -182,6 +187,39 @@ class BrowserScreenSelectionTest {
             operations.selected.value,
         )
         composeTestRule.onNodeWithText("선택 해제 (3)").assertIsDisplayed()
+    }
+
+    private fun chooseFromRowMenu(row: File, label: String) {
+        composeTestRule.onNodeWithContentDescription("${row.name} 메뉴").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasText(label) and hasAnyAncestor(isPopup())).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun rowMenuCopy_onTheLongPressedRow_stagesThatRowAsACopy() {
+        composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+
+        chooseFromRowMenu(entryA, "복사")
+
+        assertEquals(listOf(FileOperationSource.Local(entryA)), operations.staged.value)
+        assertFalse(operations.stagedMove.value)
+        assertFalse(operations.selectionMode.value)
+        composeTestRule.onNodeWithText("붙여넣기").assertIsDisplayed()
+    }
+
+    @Test
+    fun rowMenuMove_whileOtherRowsAreSelected_stagesOnlyThatRowAsAMove() {
+        composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(entryB.name).performClick()
+        composeTestRule.waitForIdle()
+
+        chooseFromRowMenu(document, "이동")
+
+        assertEquals(listOf(FileOperationSource.Local(document)), operations.staged.value)
+        assertTrue(operations.stagedMove.value)
+        assertFalse(operations.selectionMode.value)
     }
 
     private fun displayName(uri: Uri): String? =

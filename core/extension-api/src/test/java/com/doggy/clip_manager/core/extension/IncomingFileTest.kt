@@ -40,7 +40,6 @@ class IncomingFileTest {
             "IMAGE/JPEG" to ViewerKind.IMAGE,
             "text/plain" to ViewerKind.TEXT,
             "application/pdf" to ViewerKind.PDF,
-            "application/zip" to ViewerKind.CBZ,
             "application/x-cbz" to ViewerKind.CBZ,
             "application/vnd.comicbook+zip" to ViewerKind.CBZ,
         )
@@ -54,7 +53,13 @@ class IncomingFileTest {
     fun nameWithoutTheTypesExtension_getsOne() {
         assertEquals(content("content://media/42", "IMG_1.png"), IncomingFile("content://media/42", "IMG_1", "image/png", null).openRequest())
         assertEquals(content("content://dl/3", "readme.txt"), IncomingFile("content://dl/3", "readme", "text/plain", null).openRequest())
-        assertEquals(content("content://dl/4", "comic.zip.cbz"), IncomingFile("content://dl/4", "comic.zip", "application/zip", null).openRequest())
+    }
+
+    @Test
+    fun plainZip_opensNothingButAComicSentAsZipStillOpensByItsName() {
+        assertNull(IncomingFile("content://dl/4", "photos.zip", "application/zip", null).openRequest())
+        assertNull(IncomingFile("file:///sdcard/docs.zip", "docs.zip", "application/zip", "/sdcard/docs.zip").openRequest())
+        assertEquals(content("content://dl/6", "issue 1.cbz"), IncomingFile("content://dl/6", "issue 1.cbz", "application/zip", null).openRequest())
     }
 
     @Test

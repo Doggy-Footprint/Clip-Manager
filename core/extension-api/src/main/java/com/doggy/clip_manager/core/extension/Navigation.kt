@@ -2,7 +2,6 @@ package com.doggy.clip_manager.core.extension
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
@@ -30,6 +29,9 @@ data class OpenSlot<out R : OpenRequest>(val request: R, val queue: List<OpenReq
     private val position = sameKind.indexOf(request)
 
     fun adjacent(offset: Int): OpenRequest? = if (position < 0) null else sameKind.getOrNull(position + offset)
+
+    internal fun nearby(reach: Int): List<OpenRequest> =
+        if (position < 0) emptyList() else sameKind.subList(maxOf(0, position - reach), minOf(sameKind.size, position + reach + 1))
 }
 
 data class OpenState(
@@ -60,15 +62,7 @@ data class OpenState(
     }?.takeIf { it.request == request }
 
     companion object {
-        val Saver: Saver<OpenState, Any> = listSaver(
-            save = { listOf(it.video, (it.overlay as? OpenRequest.Image)?.uri) },
-            restore = { saved ->
-                OpenState(
-                    videoSlot = saved[0]?.let { OpenSlot(OpenRequest.Video(it)) },
-                    overlaySlot = saved[1]?.let { OpenSlot(OpenRequest.Image(it)) },
-                )
-            },
-        )
+        val Saver: Saver<OpenState, Any> = openStateSaver
     }
 }
 

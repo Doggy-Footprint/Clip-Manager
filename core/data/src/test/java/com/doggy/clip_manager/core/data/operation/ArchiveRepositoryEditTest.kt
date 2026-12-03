@@ -109,6 +109,39 @@ class ArchiveRepositoryEditTest {
     }
 
     @Test
+    fun editAndList_folderA_leaveTheSiblingFolderWhoseNameStartsWithA() = runTest {
+        val archive = ArchiveFixtures.buildZip(
+            tempFolder.newFile("siblings.zip"),
+            mapOf("a/x.txt" to origBytes, "ab/y.txt" to nestedBytes),
+        )
+
+        assertEquals(listOf(ArchiveEntry("a/x.txt", false, origBytes.size.toLong())), repository.list(archive, "a").entries)
+
+        val result = repository.edit(archive, listOf(ArchiveEdit.Delete("a")))
+
+        assertTrue("delete failed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(listOf("ab"), repository.list(archive).entries.map { it.path })
+        assertArrayEquals(nestedBytes, repository.open(archive, "ab/y.txt"))
+    }
+
+    @Test
+    fun edit_tar_writesAnEmptyFolderBackAsAFolder() = runTest {
+        val archive = ArchiveFixtures.buildTar(tempFolder.newFile("folders.tar"), mapOf("empty/" to ByteArray(0), "keep.txt" to origBytes))
+        assertTrue("setup: empty must start as a folder", repository.list(archive).entries.single { it.path == "empty" }.isDirectory)
+
+        val result = repository.edit(archive, listOf(ArchiveEdit.Rename("keep.txt", "kept.txt")))
+
+        assertTrue("rename failed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(
+            listOf(ArchiveEntry("empty", true, 0), ArchiveEntry("kept.txt", false, origBytes.size.toLong())),
+            repository.list(archive).entries.sortedBy { it.path },
+        )
+        val extracted = tempFolder.newFolder("folders-out")
+        repository.extract(archive, "", extracted).getOrThrow()
+        assertTrue(File(extracted, "empty").isDirectory)
+    }
+
+    @Test
     fun edit_V7_beforeReplaceFailureInjection_keepsOriginalBytesAndLeavesNoTempFiles() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("replace-fail.zip"), initialEntries())
         val originalBytes = archive.readBytes()

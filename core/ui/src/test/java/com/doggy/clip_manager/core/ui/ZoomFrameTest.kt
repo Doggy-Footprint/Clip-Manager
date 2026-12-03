@@ -122,6 +122,20 @@ class ZoomFrameTest {
     }
 
     @Test
+    fun maxScale_ofAnImageBiggerThanTheScreen_showsEachImagePixelAsTwoScreenPixels() {
+        val longCapture = ZoomFrame(viewport = Size(1080f, 970f), content = Size(1080f, 12000f))
+
+        assertEquals(2f * 1080f, longCapture.fitted.width * longCapture.maxScale, 1f)
+    }
+
+    @Test
+    fun maxScale_ofAnImageSmallerThanTheScreen_staysFiveTimesTheFit() {
+        val icon = ZoomFrame(viewport = Size(1080f, 970f), content = Size(200f, 100f))
+
+        assertEquals(5f, icon.maxScale)
+    }
+
+    @Test
     fun emptyContent_actsAsAViewportSizedContent() {
         val unknown = ZoomFrame(viewport = Size(1000f, 800f), content = Size.Zero, maxScale = 5f)
 

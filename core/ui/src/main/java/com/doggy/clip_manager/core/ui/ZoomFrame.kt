@@ -15,12 +15,9 @@ data class ZoomTransform(val scale: Float, val offset: Offset) {
 
 data class ZoomFrame(val viewport: Size, val content: Size, val maxScale: Float) {
 
-    val fitted: Size = if (viewport.width <= 0f || viewport.height <= 0f || content.width <= 0f || content.height <= 0f) {
-        viewport
-    } else {
-        val fit = min(viewport.width / content.width, viewport.height / content.height)
-        Size(content.width * fit, content.height * fit)
-    }
+    constructor(viewport: Size, content: Size) : this(viewport, content, readableMaxScale(viewport, content))
+
+    val fitted: Size = fitScale(viewport, content)?.let { content * it } ?: viewport
 
     private val center = Offset(viewport.width / 2f, viewport.height / 2f)
 
@@ -70,3 +67,16 @@ data class ZoomFrame(val viewport: Size, val content: Size, val maxScale: Float)
         val FULL = Rect(0f, 0f, 1f, 1f)
     }
 }
+
+private const val FIT_MAX_SCALE = 5f
+private const val SCREEN_PIXELS_PER_IMAGE_PIXEL_AT_MAX = 2f
+
+private fun fitScale(viewport: Size, content: Size): Float? =
+    if (viewport.width <= 0f || viewport.height <= 0f || content.width <= 0f || content.height <= 0f) {
+        null
+    } else {
+        min(viewport.width / content.width, viewport.height / content.height)
+    }
+
+private fun readableMaxScale(viewport: Size, content: Size): Float =
+    max(FIT_MAX_SCALE, fitScale(viewport, content)?.let { SCREEN_PIXELS_PER_IMAGE_PIXEL_AT_MAX / it } ?: FIT_MAX_SCALE)

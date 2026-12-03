@@ -130,9 +130,9 @@ class OperationViewModel @Inject constructor(
         clearSelection()
     }
 
-    fun stage(move: Boolean) {
-        if (_selected.value.isEmpty()) return
-        _staged.value = _selected.value
+    fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
+        if (sources.isEmpty()) return
+        _staged.value = sources
         _stagedMove.value = move
         clearSelection()
     }
@@ -246,7 +246,7 @@ class OperationViewModel @Inject constructor(
             }
             when (outcome) {
                 is TrashOutcome.Failed -> _message.value = outcome.error
-                is TrashOutcome.Trashed -> if (outcome.source is FileOperationSource.Local) trashed = trashed?.plus(outcome.entry)
+                is TrashOutcome.Trashed -> if (outcome.source !is FileOperationSource.Archived) trashed = trashed?.plus(outcome.entry)
             }
             remaining = remaining.drop(1)
         }

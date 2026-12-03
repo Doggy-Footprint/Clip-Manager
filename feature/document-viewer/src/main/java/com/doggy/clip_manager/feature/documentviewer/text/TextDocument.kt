@@ -46,6 +46,7 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
     private val blocks = mutableStateMapOf<Int, List<String>>()
     private val recency = LinkedHashSet<Int>()
     private val loading = HashSet<Int>()
+    private val shownLines = HashMap<Int, Int>()
 
     fun line(line: Int): String? = blocks[index.blockOf(line)]?.getOrNull(line % index.linesPerBlock)
 
@@ -73,7 +74,18 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
         emit(indexer.snapshot(complete = true))
     }
 
-    fun request(block: Int) {
+    fun retain(block: Int) {
+        shownLines[block] = (shownLines[block] ?: 0) + 1
+        request(block)
+    }
+
+    fun release(block: Int) {
+        val left = (shownLines[block] ?: 0) - 1
+        if (left > 0) shownLines[block] = left else shownLines -= block
+        trim()
+    }
+
+    private fun request(block: Int) {
         if (blocks[block] != null || !loading.add(block)) return
         val range = index.blockBytes(block)
         scope.launch {
@@ -112,10 +124,13 @@ internal class TextDocument(private val file: File, private val encoding: TextEn
     }
 
     private fun trim() {
-        while (recency.size > MAX_CACHED_BLOCKS) {
-            val oldest = recency.first()
-            recency -= oldest
-            blocks -= oldest
+        val oldestFirst = recency.iterator()
+        while (recency.size > MAX_CACHED_BLOCKS && oldestFirst.hasNext()) {
+            val block = oldestFirst.next()
+            if (block !in shownLines) {
+                oldestFirst.remove()
+                blocks -= block
+            }
         }
     }
 }

@@ -185,6 +185,24 @@ class ImageViewerTest {
         swipe("b.png", left = true)
         assertEquals(listOf(1), navigator.adjacentOffsets)
     }
+
+    @Test
+    fun aZoomedPhoto_isShownWholeAgain_afterPagingAwayAndBack() {
+        queueOpenedAt(1)
+        val whole = composeTestRule.onNodeWithContentDescription("b.png").fetchSemanticsNode().positionInRoot
+        composeTestRule.onNodeWithContentDescription("b.png").performTouchInput { doubleClick(center) }
+        composeTestRule.waitForIdle()
+        swipe("b.png", left = true)
+        swipe("b.png", left = true)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("c.png"), 5_000)
+
+        swipe("c.png", left = false)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("b.png"), 5_000)
+
+        val shown = composeTestRule.onNodeWithContentDescription("b.png").fetchSemanticsNode().positionInRoot
+        assertEquals(whole.x, shown.x, 0.5f)
+        assertEquals(whole.y, shown.y, 0.5f)
+    }
 }
 
 class NamedImageProvider : ContentProvider() {

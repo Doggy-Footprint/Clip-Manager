@@ -87,7 +87,7 @@ class FileOperationRepositoryTest {
     fun copyOrMove_V2_verificationFailureInjected_sourceKeptAndOutcomeFails() = runTest {
         val failingRepository = object : FileOperationRepository(context, archives) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
-            public override fun verify(source: FileOperationSource, destination: File): Boolean = false
+            public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = false
         }
         val sourceBytes = "must-survive".toByteArray()
         val source = tempFolder.newFile("source-verify-fail.bin").apply { writeBytes(sourceBytes) }

@@ -26,6 +26,11 @@ internal suspend fun transferFile(target: File, meter: TransferMeter, open: () -
     meter.finishFile()
 }
 
+internal fun InputStream.drain() {
+    val buffer = ByteArray(COPY_BUFFER_BYTES)
+    while (read(buffer) >= 0) Unit
+}
+
 internal fun InputStream.readAtMost(limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(COPY_BUFFER_BYTES)
@@ -37,10 +42,12 @@ internal fun InputStream.readAtMost(limit: Int): ByteArray {
     }
 }
 
-internal fun crc32Of(input: InputStream): Long {
+internal suspend fun crc32Of(input: InputStream): Long {
+    val context = currentCoroutineContext()
     val crc = CRC32()
     val buffer = ByteArray(COPY_BUFFER_BYTES)
     while (true) {
+        context.ensureActive()
         val read = input.read(buffer)
         if (read < 0) return crc.value
         crc.update(buffer, 0, read)

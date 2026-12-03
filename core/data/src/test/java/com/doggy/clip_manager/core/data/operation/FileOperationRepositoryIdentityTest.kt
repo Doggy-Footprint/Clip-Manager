@@ -55,7 +55,7 @@ class FileOperationRepositoryIdentityTest {
         val identity = RecordingIdentity()
         val repository = object : FileOperationRepository(context, archives, identity) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
-            public override fun verify(source: FileOperationSource, destination: File): Boolean = false
+            public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = false
         }
         val source = tmp.newFile("f.bin").apply { writeBytes("fail".toByteArray()) }
         val destDir = tmp.newFolder("dest-fail")
