@@ -41,4 +41,17 @@
     <string name="feature_video_player_info_size">파일 크기</string>
     <string name="feature_video_player_info_bitrate">평균 비트레이트</string>
     <string name="feature_video_player_info_bitrate_value">%1$s Mbps</string>
+    <string name="feature_video_player_swipe_brightness">밝기 %d%%</string>
+    <string name="feature_video_player_swipe_volume">볼륨 %d%%</string>
+    <string name="feature_video_player_swipe_scrub_forward">+%1$s (%2$s)</string>
+    <string name="feature_video_player_swipe_scrub_back">−%1$s (%2$s)</string>
+    <string name="feature_video_player_aspect_title">화면 비율</string>
+    <string name="feature_video_player_aspect_fit">화면에 맞춤</string>
+    <string name="feature_video_player_aspect_fit_summary">잘리는 곳 없이 원본 비율을 지킵니다</string>
+    <string name="feature_video_player_aspect_fill">화면 채우기</string>
+    <string name="feature_video_player_aspect_fill_summary">원본 비율을 지키고 넘치는 곳을 잘라냅니다</string>
+    <string name="feature_video_player_aspect_stretch">늘리기</string>
+    <string name="feature_video_player_aspect_stretch_summary">비율을 무시하고 화면 전체에 맞춥니다</string>
+    <string name="feature_video_player_aspect_16_9">16:9</string>
+    <string name="feature_video_player_aspect_4_3">4:3</string>
 </resources>

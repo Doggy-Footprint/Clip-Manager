@@ -1,4 +1,5 @@
 <resources>
+    <string name="feature_image_viewer_rotate">회전</string>
     <string name="feature_image_viewer_info">정보</string>
     <string name="feature_image_viewer_info_close">닫기</string>
     <string name="feature_image_viewer_info_name">이름</string>

@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.feature.imageviewer
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -13,8 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -24,14 +22,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.ViewerState
+import com.doggy.clip_manager.core.ui.ZoomState
 import com.doggy.clip_manager.core.ui.rememberViewerState
-import com.doggy.clip_manager.core.ui.rememberZoomState
 import com.doggy.clip_manager.core.ui.zoomable
 
 internal class LoadedPage(val name: String, val uri: String, val image: DecodedImage)
 
 @Composable
-internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean) {
+internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean, turns: Int) {
     val resolver = LocalContext.current.contentResolver
     val state = rememberViewerState(request) {
         val image = shown.of(request)
@@ -41,35 +39,32 @@ internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurre
         when (state) {
             ViewerState.Loading -> CircularProgressIndicator()
             is ViewerState.Failed -> Text(state.message)
-            is ViewerState.Ready -> ZoomableImage(state.value, isCurrent)
+            is ViewerState.Ready -> ZoomableImage(state.value, isCurrent, turns)
         }
     }
 }
 
 @Composable
-private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean) {
-    val zoom = rememberZoomState(page.image.bounds.size)
+private fun ZoomableImage(page: LoadedPage, isCurrent: Boolean, turns: Int) {
+    val orientation = page.image.orientation.turnedClockwise(turns)
+    val zoom = remember(page, orientation) { ZoomState(orientation.displayed(page.image.bounds.size)) }
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
-    val zoomed = Modifier.fillMaxSize().onSizeChanged { viewport = it }.zoomable(zoom)
+    val zoomed = Modifier.fillMaxSize().onSizeChanged { viewport = it }.zoomable(zoom).semantics {
+        contentDescription = page.name
+        role = Role.Image
+    }
     when (val image = page.image) {
         is StillImage -> {
-            val tile by rememberDetailTile(page.uri, image, zoom, viewport, enabled = isCurrent)
-            Image(
-                bitmap = image.bitmap,
-                contentDescription = page.name,
-                contentScale = ContentScale.Fit,
-                modifier = zoomed.drawWithContent {
-                    drawContent()
-                    tile?.let { drawTile(it, image.bitmap) }
+            val tile by rememberDetailTile(page.uri, image, orientation, zoom, viewport, enabled = isCurrent)
+            Box(
+                zoomed.drawBehind {
+                    val target = fitted(orientation.displayed(image.bounds.size))
+                    drawBitmap(image.bitmap, orientation, target)
+                    tile?.let { drawTile(it, target, orientation) }
                 },
             )
         }
-        is AnimatedImage -> Box(
-            zoomed.animatedDrawable(image.drawable).semantics {
-                contentDescription = page.name
-                role = Role.Image
-            },
-        )
+        is AnimatedImage -> Box(zoomed.animatedDrawable(image.drawable, orientation))
     }
 }

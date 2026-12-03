@@ -5,10 +5,12 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,19 +51,23 @@ internal class ImageViewer @Inject constructor(private val sources: SourceReader
             value = (loadViewerState { shown.of(request) } as? ViewerState.Ready)?.value?.name.orEmpty()
         }
         var infoShown by remember { mutableStateOf(false) }
+        var turns by remember(request) { mutableIntStateOf(0) }
         ViewerFrame(
             ViewerState.Ready(queue),
             onClose = navigator::closeOverlay,
             modifier = modifier,
             title = title,
             actions = {
+                IconButton(onClick = { turns++ }) {
+                    Icon(Icons.Outlined.Rotate90DegreesCw, contentDescription = stringResource(R.string.feature_image_viewer_rotate))
+                }
                 IconButton(onClick = { infoShown = true }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.feature_image_viewer_info))
                 }
             },
         ) { pages ->
             ImagePager(pages, onSettled = { page -> navigator.openAdjacent(request, page - pages.index) }) { page, isCurrent ->
-                ImagePage(shown, page, isCurrent)
+                ImagePage(shown, page, isCurrent, turns = if (page == request) turns else 0)
             }
         }
         if (infoShown) ImageInfoDialog(shown, request, onDismiss = { infoShown = false })

@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButtonColors
@@ -22,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -43,13 +43,14 @@ internal fun PlayerPaneLayout(
     onToggleFavorite: () -> Unit = {},
     onAddBookmark: (positionMs: Long) -> Unit = {},
     onRemoveBookmark: (id: Long) -> Unit = {},
-    onSeekToBookmark: (positionMs: Long) -> Unit = {},
+    onSeekTo: (positionMs: Long) -> Unit = {},
     onSeekBack: () -> Unit = {},
     onSeekForward: () -> Unit = {},
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
     onRepeatModeChange: (RepeatMode) -> Unit = {},
     onSubtitlesEnabledChange: (Boolean) -> Unit = {},
+    onAspectModeChange: (AspectMode) -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     var quickMenuVisible by remember { mutableStateOf(false) }
@@ -58,6 +59,22 @@ internal fun PlayerPaneLayout(
         if (seekFeedback == null) return@LaunchedEffect
         delay(SEEK_FEEDBACK_MS)
         seekFeedback = null
+    }
+    val levels = rememberDeviceLevels()
+    var swipeSession by remember { mutableStateOf<SwipeSession?>(null) }
+    var swipeFeedback by remember { mutableStateOf<SwipeFeedback?>(null) }
+    LaunchedEffect(swipeSession, swipeFeedback) {
+        if (swipeSession != null || swipeFeedback == null) return@LaunchedEffect
+        delay(SEEK_FEEDBACK_MS)
+        swipeFeedback = null
+    }
+    val onSwipe by rememberUpdatedState { intent: SwipeIntent ->
+        val session = swipeSession ?: SwipeSession(levels, uiState.positionMs, uiState.durationMs).also { swipeSession = it }
+        swipeFeedback = session.apply(intent)
+    }
+    val onSwipeEnd by rememberUpdatedState {
+        (swipeFeedback as? SwipeFeedback.Scrub)?.let { onSeekTo(it.targetMs) }
+        swipeSession = null
     }
     val onTap by rememberUpdatedState(onToggleControls)
     val onDoubleTap by rememberUpdatedState { zone: DoubleTapZone ->
@@ -79,21 +96,14 @@ internal fun PlayerPaneLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
-                .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) }),
+                .clipToBounds()
+                .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) })
+                .playerSwipeGestures(enabled = uiState.opened, onSwipe = { onSwipe(it) }, onSwipeEnd = { onSwipeEnd() }),
             contentAlignment = Alignment.Center,
         ) {
             val paneWidth = maxWidth
             if (uiState.opened) {
-                val aspectRatio = uiState.videoAspectRatio
-                val videoModifier = if (aspectRatio != null) {
-                    Modifier.aspectRatio(
-                        aspectRatio,
-                        matchHeightConstraintsFirst = matchHeightFirst(maxWidth.value, maxHeight.value, aspectRatio),
-                    )
-                } else {
-                    Modifier.fillMaxSize()
-                }
-                videoContent(videoModifier)
+                videoContent(Modifier.videoFrame(uiState.aspectMode, uiState.videoAspectRatio))
             } else {
                 Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
             }
@@ -103,12 +113,16 @@ internal fun PlayerPaneLayout(
             }
 
             seekFeedback?.let { feedback ->
-                SeekFeedbackBadge(
-                    feedback = feedback,
+                PlayerBadge(
+                    text = seekFeedbackText(feedback),
                     modifier = Modifier
                         .align(if (feedback.forward) Alignment.CenterEnd else Alignment.CenterStart)
                         .padding(horizontal = dimensionResource(R.dimen.feature_video_player_seek_feedback_margin)),
                 )
+            }
+
+            swipeFeedback?.let { feedback ->
+                PlayerBadge(text = swipeFeedbackText(feedback), modifier = Modifier.align(Alignment.Center))
             }
 
             AnimatedVisibility(
@@ -147,7 +161,7 @@ internal fun PlayerPaneLayout(
         if (bookmarkSheetVisible) {
             BookmarkSheet(
                 bookmarks = uiState.bookmarks,
-                onSeek = onSeekToBookmark,
+                onSeek = onSeekTo,
                 onRemove = onRemoveBookmark,
                 onDismiss = { bookmarkSheetVisible = false },
             )
@@ -157,6 +171,7 @@ internal fun PlayerPaneLayout(
                 uiState = uiState,
                 onRepeatModeChange = onRepeatModeChange,
                 onSubtitlesEnabledChange = onSubtitlesEnabledChange,
+                onAspectModeChange = onAspectModeChange,
                 onDismiss = { quickMenuVisible = false },
             )
         }

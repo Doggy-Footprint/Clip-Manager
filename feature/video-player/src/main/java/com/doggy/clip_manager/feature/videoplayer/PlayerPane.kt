@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -86,6 +87,9 @@ private fun PlayerContent(
     val fingerprint by metadataViewModel.fingerprint.collectAsStateWithLifecycle()
     val isFavorite by metadataViewModel.isFavorite.collectAsStateWithLifecycle()
     val bookmarks by metadataViewModel.bookmarks.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val aspectPreference = remember(context) { AspectModePreference(context) }
+    var aspectMode by remember { mutableStateOf(aspectPreference.mode) }
 
     DisposableEffect(player) { onDispose { player.pause() } }
 
@@ -141,6 +145,7 @@ private fun PlayerContent(
         title = File(viewModel.path.orEmpty()).name,
         opened = viewModel.opened,
         videoAspectRatio = viewModel.videoAspectRatio,
+        aspectMode = aspectMode,
         positionMs = sliderPositionMs.toLong(),
         durationMs = durationMs,
         isPlaying = isPlaying,
@@ -170,6 +175,10 @@ private fun PlayerContent(
         onNext = { queue?.move(1) },
         onRepeatModeChange = { viewModel.repeatMode = it },
         onSubtitlesEnabledChange = { viewModel.subtitlesEnabled = it },
+        onAspectModeChange = { mode ->
+            aspectMode = mode
+            aspectPreference.mode = mode
+        },
         onTogglePlayback = {
             if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs)) player.seekTo(0, SeekMode.KEYFRAME)
             if (player.isPlaying()) player.pause() else player.play()
@@ -212,7 +221,7 @@ private fun PlayerContent(
         onToggleFavorite = metadataViewModel::toggleFavorite,
         onAddBookmark = metadataViewModel::addBookmark,
         onRemoveBookmark = metadataViewModel::removeBookmark,
-        onSeekToBookmark = { positionMs ->
+        onSeekTo = { positionMs ->
             val target = positionMs.coerceIn(0L, maxOf(durationMs, 0L))
             player.seekTo(target, SeekMode.KEYFRAME)
             sliderPositionMs = target.toFloat()

@@ -46,12 +46,15 @@ internal fun Modifier.playerTapGestures(onTap: () -> Unit, onDoubleTap: (DoubleT
     }
 
 @Composable
-internal fun SeekFeedbackBadge(feedback: SeekFeedback, modifier: Modifier = Modifier) {
+internal fun seekFeedbackText(feedback: SeekFeedback): String = stringResource(
+    if (feedback.forward) R.string.feature_video_player_double_tap_forward else R.string.feature_video_player_double_tap_back,
+    feedback.totalMs / 1_000L,
+)
+
+@Composable
+internal fun PlayerBadge(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(
-            if (feedback.forward) R.string.feature_video_player_double_tap_forward else R.string.feature_video_player_double_tap_back,
-            feedback.totalMs / 1_000L,
-        ),
+        text = text,
         style = MaterialTheme.typography.titleMedium,
         color = colorResource(R.color.feature_video_player_content),
         modifier = modifier

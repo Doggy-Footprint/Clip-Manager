@@ -42,6 +42,7 @@ internal class Calls {
     var playbackToggles = 0
     val repeatModes = mutableListOf<RepeatMode>()
     val subtitleToggles = mutableListOf<Boolean>()
+    val aspectModes = mutableListOf<AspectMode>()
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -86,13 +87,14 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onToggleFavorite = { calls.favoriteToggles++ },
                     onAddBookmark = { calls.added += it },
                     onRemoveBookmark = { calls.removed += it },
-                    onSeekToBookmark = { calls.sought += it },
+                    onSeekTo = { calls.sought += it },
                     onSeekBack = { calls.backs++ },
                     onSeekForward = { calls.forwards++ },
                     onPrevious = { calls.previous++ },
                     onNext = { calls.next++ },
                     onRepeatModeChange = { calls.repeatModes += it },
                     onSubtitlesEnabledChange = { calls.subtitleToggles += it },
+                    onAspectModeChange = { calls.aspectModes += it },
                 )
             }
         }
