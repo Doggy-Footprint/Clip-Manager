@@ -73,8 +73,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/robolectric.properties') }}-restore
-          restore-keys: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/robolectric.properties') }}-
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-restore
+          restore-keys: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-
 
       - name: Unit and screenshot tests
         run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
@@ -82,10 +82,12 @@ jobs:
       - name: Name the Robolectric jar set
         id: robolectric-set
         if: always()
+        env:
+          RESTORE_KEY: ${{ steps.robolectric-restore.outputs.cache-primary-key }}
         run: |
           jars="$(find ~/.m2/repository/org/robolectric -name '*.jar' 2>/dev/null | sort)"
           echo "count=$(printf '%s' "$jars" | grep -c . || true)" >> "$GITHUB_OUTPUT"
-          echo "key=robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/robolectric.properties') }}-$(printf '%s' "$jars" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=${RESTORE_KEY%-restore}-$(printf '%s' "$jars" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Save Robolectric runtime jars
         if: always() && steps.robolectric-set.outputs.count != '0' && steps.robolectric-set.outputs.key != steps.robolectric-restore.outputs.cache-matched-key
