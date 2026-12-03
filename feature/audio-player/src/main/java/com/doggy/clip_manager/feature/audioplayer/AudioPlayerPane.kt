@@ -1,131 +1,316 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import android.content.Context
-import android.media.MediaPlayer
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.ui.formatTime
 import kotlinx.coroutines.delay
-import javax.inject.Inject
+import java.math.BigDecimal
 
-@HiltViewModel
-class AudioPlayerViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
-    private var mediaPlayer: MediaPlayer? = null
-    private var openedPath: String? = null
+private const val POSITION_POLL_MS = 200L
 
-    var isPlaying: Boolean by mutableStateOf(false)
-        private set
-    var opened: Boolean by mutableStateOf(false)
-        private set
-    var durationMs: Long by mutableStateOf(0L)
-        private set
+internal const val SEEK_SLIDER_TAG = "audio_seek_slider"
+internal const val ELAPSED_TIME_TAG = "audio_elapsed_time"
+internal const val TOTAL_TIME_TAG = "audio_total_time"
 
-    fun open(path: String) {
-        if (path == openedPath) return
-        release()
-        openedPath = path
-        opened = try {
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(path)
-                prepare()
-                setOnCompletionListener { this@AudioPlayerViewModel.isPlaying = false }
-            }
-            durationMs = mediaPlayer?.duration?.toLong() ?: 0L
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
+internal data class AudioPaneState(
+    val fileName: String,
+    val tags: AudioTags,
+    val playback: PlaybackState,
+    val positionMs: Long,
+    val canPrevious: Boolean,
+    val canNext: Boolean,
+    val repeat: RepeatMode,
+    val shuffle: Boolean,
+    val speed: Float,
+)
 
-    fun positionMs(): Long = mediaPlayer?.currentPosition?.toLong() ?: 0L
+internal interface AudioControls {
+    fun toggle()
 
-    fun togglePlayback() {
-        val player = mediaPlayer ?: return
-        if (player.isPlaying) {
-            player.pause()
-            isPlaying = false
-        } else {
-            player.start()
-            isPlaying = true
-        }
-    }
+    fun seekTo(positionMs: Long)
 
-    fun seekTo(ms: Long) {
-        mediaPlayer?.seekTo(ms.toInt())
-    }
+    fun previous()
 
-    fun release() {
-        mediaPlayer?.release()
-        mediaPlayer = null
-        openedPath = null
-        opened = false
-        isPlaying = false
-        durationMs = 0L
-    }
+    fun next()
 
-    override fun onCleared() = release()
+    fun cycleRepeat()
+
+    fun toggleShuffle()
+
+    fun setSpeed(speed: Float)
 }
 
 @Composable
-fun AudioPlayerPane(path: String, modifier: Modifier = Modifier, viewModel: AudioPlayerViewModel = hiltViewModel()) {
-    LaunchedEffect(path) { viewModel.open(path) }
-    DisposableEffect(Unit) { onDispose { viewModel.release() } }
-
-    if (!viewModel.opened) {
-        Text("파일을 열 수 없습니다", modifier = modifier.padding(16.dp))
-        return
-    }
-
-    var sliderPositionMs by remember(path) { mutableFloatStateOf(0f) }
-    var isDragging by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path, isDragging) {
-        while (!isDragging) {
-            sliderPositionMs = viewModel.positionMs().toFloat()
-            delay(200)
+internal fun AudioPlayerScreen(
+    request: OpenRequest.File,
+    path: String,
+    player: AudioPlayer,
+    queue: PlayQueue,
+    modifier: Modifier = Modifier,
+    readTags: suspend (String) -> AudioTags = ::readAudioTags,
+) {
+    val navigator = LocalExtensionNavigator.current
+    val onTrackEnd by rememberUpdatedState { queue.onTrackEnd(navigator, request, player::restart) }
+    LaunchedEffect(player, path) { player.load(path) { onTrackEnd() } }
+    LaunchedEffect(queue, request) { queue.follow(navigator, request) }
+    val tags by produceState(AudioTags(), path) { value = readTags(path) }
+    val playback = player.state
+    var currentMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(player, playback) {
+        currentMs = player.positionMs
+        if (playback is PlaybackState.Playing) {
+            while (true) {
+                delay(POSITION_POLL_MS)
+                currentMs = player.positionMs
+            }
         }
     }
+    val controls = object : AudioControls {
+        override fun toggle() = player.toggle()
 
-    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Audio, contentDescription = null)
-        Slider(
-            value = sliderPositionMs,
-            valueRange = 0f..(if (viewModel.durationMs > 0) viewModel.durationMs.toFloat() else 1f),
-            onValueChange = {
-                isDragging = true
-                sliderPositionMs = it
-            },
-            onValueChangeFinished = {
-                viewModel.seekTo(sliderPositionMs.toLong())
-                isDragging = false
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        override fun seekTo(positionMs: Long) {
+            player.seekTo(positionMs)
+            currentMs = positionMs
+        }
+
+        override fun previous() = queue.step(navigator, request, -1)
+
+        override fun next() = queue.step(navigator, request, 1)
+
+        override fun cycleRepeat() = queue.cycleRepeat()
+
+        override fun toggleShuffle() = queue.toggleShuffle(navigator, request)
+
+        override fun setSpeed(speed: Float) = player.setSpeed(speed)
+    }
+    val state = AudioPaneState(
+        fileName = request.source.name,
+        tags = tags,
+        playback = playback,
+        positionMs = currentMs,
+        canPrevious = queue.neighbor(navigator, request, -1) != null,
+        canNext = queue.neighbor(navigator, request, 1) != null,
+        repeat = queue.repeat,
+        shuffle = queue.shuffle,
+        speed = player.speed,
+    )
+    AudioPlayerPane(state, controls, modifier)
+}
+
+@Composable
+internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Artwork(state.tags.artwork)
+            Spacer(Modifier.height(24.dp))
+            Text(
+                state.tags.titleOr(state.fileName),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            state.tags.byline?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            if (state.playback == PlaybackState.Error) {
+                Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
+            } else {
+                SeekBar(state.playback, state.positionMs, controls::seekTo)
+            }
+            Transport(state, controls)
+            SpeedButton(state.speed, controls::setSpeed)
+        }
+    }
+}
+
+@Composable
+private fun Transport(state: AudioPaneState, controls: AudioControls) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        IconToggleButton(checked = state.shuffle, onCheckedChange = { controls.toggleShuffle() }) {
+            Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.feature_audio_player_shuffle))
+        }
+        IconButton(onClick = controls::previous, enabled = state.canPrevious) {
+            Icon(ClipIcons.SkipPrevious, contentDescription = stringResource(R.string.feature_audio_player_previous))
+        }
+        PlayButton(state.playback, controls::toggle)
+        IconButton(onClick = controls::next, enabled = state.canNext) {
+            Icon(ClipIcons.SkipNext, contentDescription = stringResource(R.string.feature_audio_player_next))
+        }
+        RepeatButton(state.repeat, controls::cycleRepeat)
+    }
+}
+
+internal fun speedLabel(speed: Float): String = BigDecimal(speed.toString()).stripTrailingZeros().toPlainString()
+
+@Composable
+private fun SpeedButton(speed: Float, onSelect: (Float) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.feature_audio_player_speed)
+    Box {
+        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(speed)))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PLAYBACK_SPEEDS.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(option))) },
+                    leadingIcon = { if (option == speed) Icon(Icons.Rounded.Check, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepeatButton(repeat: RepeatMode, onClick: () -> Unit) {
+    val (icon, label) = when (repeat) {
+        RepeatMode.OFF -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_off
+        RepeatMode.ALL -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_all
+        RepeatMode.ONE -> Icons.Rounded.RepeatOne to R.string.feature_audio_player_repeat_one
+    }
+    val tint = if (repeat == RepeatMode.OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+    IconButton(onClick = onClick) {
+        Icon(icon, contentDescription = stringResource(label), tint = tint)
+    }
+}
+
+@Composable
+private fun ColumnScope.Artwork(artwork: ImageBitmap?) {
+    val frame = Modifier
+        .weight(1f, fill = false)
+        .sizeIn(maxWidth = 280.dp, maxHeight = 280.dp)
+        .aspectRatio(1f)
+        .clip(MaterialTheme.shapes.large)
+    if (artwork != null) {
+        Image(
+            artwork,
+            contentDescription = stringResource(R.string.feature_audio_player_artwork),
+            contentScale = ContentScale.Crop,
+            modifier = frame,
         )
-        IconButton(onClick = { viewModel.togglePlayback() }) {
+    } else {
+        Box(frame.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(
-                if (viewModel.isPlaying) com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Pause else com.doggy.clip_manager.core.designsystem.icon.ClipIcons.Play,
+                ClipIcons.Audio,
                 contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxSize(0.4f),
             )
         }
+    }
+}
+
+@Composable
+private fun SeekBar(playback: PlaybackState, positionMs: Long, onSeek: (Long) -> Unit) {
+    val durationMs = (playback as? PlaybackState.Loaded)?.durationMs ?: 0L
+    var dragTargetMs by remember { mutableStateOf<Long?>(null) }
+    val shownMs = (dragTargetMs ?: positionMs).coerceIn(0L, durationMs)
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = shownMs.toFloat(),
+            valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
+            enabled = playback is PlaybackState.Loaded,
+            onValueChange = { dragTargetMs = it.toLong() },
+            onValueChangeFinished = {
+                dragTargetMs?.let(onSeek)
+                dragTargetMs = null
+            },
+            modifier = Modifier.fillMaxWidth().testTag(SEEK_SLIDER_TAG),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TimeLabel(shownMs, ELAPSED_TIME_TAG)
+            TimeLabel(durationMs, TOTAL_TIME_TAG)
+        }
+    }
+}
+
+@Composable
+private fun TimeLabel(ms: Long, tag: String) {
+    Text(
+        formatTime(ms),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+@Composable
+private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
+    val playing = playback is PlaybackState.Playing
+    FilledIconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded, modifier = Modifier.size(64.dp)) {
+        Icon(
+            if (playing) ClipIcons.Pause else ClipIcons.Play,
+            contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
+            modifier = Modifier.size(32.dp),
+        )
     }
 }

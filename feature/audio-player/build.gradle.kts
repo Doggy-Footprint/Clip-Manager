@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.clip.android.feature)
+    alias(libs.plugins.clip.roborazzi)
 }
 
 android {
@@ -8,4 +9,6 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    testImplementation(libs.androidx.activity.compose)
+    testImplementation(libs.androidx.test.core)
 }

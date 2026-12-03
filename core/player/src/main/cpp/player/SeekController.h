@@ -17,9 +17,18 @@ class SeekController {
 public:
     uint64_t request(int64_t positionMs, int mode) {
         std::lock_guard<std::mutex> lock(mutex_);
-        uint64_t generation = generation_.fetch_add(1, std::memory_order_relaxed) + 1;
-        pending_ = SeekRequest{positionMs, mode, generation};
-        return generation;
+        return requestLocked(positionMs, mode);
+    }
+
+    void markRendered(uint64_t generation) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (generation > rendered_) rendered_ = generation;
+    }
+
+    uint64_t requestRestore(int64_t renderedMs) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (rendered_ < latest_.generation) return requestLocked(latest_.positionMs, latest_.mode);
+        return requestLocked(renderedMs, 0);
     }
 
     std::optional<SeekRequest> take() {
@@ -41,9 +50,18 @@ public:
     }
 
 private:
+    uint64_t requestLocked(int64_t positionMs, int mode) {
+        uint64_t generation = generation_.fetch_add(1, std::memory_order_relaxed) + 1;
+        latest_ = SeekRequest{positionMs, mode, generation};
+        pending_ = latest_;
+        return generation;
+    }
+
     std::atomic<uint64_t> generation_{0};
     std::mutex mutex_;
     std::optional<SeekRequest> pending_;
+    SeekRequest latest_{0, 0, 0};
+    uint64_t rendered_ = 0;
 };
 
 }
