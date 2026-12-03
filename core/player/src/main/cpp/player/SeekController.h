@@ -27,13 +27,18 @@ public:
 
     uint64_t requestRestore(int64_t renderedMs) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (rendered_ < latest_.generation) return requestLocked(latest_.positionMs, latest_.mode);
+        if (seekingLocked()) return requestLocked(latest_.positionMs, latest_.mode);
         return requestLocked(renderedMs, 0);
     }
 
     int64_t positionMs(int64_t renderedMs) const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return rendered_ < latest_.generation ? latest_.positionMs : renderedMs;
+        return seekingLocked() ? latest_.positionMs : renderedMs;
+    }
+
+    bool isSeeking() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return seekingLocked();
     }
 
     std::optional<SeekRequest> take() {
@@ -55,6 +60,8 @@ public:
     }
 
 private:
+    bool seekingLocked() const { return rendered_ < latest_.generation; }
+
     uint64_t requestLocked(int64_t positionMs, int mode) {
         uint64_t generation = generation_.fetch_add(1, std::memory_order_relaxed) + 1;
         latest_ = SeekRequest{positionMs, mode, generation};

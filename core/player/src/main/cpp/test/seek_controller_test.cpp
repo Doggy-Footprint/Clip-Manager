@@ -194,6 +194,50 @@ void test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame() {
     assert(controller.positionMs(1'234) == 1'234);
 }
 
+void test_PL4_normal_seekNotYetOnScreenIsStillSeeking() {
+    SeekController controller;
+
+    controller.request(60'000, 0);
+
+    assert(controller.isSeeking());
+}
+
+void test_PL4_normal_seekOnScreenIsNoLongerSeeking() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, 0);
+
+    controller.markRendered(generation);
+
+    assert(!controller.isSeeking());
+}
+
+void test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking() {
+    SeekController controller;
+    uint64_t first = controller.request(50'000, 0);
+    controller.request(60'000, 0);
+
+    controller.markRendered(first);
+
+    assert(controller.isSeeking());
+}
+
+void test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn() {
+    SeekController controller;
+    controller.markRendered(controller.request(59'000, 0));
+
+    uint64_t restore = controller.requestRestore(59'500);
+    assert(controller.isSeeking());
+
+    controller.markRendered(restore);
+    assert(!controller.isSeeking());
+}
+
+void test_PL4_boundary_playerThatNeverSoughtIsNotSeeking() {
+    SeekController controller;
+
+    assert(!controller.isSeeking());
+}
+
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
     DecoderGate gate;
 
@@ -269,6 +313,11 @@ int main() {
     test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn();
     test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget();
     test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame();
+    test_PL4_normal_seekNotYetOnScreenIsStillSeeking();
+    test_PL4_normal_seekOnScreenIsNoLongerSeeking();
+    test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking();
+    test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn();
+    test_PL4_boundary_playerThatNeverSoughtIsNotSeeking();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();

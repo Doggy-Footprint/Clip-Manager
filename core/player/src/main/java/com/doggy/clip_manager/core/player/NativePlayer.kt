@@ -26,6 +26,8 @@ class NativePlayer {
 
     fun isPlaying(): Boolean = if (handle != 0L) nativeIsPlaying(handle) else false
 
+    fun isSeeking(): Boolean = if (handle != 0L) nativeIsSeeking(handle) else false
+
     fun seekTo(positionMs: Long, mode: SeekMode) {
         if (handle != 0L) nativeSeekTo(handle, positionMs, mode.nativeValue)
     }
@@ -64,6 +66,7 @@ class NativePlayer {
     private external fun nativePlay(handle: Long)
     private external fun nativePause(handle: Long)
     private external fun nativeIsPlaying(handle: Long): Boolean
+    private external fun nativeIsSeeking(handle: Long): Boolean
     private external fun nativeSeekTo(handle: Long, positionMs: Long, mode: Int)
     private external fun nativeSetSpeed(handle: Long, speed: Float)
     private external fun nativePositionMs(handle: Long): Long
