@@ -1,0 +1,102 @@
+package com.doggy.clip_manager.feature.browser
+
+import com.doggy.clip_manager.core.data.ListingOptions
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.repository.FileRepository
+import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class FolderSearchTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val root = File("/storage")
+    private val movies = File(root, "Movies")
+    private val trip = File(movies, "Trip2025")
+    private val hidden = File(root, ".hidden")
+    private val tree: Map<File, List<FileEntry>> = mapOf(
+        root to listOf(folder(movies), file(File(root, "trip.mp4")), folder(hidden)),
+        movies to listOf(file(File(movies, "notes.txt")), folder(trip)),
+        trip to listOf(file(File(trip, "beach.jpg")), file(File(trip, "TRIP.txt"))),
+        hidden to listOf(file(File(hidden, "trip.secret"))),
+    )
+
+    private fun folder(dir: File) = FileEntry(dir, isDirectory = true, isVideo = false)
+
+    private fun file(file: File) = FileEntry(file, isDirectory = false, isVideo = false)
+
+    private fun FolderSearch.paths(): List<String> = results.map { it.file.path }
+
+    @Test
+    fun search_X9_matchesNamesInSubfoldersIgnoringCase_shallowFirst() = runTest {
+        val done = searchFolder(root, "trip", ListingOptions()) { tree[it].orEmpty() }.last()
+
+        assertEquals(listOf("/storage/trip.mp4", "/storage/Movies/Trip2025", "/storage/Movies/Trip2025/TRIP.txt"), done.paths())
+        assertEquals(true, done.complete)
+    }
+
+    @Test
+    fun search_X9_hiddenEntriesFollowTheHiddenToggle() = runTest {
+        val shown = searchFolder(root, "secret", ListingOptions(showHidden = true)) { tree[it].orEmpty() }.last()
+        val filtered = searchFolder(root, "secret", ListingOptions()) { tree[it].orEmpty() }.last()
+
+        assertEquals(listOf("/storage/.hidden/trip.secret"), shown.paths())
+        assertEquals(emptyList<String>(), filtered.paths())
+    }
+
+    @Test
+    fun search_X9_streamsMatchesBeforeTheWalkFinishes() = runTest {
+        val early = searchFolder(root, "trip", ListingOptions()) { dir ->
+            if (dir == trip) awaitCancellation() else tree[dir].orEmpty()
+        }.first { it.results.size == 2 }
+
+        assertEquals(listOf("/storage/trip.mp4", "/storage/Movies/Trip2025"), early.paths())
+        assertFalse(early.complete)
+    }
+
+    @Test
+    fun search_X9_newQueryOrClosingCancelsTheRunningWalk() = runTest {
+        val reachedTrip = Channel<Unit>(Channel.UNLIMITED)
+        val cancelled = Channel<Unit>(Channel.UNLIMITED)
+        val repository = object : FileRepository {
+            override val rootDir = root
+
+            override suspend fun list(dir: File): List<FileEntry> {
+                if (dir != trip) return tree[dir].orEmpty()
+                reachedTrip.trySend(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.trySend(Unit)
+                }
+            }
+        }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+
+        viewModel.setSearch("trip")
+        reachedTrip.receive()
+        viewModel.setSearch("notes")
+        cancelled.receive()
+        reachedTrip.receive()
+        val notes = viewModel.search.first { it != null && it.query == "notes" && it.results.isNotEmpty() }
+        assertEquals(listOf("/storage/Movies/notes.txt"), notes?.paths())
+
+        viewModel.setSearch(null)
+        cancelled.receive()
+        assertEquals(null, viewModel.search.first { it == null })
+    }
+}

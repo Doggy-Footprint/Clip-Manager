@@ -3,6 +3,8 @@ package com.doggy.clip_manager.feature.browser
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,9 +44,15 @@ internal fun BrowserActions(
     options: ListingOptions,
     onOptionsChange: (ListingOptions) -> Unit,
     onNewFolder: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (onSearch != null) {
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.feature_browser_search))
+            }
+        }
         SortMenu(options, onOptionsChange)
         MoreMenu(options, onOptionsChange, onNewFolder)
     }

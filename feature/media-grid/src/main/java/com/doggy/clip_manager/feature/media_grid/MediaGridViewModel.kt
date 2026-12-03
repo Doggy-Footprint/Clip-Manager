@@ -16,6 +16,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.media.MediaRepository
+import com.doggy.clip_manager.core.extension.ExtensionNavigator
+import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
@@ -79,11 +81,10 @@ private const val KEY_TREAT_AS_PATHLESS = "mediaGrid.treatAsPathless"
 @Composable
 fun MediaGridRoute(
     kind: MediaKind,
-    onEntrySelected: (MediaEntry) -> Unit,
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
-    onEntryLongClick: (MediaEntry) -> Unit = {},
     treatAsPathless: Boolean = false,
+    navigator: ExtensionNavigator = LocalExtensionNavigator.current,
     viewModel: MediaGridViewModel = hiltViewModel(),
     operations: OperationViewModel = hiltViewModel(),
 ) {
@@ -115,10 +116,14 @@ fun MediaGridRoute(
             uiState = effectiveUiState,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,
-            onEntryClick = onEntrySelected,
+            onEntryClick = { entry ->
+                viewModel.select(entry.uri)
+                val shown = (effectiveUiState as? MediaGridUiState.Success)?.entries.orEmpty()
+                val requests = shown.associateWith(MediaEntry::openRequest)
+                navigator.open(requests.getValue(entry), requests.values.toList())
+            },
             modifier = Modifier.fillMaxSize(),
             selectedUri = selectedUri,
-            onEntryLongClick = onEntryLongClick,
             operations = operations,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))

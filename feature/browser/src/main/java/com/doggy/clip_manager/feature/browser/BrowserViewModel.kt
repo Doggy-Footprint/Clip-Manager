@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,11 +32,13 @@ sealed interface BrowserUiState {
 
     data class Success(
         val currentDir: File,
-        val isAtRoot: Boolean,
+        val root: File,
         val entries: List<FileEntry>,
         val archive: ArchiveLocation? = null,
         val options: ListingOptions = ListingOptions(),
-    ) : BrowserUiState
+    ) : BrowserUiState {
+        val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == root.absolutePath
+    }
 }
 
 @HiltViewModel
@@ -47,6 +51,7 @@ class BrowserViewModel @Inject constructor(
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
+    private val searchQuery = MutableStateFlow<String?>(null)
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
     val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
@@ -63,7 +68,7 @@ class BrowserViewModel @Inject constructor(
             if (archive != null) {
                 BrowserUiState.Success(
                     currentDir = dir,
-                    isAtRoot = false,
+                    root = fileRepository.rootDir,
                     entries = archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
                         FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
                     },
@@ -72,7 +77,7 @@ class BrowserViewModel @Inject constructor(
             } else {
                 BrowserUiState.Success(
                     currentDir = dir,
-                    isAtRoot = dir.absolutePath == fileRepository.rootDir.absolutePath,
+                    root = fileRepository.rootDir,
                     entries = fileRepository.list(dir),
                 )
             }
@@ -81,6 +86,17 @@ class BrowserViewModel @Inject constructor(
     val uiState: StateFlow<BrowserUiState> = combine(listing, options) { success, options ->
         success.copy(entries = FileListing.arrange(success.entries, options), options = options)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options, reloadCount) { query, dir, options, _ ->
+        query?.let { Triple(it, dir, options) }
+    }.flatMapLatest { request ->
+        request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setSearch(query: String?) {
+        searchQuery.value = query
+    }
 
     fun setOptions(next: ListingOptions) {
         options.value = next
@@ -93,7 +109,10 @@ class BrowserViewModel @Inject constructor(
             if (entry.isDirectory) archiveState.value = archive.copy(path = internalPath(entry.file, archive.archive))
             return
         }
-        if (entry.isDirectory) currentDir.value = entry.file
+        if (entry.isDirectory) {
+            searchQuery.value = null
+            currentDir.value = entry.file
+        }
     }
 
     fun openArchive(file: File, password: CharArray? = null) {
@@ -112,6 +131,8 @@ class BrowserViewModel @Inject constructor(
                 null -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
+                    searchQuery.value = null
+                    file.parentFile?.let { currentDir.value = it }
                     archiveState.value = ArchiveLocation(file, "", password, listing.readOnly)
                 }
                 else -> _archiveError.value = reason.name
@@ -142,6 +163,16 @@ class BrowserViewModel @Inject constructor(
         if (currentDir.value.absolutePath == fileRepository.rootDir.absolutePath) return false
         currentDir.value = currentDir.value.parentFile ?: fileRepository.rootDir
         return true
+    }
+
+    internal fun goTo(place: Place) {
+        when (place) {
+            is Place.Folder -> {
+                archiveState.value = null
+                currentDir.value = place.dir
+            }
+            is Place.InArchive -> archiveState.value = archiveState.value?.copy(path = place.path)
+        }
     }
 
     fun reload() {

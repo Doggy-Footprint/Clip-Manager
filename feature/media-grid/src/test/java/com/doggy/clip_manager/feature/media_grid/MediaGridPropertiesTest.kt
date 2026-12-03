@@ -72,7 +72,7 @@ class MediaGridPropertiesTest {
         showGrid(listOf(entryFor(file, 1)))
 
         composeTestRule.onNodeWithText("holiday.mp4").performTouchInput { longClick() }
-        composeTestRule.onNodeWithText("정보").performClick()
+        composeTestRule.onNodeWithContentDescription("정보").performClick()
 
         composeTestRule.waitUntil(5_000) { shows("(55 바이트)") }
         composeTestRule.onNodeWithText(file.absolutePath).assertExists()

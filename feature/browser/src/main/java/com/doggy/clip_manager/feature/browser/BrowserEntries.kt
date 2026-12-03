@@ -81,10 +81,11 @@ internal fun FileRow(
     thumbnailLoader: ThumbnailLoader,
     showHidden: Boolean = false,
     onRename: (() -> Unit)? = null,
+    location: String? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
-    val details = entryDetails(entry, showHidden)
+    val details = location ?: entryDetails(entry, showHidden)
     ListItem(
         headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
         supportingContent = if (details.isEmpty()) null else {

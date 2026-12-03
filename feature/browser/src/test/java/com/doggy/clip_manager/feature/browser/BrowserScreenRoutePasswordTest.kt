@@ -64,7 +64,7 @@ class BrowserScreenRoutePasswordTest {
 
         composeTestRule.setContent {
             BrowserScreenRoute(
-                onOpenVideo = {},
+                navigator = RecordingNavigator(),
                 viewModel = browserViewModel,
                 operations = operations,
             )

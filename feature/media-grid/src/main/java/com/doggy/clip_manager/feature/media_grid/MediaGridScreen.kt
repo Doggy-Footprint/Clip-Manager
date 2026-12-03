@@ -45,7 +45,6 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.ConflictDialog
-import com.doggy.clip_manager.core.operation.ItemActionsMenu
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
@@ -64,7 +63,6 @@ internal fun MediaGridScreen(
     onEntryClick: (MediaEntry) -> Unit,
     modifier: Modifier = Modifier,
     selectedUri: String? = null,
-    onEntryLongClick: (MediaEntry) -> Unit = {},
     operations: OperationViewModel? = null,
 ) {
     val success = uiState as? MediaGridUiState.Success
@@ -120,8 +118,7 @@ internal fun MediaGridScreen(
                                 onClick = {
                                     if (operations != null && selectionMode) operations.toggle(entry.toSource()) else onEntryClick(entry)
                                 },
-                                onLongClick = { onEntryLongClick(entry) },
-                                operations = operations,
+                                onLongClick = operations?.let { { it.beginSelection(entry.toSource()) } },
                             )
                         }
                     }
@@ -170,43 +167,24 @@ private fun MediaGridCell(
     entry: MediaEntry,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    operations: OperationViewModel? = null,
+    onLongClick: (() -> Unit)?,
 ) {
     val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
-    var menuExpanded by remember { mutableStateOf(false) }
-    Box {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                .combinedClickable(onClick = onClick, onLongClick = { onLongClick(); if (operations != null) menuExpanded = true })
-                .padding(spacing),
-        ) {
-            MediaThumbnailImage(entry, Modifier.fillMaxWidth().aspectRatio(1f))
-            Text(
-                entry.displayName,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (operations != null) {
-            val source = entry.toSource()
-            ItemActionsMenu(
-                expanded = menuExpanded,
-                onDismiss = { menuExpanded = false },
-                onCopy = { operations.toggle(source); operations.stage(move = false) },
-                onMove = { operations.toggle(source); operations.stage(move = true) },
-                onZip = {
-                    val dir = android.os.Environment.getExternalStorageDirectory()
-                    operations.zip(listOf(source), java.io.File(dir, "archive_${System.currentTimeMillis()}.zip"))
-                },
-                onDelete = { operations.delete(listOf(source)) },
-                onInfo = { operations.showProperties(listOf(source)) },
-            )
-        }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(spacing),
+    ) {
+        MediaThumbnailImage(entry, Modifier.fillMaxWidth().aspectRatio(1f))
+        Text(
+            entry.displayName,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

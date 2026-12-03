@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.BuiltInTab
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
@@ -34,16 +33,11 @@ internal class MediaGridTab(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        val navigator = LocalExtensionNavigator.current
         val viewModel: MediaGridViewModel = hiltViewModel()
         val selectedUri by viewModel.selectedUri.collectAsStateWithLifecycle()
         val treatAsPathless by viewModel.treatAsPathless.collectAsStateWithLifecycle()
         MediaGridRoute(
             kind = kind,
-            onEntrySelected = { entry ->
-                viewModel.select(entry.uri)
-                navigator.open(entry.openRequest())
-            },
             selectedUri = selectedUri,
             treatAsPathless = treatAsPathless,
             modifier = modifier,

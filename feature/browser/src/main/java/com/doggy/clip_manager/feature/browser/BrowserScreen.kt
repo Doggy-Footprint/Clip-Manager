@@ -1,26 +1,23 @@
 package com.doggy.clip_manager.feature.browser
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,12 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
@@ -41,7 +37,6 @@ import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
-import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
@@ -51,117 +46,12 @@ import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
-import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
 
 internal fun isArchiveName(name: String): Boolean {
     val lower = name.lowercase()
     return lower.endsWith(".zip") || lower.endsWith(".cbz") || lower.endsWith(".7z") ||
         lower.endsWith(".tar") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz") || lower.endsWith(".tar.xz")
-}
-
-@Composable
-fun BrowserScreenRoute(
-    onOpenVideo: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    selectedPath: String? = null,
-    compact: Boolean = false,
-    onOpenViewer: (FileOperationSource) -> Unit = {},
-    viewModel: BrowserViewModel = hiltViewModel(),
-    operations: OperationViewModel = hiltViewModel(),
-) {
-    val permission = rememberStoragePermissionState()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val passwordRequest by viewModel.passwordRequest.collectAsStateWithLifecycle()
-    val passwordError by viewModel.passwordError.collectAsStateWithLifecycle()
-    val archiveError by viewModel.archiveError.collectAsStateWithLifecycle()
-    val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
-    val message by operations.message.collectAsStateWithLifecycle()
-    val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
-    val undoLabel = stringResource(R.string.feature_browser_undo)
-
-    LaunchedEffect(permission.granted) {
-        if (permission.granted) viewModel.reload()
-    }
-    LaunchedEffect(refreshTick) {
-        if (refreshTick > 0) viewModel.reload()
-    }
-    LaunchedEffect(message) {
-        val text = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(text)
-        operations.consumeMessage()
-    }
-    LaunchedEffect(undoableTrash) {
-        if (undoableTrash.isEmpty()) return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) operations.undoTrash(undoableTrash) else operations.consumeUndoableTrash()
-    }
-    val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
-    BackHandler(enabled = permission.granted && !isAtRoot) { viewModel.navigateUp() }
-
-    Box(modifier.fillMaxSize()) {
-        BrowserScreen(
-            uiState = uiState,
-            modifier = Modifier.fillMaxSize(),
-            selectedPath = selectedPath,
-            compact = compact,
-            permissionGranted = permission.granted,
-            onRequestPermission = permission::request,
-            onEntryClick = { entry ->
-                val success = uiState as? BrowserUiState.Success
-                when {
-                    entry.isDirectory -> viewModel.open(entry)
-                    success?.archive != null -> {
-                        val path = entry.file.path.removePrefix(success.archive.archive.path).trim('/')
-                        onOpenViewer(FileOperationSource.Archived(success.archive.archive, path, success.archive.password))
-                    }
-                    entry.isVideo -> onOpenVideo(entry.file.absolutePath)
-                    ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED -> onOpenViewer(FileOperationSource.Local(entry.file))
-                    isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
-                }
-            },
-            onOpenAsFolder = { entry -> viewModel.openArchive(entry.file) },
-            onNavigateUp = { viewModel.navigateUp() },
-            operations = operations,
-            onOptionsChange = viewModel::setOptions,
-        )
-        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
-    }
-
-    if (passwordRequest != null) {
-        var input by remember(passwordRequest) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelArchivePassword() },
-            title = { Text("암호") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                    )
-                    if (passwordError) Text("암호가 올바르지 않습니다")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.submitArchivePassword(input.toCharArray()) }) { Text("확인") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelArchivePassword() }) { Text("취소") }
-            },
-        )
-    }
-    if (archiveError != null) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissArchiveError() },
-            title = { Text("압축을 열 수 없습니다") },
-            text = { Text(archiveError.orEmpty()) },
-            confirmButton = { TextButton(onClick = { viewModel.dismissArchiveError() }) { Text("확인") } },
-        )
-    }
 }
 
 @Composable
@@ -178,8 +68,15 @@ internal fun BrowserScreen(
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
     onOptionsChange: ((ListingOptions) -> Unit)? = null,
+    reveal: Set<String> = emptySet(),
+    onRevealed: () -> Unit = {},
+    search: FolderSearch? = null,
+    onSearchChange: ((String?) -> Unit)? = null,
+    onPlaceClick: (Place) -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
+    val shown = search?.results ?: success?.entries.orEmpty()
+    val rootLabel = stringResource(R.string.feature_browser_storage_root)
 
     DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
     LaunchedEffect(success?.currentDir, success?.archive?.path) { operations?.leaveScreen() }
@@ -191,13 +88,18 @@ internal fun BrowserScreen(
     var applyRemaining by remember { mutableStateOf(false) }
     var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
-    fun sourceOf(entry: FileEntry): FileOperationSource {
-        val archive = success?.archive
-        return if (archive != null) {
-            FileOperationSource.Archived(archive.archive, entry.file.path.removePrefix(archive.archive.path).trim('/'), archive.password)
-        } else {
-            FileOperationSource.Local(entry.file)
-        }
+    fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
+
+    val folderListState = rememberLazyListState()
+    val resultListState = rememberLazyListState()
+    val listState = if (search == null) folderListState else resultListState
+    LaunchedEffect(reveal, success?.entries) {
+        val entries = success?.entries.orEmpty()
+        val index = entries.indexOfFirst { it.file.absolutePath in reveal }
+        if (index < 0) return@LaunchedEffect
+        withFrameNanos {}
+        if (!folderListState.fullyShows(entries[index].file.absolutePath)) folderListState.animateScrollToItem(index)
+        onRevealed()
     }
 
     Column(modifier.fillMaxSize()) {
@@ -211,6 +113,11 @@ internal fun BrowserScreen(
                     } else {
                         null
                     },
+                    onSearch = if (onSearchChange != null && success.archive == null && search == null) {
+                        { onSearchChange("") }
+                    } else {
+                        null
+                    },
                 )
             }
             if (operations != null) {
@@ -220,7 +127,7 @@ internal fun BrowserScreen(
                     onSelect = { operations.enterSelection() },
                     onExit = { operations.clearSelection() },
                     modifier = Modifier.weight(1f),
-                    onSelectAll = success?.let { listed -> { operations.selectAll(listed.entries.map(::sourceOf)) } },
+                    onSelectAll = success?.let { { operations.selectAll(shown.map(::sourceOf)) } },
                 )
             }
         }
@@ -230,18 +137,22 @@ internal fun BrowserScreen(
                     Icon(ClipIcons.ArrowBack, contentDescription = null)
                 }
             }
-        } else ClipTopAppBar(
-            title = success?.archive?.let { archive ->
-                if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
-            } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
-                ?: stringResource(R.string.feature_browser_title),
-            subtitle = success?.archive?.archive?.absolutePath?.takeIf { permissionGranted }
-                ?: success?.currentDir?.absolutePath?.takeIf { permissionGranted },
-            onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
-        )
+        } else if (search != null && onSearchChange != null) {
+            SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) })
+        } else {
+            ClipTopAppBar(
+                title = success?.archive?.let { archive ->
+                    if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
+                } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
+                    ?: stringResource(R.string.feature_browser_title),
+                onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
+            )
+            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(rootLabel), onCrumbClick = onPlaceClick)
+        }
+        if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {
             when {
-                compact && (!permissionGranted || success == null || success.entries.isEmpty()) -> Unit
+                compact && (!permissionGranted || success == null || shown.isEmpty()) -> Unit
                 !permissionGranted -> EmptyState(
                     icon = ClipIcons.Lock,
                     title = stringResource(R.string.feature_browser_permission_title),
@@ -252,12 +163,15 @@ internal fun BrowserScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                success.entries.isEmpty() -> EmptyState(
+                search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
+                    EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
+                }
+                shown.isEmpty() -> EmptyState(
                     icon = ClipIcons.FolderOpen,
                     title = stringResource(R.string.feature_browser_empty_title),
                 )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(success.entries, key = { it.file.absolutePath }) { entry ->
+                else -> LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                    items(shown, key = { it.file.absolutePath }) { entry ->
                         val entrySelected = entry.file.absolutePath == selectedPath ||
                             (operations != null && selected.contains(sourceOf(entry)))
                         val onClick = {
@@ -298,6 +212,7 @@ internal fun BrowserScreen(
                             thumbnailLoader = thumbnailLoader,
                             showHidden = success.options.showHidden,
                             onRename = rename,
+                            location = search?.let { locationOf(entry.file, success.root, rootLabel) },
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }
@@ -353,6 +268,10 @@ internal fun BrowserScreen(
             onCancel = { operations.cancelConflict() },
         )
     }
+}
+
+private fun LazyListState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
+    it.key == key && it.offset >= layoutInfo.viewportStartOffset && it.offset + it.size <= layoutInfo.viewportEndOffset
 }
 
 private fun conflictName(source: FileOperationSource): String = when (source) {

@@ -65,8 +65,6 @@ class MediaGridScreenSelectionTest {
         ),
     )
 
-    private var onEntryLongClick: (MediaEntry) -> Unit = {}
-
     private fun ComposeContentTestRule.setMediaGrid(operations: OperationViewModel, entries: List<MediaEntry>) {
         setContent {
             MediaGridScreen(
@@ -74,7 +72,6 @@ class MediaGridScreenSelectionTest {
                 permissionGranted = true,
                 onRequestPermission = {},
                 onEntryClick = {},
-                onEntryLongClick = { onEntryLongClick(it) },
                 operations = operations,
             )
         }
@@ -83,7 +80,6 @@ class MediaGridScreenSelectionTest {
     private fun runSixItemScenario(kind: MediaKind) {
         val operations = newOperationsViewModel()
         val entries = entriesFor(kind)
-        onEntryLongClick = {}
         composeTestRule.setMediaGrid(operations, entries)
 
         composeTestRule.onNodeWithText("선택").performClick()
@@ -117,17 +113,12 @@ class MediaGridScreenSelectionTest {
         assertTrue(!operations.selectionMode.value)
         assertEquals(0, operations.selected.value.size)
 
-        var longClicked: MediaEntry? = null
-        onEntryLongClick = { longClicked = it }
-        composeTestRule.onNodeWithText(entries[0].displayName).performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(entries[1].displayName).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
-        assertEquals(entries[0].uri, longClicked?.uri)
-        assertTrue("long-press must not enter selection mode", !operations.selectionMode.value)
-        composeTestRule.onNodeWithText("선택").assertIsEnabled()
-        composeTestRule.onNodeWithText("복사").assertIsDisplayed()
-        composeTestRule.onNodeWithText("이동").assertIsDisplayed()
-        composeTestRule.onNodeWithText("ZIP").assertIsDisplayed()
-        composeTestRule.onNodeWithText("삭제").assertIsDisplayed()
+        assertTrue(operations.selectionMode.value)
+        assertEquals(listOf(entries[1].toSource()), operations.selected.value)
+        composeTestRule.onNodeWithText("선택 해제 (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("복사").assertIsEnabled()
     }
 
     @Test

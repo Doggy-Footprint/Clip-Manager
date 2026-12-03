@@ -61,7 +61,7 @@ class BrowserScreenSelectionTest {
         document = File(dir, "notes.docx").apply { writeBytes(ByteArray(1)) }
         uiState = BrowserUiState.Success(
             currentDir = dir,
-            isAtRoot = true,
+            root = dir,
             entries = listOf(
                 FileEntry(entryA, isDirectory = false, isVideo = true),
                 FileEntry(entryB, isDirectory = false, isVideo = true),

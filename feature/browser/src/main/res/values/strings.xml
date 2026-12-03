@@ -28,4 +28,9 @@
     <string name="feature_browser_new_folder_failed">폴더를 만들지 못했습니다</string>
     <string name="feature_browser_trashed">%1$d개 항목을 휴지통으로 옮겼습니다</string>
     <string name="feature_browser_undo">실행 취소</string>
+    <string name="feature_browser_search">검색</string>
+    <string name="feature_browser_search_hint">이 폴더와 하위 폴더에서 검색</string>
+    <string name="feature_browser_search_close">검색 닫기</string>
+    <string name="feature_browser_search_empty">일치하는 항목이 없습니다</string>
+    <string name="feature_browser_storage_root">내장 저장소</string>
 </resources>

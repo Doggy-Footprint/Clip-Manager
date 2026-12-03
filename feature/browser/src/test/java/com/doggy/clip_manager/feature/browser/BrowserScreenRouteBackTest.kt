@@ -1,0 +1,92 @@
+package com.doggy.clip_manager.feature.browser
+
+import android.Manifest
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29])
+class BrowserScreenRouteBackTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val navigator = RecordingNavigator()
+    private var browserShown by mutableStateOf(true)
+
+    private fun showRoute(dir: File) {
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        val context = composeTestRule.activity
+        val archives = ArchiveRepository()
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore())
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        composeTestRule.setContent {
+            if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }
+            if (browserShown) BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun tap(text: String) {
+        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.onNodeWithText(text).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun pressBack() {
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun back_G5_afterTheBrowserReturnsUnderAnOpenViewer_closesTheViewerAndStaysInTheFolder() {
+        val dir = tempFolder.newFolder("back-root")
+        File(dir, "inner").mkdir()
+        File(dir, "inner/notes.txt").writeText("n")
+        showRoute(dir)
+        tap("inner")
+        tap("notes.txt")
+        browserShown = false
+        composeTestRule.waitForIdle()
+        browserShown = true
+        composeTestRule.waitForIdle()
+
+        pressBack()
+
+        assertEquals(null, navigator.openState.overlay)
+        composeTestRule.waitUntil(5_000) { shows("notes.txt") }
+
+        pressBack()
+
+        composeTestRule.waitUntil(5_000) { shows("inner") && !shows("notes.txt") }
+    }
+}
