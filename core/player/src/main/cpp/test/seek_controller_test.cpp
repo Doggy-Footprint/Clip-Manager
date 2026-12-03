@@ -1,3 +1,4 @@
+#include "DecoderGate.h"
 #include "SeekController.h"
 
 #include <atomic>
@@ -8,6 +9,8 @@
 #include <thread>
 #include <vector>
 
+using clip::DecoderGate;
+using clip::PacketAdmission;
 using clip::SeekController;
 using clip::SeekRequest;
 
@@ -158,6 +161,39 @@ void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
     assert(req->mode == 0);
 }
 
+void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
+    DecoderGate gate;
+
+    assert(gate.admit(1, true) == PacketAdmission::Feed);
+    assert(gate.admit(1, false) == PacketAdmission::Feed);
+}
+
+void test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter() {
+    DecoderGate gate;
+    gate.admit(1, true);
+    gate.admit(1, false);
+
+    assert(gate.admit(2, true) == PacketAdmission::FlushThenFeed);
+    assert(gate.admit(2, false) == PacketAdmission::Feed);
+    assert(gate.admit(2, false) == PacketAdmission::Feed);
+}
+
+void test_P15_edge_newSeekDropsPacketsUntilItsKeyframe() {
+    DecoderGate gate;
+    gate.admit(1, true);
+
+    assert(gate.admit(2, false) == PacketAdmission::Drop);
+    assert(gate.admit(2, true) == PacketAdmission::FlushThenFeed);
+    assert(gate.admit(2, false) == PacketAdmission::Feed);
+}
+
+void test_P15_boundary_freshDecoderDropsLeadingNonKeyframes() {
+    DecoderGate gate;
+
+    assert(gate.admit(1, false) == PacketAdmission::Drop);
+    assert(gate.admit(1, true) == PacketAdmission::Feed);
+}
+
 }
 
 int main() {
@@ -170,6 +206,10 @@ int main() {
     test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
     test_C19_edge_staleRenderDoesNotSettleNewerTarget();
     test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
+    test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
+    test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
+    test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();
+    test_P15_boundary_freshDecoderDropsLeadingNonKeyframes();
 
     std::printf("SeekController tests: all passed\n");
     return 0;

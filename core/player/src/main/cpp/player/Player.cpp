@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "CodecMap.h"
+#include "DecoderGate.h"
 
 extern "C" {
 #include <libavutil/channel_layout.h>
@@ -15,6 +16,7 @@ extern "C" {
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 
 namespace clip {
 
@@ -262,9 +264,7 @@ void Player::executeSeek(const SeekRequest &request) {
     firstKeyframePts_ = AV_NOPTS_VALUE;
     videoQueue_.flush();
     audioQueue_.flush();
-    flushVideoDecoder_ = true;
     flushAudioDecoder_ = true;
-    needKeyframe_ = true;
     pendingImmediateFrame_ = true;
     LOGI("seek executed generation=%llu positionMs=%lld prepare_ms=%lld",
          static_cast<unsigned long long>(request.generation), static_cast<long long>(request.positionMs),
@@ -332,7 +332,11 @@ void Player::renderSwFrame(AVFrame *frame) {
     if (!window_) return;
     ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
     ANativeWindow_Buffer buffer;
-    if (ANativeWindow_lock(window_, &buffer, nullptr) != 0) return;
+    int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
+    if (locked != 0) {
+        LOGW("ANativeWindow_lock failed rc=%d frame=%dx%d", locked, frame->width, frame->height);
+        return;
+    }
     sws_ = sws_getCachedContext(sws_, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format),
                                  frame->width, frame->height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
     uint8_t *dst[4] = {static_cast<uint8_t *>(buffer.bits), nullptr, nullptr, nullptr};
@@ -387,7 +391,7 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
         }
     };
     while (true) {
-        if (!running_ || surfaceChanged_ || flushVideoDecoder_ || seekController_.isStale(generation)) return;
+        if (!running_ || surfaceChanged_ || seekController_.isStale(generation)) return;
         accountWait();
         if (hwDecoderStalled()) return;
         ssize_t inputIndex = AMediaCodec_dequeueInputBuffer(videoCodec_, 10000);
@@ -432,6 +436,7 @@ void Player::renderHwFrame(AVPacket *packet, uint64_t generation) {
 void Player::videoLoop() {
     AVFrame *frame = av_frame_alloc();
     bool decoderReady = false;
+    DecoderGate gate;
     while (running_) {
         if (surfaceChanged_.exchange(false)) {
             closeVideoDecoder();
@@ -441,16 +446,12 @@ void Player::videoLoop() {
                 hasWindow = window_ != nullptr;
             }
             decoderReady = hasWindow && initVideoDecoder(videoParams_);
-            flushVideoDecoder_ = false;
+            gate = DecoderGate{};
             if (decoderReady) seekController_.requestRestore(positionMs_.load());
         }
         if (!decoderReady) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
-        }
-        if (flushVideoDecoder_.exchange(false)) {
-            if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
-            if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
         if (!playing_ && !pendingImmediateFrame_) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -463,12 +464,14 @@ void Player::videoLoop() {
             av_packet_free(&packet);
             continue;
         }
-        if (needKeyframe_) {
-            if (!(packet->flags & AV_PKT_FLAG_KEY)) {
-                av_packet_free(&packet);
-                continue;
-            }
-            needKeyframe_ = false;
+        PacketAdmission admission = gate.admit(tagged.generation, packet->flags & AV_PKT_FLAG_KEY);
+        if (admission == PacketAdmission::Drop) {
+            av_packet_free(&packet);
+            continue;
+        }
+        if (admission == PacketAdmission::FlushThenFeed) {
+            if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
+            if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
 
         if (useHwDecoder_) {
