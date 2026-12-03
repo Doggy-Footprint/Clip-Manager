@@ -32,5 +32,3 @@ class TransferMeter(
 }
 
 internal const val COPY_BUFFER_BYTES = 256 * 1024
-
-internal const val PARTIAL_SUFFIX = ".clip-partial"

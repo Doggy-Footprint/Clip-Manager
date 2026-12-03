@@ -4,10 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
+
+internal const val OPEN_ENTRY_MAX_BYTES = 32 * 1024 * 1024
 
 open class ArchiveRepository @Inject constructor() {
 
@@ -18,7 +19,7 @@ open class ArchiveRepository @Inject constructor() {
             val format = ArchiveFormats.detect(archive.name)
                 ?: return@withContext ArchiveListing(emptyList(), readOnly = true, failureReason = ArchiveFailure.UNSUPPORTED_METHOD)
             val handler = ArchiveFormats.handlerFor(format)
-            try {
+            untrustedResult {
                 val raw = handler.readEntries(archive, password)
                 val safe = raw.filter { it.isSafe() }
                 val hasUnsafe = safe.size != raw.size
@@ -44,31 +45,19 @@ open class ArchiveRepository @Inject constructor() {
                 }
                 val encrypted = handler.isEncrypted(archive)
                 ArchiveListing(direct.values.toList(), readOnly = encrypted || hasUnsafe, failureReason = if (hasUnsafe) ArchiveFailure.UNSAFE_ENTRY else null)
-            } catch (e: ArchiveException) {
-                ArchiveListing(emptyList(), readOnly = true, failureReason = e.failure)
-            }
+            }.getOrElse { e -> ArchiveListing(emptyList(), readOnly = true, failureReason = (e as? ArchiveException)?.failure ?: ArchiveFailure.CORRUPT) }
         }
 
     suspend fun open(archive: File, path: String, password: CharArray? = null): ByteArray =
         withContext(Dispatchers.IO) {
             if (!ArchivePaths.isSafe(path)) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
-            try {
-                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readBytes() } }
-            } catch (e: IOException) {
-                throw ArchiveException(ArchiveFailure.CORRUPT)
-            }
+            untrustedResult {
+                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
+            }.getOrElse { e -> throw e as? ArchiveException ?: ArchiveException(ArchiveFailure.CORRUPT) }
         }
 
     suspend fun extract(archive: File, path: String, destination: File, password: CharArray? = null): Result<List<File>> =
-        withContext(Dispatchers.IO) {
-            try {
-                Result.success(extractThroughStaging(archive, path, destination, password))
-            } catch (e: ArchiveException) {
-                Result.failure(e)
-            } catch (e: IOException) {
-                Result.failure(e)
-            }
-        }
+        withContext(Dispatchers.IO) { untrustedResult { extractThroughStaging(archive, path, destination, password) } }
 
     private suspend fun extractThroughStaging(archive: File, path: String, destination: File, password: CharArray?): List<File> {
         destination.mkdirs()
@@ -124,27 +113,15 @@ open class ArchiveRepository @Inject constructor() {
         withContext(Dispatchers.IO) {
             if (!ArchivePaths.isSafe(path)) return@withContext null
             val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
-            try {
+            untrustedResult {
                 ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
                     reader.storedCrc(path) ?: reader.open(path).use(::crc32Of)
                 }
-            } catch (e: ArchiveException) {
-                null
-            } catch (e: IOException) {
-                null
-            }
+            }.getOrNull()
         }
 
     suspend fun edit(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                Result.success(rewrite(archive, edits, meter))
-            } catch (e: ArchiveException) {
-                Result.failure(e)
-            } catch (e: IOException) {
-                Result.failure(e)
-            }
-        }
+        withContext(Dispatchers.IO) { untrustedResult { rewrite(archive, edits, meter) } }
 
     private suspend fun rewrite(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
         val handler = handlerOf(archive)

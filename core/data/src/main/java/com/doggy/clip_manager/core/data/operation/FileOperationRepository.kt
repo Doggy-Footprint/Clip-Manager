@@ -16,7 +16,6 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.UUID
 import javax.inject.Inject
 
@@ -55,31 +54,43 @@ open class FileOperationRepository @Inject constructor(
                 ConflictPolicy.REPLACE -> Unit
             }
         }
-        return try {
+        return outcomeOf(source) {
             when (destination) {
-                is OperationDestination.Directory -> intoDirectory(source, File(destination.directory, finalName), move, meter)
+                is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, move, meter)
                 is OperationDestination.ArchiveDirectory -> intoArchive(source, destination, finalName, move, meter)
             }
-        } catch (e: ConsentRequiredException) {
-            throw e
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            OperationOutcome(source, error = e.message ?: "작업 실패")
         }
     }
 
-    private suspend fun intoDirectory(source: FileOperationSource, target: File, move: Boolean, meter: TransferMeter): OperationOutcome {
+    suspend fun finishMove(source: FileOperationSource): OperationOutcome = withContext(Dispatchers.IO) {
+        outcomeOf(source) {
+            deleteSource(source)
+            OperationOutcome(source)
+        }
+    }
+
+    private suspend fun intoDirectory(
+        source: FileOperationSource,
+        directory: File,
+        name: String,
+        move: Boolean,
+        meter: TransferMeter,
+    ): OperationOutcome {
+        val target = File(directory, name)
         if (move && source is FileOperationSource.Local && moveWithinVolume(source.file, target)) {
             if (target.isFile) identities.onMoved(source.file.path, target.path)
             return OperationOutcome(source, destinationName = target.name)
         }
-        target.absoluteFile.parentFile?.mkdirs()
-        materialize(source, target, meter)
-        if (!verify(source, target)) {
-            target.deleteRecursively()
-            return OperationOutcome(source, error = "검증 실패")
+        if (source is FileOperationSource.Local && source.file.isDirectory && target.canonicalFile.startsWith(source.file.canonicalFile)) {
+            throw IllegalArgumentException(INTO_ITSELF)
         }
+        directory.mkdirs()
+        val verified = withPartial(directory) { staging ->
+            val staged = File(staging.apply { mkdir() }, name)
+            materialize(source, staged, meter)
+            verify(source, staged).also { if (it) moveIntoPlace(staged, target) }
+        }
+        if (!verified) return OperationOutcome(source, error = "검증 실패")
         if (move) {
             currentCoroutineContext().ensureActive()
             deleteSource(source)
@@ -95,6 +106,7 @@ open class FileOperationRepository @Inject constructor(
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
+        if (landsInside(source, destination, name)) throw IllegalArgumentException(INTO_ITSELF)
         val staging = Files.createTempDirectory("clip_stage").toFile()
         try {
             val payload = (source as? FileOperationSource.Local)?.file
@@ -110,6 +122,14 @@ open class FileOperationRepository @Inject constructor(
         return OperationOutcome(source, destinationName = name)
     }
 
+    private fun landsInside(source: FileOperationSource, destination: OperationDestination.ArchiveDirectory, name: String): Boolean =
+        when (source) {
+            is FileOperationSource.Local -> destination.archive.canonicalFile.startsWith(source.file.canonicalFile)
+            is FileOperationSource.Content -> false
+            is FileOperationSource.Archived -> source.archive.canonicalFile == destination.archive.canonicalFile &&
+                ArchivePaths.isUnder(ArchivePaths.normalize("${destination.path}/$name"), source.path)
+        }
+
     private suspend fun materialize(source: FileOperationSource, target: File, meter: TransferMeter) = when (source) {
         is FileOperationSource.Local -> copyLocal(source.file, target, meter)
         is FileOperationSource.Content -> transferFile(target, meter) {
@@ -121,7 +141,6 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun copyLocal(file: File, target: File, meter: TransferMeter) {
         if (!file.isDirectory) return transferFile(target, meter) { file.inputStream() }
         val root = file.canonicalFile
-        if (target.canonicalFile.startsWith(root)) throw IllegalArgumentException("폴더를 그 안으로 복사할 수 없습니다")
         root.walkTopDown().forEach { item ->
             val out = File(target, item.relativeTo(root).path)
             if (item.isDirectory) out.mkdirs() else transferFile(out, meter) { item.inputStream() }
@@ -182,26 +201,16 @@ open class FileOperationRepository @Inject constructor(
     }
 
     suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
-        withContext(Dispatchers.IO) {
-            try {
-                Result.success(extractBeside(archive, password, onProgress))
-            } catch (e: ArchiveException) {
-                Result.failure(e)
-            } catch (e: IOException) {
-                Result.failure(e)
-            }
-        }
+        withContext(Dispatchers.IO) { untrustedResult { extractBeside(archive, password, onProgress) } }
 
     private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): File {
         val parent = archive.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
-        val staging = File(parent, ".${UUID.randomUUID()}$PARTIAL_SUFFIX")
-        try {
+        sweepStalePartials(parent)
+        return withPartial(parent) { staging ->
             archives.unpackAll(archive, password, staging, onProgress)
             val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
             if (!staging.renameTo(target)) throw IOException("${target.name} 폴더를 만들 수 없습니다")
-            return target
-        } finally {
-            staging.deleteRecursively()
+            target
         }
     }
 
@@ -248,7 +257,7 @@ open class FileOperationRepository @Inject constructor(
     }
 
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
-        is OperationDestination.Directory -> destination.directory.list()?.toSet() ?: emptySet()
+        is OperationDestination.Directory -> sweepStalePartials(destination.directory)
         is OperationDestination.ArchiveDirectory ->
             archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') }.toSet()
     }
@@ -264,32 +273,25 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> = withContext(Dispatchers.IO) {
-        try {
-            Result.success(writeZip(sources, target))
-        } catch (e: IOException) {
-            Result.failure(e)
-        } catch (e: ArchiveException) {
-            Result.failure(e)
-        } catch (e: SecurityException) {
-            Result.failure(e)
-        }
-    }
+    suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> =
+        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target) } }
 
     private suspend fun writeZip(sources: List<FileOperationSource>, target: File): File {
+        val parent = target.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
+        sweepStalePartials(parent)
         val staging = Files.createTempDirectory("clip_zip").toFile()
-        val partial = File(target.absoluteFile.parentFile, ".${UUID.randomUUID()}$PARTIAL_SUFFIX")
         try {
             val entries = sources.flatMap { source ->
                 val payload = (source as? FileOperationSource.Local)?.file
                     ?: File(staging, source.name).also { materialize(source, it, TransferMeter()) }
                 zipEntries(source.name, payload)
             }
-            ZipFormatHandler.write(partial, entries)
-            if (!partial.renameTo(target)) Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            withPartial(parent) { partial ->
+                ZipFormatHandler.write(partial, entries)
+                moveIntoPlace(partial, target)
+            }
             return target
         } finally {
-            partial.delete()
             staging.deleteRecursively()
         }
     }
@@ -326,6 +328,18 @@ open class FileOperationRepository @Inject constructor(
 
     private fun crc32(file: File): Long = file.inputStream().use(::crc32Of)
 }
+
+private inline fun outcomeOf(source: FileOperationSource, block: () -> OperationOutcome): OperationOutcome = try {
+    block()
+} catch (e: ConsentRequiredException) {
+    throw e
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    OperationOutcome(source, error = e.message ?: "작업 실패")
+}
+
+private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
 
 private object NoOpMediaIdentityRepository : MediaIdentityRepository {
     override suspend fun resolve(path: String): String? = null

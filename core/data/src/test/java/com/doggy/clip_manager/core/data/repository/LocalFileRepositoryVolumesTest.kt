@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.repository
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
@@ -71,11 +72,42 @@ class LocalFileRepositoryVolumesTest {
         assertEquals(emptyList<StorageVolume>(), repository.removableVolumes.value)
     }
 
+    private fun appFilesOn(root: File) = File(root, "Android/data/${context.packageName}/files")
+
+    private fun reportingAppDirs(vararg dirs: File?): Context = object : ContextWrapper(context) {
+        override fun getExternalFilesDirs(type: String?): Array<File?> = arrayOf(*dirs)
+    }
+
     @Test
     @Config(sdk = [29])
-    fun volumes_X16_belowAndroid11ACardIsNotListedBecauseFilesThereAreReadOnly() {
-        storage.addStorageVolume(volume(tempFolder.newFolder("5E6F-7A8B"), "SD 카드", Environment.MEDIA_MOUNTED))
+    fun volumes_X16_onAndroid10_aMountedCardIsListedOnceByItsLabelAndRoot() {
+        val internal = Environment.getExternalStorageDirectory()
+        val card = tempFolder.newFolder("5E6F-7A8B")
+        val usb = tempFolder.newFolder("9C0D-1E2F")
+        storage.addStorageVolume(volume(card, "SD 카드", Environment.MEDIA_MOUNTED))
+        storage.addStorageVolume(volume(usb, "USB 드라이브", Environment.MEDIA_EJECTING))
+        storage.addStorageVolume(volume(internal, "내부 저장공간", Environment.MEDIA_MOUNTED, primary = true))
+        val platform = reportingAppDirs(appFilesOn(internal), appFilesOn(card), null, appFilesOn(usb), appFilesOn(card))
 
-        assertEquals(emptyList<StorageVolume>(), LocalFileRepository(context).removableVolumes.value)
+        assertEquals(listOf(StorageVolume("SD 카드", card)), LocalFileRepository(platform).removableVolumes.value)
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun volumes_X16_onAndroid10_aCardAppearsWhenMountedAndLeavesWhenEjected() {
+        val card = tempFolder.newFolder("1A2B-3C4D")
+        val repository = LocalFileRepository(reportingAppDirs(appFilesOn(Environment.getExternalStorageDirectory()), appFilesOn(card)))
+        assertEquals(emptyList<StorageVolume>(), repository.removableVolumes.value)
+
+        storage.addStorageVolume(volume(card, "SD 카드", Environment.MEDIA_MOUNTED))
+        announce(Intent.ACTION_MEDIA_MOUNTED, card)
+
+        assertEquals(listOf(StorageVolume("SD 카드", card)), repository.removableVolumes.value)
+
+        storage.resetStorageVolumeList()
+        storage.addStorageVolume(volume(card, "SD 카드", Environment.MEDIA_EJECTING))
+        announce(Intent.ACTION_MEDIA_EJECT, card)
+
+        assertEquals(emptyList<StorageVolume>(), repository.removableVolumes.value)
     }
 }

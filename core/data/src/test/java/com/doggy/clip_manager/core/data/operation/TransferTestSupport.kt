@@ -12,8 +12,6 @@ fun payload(size: Int, seed: Int = size): ByteArray = Random(seed).nextBytes(siz
 
 fun bytesOnDisk(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-fun leftovers(dir: File): List<String> = dir.walkTopDown().filter { it.name.endsWith(PARTIAL_SUFFIX) }.map { it.name }.toList()
-
 class ProgressLog {
     val updates = mutableListOf<TransferProgress>()
 

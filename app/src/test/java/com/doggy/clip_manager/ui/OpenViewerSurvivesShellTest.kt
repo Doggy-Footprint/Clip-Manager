@@ -70,6 +70,9 @@ class OpenViewerSurvivesShellTest {
     @get:Rule(order = 2)
     val compose = createEmptyComposeRule()
 
+    @get:Rule(order = 3)
+    val diskIo = HeldDiskIo()
+
     private lateinit var activity: ActivityController<MainActivity>
 
     @Before
@@ -122,8 +125,10 @@ class OpenViewerSurvivesShellTest {
 
     @Test
     fun settingsOverTheVideo_pausesIt() {
+        diskIo.hold()
         open(VIDEO)
-        compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.playing }
+        diskIo.release()
+        compose.waitRunningMain(TIMEOUT_MS) { ShadowNativePlayer.playing }
 
         clickRail(SETTINGS)
 

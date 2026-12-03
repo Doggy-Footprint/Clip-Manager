@@ -51,6 +51,14 @@ import com.doggy.clip_manager.core.ui.zoomable
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+private sealed interface CbzPageImage {
+    data object Loading : CbzPageImage
+
+    class Shown(val bitmap: Bitmap) : CbzPageImage
+
+    data object Unreadable : CbzPageImage
+}
+
 @Composable
 internal fun CbzReader(
     title: String,
@@ -80,11 +88,12 @@ internal fun CbzReader(
     fun next() { if (pageIndex < pageCount - 1) pageIndex++ }
     fun prev() { if (pageIndex > 0) pageIndex-- }
 
-    var bitmap by remember(pageIndex) { mutableStateOf<Bitmap?>(null) }
+    var page by remember(pageIndex) { mutableStateOf<CbzPageImage>(CbzPageImage.Loading) }
     LaunchedEffect(pageIndex) {
         onPageChange(pageIndex)
-        bitmap = runCatching { loadPage(pageIndex, null) }.getOrNull()
+        page = runCatching { loadPage(pageIndex, null) }.getOrNull()?.let(CbzPageImage::Shown) ?: CbzPageImage.Unreadable
     }
+    val bitmap = (page as? CbzPageImage.Shown)?.bitmap
     val zoom = key(pageIndex) { rememberZoomState(bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: Size.Zero) }
 
     val onPress = rememberUpdatedState<(CbzPress) -> Unit> { press ->
@@ -110,6 +119,9 @@ internal fun CbzReader(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().zoomable(zoom),
                 )
+            }
+            if (page == CbzPageImage.Unreadable) {
+                Text(stringResource(R.string.feature_cbz_reader_page_unreadable), modifier = Modifier.align(Alignment.Center))
             }
         }
 

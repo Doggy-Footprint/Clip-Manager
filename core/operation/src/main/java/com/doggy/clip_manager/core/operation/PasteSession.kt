@@ -26,6 +26,7 @@ internal class PasteSession(
     private var skipped = 0
     private var failed = 0
     private var lastError: String? = null
+    private var copiedAwaitingConsent: FileOperationSource? = null
 
     var stickyPolicy: ConflictPolicy? = null
 
@@ -43,8 +44,13 @@ internal class PasteSession(
         val source = queue.first()
         val base = meter.progress
         val outcome = try {
-            repository.copyOrMove(listOf(source), destination, policy, move, meter).first()
+            if (source == copiedAwaitingConsent) {
+                repository.finishMove(source)
+            } else {
+                repository.copyOrMove(listOf(source), destination, policy, move, meter).first()
+            }
         } catch (e: ConsentRequiredException) {
+            copiedAwaitingConsent = source
             meter.settle(base, 0L, 0)
             throw e
         }
@@ -67,6 +73,7 @@ internal class PasteSession(
 
     fun dropNext() {
         queue.removeFirstOrNull()
+        copiedAwaitingConsent = null
     }
 
     fun summary(cancelled: Boolean): String {

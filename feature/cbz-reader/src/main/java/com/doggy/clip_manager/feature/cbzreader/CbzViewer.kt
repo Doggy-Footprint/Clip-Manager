@@ -72,7 +72,7 @@ internal class CbzBooks @Inject constructor(
             ArchiveFailure.PASSWORD_REQUIRED -> return CbzContent.PasswordRequired(archiveFile, wrong = false)
             ArchiveFailure.WRONG_PASSWORD -> return CbzContent.PasswordRequired(archiveFile, wrong = true)
             null -> Unit
-            else -> error(reason.name)
+            else -> error(reason.message)
         }
         val images = listing.entries
             .filter { !it.isDirectory && ViewerKind.of(it.path) == ViewerKind.IMAGE }

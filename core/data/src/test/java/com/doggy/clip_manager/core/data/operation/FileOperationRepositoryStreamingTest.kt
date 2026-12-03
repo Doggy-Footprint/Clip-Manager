@@ -115,7 +115,7 @@ class FileOperationRepositoryStreamingTest {
     }
 
     @Test
-    fun moveFolderAcrossVolumes_cancelledMidway_keepsEveryFileWholeInOnePlace() = runTest {
+    fun moveFolderAcrossVolumes_cancelledMidway_keepsTheWholeFolderAtTheSourceAndWritesNothing() = runTest {
         val folder = tempFolder.newFolder("trip")
         val originals = (1..3).associate { "clip$it.bin" to payload(COPY_BUFFER_BYTES * 2, seed = it) }
         originals.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) }
@@ -131,12 +131,8 @@ class FileOperationRepositoryStreamingTest {
         }
 
         assertTrue("the move must stop when cancelled", cancelled)
-        originals.forEach { (name, bytes) ->
-            val atSource = File(folder, name).takeIf { it.isFile }?.readBytes()
-            val atDestination = File(destination, "trip/$name").takeIf { it.isFile }?.readBytes()
-            assertTrue("$name must survive whole", atSource.contentEquals(bytes) || atDestination.contentEquals(bytes))
-        }
-        assertEquals(emptyList<String>(), leftovers(destination))
+        originals.forEach { (name, bytes) -> assertArrayEquals(bytes, File(folder, name).readBytes()) }
+        assertEquals(emptyList<String>(), destination.list().orEmpty().toList())
     }
 
     @Test

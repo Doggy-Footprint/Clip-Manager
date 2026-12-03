@@ -11,8 +11,12 @@ import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
+import java.io.FileNotFoundException
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -55,9 +59,28 @@ class FileHandoffTest {
 
     private fun read(uri: Uri): ByteArray = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes() }
 
-    private fun displayName(uri: Uri): String? =
-        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+    private fun opens(uri: Uri): Boolean = try {
+        read(uri)
+        true
+    } catch (e: FileNotFoundException) {
+        false
+    }
+
+    private fun column(uri: Uri, name: String): String? =
+        app.contentResolver.query(uri, arrayOf(name), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun displayName(uri: Uri): String? = column(uri, OpenableColumns.DISPLAY_NAME)
+
+    private fun zipOf(vararg entries: Pair<String, ByteArray>): File = tempFolder.newFile("entries.zip").also { archive ->
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            entries.forEach { (path, bytes) ->
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+    }
 
     @Test
     fun share_oneLocalFile_sendsItsContentUriWithTheExtensionsMimeType_andGrantsRead() = runTest {
@@ -176,5 +199,73 @@ class FileHandoffTest {
 
         assertNull(shadowOf(activity).nextStartedActivity)
         assertEquals("파일을 다른 앱에 넘길 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun anArchiveCopyThatFailsWithARuntimeException_showsAToastInsteadOfCrashing() = runTest {
+        val archive = zipOf("a.png" to byteArrayOf(1), "b.png" to byteArrayOf(2))
+
+        handoff.share(listOf(FileOperationSource.Archived(archive, "")))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("파일을 다른 앱에 넘길 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun aCancelledHandoff_staysCancelledWithoutAToast() = runTest {
+        val archive = zipOf("a.png" to byteArrayOf(1))
+
+        val sharing = launch {
+            cancel()
+            handoff.share(listOf(FileOperationSource.Archived(archive, "a.png")))
+        }
+        sharing.join()
+
+        assertTrue(sharing.isCancelled)
+        assertNull(ShadowToast.getTextOfLatestToast())
+        assertNull(shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test
+    fun share_anArchiveEntryLargerThanTheHeap_streamsItIntoTheCopy() = runTest {
+        val size = Runtime.getRuntime().maxMemory() + MIB
+        val archive = tempFolder.newFile("movies.zip")
+        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("movie.mp4"))
+            val chunk = ByteArray(MIB.toInt())
+            var left = size
+            while (left > 0) {
+                val count = minOf(left, MIB).toInt()
+                zip.write(chunk, 0, count)
+                left -= count
+            }
+            zip.closeEntry()
+        }
+
+        handoff.share(listOf(FileOperationSource.Archived(archive, "movie.mp4")))
+
+        assertEquals(size.toString(), column(startedChooser().target().stream(), OpenableColumns.SIZE))
+    }
+
+    @Test
+    fun aHandoff_removesArchiveCopiesPastTheirLifetime_andKeepsRecentOnesAnotherAppMayStillRead() = runTest {
+        val archive = zipOf("a.png" to byteArrayOf(1), "b.png" to byteArrayOf(2), "c.png" to byteArrayOf(3))
+        handoff.share(listOf(FileOperationSource.Archived(archive, "a.png"), FileOperationSource.Archived(archive, "b.png")))
+        val old = checkNotNull(IntentCompat.getParcelableArrayListExtra(startedChooser().target(), Intent.EXTRA_STREAM, Uri::class.java))
+        val dayAgo = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+        File(app.cacheDir, "handoff").walk().forEach { it.setLastModified(dayAgo) }
+
+        handoff.openWith(FileOperationSource.Archived(archive, "c.png"))
+        val recent = checkNotNull(startedChooser().target().data)
+        handoff.openWith(FileOperationSource.Archived(archive, "a.png"))
+        val current = checkNotNull(startedChooser().target().data)
+
+        assertEquals(listOf(false, false), old.map(::opens))
+        assertArrayEquals(byteArrayOf(3), read(recent))
+        assertArrayEquals(byteArrayOf(1), read(current))
+    }
+
+    private companion object {
+        const val MIB = 1024L * 1024L
     }
 }

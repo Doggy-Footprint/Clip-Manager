@@ -170,7 +170,7 @@ class BrowserViewModel @Inject constructor(
                     searchQuery.value = null
                     moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, "", password, listing.readOnly))
                 }
-                else -> _archiveError.value = reason.name
+                else -> _archiveError.value = reason.message
             }
         }
     }
