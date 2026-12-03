@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +47,9 @@ internal fun BrowserActions(
     onOptionsChange: (ListingOptions) -> Unit,
     onNewFolder: (() -> Unit)?,
     onSearch: (() -> Unit)?,
+    layout: EntryLayout,
+    onLayoutChange: ((EntryLayout) -> Unit)?,
+    bookmark: BookmarkAction?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -53,13 +58,33 @@ internal fun BrowserActions(
                 Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.feature_browser_search))
             }
         }
+        if (onLayoutChange != null) LayoutToggle(layout, onLayoutChange)
         SortMenu(options, onOptionsChange)
-        MoreMenu(options, onOptionsChange, onNewFolder)
+        MoreMenu(options, onOptionsChange, onNewFolder, bookmark)
     }
 }
 
 @Composable
-private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) -> Unit, onNewFolder: (() -> Unit)?) {
+private fun LayoutToggle(layout: EntryLayout, onLayoutChange: (EntryLayout) -> Unit) {
+    val next = when (layout) {
+        EntryLayout.LIST -> EntryLayout.GRID
+        EntryLayout.GRID -> EntryLayout.LIST
+    }
+    IconButton(onClick = { onLayoutChange(next) }) {
+        when (next) {
+            EntryLayout.GRID -> Icon(Icons.Rounded.GridView, contentDescription = stringResource(R.string.feature_browser_layout_grid))
+            EntryLayout.LIST -> Icon(Icons.AutoMirrored.Rounded.ViewList, contentDescription = stringResource(R.string.feature_browser_layout_list))
+        }
+    }
+}
+
+@Composable
+private fun MoreMenu(
+    options: ListingOptions,
+    onOptionsChange: (ListingOptions) -> Unit,
+    onNewFolder: (() -> Unit)?,
+    bookmark: BookmarkAction?,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -72,6 +97,15 @@ private fun MoreMenu(options: ListingOptions, onOptionsChange: (ListingOptions) 
                     onClick = {
                         expanded = false
                         onNewFolder()
+                    },
+                )
+            }
+            if (bookmark != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(bookmarkLabel(bookmark.bookmarked))) },
+                    onClick = {
+                        expanded = false
+                        bookmark.toggle()
                     },
                 )
             }

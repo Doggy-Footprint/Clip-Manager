@@ -58,7 +58,7 @@ class BrowserScreenRoutePasswordTest {
     private fun setUpRoute(dir: File): BrowserViewModel {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore())
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 

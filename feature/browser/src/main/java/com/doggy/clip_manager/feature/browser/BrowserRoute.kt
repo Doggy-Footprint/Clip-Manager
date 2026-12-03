@@ -47,6 +47,7 @@ fun BrowserScreenRoute(
     val message by operations.message.collectAsStateWithLifecycle()
     val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val activeSearch = search.takeIf { !compact }
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
@@ -102,11 +103,15 @@ fun BrowserScreenRoute(
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
             onOptionsChange = viewModel::setOptions,
+            onLayoutChange = viewModel::setLayout,
             reveal = reveal,
             onRevealed = { reveal = emptySet() },
             search = activeSearch,
             onSearchChange = viewModel::setSearch,
             onPlaceClick = viewModel::goTo,
+            scrollMemory = viewModel.scrollMemory,
+            bookmarks = bookmarks,
+            onToggleBookmark = viewModel::toggleBookmark,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }

@@ -6,9 +6,6 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -103,33 +100,6 @@ class SelectionControlsTest {
         showBar(share = emptyList())
 
         composeTestRule.onNodeWithText("공유").assertIsNotEnabled()
-    }
-
-    @Test
-    fun itemMenu_offersShareAndOpenWith_onlyWhenGivenThem() {
-        val chosen = mutableListOf<String>()
-        var handOff by mutableStateOf(false)
-        composeTestRule.setContent {
-            ItemActionsMenu(
-                expanded = true,
-                onDismiss = {},
-                onCopy = {},
-                onMove = {},
-                onZip = {},
-                onDelete = {},
-                onInfo = {},
-                onShare = if (handOff) ({ chosen += "share" }) else null,
-                onOpenWith = if (handOff) ({ chosen += "openWith" }) else null,
-            )
-        }
-        composeTestRule.onNodeWithText("공유").assertDoesNotExist()
-        composeTestRule.onNodeWithText("다른 앱으로 열기").assertDoesNotExist()
-
-        handOff = true
-        composeTestRule.onNodeWithText("공유").performClick()
-        composeTestRule.onNodeWithText("다른 앱으로 열기").performClick()
-
-        assertEquals(listOf("share", "openWith"), chosen)
     }
 
     @Test

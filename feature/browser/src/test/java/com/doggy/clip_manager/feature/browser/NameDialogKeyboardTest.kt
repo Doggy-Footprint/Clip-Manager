@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.doggy.clip_manager.core.data.operation.NameChange
 import org.junit.Assert.assertEquals
@@ -26,23 +27,41 @@ class NameDialogKeyboardTest {
         listOf(this).filter { it.onCheckIsTextEditor() } +
             ((this as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { group.getChildAt(it).textEditors() } }.orEmpty())
 
+    private fun inputTypeOf(root: View): Int {
+        val info = EditorInfo()
+        composeTestRule.runOnUiThread { root.textEditors().single().onCreateInputConnection(info) }
+        return info.inputType
+    }
+
+    private fun assertPlainTextKeyboard(inputType: Int) {
+        val keyboardChanges = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        assertEquals(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL,
+            inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION),
+        )
+        assertEquals(0, inputType and keyboardChanges)
+    }
+
     @Test
-    fun nameField_N1_asksTheKeyboardForAUriFieldWithoutAutocorrectOrCapitals() {
+    fun nameField_N1_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
         composeTestRule.setContent {
             NameDialog(NameRequest.NewFolder(File("/storage/emulated/0")), onSubmit = { NameChange.Failed }, onDismiss = {})
         }
         composeTestRule.waitForIdle()
 
-        val window = requireNotNull(ShadowDialog.getLatestDialog().window)
-        val info = EditorInfo()
-        composeTestRule.runOnUiThread { window.decorView.textEditors().single().onCreateInputConnection(info) }
+        assertPlainTextKeyboard(inputTypeOf(requireNotNull(ShadowDialog.getLatestDialog().window).decorView))
+    }
 
-        val keyboardChanges = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
-            InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        assertEquals(
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
-            info.inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION),
-        )
-        assertEquals(0, info.inputType and keyboardChanges)
+    @Test
+    fun searchField_N1_asksForAPlainTextKeyboardWithoutAutocorrectOrCapitals() {
+        lateinit var root: View
+        composeTestRule.setContent {
+            root = LocalView.current
+            SearchField(query = "", onQueryChange = {}, onClose = {})
+        }
+        composeTestRule.waitForIdle()
+
+        assertPlainTextKeyboard(inputTypeOf(root.rootView))
     }
 }

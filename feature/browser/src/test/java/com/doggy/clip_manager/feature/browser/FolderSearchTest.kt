@@ -10,6 +10,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -18,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class FolderSearchTest {
     @get:Rule
@@ -68,6 +70,39 @@ class FolderSearchTest {
     }
 
     @Test
+    fun search_X9b_anEmittedResultListKeepsItsEntriesWhileTheWalkGoesOn() = runTest {
+        val emitted = searchFolder(root, "trip", ListingOptions()) { tree[it].orEmpty() }.toList()
+
+        val all = listOf("/storage/trip.mp4", "/storage/Movies/Trip2025", "/storage/Movies/Trip2025/TRIP.txt")
+        assertEquals(listOf(0, 1, 2, 3, 3).map { all.take(it) }, emitted.map { it.paths() })
+    }
+
+    @Test
+    fun search_X9b_aBurstOfKeystrokesStartsOneWalk() = runTest {
+        val walks = AtomicInteger()
+        val repository = object : FileRepository {
+            override val rootDir = root
+
+            override suspend fun list(dir: File): List<FileEntry> {
+                if (dir == root) walks.incrementAndGet()
+                return tree[dir].orEmpty()
+            }
+        }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+        val keystrokeGapMs = 20L
+
+        listOf("t", "tr", "tri", "trip").forEach { query ->
+            viewModel.setSearch(query)
+            Thread.sleep(keystrokeGapMs)
+        }
+        val done = viewModel.search.first { it != null && it.query == "trip" && it.complete }
+
+        assertEquals(1, walks.get())
+        assertEquals(listOf("/storage/trip.mp4", "/storage/Movies/Trip2025", "/storage/Movies/Trip2025/TRIP.txt"), done?.paths())
+    }
+
+    @Test
     fun search_X9_newQueryOrClosingCancelsTheRunningWalk() = runTest {
         val reachedTrip = Channel<Unit>(Channel.UNLIMITED)
         val cancelled = Channel<Unit>(Channel.UNLIMITED)
@@ -84,7 +119,7 @@ class FolderSearchTest {
                 }
             }
         }
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore())
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
 
         viewModel.setSearch("trip")

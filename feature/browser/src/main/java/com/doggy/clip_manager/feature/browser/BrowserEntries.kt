@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -32,22 +31,30 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.operation.ItemActionsMenu
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.formatTimestamp
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.doggy.clip_manager.core.ui.isImageFileName
-import java.io.File
+
+internal class EntryActions(
+    val source: FileOperationSource,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+    val onLongClick: () -> Unit,
+    val onOpenAsFolder: (() -> Unit)?,
+    val onRename: (() -> Unit)?,
+    val bookmark: BookmarkAction?,
+)
 
 @Composable
-private fun entryIcon(entry: FileEntry): Pair<ImageVector, Color> = when {
+internal fun entryIcon(entry: FileEntry): Pair<ImageVector, Color> = when {
     entry.isDirectory -> ClipIcons.Folder to MaterialTheme.colorScheme.primary
     entry.isVideo -> ClipIcons.Video to MaterialTheme.colorScheme.secondary
     else -> ClipIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-private fun hasThumbnail(entry: FileEntry): Boolean =
+internal fun hasThumbnail(entry: FileEntry): Boolean =
     !entry.isDirectory && (entry.isVideo || isImageFileName(entry.file.name))
 
 @Composable
@@ -62,29 +69,23 @@ private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
     return listOfNotNull(amount, modified).joinToString(" · ")
 }
 
-private fun opensOnTap(entry: FileEntry): Boolean =
+internal fun opensOnTap(entry: FileEntry): Boolean =
     entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED
 
 @Composable
-private fun selectionColor(selected: Boolean): Color =
+internal fun selectionColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
 
 @Composable
 internal fun FileRow(
     entry: FileEntry,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    actions: EntryActions,
     operations: OperationViewModel?,
-    source: FileOperationSource,
-    onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
     showHidden: Boolean = false,
-    onRename: (() -> Unit)? = null,
     location: String? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
-    var menuExpanded by remember { mutableStateOf(false) }
     val details = location ?: entryDetails(entry, showHidden)
     ListItem(
         headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
@@ -105,31 +106,12 @@ internal fun FileRow(
                 fallback()
             }
         },
-        trailingContent = if (operations != null) {
-            {
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(ClipIcons.MoreVert, contentDescription = stringResource(R.string.feature_browser_item_menu, entry.file.name))
-                    }
-                    ItemActionsMenu(
-                        expanded = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        onCopy = { operations.toggle(source); operations.stage(move = false) },
-                        onMove = { operations.toggle(source); operations.stage(move = true) },
-                        onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
-                        onDelete = { operations.delete(listOf(source), offerUndo = true) },
-                        onInfo = { operations.showProperties(listOf(source)) },
-                        onOpenAsFolder = onOpenAsFolder,
-                        onRename = onRename,
-                    )
-                }
-            }
-        } else null,
-        colors = ListItemDefaults.colors(containerColor = selectionColor(selected)),
+        trailingContent = operations?.let { { EntryMenuButton(entry, actions, it) } },
+        colors = ListItemDefaults.colors(containerColor = selectionColor(actions.selected)),
         modifier = Modifier.combinedClickable(
             enabled = operations != null || opensOnTap(entry),
-            onClick = onClick,
-            onLongClick = onLongClick,
+            onClick = actions.onClick,
+            onLongClick = actions.onLongClick,
         ),
     )
 }
@@ -137,13 +119,9 @@ internal fun FileRow(
 @Composable
 internal fun CompactFileCell(
     entry: FileEntry,
-    selected: Boolean,
-    onClick: () -> Unit,
-    operations: OperationViewModel? = null,
-    source: FileOperationSource? = null,
-    onOpenAsFolder: (() -> Unit)? = null,
+    actions: EntryActions,
+    operations: OperationViewModel?,
     thumbnailLoader: ThumbnailLoader,
-    onRename: (() -> Unit)? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -152,10 +130,10 @@ internal fun CompactFileCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(selectionColor(selected))
+                .background(selectionColor(actions.selected))
                 .combinedClickable(
                     enabled = operations != null || opensOnTap(entry),
-                    onClick = onClick,
+                    onClick = actions.onClick,
                     onLongClick = { if (operations != null) menuExpanded = true },
                 )
                 .padding(dimensionResource(R.dimen.feature_browser_compact_cell_padding)),
@@ -182,18 +160,6 @@ internal fun CompactFileCell(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (operations != null && source != null) {
-            ItemActionsMenu(
-                expanded = menuExpanded,
-                onDismiss = { menuExpanded = false },
-                onCopy = { operations.toggle(source); operations.stage(move = false) },
-                onMove = { operations.toggle(source); operations.stage(move = true) },
-                onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
-                onDelete = { operations.delete(listOf(source), offerUndo = true) },
-                onInfo = { operations.showProperties(listOf(source)) },
-                onOpenAsFolder = onOpenAsFolder,
-                onRename = onRename,
-            )
-        }
+        if (operations != null) EntryMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }, entry = entry, actions = actions, operations = operations)
     }
 }
