@@ -195,6 +195,23 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
+    fun listAndExtract_entryNamedAfterAWindowsDrive_reportsUnsafeEntryAndExtractsNothing() = runTest {
+        listOf("C:/x.txt", "C:", "c:\\x.txt").forEachIndexed { index, name ->
+            val archive = tempFolder.newFile("drive-$index.zip")
+            java.util.zip.ZipOutputStream(archive.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write("payload".toByteArray())
+                zip.closeEntry()
+            }
+            val destination = tempFolder.newFolder("extract-drive-$index")
+
+            assertEquals(name, ArchiveFailure.UNSAFE_ENTRY, repository.list(archive).failureReason)
+            assertTrue(name, repository.extract(archive, "", destination).isFailure)
+            assertTrue(name, destination.listFiles().orEmpty().isEmpty())
+        }
+    }
+
+    @Test
     fun extract_symlinkEntryEscapingDestination_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
         val outsideTarget = tempFolder.newFile("symlink-target.txt")
         outsideTarget.writeText("outside-content")

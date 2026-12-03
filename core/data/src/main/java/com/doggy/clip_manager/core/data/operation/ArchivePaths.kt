@@ -1,6 +1,8 @@
 package com.doggy.clip_manager.core.data.operation
 
 internal object ArchivePaths {
+    private val windowsDrive = Regex("^[A-Za-z]:(/|$)")
+
     fun normalize(path: String): String =
         path.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
 
@@ -8,7 +10,7 @@ internal object ArchivePaths {
         val normalized = normalize(path)
         if (normalized.isEmpty()) return true
         if (path.startsWith("/") || path.startsWith("\\")) return false
-        if (normalized.length >= 2 && normalized[1] == ':') return false
+        if (windowsDrive.containsMatchIn(normalized)) return false
         return normalized.split('/').none { it == ".." }
     }
 
