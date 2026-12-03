@@ -1,7 +1,9 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
@@ -44,11 +47,14 @@ internal fun QuickMenuSheet(
     onRepeatModeChange: (RepeatMode) -> Unit,
     onSubtitlesEnabledChange: (Boolean) -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
+    onSpeedChange: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = padding)) {
+            SectionTitle(R.string.feature_video_player_speed_title)
+            SpeedChoices(uiState.speed, onSpeedChange)
             SectionTitle(R.string.feature_video_player_repeat_title)
             Column(Modifier.selectableGroup()) {
                 RepeatMode.entries.forEach { mode ->
@@ -126,6 +132,19 @@ private fun ChoiceRow(@StringRes title: Int, @StringRes summary: Int?, selected:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SpeedChoices(current: Float, onSpeedChange: (Float) -> Unit) {
+    val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(padding / 2),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = padding).selectableGroup(),
+    ) {
+        PLAYBACK_SPEEDS.forEach { speed ->
+            FilterChip(selected = speed == current, onClick = { onSpeedChange(speed) }, label = { Text(speedLabel(speed)) })
         }
     }
 }

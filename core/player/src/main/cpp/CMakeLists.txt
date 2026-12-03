@@ -14,6 +14,7 @@ add_library(clipplayer SHARED
     jni_bridge.cpp
     player/Player.cpp
     player/AudioOutput.cpp
+    player/TimeStretch.cpp
 )
 
 target_include_directories(clipplayer PRIVATE ${FFMPEG_INCLUDE})

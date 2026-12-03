@@ -17,6 +17,8 @@ public:
         return freshDecoder ? PacketAdmission::Feed : PacketAdmission::FlushThenFeed;
     }
 
+    PacketAdmission admitIndependent(uint64_t generation) { return admit(generation, true); }
+
 private:
     std::optional<uint64_t> fedGeneration_;
 };

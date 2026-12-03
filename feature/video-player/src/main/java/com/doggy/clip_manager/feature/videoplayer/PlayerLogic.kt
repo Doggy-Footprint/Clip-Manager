@@ -39,4 +39,5 @@ internal data class PlayerUiState(
     val info: VideoInfo? = null,
     val subtitles: Subtitles = Subtitles.NONE,
     val subtitleText: String? = null,
+    val speed: Float = NORMAL_SPEED,
 )

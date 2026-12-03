@@ -51,6 +51,11 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSeekTo(JNIEnv *, job
     reinterpret_cast<clip::Player *>(handle)->seekTo(positionMs, mode);
 }
 
+JNIEXPORT void JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSetSpeed(JNIEnv *, jobject, jlong handle, jfloat speed) {
+    reinterpret_cast<clip::Player *>(handle)->setSpeed(speed);
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_doggy_clip_1manager_core_player_NativePlayer_nativePositionMs(JNIEnv *, jobject, jlong handle) {
     return reinterpret_cast<clip::Player *>(handle)->positionMs();

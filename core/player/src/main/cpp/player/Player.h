@@ -37,6 +37,7 @@ public:
     void pause();
     bool isPlaying() const;
     void seekTo(int64_t positionMs, int mode);
+    void setSpeed(double speed);
     int64_t positionMs() const;
     int64_t durationMs() const;
     int videoWidth() const;
@@ -80,7 +81,6 @@ private:
     std::atomic<bool> playing_{false};
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
-    std::atomic<bool> flushAudioDecoder_{false};
     std::atomic<int64_t> positionMs_{0};
     int64_t durationMs_ = 0;
     int videoWidth_ = 0;

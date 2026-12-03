@@ -165,6 +165,7 @@ private fun PlayerContent(
             else -> Subtitles.HIDDEN
         },
         subtitleText = subtitleText,
+        speed = viewModel.speed,
         info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
     )
 
@@ -175,6 +176,7 @@ private fun PlayerContent(
         onNext = { queue?.move(1) },
         onRepeatModeChange = { viewModel.repeatMode = it },
         onSubtitlesEnabledChange = { viewModel.subtitlesEnabled = it },
+        onSpeedChange = viewModel::changeSpeed,
         onAspectModeChange = { mode ->
             aspectMode = mode
             aspectPreference.mode = mode

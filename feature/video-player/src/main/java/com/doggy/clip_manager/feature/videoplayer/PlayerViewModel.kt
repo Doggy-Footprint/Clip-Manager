@@ -20,7 +20,10 @@ import javax.inject.Inject
 private const val RESUME_LOOKUP_LIMIT = 500
 
 @HiltViewModel
-class PlayerViewModel @Inject constructor(private val recents: RecentPlaybackRepository) : ViewModel() {
+class PlayerViewModel @Inject internal constructor(
+    private val recents: RecentPlaybackRepository,
+    private val speedSession: PlaybackSpeedSession,
+) : ViewModel() {
     var path: String? by mutableStateOf(null)
         private set
     var player: NativePlayer by mutableStateOf(NativePlayer())
@@ -37,6 +40,7 @@ class PlayerViewModel @Inject constructor(private val recents: RecentPlaybackRep
     internal var subtitles: SubtitleTrack? by mutableStateOf(null)
         private set
     internal var subtitlesEnabled: Boolean by mutableStateOf(true)
+    internal val speed: Float get() = speedSession.speed
     private var startJob: Job? = null
     private var subtitleJob: Job? = null
 
@@ -60,8 +64,14 @@ class PlayerViewModel @Inject constructor(private val recents: RecentPlaybackRep
         resumedAtMs = null
         subtitles = null
         if (!ok) return
+        next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
         subtitleJob = viewModelScope.launch { subtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } }
+    }
+
+    internal fun changeSpeed(value: Float) {
+        speedSession.speed = value
+        player.setSpeed(value)
     }
 
     fun saveProgress() {

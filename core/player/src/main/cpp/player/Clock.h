@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <chrono>
 #include <mutex>
 
@@ -8,32 +7,65 @@ namespace clip {
 
 class Clock {
 public:
-    void reset(double ptsSeconds) {
+    using Time = std::chrono::steady_clock::time_point;
+
+    static Time now() { return std::chrono::steady_clock::now(); }
+
+    void set(double mediaSeconds, Time at = now()) {
         std::lock_guard<std::mutex> lock(mutex_);
-        ptsBase_ = ptsSeconds;
-        anchor_ = std::chrono::steady_clock::now();
-        valid_ = true;
+        base_ = mediaSeconds;
+        anchor_ = at;
     }
 
-    void set(double ptsSeconds) {
+    void setRate(double rate, Time at = now()) {
         std::lock_guard<std::mutex> lock(mutex_);
-        ptsBase_ = ptsSeconds;
-        anchor_ = std::chrono::steady_clock::now();
-        valid_ = true;
+        rebase(at);
+        rate_ = rate;
     }
 
-    double get() const {
+    void pause(Time at = now()) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!valid_) return 0.0;
-        double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - anchor_).count();
-        return ptsBase_ + elapsed;
+        rebase(at);
+        running_ = false;
+    }
+
+    void resume(Time at = now()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        rebase(at);
+        running_ = true;
+    }
+
+    double get(Time at = now()) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return mediaAt(at);
+    }
+
+    double wallSecondsUntil(double mediaSeconds, Time at = now()) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return (mediaSeconds - mediaAt(at)) / rate_;
+    }
+
+    double rate() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return rate_;
     }
 
 private:
+    double mediaAt(Time at) const {
+        if (!running_) return base_;
+        return base_ + rate_ * std::chrono::duration<double>(at - anchor_).count();
+    }
+
+    void rebase(Time at) {
+        base_ = mediaAt(at);
+        anchor_ = at;
+    }
+
     mutable std::mutex mutex_;
-    double ptsBase_ = 0.0;
-    std::chrono::steady_clock::time_point anchor_{};
-    bool valid_ = false;
+    double base_ = 0.0;
+    Time anchor_{};
+    double rate_ = 1.0;
+    bool running_ = false;
 };
 
 }

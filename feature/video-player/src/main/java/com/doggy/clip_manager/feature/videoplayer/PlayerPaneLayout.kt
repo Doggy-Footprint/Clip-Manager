@@ -51,6 +51,7 @@ internal fun PlayerPaneLayout(
     onRepeatModeChange: (RepeatMode) -> Unit = {},
     onSubtitlesEnabledChange: (Boolean) -> Unit = {},
     onAspectModeChange: (AspectMode) -> Unit = {},
+    onSpeedChange: (Float) -> Unit = {},
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     var quickMenuVisible by remember { mutableStateOf(false) }
@@ -172,6 +173,7 @@ internal fun PlayerPaneLayout(
                 onRepeatModeChange = onRepeatModeChange,
                 onSubtitlesEnabledChange = onSubtitlesEnabledChange,
                 onAspectModeChange = onAspectModeChange,
+                onSpeedChange = onSpeedChange,
                 onDismiss = { quickMenuVisible = false },
             )
         }
