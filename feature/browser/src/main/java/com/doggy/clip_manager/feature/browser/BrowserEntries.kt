@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
-import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.formatTimestamp
@@ -45,6 +44,8 @@ internal class EntryActions(
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
     val bookmark: BookmarkAction?,
+    val onOpenWith: (() -> Unit)?,
+    val onShare: (() -> Unit)?,
 )
 
 @Composable
@@ -68,9 +69,6 @@ private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
     val modified = entry.modifiedMillis?.let { formatTimestamp(context, it) }
     return listOfNotNull(amount, modified).joinToString(" · ")
 }
-
-internal fun opensOnTap(entry: FileEntry): Boolean =
-    entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED
 
 @Composable
 internal fun selectionColor(selected: Boolean): Color =
@@ -109,7 +107,6 @@ internal fun FileRow(
         trailingContent = operations?.let { { EntryMenuButton(entry, actions, it) } },
         colors = ListItemDefaults.colors(containerColor = selectionColor(actions.selected)),
         modifier = Modifier.combinedClickable(
-            enabled = operations != null || opensOnTap(entry),
             onClick = actions.onClick,
             onLongClick = actions.onLongClick,
         ),
@@ -132,7 +129,6 @@ internal fun CompactFileCell(
                 .fillMaxWidth()
                 .background(selectionColor(actions.selected))
                 .combinedClickable(
-                    enabled = operations != null || opensOnTap(entry),
                     onClick = actions.onClick,
                     onLongClick = { if (operations != null) menuExpanded = true },
                 )

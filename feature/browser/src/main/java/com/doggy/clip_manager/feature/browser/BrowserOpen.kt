@@ -14,10 +14,9 @@ internal fun operationSource(entry: FileEntry, archive: ArchiveLocation?): FileO
 
 private fun openRequestOf(entry: FileEntry, archive: ArchiveLocation?): OpenRequest? = when {
     entry.isDirectory -> null
-    archive != null -> OpenRequest.File(operationSource(entry, archive))
     entry.isVideo -> OpenRequest.Video(entry.file.absolutePath)
-    ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED -> OpenRequest.File(FileOperationSource.Local(entry.file))
-    else -> null
+    ViewerKind.of(entry.file.name) == ViewerKind.UNSUPPORTED -> null
+    else -> OpenRequest.File(operationSource(entry, archive))
 }
 
 internal fun openRequests(shown: List<FileEntry>, archive: ArchiveLocation?): Map<FileEntry, OpenRequest> =

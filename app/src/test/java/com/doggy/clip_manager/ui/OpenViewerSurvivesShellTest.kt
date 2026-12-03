@@ -22,8 +22,11 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +62,8 @@ class OpenViewerSurvivesShellTest {
             Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
             val root = Environment.getExternalStorageDirectory().apply { mkdirs() }
             File(root, SONG).writeBytes(ByteArray(1))
+            File(root, VIDEO).writeBytes(ByteArray(1))
+            File(root, TONE).writeBytes(silentWav(seconds = 30))
         }
     }
 
@@ -69,6 +74,7 @@ class OpenViewerSurvivesShellTest {
 
     @Before
     fun launch() {
+        ShadowNativePlayer.playing = false
         activity = Robolectric.buildActivity(MainActivity::class.java).setup()
     }
 
@@ -114,10 +120,36 @@ class OpenViewerSurvivesShellTest {
         speedShows(FAST)
     }
 
+    @Test
+    fun settingsOverTheVideo_pausesIt() {
+        open(VIDEO)
+        compose.waitUntil(TIMEOUT_MS) { ShadowNativePlayer.playing }
+
+        clickRail(SETTINGS)
+
+        assertFalse("the video kept playing under Settings", ShadowNativePlayer.playing)
+    }
+
+    @Test
+    fun settingsOverTheAudioPlayer_keepsItPlaying() {
+        open(TONE)
+        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(PAUSE)).fetchSemanticsNodes().isNotEmpty() }
+
+        clickRail(SETTINGS)
+        clickRail(FILES)
+
+        compose.onNode(hasContentDescription(PAUSE)).assertIsDisplayed()
+    }
+
+    private fun open(name: String) {
+        val row = hasText(name) and hasClickAction() and hasAnyAncestor(hasScrollAction())
+        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).performClick()
+        compose.waitForIdle()
+    }
+
     private fun openSongAtFastSpeed() {
-        val song = hasText(SONG) and hasClickAction() and hasAnyAncestor(hasScrollAction())
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(song).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(song).performClick()
+        open(SONG)
         compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(speedButton()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(speedButton()).performClick()
         compose.onNodeWithText(FAST).performClick()
@@ -155,6 +187,9 @@ class OpenViewerSurvivesShellTest {
         const val LANDSCAPE = "w1280dp-h800dp-land"
         const val PORTRAIT = "w800dp-h1280dp-port"
         const val SONG = "song.mp3"
+        const val VIDEO = "clip.mp4"
+        const val TONE = "tone.wav"
+        const val PAUSE = "일시정지"
         const val SPEED = "재생 속도"
         const val FAST = "1.5x"
         const val CLOSE = "뒤로"
@@ -162,4 +197,13 @@ class OpenViewerSurvivesShellTest {
         const val SETTINGS = "설정"
         const val SETTINGS_GENERAL = "일반"
     }
+}
+
+private fun silentWav(seconds: Int, sampleRate: Int = 8_000): ByteArray {
+    val dataBytes = seconds * sampleRate * 2
+    return ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        .put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+        .put("fmt ".toByteArray()).putInt(16).putShort(1.toShort()).putShort(1.toShort()).putInt(sampleRate).putInt(sampleRate * 2).putShort(2.toShort()).putShort(16.toShort())
+        .put("data".toByteArray()).putInt(dataBytes)
+        .array()
 }

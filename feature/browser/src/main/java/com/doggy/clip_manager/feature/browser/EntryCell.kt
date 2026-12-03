@@ -37,7 +37,6 @@ internal fun EntryCell(
         Modifier
             .background(selectionColor(actions.selected))
             .combinedClickable(
-                enabled = operations != null || opensOnTap(entry),
                 onClick = actions.onClick,
                 onLongClick = actions.onLongClick,
             )

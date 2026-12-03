@@ -9,8 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.doggy.clip_manager.core.extension.ExtensionNavigator
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.handoff.FileHandoff
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
@@ -26,7 +24,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ViewerFileActionsHost(
     request: OpenRequest?,
-    navigator: ExtensionNavigator = LocalExtensionNavigator.current,
+    navigator: ShellNavigator,
     operations: OperationViewModel = hiltViewModel(),
     handoff: FileHandoff = rememberFileHandoff(),
     content: @Composable () -> Unit,
@@ -60,7 +58,7 @@ private fun ContentResolver.displayName(uri: Uri): String =
         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
         ?: uri.lastPathSegment.orEmpty()
 
-private fun ExtensionNavigator.closeDeleted(request: OpenRequest) {
+private fun ShellNavigator.closeDeleted(request: OpenRequest) {
     val slot = when (request) {
         is OpenRequest.Video -> openState.videoSlot
         is OpenRequest.Overlay -> openState.overlaySlot
@@ -68,6 +66,7 @@ private fun ExtensionNavigator.closeDeleted(request: OpenRequest) {
     val neighbor = slot.adjacent(1) ?: slot.adjacent(-1)
     when {
         neighbor != null -> open(neighbor, slot.queue - request)
+        request is OpenRequest.Video -> closeVideo()
         request is OpenRequest.Overlay -> closeOverlay()
     }
 }

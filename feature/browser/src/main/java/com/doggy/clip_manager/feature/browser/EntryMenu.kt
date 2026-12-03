@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.handoff.R as HandoffR
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import java.io.File
@@ -29,6 +30,8 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
     val source = actions.source
     val items = listOfNotNull(
         actions.onOpenAsFolder?.let { MenuItem(R.string.feature_browser_open_as_folder, it) },
+        actions.onOpenWith?.let { MenuItem(HandoffR.string.core_handoff_open_with, it) },
+        actions.onShare?.let { MenuItem(HandoffR.string.core_handoff_share, it) },
         actions.onRename?.let { MenuItem(R.string.feature_browser_rename, it) },
         actions.bookmark?.let { MenuItem(bookmarkLabel(it.bookmarked), it.toggle) },
         MenuItem(R.string.feature_browser_copy) { operations.toggle(source); operations.stage(move = false) },

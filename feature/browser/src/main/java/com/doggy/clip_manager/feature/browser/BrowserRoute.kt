@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,9 +27,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun BrowserScreenRoute(
@@ -53,6 +56,8 @@ fun BrowserScreenRoute(
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
     val undoLabel = stringResource(R.string.feature_browser_undo)
     var reveal by remember { mutableStateOf(emptySet<String>()) }
+    val handoff = rememberFileHandoff()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
@@ -93,10 +98,12 @@ fun BrowserScreenRoute(
                 val success = uiState as? BrowserUiState.Success
                 val requests = openRequests(activeSearch?.results ?: success?.entries.orEmpty(), success?.archive)
                 val request = requests[entry]
+                val archive = success?.archive
                 when {
                     entry.isDirectory -> viewModel.open(entry)
                     request != null -> navigator.open(request, requests.values.toList())
-                    isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
+                    archive == null && isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
+                    else -> scope.launch { handoff.openWith(operationSource(entry, archive)) }
                 }
             },
             onOpenAsFolder = { entry -> viewModel.openArchive(entry.file) },
