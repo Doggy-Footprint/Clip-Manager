@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.operation
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -11,6 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 import java.util.zip.CRC32
 import javax.inject.Inject
 
@@ -65,6 +67,90 @@ open class FileOperationRepository @Inject constructor(
         } catch (e: Exception) {
             OperationOutcome(source, error = e.message ?: "작업 실패")
         }
+    }
+
+    suspend fun rename(file: File, newName: String): NameChange = withContext(Dispatchers.IO) {
+        when (val parsed = parseEntryName(newName)) {
+            is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
+            is ParsedName.Valid -> renameInPlace(file, parsed.name)
+        }
+    }
+
+    private suspend fun renameInPlace(file: File, name: String): NameChange {
+        if (name == file.name) return NameChange.Done(file)
+        val parent = file.absoluteFile.parentFile ?: return NameChange.Failed
+        val target = File(parent, name)
+        val caseOnly = name.equals(file.name, ignoreCase = true) &&
+            target.exists() && file.exists() && Files.isSameFile(file.toPath(), target.toPath())
+        if (target.exists() && !caseOnly) return NameChange.AlreadyExists
+        val renamed = if (caseOnly) renameThroughTemporary(file, target) else file.renameTo(target)
+        if (!renamed) return NameChange.Failed
+        if (target.isFile) identities.onMoved(file.path, target.path)
+        return NameChange.Done(target)
+    }
+
+    private fun renameThroughTemporary(file: File, target: File): Boolean {
+        val temporary = File(target.parentFile, ".${UUID.randomUUID()}.renaming")
+        if (!file.renameTo(temporary)) return false
+        if (temporary.renameTo(target)) return true
+        temporary.renameTo(file)
+        return false
+    }
+
+    suspend fun createFolder(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
+        when (val parsed = parseEntryName(name)) {
+            is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
+            is ParsedName.Valid -> {
+                val target = File(parent, parsed.name)
+                when {
+                    target.exists() -> NameChange.AlreadyExists
+                    target.mkdir() -> NameChange.Done(target)
+                    else -> NameChange.Failed
+                }
+            }
+        }
+    }
+
+    suspend fun inspect(source: FileOperationSource): SourceFacts = withContext(Dispatchers.IO) {
+        when (source) {
+            is FileOperationSource.Local -> if (source.file.isDirectory) {
+                measureFolder(source.file)
+            } else {
+                SourceFacts.FileFacts(source.file.length(), source.file.lastModified().takeIf { it > 0L })
+            }
+            is FileOperationSource.Content -> SourceFacts.FileFacts(contentSize(Uri.parse(source.uri)), null)
+            is FileOperationSource.Archived -> inspectArchived(source)
+        }
+    }
+
+    private fun contentSize(uri: Uri): Long? = try {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (column >= 0 && cursor.moveToFirst() && !cursor.isNull(column)) cursor.getLong(column) else null
+        }
+    } catch (e: SecurityException) {
+        null
+    }
+
+    private suspend fun inspectArchived(source: FileOperationSource.Archived): SourceFacts {
+        val parent = source.path.substringBeforeLast('/', "")
+        val entry = archives.list(source.archive, parent, source.password).entries.firstOrNull { it.path == source.path }
+            ?: return SourceFacts.FileFacts(null, null)
+        if (!entry.isDirectory) return SourceFacts.FileFacts(entry.size, null)
+        return archivedFolder(source.archive, entry.path, source.password)
+    }
+
+    private suspend fun archivedFolder(archive: File, path: String, password: CharArray?): SourceFacts.FolderFacts {
+        var total = SourceFacts.FolderFacts(0L, 0, 0, null)
+        for (child in archives.list(archive, path, password).entries) {
+            total = if (child.isDirectory) {
+                val nested = archivedFolder(archive, child.path, password)
+                total.copy(bytes = total.bytes + nested.bytes, files = total.files + nested.files, folders = total.folders + nested.folders + 1)
+            } else {
+                total.copy(bytes = total.bytes + child.size, files = total.files + 1)
+            }
+        }
+        return total
     }
 
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {

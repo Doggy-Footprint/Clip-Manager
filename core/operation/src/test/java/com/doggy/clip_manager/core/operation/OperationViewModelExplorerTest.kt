@@ -1,0 +1,118 @@
+package com.doggy.clip_manager.core.operation
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.SourceFacts
+import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class OperationViewModelExplorerTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val archives = ArchiveRepository()
+    private val viewModel by lazy {
+        OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() })
+    }
+
+    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!condition()) {
+            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
+            Thread.sleep(5)
+        }
+    }
+
+    @Test
+    fun showProperties_measuresEachSourceThenDismissClearsIt() {
+        val folder = tempFolder.newFolder("album")
+        File(folder, "a.jpg").writeBytes(ByteArray(40))
+        File(folder, "nested").mkdir()
+        val file = tempFolder.newFile("clip.mp4").apply { writeBytes(ByteArray(7)) }
+        val sources = listOf(FileOperationSource.Local(folder), FileOperationSource.Local(file))
+
+        viewModel.showProperties(sources)
+        awaitUntil { viewModel.properties.value is PropertiesState.Measured }
+
+        val measured = viewModel.properties.value as PropertiesState.Measured
+        assertEquals(sources, measured.sources)
+        assertEquals(SourceFacts.FolderFacts(40L, 1, 1, folder.lastModified()), measured.facts[0])
+        assertEquals(SourceFacts.FileFacts(7L, file.lastModified()), measured.facts[1])
+
+        viewModel.dismissProperties()
+
+        assertNull(viewModel.properties.value)
+    }
+
+    @Test
+    fun delete_offeringUndo_thenUndo_restoresTheFileWhereItWas() {
+        val dir = tempFolder.newFolder("undo")
+        val file = File(dir, "keep.txt").apply { writeText("data") }
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
+        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
+        assertFalse(file.exists())
+
+        viewModel.undoTrash(viewModel.undoableTrash.value)
+        awaitUntil { file.exists() && !viewModel.busy.value }
+
+        assertEquals("data", file.readText())
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun delete_withoutOfferingUndo_leavesNothingToUndo() {
+        val file = tempFolder.newFile("gone.txt")
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)))
+        awaitUntil { !file.exists() && !viewModel.busy.value }
+
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun beginSelection_entersSelectionWithThatSourceOnceEvenWhenRepeated() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+
+        viewModel.beginSelection(a)
+        viewModel.beginSelection(b)
+        viewModel.beginSelection(a)
+
+        assertTrue(viewModel.selectionMode.value)
+        assertEquals(listOf(a, b), viewModel.selected.value)
+    }
+
+    @Test
+    fun selectAll_selectsEveryGivenSourceOnce() {
+        val a = FileOperationSource.Local(File("/storage/a.mp4"))
+        val b = FileOperationSource.Local(File("/storage/b.mp4"))
+        viewModel.beginSelection(a)
+
+        viewModel.selectAll(listOf(a, b, b))
+
+        assertTrue(viewModel.selectionMode.value)
+        assertEquals(listOf(a, b), viewModel.selected.value)
+    }
+}

@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.data
 
+import com.doggy.clip_manager.core.model.ChildCount
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,7 +43,7 @@ class FileListingTest {
         File(dir, "Z").mkdir()
         File(dir, "a").mkdir()
 
-        val entries = FileListing.list(dir)
+        val entries = FileListing.arrange(FileListing.list(dir), ListingOptions())
 
         assertEquals(listOf("a", "Z", "a.txt", "b.ts"), entries.map { it.file.name })
         assertEquals(listOf(true, true, false, false), entries.map { it.isDirectory })
@@ -50,15 +51,39 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C4_edge_excludesHiddenFilesAndDirectories() {
+    fun list_X3_normal_carriesSizeModifiedTimeAndChildCounts() {
+        val dir = tempFolder.newFolder("details")
+        val modified = 1_700_000_000_000L
+        val clip = File(dir, "clip.mp4").apply { writeBytes(ByteArray(1234)) }
+        clip.setLastModified(modified)
+        val folder = File(dir, "folder").apply { mkdir() }
+        File(folder, "one.txt").createNewFile()
+        File(folder, "two").mkdir()
+        File(folder, ".nomedia").createNewFile()
+        File(dir, "empty").mkdir()
+
+        val entries = FileListing.list(dir).associateBy { it.file.name }
+
+        assertEquals(1234L, entries.getValue("clip.mp4").sizeBytes)
+        assertEquals(modified, entries.getValue("clip.mp4").modifiedMillis)
+        assertEquals(null, entries.getValue("clip.mp4").children)
+        assertEquals(ChildCount(visible = 2, hidden = 1), entries.getValue("folder").children)
+        assertEquals(ChildCount(visible = 0, hidden = 0), entries.getValue("empty").children)
+    }
+
+    @Test
+    fun list_C4_edge_hidesDotEntriesUnlessShowHidden() {
         val dir = tempFolder.newFolder("withHidden")
         File(dir, ".nomedia").createNewFile()
         File(dir, ".hidden").mkdir()
         File(dir, "visible.mp4").createNewFile()
+        val listed = FileListing.list(dir)
 
-        val entries = FileListing.list(dir)
+        val byDefault = FileListing.arrange(listed, ListingOptions())
+        val withHidden = FileListing.arrange(listed, ListingOptions(showHidden = true))
 
-        assertEquals(listOf("visible.mp4"), entries.map { it.file.name })
+        assertEquals(listOf("visible.mp4"), byDefault.map { it.file.name })
+        assertEquals(listOf(".hidden", ".nomedia", "visible.mp4"), withHidden.map { it.file.name })
     }
 
     @Test

@@ -5,9 +5,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import com.doggy.clip_manager.core.data.ListingOptions
+import com.doggy.clip_manager.core.data.SortKey
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.model.ChildCount
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +24,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.TimeZone
+
+private const val MODIFIED = 1_764_590_400_000L
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -24,24 +36,63 @@ class BrowserScreenScreenshotTest {
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val movies = File("/storage/emulated/0/Movies")
+    private val defaultZone = TimeZone.getDefault()
+
+    @Before
+    fun pinTimeZone() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(defaultZone)
+    }
+
+    private val entries = listOf(
+        FileEntry(File(movies, "2025"), isDirectory = true, isVideo = false, modifiedMillis = MODIFIED, children = ChildCount(12, 1)),
+        FileEntry(File(movies, "clip.ts"), isDirectory = false, isVideo = true, sizeBytes = 734_003_200L, modifiedMillis = MODIFIED),
+        FileEntry(
+            File(movies, "a_very_long_recording_name_from_the_family_trip_to_the_mountains_2025.mp4"),
+            isDirectory = false,
+            isVideo = true,
+            sizeBytes = 52_428_800L,
+            modifiedMillis = MODIFIED,
+        ),
+        FileEntry(File(movies, "notes.txt"), isDirectory = false, isVideo = false, sizeBytes = 2_048L, modifiedMillis = MODIFIED),
+    )
 
     @Test
     fun entries() = capture("entries") {
         BrowserScreen(
-            uiState = BrowserUiState.Success(
-                currentDir = movies,
-                isAtRoot = false,
-                entries = listOf(
-                    FileEntry(File(movies, "2025"), isDirectory = true, isVideo = false),
-                    FileEntry(File(movies, "clip.ts"), isDirectory = false, isVideo = true),
-                    FileEntry(File(movies, "notes.txt"), isDirectory = false, isVideo = false),
-                ),
-            ),
+            uiState = BrowserUiState.Success(currentDir = movies, isAtRoot = false, entries = entries),
             permissionGranted = true,
             onRequestPermission = {},
             onEntryClick = {},
             onNavigateUp = {},
         )
+    }
+
+    @Test
+    fun entriesWithListActions() {
+        val archives = ArchiveRepository()
+        val context = composeTestRule.activity
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        capture("list_actions") {
+            BrowserScreen(
+                uiState = BrowserUiState.Success(
+                    currentDir = movies,
+                    isAtRoot = false,
+                    entries = entries,
+                    options = ListingOptions(sort = SortKey.DATE, descending = true),
+                ),
+                permissionGranted = true,
+                onRequestPermission = {},
+                onEntryClick = {},
+                onNavigateUp = {},
+                operations = operations,
+                onOptionsChange = {},
+            )
+        }
     }
 
     @Test

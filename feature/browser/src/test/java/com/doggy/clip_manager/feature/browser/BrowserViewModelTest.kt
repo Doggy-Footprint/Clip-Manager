@@ -1,5 +1,7 @@
 package com.doggy.clip_manager.feature.browser
 
+import com.doggy.clip_manager.core.data.ListingOptions
+import com.doggy.clip_manager.core.data.SortKey
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
@@ -22,17 +24,25 @@ class BrowserViewModelTest {
     private val root = File("/storage")
     private val movies = File(root, "Movies")
     private val archiveRepository = ArchiveRepository()
+    private val store = InMemoryListingOptionsStore()
     private val repository = TestFileRepository(
         rootDir = root,
         entriesByDir = mapOf(
-            root to listOf(FileEntry(movies, isDirectory = true, isVideo = false)),
+            root to listOf(
+                FileEntry(File(root, "small.bin"), isDirectory = false, isVideo = false, sizeBytes = 10),
+                FileEntry(File(root, "big.bin"), isDirectory = false, isVideo = false, sizeBytes = 900),
+                FileEntry(movies, isDirectory = true, isVideo = false),
+                FileEntry(File(root, ".secret"), isDirectory = false, isVideo = false, sizeBytes = 1),
+            ),
             movies to listOf(FileEntry(File(movies, "a.ts"), isDirectory = false, isVideo = true)),
         ),
     )
 
+    private fun BrowserViewModel.names(): List<String> = (uiState.value as BrowserUiState.Success).entries.map { it.file.name }
+
     @Test
     fun open_directory_listsChildrenAndLeavesRoot() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository)
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
@@ -45,7 +55,7 @@ class BrowserViewModelTest {
 
     @Test
     fun navigateUp_atRoot_returnsFalse() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository)
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         assertFalse(viewModel.navigateUp())
@@ -54,11 +64,45 @@ class BrowserViewModelTest {
 
     @Test
     fun navigateUp_fromChild_returnsToRoot() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository)
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
 
         assertTrue(viewModel.navigateUp())
         assertEquals(root, (viewModel.uiState.value as BrowserUiState.Success).currentDir)
+    }
+
+    @Test
+    fun listing_usesStoredOptionsAndKeepsFoldersFirst() = runTest {
+        store.stored = ListingOptions(sort = SortKey.SIZE, descending = true)
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+
+        assertEquals(listOf("Movies", "big.bin", "small.bin"), viewModel.names())
+        assertEquals(store.stored, (viewModel.uiState.value as BrowserUiState.Success).options)
+    }
+
+    @Test
+    fun setOptions_resortsTheListingAndSavesTheChoice() = runTest {
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        assertEquals(listOf("Movies", "big.bin", "small.bin"), viewModel.names())
+
+        viewModel.setOptions(ListingOptions(sort = SortKey.SIZE))
+
+        assertEquals(listOf("Movies", "small.bin", "big.bin"), viewModel.names())
+        assertEquals(ListingOptions(sort = SortKey.SIZE), store.stored)
+    }
+
+    @Test
+    fun setOptions_showHidden_revealsDotEntriesAndSavesTheChoice() = runTest {
+        val viewModel = BrowserViewModel(repository, archiveRepository, store)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        assertFalse(".secret" in viewModel.names())
+
+        viewModel.setOptions(ListingOptions(showHidden = true))
+
+        assertEquals(listOf("Movies", ".secret", "big.bin", "small.bin"), viewModel.names())
+        assertTrue(store.stored.showHidden)
     }
 }

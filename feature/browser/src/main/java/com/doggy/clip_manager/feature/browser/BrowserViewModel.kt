@@ -2,6 +2,8 @@ package com.doggy.clip_manager.feature.browser
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.doggy.clip_manager.core.data.FileListing
+import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.OperationDestination
@@ -9,6 +11,7 @@ import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,7 @@ sealed interface BrowserUiState {
         val isAtRoot: Boolean,
         val entries: List<FileEntry>,
         val archive: ArchiveLocation? = null,
+        val options: ListingOptions = ListingOptions(),
     ) : BrowserUiState
 }
 
@@ -37,10 +41,12 @@ sealed interface BrowserUiState {
 class BrowserViewModel @Inject constructor(
     private val fileRepository: FileRepository,
     private val archiveRepository: ArchiveRepository,
+    private val optionsStore: ListingOptionsStore,
 ) : ViewModel() {
     private val currentDir = MutableStateFlow(fileRepository.rootDir)
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
+    private val options = MutableStateFlow(optionsStore.load())
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
     val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
@@ -52,14 +58,14 @@ class BrowserViewModel @Inject constructor(
     val archiveError: StateFlow<String?> = _archiveError.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<BrowserUiState> = combine(currentDir, archiveState, reloadCount) { dir, archive, _ -> dir to archive }
+    private val listing: Flow<BrowserUiState.Success> = combine(currentDir, archiveState, reloadCount) { dir, archive, _ -> dir to archive }
         .mapLatest { (dir, archive) ->
             if (archive != null) {
                 BrowserUiState.Success(
                     currentDir = dir,
                     isAtRoot = false,
                     entries = archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
-                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false)
+                        FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
                     },
                     archive = archive,
                 )
@@ -71,7 +77,15 @@ class BrowserViewModel @Inject constructor(
                 )
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
+
+    val uiState: StateFlow<BrowserUiState> = combine(listing, options) { success, options ->
+        success.copy(entries = FileListing.arrange(success.entries, options), options = options)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
+
+    fun setOptions(next: ListingOptions) {
+        options.value = next
+        optionsStore.save(next)
+    }
 
     fun open(entry: FileEntry) {
         val archive = archiveState.value

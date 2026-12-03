@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
@@ -31,6 +34,7 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ItemActionsMenu
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.formatTimestamp
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.doggy.clip_manager.core.ui.isImageFileName
@@ -47,6 +51,21 @@ private fun hasThumbnail(entry: FileEntry): Boolean =
     !entry.isDirectory && (entry.isVideo || isImageFileName(entry.file.name))
 
 @Composable
+private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
+    val context = LocalContext.current
+    val amount = if (entry.isDirectory) {
+        entry.children?.let { stringResource(R.string.feature_browser_item_count, it.shown(showHidden)) }
+    } else {
+        Formatter.formatShortFileSize(context, entry.sizeBytes)
+    }
+    val modified = entry.modifiedMillis?.let { formatTimestamp(context, it) }
+    return listOfNotNull(amount, modified).joinToString(" · ")
+}
+
+private fun opensOnTap(entry: FileEntry): Boolean =
+    entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED
+
+@Composable
 private fun selectionColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
 
@@ -60,11 +79,17 @@ internal fun FileRow(
     source: FileOperationSource,
     onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
+    showHidden: Boolean = false,
+    onRename: (() -> Unit)? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
+    val details = entryDetails(entry, showHidden)
     ListItem(
-        headlineContent = { Text(entry.file.name, maxLines = 1) },
+        headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+        supportingContent = if (details.isEmpty()) null else {
+            { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
         leadingContent = {
             val fallback: @Composable () -> Unit = { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.testTag("entryIcon")) }
             if (hasThumbnail(entry)) {
@@ -83,7 +108,7 @@ internal fun FileRow(
             {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(ClipIcons.MoreVert, contentDescription = null)
+                        Icon(ClipIcons.MoreVert, contentDescription = stringResource(R.string.feature_browser_item_menu, entry.file.name))
                     }
                     ItemActionsMenu(
                         expanded = menuExpanded,
@@ -91,18 +116,19 @@ internal fun FileRow(
                         onCopy = { operations.toggle(source); operations.stage(move = false) },
                         onMove = { operations.toggle(source); operations.stage(move = true) },
                         onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
-                        onDelete = { operations.delete(listOf(source)) },
-                        onInfo = { },
+                        onDelete = { operations.delete(listOf(source), offerUndo = true) },
+                        onInfo = { operations.showProperties(listOf(source)) },
                         onOpenAsFolder = onOpenAsFolder,
+                        onRename = onRename,
                     )
                 }
             }
         } else null,
         colors = ListItemDefaults.colors(containerColor = selectionColor(selected)),
         modifier = Modifier.combinedClickable(
-            enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
+            enabled = operations != null || opensOnTap(entry),
             onClick = onClick,
-            onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
+            onLongClick = onLongClick,
         ),
     )
 }
@@ -112,11 +138,11 @@ internal fun CompactFileCell(
     entry: FileEntry,
     selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     operations: OperationViewModel? = null,
     source: FileOperationSource? = null,
     onOpenAsFolder: (() -> Unit)? = null,
     thumbnailLoader: ThumbnailLoader,
+    onRename: (() -> Unit)? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -127,9 +153,9 @@ internal fun CompactFileCell(
                 .fillMaxWidth()
                 .background(selectionColor(selected))
                 .combinedClickable(
-                    enabled = entry.isDirectory || entry.isVideo || isArchiveName(entry.file.name) || ViewerKind.of(entry.file.name) != ViewerKind.UNSUPPORTED,
+                    enabled = operations != null || opensOnTap(entry),
                     onClick = onClick,
-                    onLongClick = { onLongClick(); if (operations != null) menuExpanded = true },
+                    onLongClick = { if (operations != null) menuExpanded = true },
                 )
                 .padding(dimensionResource(R.dimen.feature_browser_compact_cell_padding)),
         ) {
@@ -162,9 +188,10 @@ internal fun CompactFileCell(
                 onCopy = { operations.toggle(source); operations.stage(move = false) },
                 onMove = { operations.toggle(source); operations.stage(move = true) },
                 onZip = { operations.zip(listOf(source), File(entry.file.parentFile, "archive_${System.currentTimeMillis()}.zip")) },
-                onDelete = { operations.delete(listOf(source)) },
-                onInfo = { },
+                onDelete = { operations.delete(listOf(source), offerUndo = true) },
+                onInfo = { operations.showProperties(listOf(source)) },
                 onOpenAsFolder = onOpenAsFolder,
+                onRename = onRename,
             )
         }
     }

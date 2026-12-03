@@ -23,6 +23,14 @@ data class TrashEntry(
     val deletedAtMillis: Long,
 )
 
+sealed interface TrashOutcome {
+    val source: FileOperationSource
+
+    data class Trashed(override val source: FileOperationSource, val entry: TrashEntry) : TrashOutcome
+
+    data class Failed(override val source: FileOperationSource, val error: String) : TrashOutcome
+}
+
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 
 class TrashRepository @Inject constructor(
@@ -37,7 +45,7 @@ class TrashRepository @Inject constructor(
 
     suspend fun list(): List<TrashEntry> = withContext(Dispatchers.IO) { readMetadata() }
 
-    suspend fun delete(sources: List<FileOperationSource>): List<OperationOutcome> = withContext(Dispatchers.IO) {
+    suspend fun delete(sources: List<FileOperationSource>): List<TrashOutcome> = withContext(Dispatchers.IO) {
         trashDir.mkdirs()
         val metadata = readMetadata().toMutableList()
         try {
@@ -47,7 +55,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    private suspend fun deleteOne(source: FileOperationSource, metadata: MutableList<TrashEntry>): OperationOutcome {
+    private suspend fun deleteOne(source: FileOperationSource, metadata: MutableList<TrashEntry>): TrashOutcome {
         val name = source.name
         val id = UUID.randomUUID().toString()
         val payload = File(trashDir, "${id}_$name")
@@ -81,13 +89,14 @@ class TrashRepository @Inject constructor(
                 is FileOperationSource.Archived -> source.archive.absolutePath
             }
             val archiveOrigin = (source as? FileOperationSource.Archived)?.archive?.absolutePath
-            metadata += TrashEntry(id, name, originalParent, archiveOrigin, clock())
-            OperationOutcome(source, destinationName = name)
+            val entry = TrashEntry(id, name, originalParent, archiveOrigin, clock())
+            metadata += entry
+            TrashOutcome.Trashed(source, entry)
         } catch (e: ConsentRequiredException) {
             throw e
         } catch (e: Exception) {
             payload.deleteRecursively()
-            OperationOutcome(source, error = e.message ?: "삭제 실패")
+            TrashOutcome.Failed(source, e.message ?: "삭제 실패")
         }
     }
 

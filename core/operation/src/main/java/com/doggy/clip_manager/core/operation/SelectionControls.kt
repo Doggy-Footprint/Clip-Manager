@@ -20,9 +20,17 @@ import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 
 @Composable
-fun SelectionTopBar(selectionMode: Boolean, count: Int, onSelect: () -> Unit, onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun SelectionTopBar(
+    selectionMode: Boolean,
+    count: Int,
+    onSelect: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSelectAll: (() -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.End) {
         if (selectionMode) {
+            if (onSelectAll != null) TextButton(onClick = onSelectAll) { Text("전체 선택") }
             TextButton(onClick = onExit) { Text("선택 해제 ($count)") }
         } else {
             TextButton(onClick = onSelect) { Text("선택") }
@@ -68,10 +76,14 @@ fun ItemActionsMenu(
     onDelete: () -> Unit,
     onInfo: () -> Unit,
     onOpenAsFolder: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onOpenAsFolder != null) {
             DropdownMenuItem(text = { Text("폴더로 열기") }, onClick = { onDismiss(); onOpenAsFolder() })
+        }
+        if (onRename != null) {
+            DropdownMenuItem(text = { Text("이름 바꾸기") }, onClick = { onDismiss(); onRename() })
         }
         DropdownMenuItem(text = { Text("복사") }, onClick = { onDismiss(); onCopy() })
         DropdownMenuItem(text = { Text("이동") }, onClick = { onDismiss(); onMove() })

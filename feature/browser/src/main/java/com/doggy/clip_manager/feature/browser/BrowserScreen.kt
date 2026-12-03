@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.browser
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -14,8 +15,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
@@ -42,6 +46,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PasteBar
+import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
@@ -72,7 +77,10 @@ fun BrowserScreenRoute(
     val archiveError by viewModel.archiveError.collectAsStateWithLifecycle()
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
+    val undoableTrash by operations.undoableTrash.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
+    val undoLabel = stringResource(R.string.feature_browser_undo)
 
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
@@ -84,6 +92,11 @@ fun BrowserScreenRoute(
         val text = message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         operations.consumeMessage()
+    }
+    LaunchedEffect(undoableTrash) {
+        if (undoableTrash.isEmpty()) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) operations.undoTrash(undoableTrash) else operations.consumeUndoableTrash()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     BackHandler(enabled = permission.granted && !isAtRoot) { viewModel.navigateUp() }
@@ -109,10 +122,10 @@ fun BrowserScreenRoute(
                     isArchiveName(entry.file.name) -> viewModel.openArchive(entry.file)
                 }
             },
-            onEntryLongClick = { },
             onOpenAsFolder = { entry -> viewModel.openArchive(entry.file) },
             onNavigateUp = { viewModel.navigateUp() },
             operations = operations,
+            onOptionsChange = viewModel::setOptions,
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -161,10 +174,10 @@ internal fun BrowserScreen(
     modifier: Modifier = Modifier,
     selectedPath: String? = null,
     compact: Boolean = false,
-    onEntryLongClick: (FileEntry) -> Unit = {},
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
     thumbnailLoader: ThumbnailLoader = LocalThumbnailLoader.current,
+    onOptionsChange: ((ListingOptions) -> Unit)? = null,
 ) {
     val success = uiState as? BrowserUiState.Success
 
@@ -176,7 +189,7 @@ internal fun BrowserScreen(
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
+    var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
 
     fun sourceOf(entry: FileEntry): FileOperationSource {
         val archive = success?.archive
@@ -188,13 +201,28 @@ internal fun BrowserScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        if (operations != null) {
-            SelectionTopBar(
-                selectionMode = selectionMode,
-                count = selected.size,
-                onSelect = { operations.enterSelection() },
-                onExit = { operations.clearSelection() },
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onOptionsChange != null && success != null && permissionGranted && !compact && !selectionMode) {
+                BrowserActions(
+                    options = success.options,
+                    onOptionsChange = onOptionsChange,
+                    onNewFolder = if (operations != null && success.archive == null) {
+                        { nameRequest = NameRequest.NewFolder(success.currentDir) }
+                    } else {
+                        null
+                    },
+                )
+            }
+            if (operations != null) {
+                SelectionTopBar(
+                    selectionMode = selectionMode,
+                    count = selected.size,
+                    onSelect = { operations.enterSelection() },
+                    onExit = { operations.clearSelection() },
+                    modifier = Modifier.weight(1f),
+                    onSelectAll = success?.let { listed -> { operations.selectAll(listed.entries.map(::sourceOf)) } },
+                )
+            }
         }
         if (compact) {
             if (permissionGranted && success != null && !success.isAtRoot) {
@@ -235,9 +263,14 @@ internal fun BrowserScreen(
                         val onClick = {
                             if (operations != null && selectionMode) operations.toggle(sourceOf(entry)) else onEntryClick(entry)
                         }
-                        val onLongClick = { onEntryLongClick(entry) }
-                        val openAsFolder: (() -> Unit)? = if (success?.archive == null && isArchiveName(entry.file.name)) {
+                        val onLongClick = { operations?.beginSelection(sourceOf(entry)) ?: Unit }
+                        val openAsFolder: (() -> Unit)? = if (success.archive == null && isArchiveName(entry.file.name)) {
                             { onOpenAsFolder(entry) }
+                        } else {
+                            null
+                        }
+                        val rename: (() -> Unit)? = if (success.archive == null) {
+                            { nameRequest = NameRequest.Rename(entry) }
                         } else {
                             null
                         }
@@ -246,11 +279,11 @@ internal fun BrowserScreen(
                                 entry = entry,
                                 selected = entrySelected,
                                 onClick = onClick,
-                                onLongClick = onLongClick,
                                 operations = operations,
                                 source = sourceOf(entry),
                                 onOpenAsFolder = openAsFolder,
                                 thumbnailLoader = thumbnailLoader,
+                                onRename = rename,
                             )
                             return@items
                         }
@@ -263,6 +296,8 @@ internal fun BrowserScreen(
                             source = sourceOf(entry),
                             onOpenAsFolder = openAsFolder,
                             thumbnailLoader = thumbnailLoader,
+                            showHidden = success.options.showHidden,
+                            onRename = rename,
                         )
                         HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
                     }
@@ -279,8 +314,8 @@ internal fun BrowserScreen(
                         val dir = success?.currentDir ?: File(".")
                         operations.zip(selected, File(dir, "archive_${System.currentTimeMillis()}.zip"))
                     },
-                    onDelete = { operations.delete(selected) },
-                    onInfo = { showInfo = true },
+                    onDelete = { operations.delete(selected, offerUndo = true) },
+                    onInfo = { operations.showProperties(selected) },
                 )
             }
             val canPasteHere = success?.archive?.readOnly != true
@@ -290,12 +325,19 @@ internal fun BrowserScreen(
         }
     }
 
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            title = { Text("정보") },
-            text = { Text("선택 ${selected.size}건") },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("확인") } },
+    if (operations != null) PropertiesHost(operations)
+
+    val request = nameRequest
+    if (operations != null && request != null) {
+        NameDialog(
+            request = request,
+            onSubmit = { name ->
+                when (request) {
+                    is NameRequest.Rename -> operations.rename(request.entry.file, name)
+                    is NameRequest.NewFolder -> operations.createFolder(request.parent, name)
+                }
+            },
+            onDismiss = { nameRequest = null },
         )
     }
 
