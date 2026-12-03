@@ -22,6 +22,12 @@ val SourceFacts.knownBytes: Long
         is SourceFacts.FolderFacts -> bytes
     }
 
+val SourceFacts.fileCount: Int
+    get() = when (this) {
+        is SourceFacts.FileFacts -> 1
+        is SourceFacts.FolderFacts -> files
+    }
+
 internal suspend fun measureFolder(dir: File): SourceFacts.FolderFacts {
     val context = currentCoroutineContext()
     val root = dir.toPath()

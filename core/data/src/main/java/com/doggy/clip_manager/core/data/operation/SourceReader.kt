@@ -21,7 +21,7 @@ class SourceReader @Inject constructor(
                 ?: throw IllegalStateException("URI를 열 수 없습니다")
         }
         is FileOperationSource.Archived -> cacheFile(source.name).also {
-            it.writeBytes(archives.open(source.archive, source.path, source.password))
+            archives.unpack(source.archive, source.path, source.password, it, TransferMeter())
         }
     }
 

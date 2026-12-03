@@ -3,25 +3,13 @@ package com.doggy.clip_manager.core.data.operation
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException as Zip4jException
 import net.lingala.zip4j.model.FileHeader
-import net.lingala.zip4j.model.ZipParameters
-import org.apache.commons.compress.archivers.ArchiveEntry as CompressArchiveEntry
-import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
-import org.apache.commons.compress.archivers.sevenz.SevenZFile
-import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
-import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
-import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.Closeable
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 internal data class RawArchiveEntry(
@@ -31,7 +19,30 @@ internal data class RawArchiveEntry(
     val symlinkTarget: String? = null,
 )
 
-internal data class WritableArchiveEntry(val path: String, val isDirectory: Boolean, val bytes: ByteArray?)
+internal sealed interface WritableArchiveEntry {
+    val path: String
+
+    data class Folder(override val path: String) : WritableArchiveEntry
+
+    class Data(
+        override val path: String,
+        val size: Long,
+        val meter: TransferMeter,
+        val open: () -> InputStream,
+    ) : WritableArchiveEntry
+}
+
+internal suspend fun WritableArchiveEntry.Data.writeTo(output: OutputStream) {
+    meter.startFile(path.substringAfterLast('/'))
+    open().use { it.pumpTo(output, meter) }
+    meter.finishFile()
+}
+
+internal interface ArchiveEntryReader : Closeable {
+    fun open(path: String): InputStream
+
+    fun storedCrc(path: String): Long?
+}
 
 internal enum class ArchiveFormat { ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_XZ }
 
@@ -60,16 +71,8 @@ internal object ArchiveFormats {
 internal interface ArchiveFormatHandler {
     fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry>
     fun isEncrypted(archive: File): Boolean
-    fun readBytes(archive: File, path: String, password: CharArray?): ByteArray
-    fun write(target: File, entries: List<WritableArchiveEntry>)
-
-    fun crc(archive: File, path: String, password: CharArray?): Long?
-}
-
-private fun streamedCrc32(bytes: ByteArray): Long {
-    val crc = java.util.zip.CRC32()
-    crc.update(bytes)
-    return crc.value
+    fun reader(archive: File, password: CharArray?): ArchiveEntryReader
+    suspend fun write(target: File, entries: List<WritableArchiveEntry>)
 }
 
 private fun zip4jFailure(e: Zip4jException): ArchiveException {
@@ -168,7 +171,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
             if (sample != null) {
                 try {
                     zipFile.setPassword(password)
-                    zipFile.getInputStream(sample).use { it.readBytes() }
+                    zipFile.getInputStream(sample).use(::crc32Of)
                 } catch (e: Zip4jException) {
                     throw zip4jFailure(e)
                 } catch (e: Exception) {
@@ -185,238 +188,51 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
         false
     }
 
-    override fun readBytes(archive: File, path: String, password: CharArray?): ByteArray {
+    override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
         rejectUnsupportedZipMethod(archive)
         val zipFile = try {
             ZipFile(archive)
         } catch (e: Exception) {
             throw ArchiveException(ArchiveFailure.CORRUPT)
         }
-        val header = try {
-            zipFile.getFileHeader(path)
-        } catch (e: Exception) {
-            null
-        } ?: throw ArchiveException(ArchiveFailure.CORRUPT)
-        if (header.isEncrypted) {
-            if (password == null) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-            zipFile.setPassword(password)
-        }
-        return try {
-            zipFile.getInputStream(header).use { it.readBytes() }
-        } catch (e: Zip4jException) {
-            throw zip4jFailure(e)
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
+        if (password != null) zipFile.setPassword(password)
+        return ZipEntryReader(zipFile, password != null)
     }
 
-    override fun write(target: File, entries: List<WritableArchiveEntry>) {
+    override suspend fun write(target: File, entries: List<WritableArchiveEntry>) {
         ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { out ->
             for (entry in entries) {
-                if (entry.isDirectory) {
-                    out.putNextEntry(ZipEntry(entry.path.trimEnd('/') + "/"))
-                    out.closeEntry()
-                } else {
-                    out.putNextEntry(ZipEntry(entry.path))
-                    entry.bytes?.let { out.write(it) }
-                    out.closeEntry()
+                when (entry) {
+                    is WritableArchiveEntry.Folder -> out.putNextEntry(ZipEntry(entry.path.trimEnd('/') + "/"))
+                    is WritableArchiveEntry.Data -> {
+                        out.putNextEntry(ZipEntry(entry.path))
+                        entry.writeTo(out)
+                    }
                 }
+                out.closeEntry()
             }
         }
     }
-
-    override fun crc(archive: File, path: String, password: CharArray?): Long? = try {
-        ZipFile(archive).getFileHeader(path)?.crc
-    } catch (e: Exception) {
-        null
-    }
 }
 
-internal object SevenZFormatHandler : ArchiveFormatHandler {
-    private fun openRaw(archive: File, password: CharArray?): SevenZFile {
-        val builder = SevenZFile.builder().setFile(archive)
-        if (password != null) builder.setPassword(password)
+private class ZipEntryReader(private val zipFile: ZipFile, private val hasPassword: Boolean) : ArchiveEntryReader {
+    override fun open(path: String): InputStream {
+        val header = header(path)
+        if (header.isEncrypted && !hasPassword) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
         return try {
-            builder.get()
-        } catch (e: Exception) {
-            val message = e.message.orEmpty().lowercase()
-            when {
-                password == null && (message.contains("password") || message.contains("encrypt")) ->
-                    throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-                password != null && (message.contains("password") || message.contains("checksum") || message.contains("crc")) ->
-                    throw ArchiveException(ArchiveFailure.WRONG_PASSWORD)
-                else -> throw ArchiveException(ArchiveFailure.CORRUPT)
-            }
+            zipFile.getInputStream(header)
+        } catch (e: Zip4jException) {
+            throw zip4jFailure(e)
         }
     }
 
-    private fun verifyContentPassword(archive: File, password: CharArray?) {
-        val probe = openRaw(archive, password)
-        try {
-            var entry = probe.nextEntry
-            while (entry != null) {
-                if (entry.hasStream()) {
-                    try {
-                        probe.read(ByteArray(1))
-                    } catch (e: Exception) {
-                        throw if (password == null) {
-                            ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-                        } else {
-                            ArchiveException(ArchiveFailure.WRONG_PASSWORD)
-                        }
-                    }
-                    return
-                }
-                entry = probe.nextEntry
-            }
-        } finally {
-            probe.close()
-        }
-    }
+    override fun storedCrc(path: String): Long? = header(path).takeUnless { it.isEncrypted }?.crc
 
-    private fun open(archive: File, password: CharArray?): SevenZFile {
-        verifyContentPassword(archive, password)
-        return openRaw(archive, password)
-    }
+    override fun close() = zipFile.close()
 
-    override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> =
-        open(archive, password).use { file ->
-            file.entries.map { RawArchiveEntry(it.name.trimEnd('/'), it.isDirectory, if (it.hasStream()) it.size else 0L) }
-        }
-
-    override fun isEncrypted(archive: File): Boolean = try {
-        open(archive, null).close()
-        false
-    } catch (e: ArchiveException) {
-        e.failure == ArchiveFailure.PASSWORD_REQUIRED
-    }
-
-    override fun readBytes(archive: File, path: String, password: CharArray?): ByteArray =
-        open(archive, password).use { file ->
-            var entry = file.nextEntry
-            while (entry != null) {
-                if (entry.name.trimEnd('/') == path) {
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val read = file.read(buffer)
-                        if (read < 0) break
-                        out.write(buffer, 0, read)
-                    }
-                    return@use out.toByteArray()
-                }
-                entry = file.nextEntry
-            }
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
-
-    override fun write(target: File, entries: List<WritableArchiveEntry>) {
-        SevenZOutputFile(target).use { out ->
-            for (entry in entries) {
-                val archiveEntry = SevenZArchiveEntry()
-                archiveEntry.name = if (entry.isDirectory) entry.path.trimEnd('/') + "/" else entry.path
-                archiveEntry.isDirectory = entry.isDirectory
-                if (!entry.isDirectory) archiveEntry.size = (entry.bytes?.size ?: 0).toLong()
-                out.putArchiveEntry(archiveEntry)
-                if (!entry.isDirectory) entry.bytes?.let { out.write(it) }
-                out.closeArchiveEntry()
-            }
-        }
-    }
-
-    override fun crc(archive: File, path: String, password: CharArray?): Long? = try {
-        open(archive, password).use { file ->
-            var entry = file.nextEntry
-            while (entry != null) {
-                if (entry.name.trimEnd('/') == path) {
-                    return@use if (entry.hasCrc) entry.crcValue else streamedCrc32(readBytes(archive, path, password))
-                }
-                entry = file.nextEntry
-            }
-            null
-        }
-    } catch (e: Exception) {
-        null
-    }
-}
-
-internal enum class TarCompression { NONE, GZIP, XZ }
-
-internal class TarFormatHandler(private val compression: TarCompression) : ArchiveFormatHandler {
-    private fun input(archive: File): java.io.InputStream {
-        val base = BufferedInputStream(FileInputStream(archive))
-        return when (compression) {
-            TarCompression.NONE -> base
-            TarCompression.GZIP -> GzipCompressorInputStream(base)
-            TarCompression.XZ -> XZCompressorInputStream(base)
-        }
-    }
-
-    private fun output(target: File): java.io.OutputStream {
-        val base = BufferedOutputStream(FileOutputStream(target))
-        return when (compression) {
-            TarCompression.NONE -> base
-            TarCompression.GZIP -> GzipCompressorOutputStream(base)
-            TarCompression.XZ -> XZCompressorOutputStream(base)
-        }
-    }
-
-    override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> = try {
-        TarArchiveInputStream(input(archive)).use { tar ->
-            val entries = mutableListOf<RawArchiveEntry>()
-            var entry: TarArchiveEntry? = tar.nextTarEntry
-            while (entry != null) {
-                entries += RawArchiveEntry(
-                    path = entry.name.trimEnd('/'),
-                    isDirectory = entry.isDirectory,
-                    size = entry.size,
-                    symlinkTarget = if (entry.isSymbolicLink) entry.linkName else null,
-                )
-                entry = tar.nextTarEntry
-            }
-            entries
-        }
-    } catch (e: ArchiveException) {
-        throw e
-    } catch (e: Exception) {
-        throw ArchiveException(ArchiveFailure.CORRUPT)
-    }
-
-    override fun isEncrypted(archive: File): Boolean = false
-
-    override fun readBytes(archive: File, path: String, password: CharArray?): ByteArray = try {
-        TarArchiveInputStream(input(archive)).use { tar ->
-            var entry: TarArchiveEntry? = tar.nextTarEntry
-            while (entry != null) {
-                if (entry.name.trimEnd('/') == path) return@use tar.readBytes()
-                entry = tar.nextTarEntry
-            }
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
-    } catch (e: ArchiveException) {
-        throw e
-    } catch (e: Exception) {
-        throw ArchiveException(ArchiveFailure.CORRUPT)
-    }
-
-    override fun write(target: File, entries: List<WritableArchiveEntry>) {
-        TarArchiveOutputStream(output(target)).use { tar ->
-            tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU)
-            for (entry in entries) {
-                val name = if (entry.isDirectory) entry.path.trimEnd('/') + "/" else entry.path
-                val tarEntry = TarArchiveEntry(name)
-                if (!entry.isDirectory) tarEntry.size = (entry.bytes?.size ?: 0).toLong()
-                tar.putArchiveEntry(tarEntry)
-                if (!entry.isDirectory) entry.bytes?.let { tar.write(it) }
-                tar.closeArchiveEntry()
-            }
-            tar.finish()
-        }
-    }
-
-    override fun crc(archive: File, path: String, password: CharArray?): Long? = try {
-        streamedCrc32(readBytes(archive, path, password))
-    } catch (e: Exception) {
-        null
-    }
+    private fun header(path: String): FileHeader = try {
+        zipFile.getFileHeader(path)
+    } catch (e: Zip4jException) {
+        throw zip4jFailure(e)
+    } ?: throw ArchiveException(ArchiveFailure.CORRUPT)
 }

@@ -1,8 +1,10 @@
 package com.doggy.clip_manager.core.data.operation
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
@@ -18,10 +20,7 @@ open class ArchiveRepository @Inject constructor() {
             val handler = ArchiveFormats.handlerFor(format)
             try {
                 val raw = handler.readEntries(archive, password)
-                val safe = raw.filter {
-                    ArchivePaths.isSafe(it.path) &&
-                        (it.symlinkTarget == null || ArchivePaths.resolveSymlink(it.path, it.symlinkTarget) != null)
-                }
+                val safe = raw.filter { it.isSafe() }
                 val hasUnsafe = safe.size != raw.size
                 val dirPrefix = ArchivePaths.normalize(path)
                 val direct = LinkedHashMap<String, ArchiveEntry>()
@@ -53,144 +52,169 @@ open class ArchiveRepository @Inject constructor() {
     suspend fun open(archive: File, path: String, password: CharArray? = null): ByteArray =
         withContext(Dispatchers.IO) {
             if (!ArchivePaths.isSafe(path)) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
-            val format = ArchiveFormats.detect(archive.name) ?: throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
-            ArchiveFormats.handlerFor(format).readBytes(archive, path, password)
+            try {
+                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readBytes() } }
+            } catch (e: IOException) {
+                throw ArchiveException(ArchiveFailure.CORRUPT)
+            }
         }
 
     suspend fun extract(archive: File, path: String, destination: File, password: CharArray? = null): Result<List<File>> =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val format = ArchiveFormats.detect(archive.name) ?: throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
-                val handler = ArchiveFormats.handlerFor(format)
-                val raw = handler.readEntries(archive, password)
-                val safe = raw.filter {
-                    ArchivePaths.isSafe(it.path) &&
-                        (it.symlinkTarget == null || ArchivePaths.resolveSymlink(it.path, it.symlinkTarget) != null)
-                }
-                if (safe.size != raw.size) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
-                val prefix = ArchivePaths.normalize(path)
-                val selected = safe.filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
-                if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
-                val tempDir = Files.createTempDirectory(archive.parentFile?.toPath() ?: destination.toPath(), "clip_extract").toFile()
-                try {
-                    val produced = mutableListOf<File>()
-                    for (entry in selected) {
-                        val entryPath = ArchivePaths.normalize(entry.path)
-                        val relative = if (entryPath == prefix) entryPath.substringAfterLast('/') else entryPath.removePrefix("$prefix/")
-                        val outFile = File(tempDir, relative)
-                        if (entry.isDirectory) {
-                            outFile.mkdirs()
-                        } else {
-                            outFile.parentFile?.mkdirs()
-                            outFile.writeBytes(handler.readBytes(archive, entry.path, password))
-                            produced += outFile
-                        }
-                    }
-                    destination.mkdirs()
-                    val moved = mutableListOf<File>()
-                    tempDir.listFiles()?.forEach { child ->
-                        val target = File(destination, child.name)
-                        Files.move(child.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                        moved += target
-                    }
-                    if (moved.isEmpty()) produced else moved
-                } finally {
-                    tempDir.deleteRecursively()
+            try {
+                Result.success(extractThroughStaging(archive, path, destination, password))
+            } catch (e: ArchiveException) {
+                Result.failure(e)
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+        }
+
+    private suspend fun extractThroughStaging(archive: File, path: String, destination: File, password: CharArray?): List<File> {
+        destination.mkdirs()
+        val staging = Files.createTempDirectory(destination.toPath(), ".clip_extract").toFile()
+        try {
+            val name = ArchivePaths.normalize(path).substringAfterLast('/')
+            unpack(archive, path, password, if (name.isEmpty()) staging else File(staging, name), TransferMeter())
+            return staging.listFiles().orEmpty().map { child ->
+                File(destination, child.name).also { Files.move(child.toPath(), it.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+            }
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) = withContext(Dispatchers.IO) {
+        val handler = handlerOf(archive)
+        val prefix = ArchivePaths.normalize(path)
+        val selected = handler.readEntries(archive, password).filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
+        if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
+        if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        handler.reader(archive, password).use { reader ->
+            for (entry in selected) {
+                val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')
+                val out = if (relative.isEmpty()) target else File(target, relative)
+                if (entry.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.absoluteFile.parentFile?.mkdirs()
+                    transferFile(out, meter) { reader.open(entry.path) }
                 }
             }
         }
+    }
 
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =
         withContext(Dispatchers.IO) {
             if (!ArchivePaths.isSafe(path)) return@withContext null
             val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
-            ArchiveFormats.handlerFor(format).crc(archive, path, password)
-        }
-
-    suspend fun edit(archive: File, edits: List<ArchiveEdit>): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val format = ArchiveFormats.detect(archive.name) ?: throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
-                val handler = ArchiveFormats.handlerFor(format)
-                if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-                val raw = handler.readEntries(archive, null)
-                if (raw.any { !ArchivePaths.isSafe(it.path) }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
-
-                data class Node(var isDirectory: Boolean, var bytes: ByteArray?)
-                val entries = LinkedHashMap<String, Node>()
-                for (entry in raw) {
-                    val normalized = ArchivePaths.normalize(entry.path)
-                    val bytes = if (entry.isDirectory) null else handler.readBytes(archive, entry.path, null)
-                    entries[normalized] = Node(entry.isDirectory, bytes)
+            try {
+                ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
+                    reader.storedCrc(path) ?: reader.open(path).use(::crc32Of)
                 }
-
-                fun descendantsOf(dir: String): List<String> = entries.keys.filter { ArchivePaths.isUnder(it, dir) && it != dir }
-
-                for (edit in edits) {
-                    when (edit) {
-                        is ArchiveEdit.Delete -> {
-                            val target = ArchivePaths.normalize(edit.path)
-                            entries.remove(target)
-                            descendantsOf(target).forEach { entries.remove(it) }
-                        }
-                        is ArchiveEdit.Rename -> {
-                            val from = ArchivePaths.normalize(edit.path)
-                            val parent = from.substringBeforeLast('/', "")
-                            val to = if (parent.isEmpty()) edit.newName else "$parent/${edit.newName}"
-                            renameSubtree(entries, from, to)
-                        }
-                        is ArchiveEdit.Copy -> {
-                            val from = ArchivePaths.normalize(edit.path)
-                            val to = ArchivePaths.normalize(edit.target)
-                            copySubtree(entries, from, to)
-                        }
-                        is ArchiveEdit.Move -> {
-                            val from = ArchivePaths.normalize(edit.path)
-                            val to = ArchivePaths.normalize(edit.target)
-                            copySubtree(entries, from, to)
-                            entries.remove(from)
-                            descendantsOf(from).forEach { entries.remove(it) }
-                        }
-                        is ArchiveEdit.Paste -> {
-                            val dir = ArchivePaths.normalize(edit.targetDir)
-                            val target = if (dir.isEmpty()) edit.name else "$dir/${edit.name}"
-                            entries[target] = Node(false, edit.bytes)
-                        }
-                        is ArchiveEdit.CreateZip -> {
-                            val selectedPaths = edit.paths.map { ArchivePaths.normalize(it) }
-                            val nested = selectedPaths.flatMap { p -> (listOf(p) + descendantsOf(p)) }.distinct()
-                            val nestedEntries = nested.mapNotNull { p ->
-                                val node = entries[p] ?: return@mapNotNull null
-                                WritableArchiveEntry(p, node.isDirectory, node.bytes)
-                            }
-                            val nestedFile = Files.createTempFile(archive.parentFile?.toPath() ?: archive.toPath().parent, "nested", ".zip").toFile()
-                            try {
-                                ZipFormatHandler.write(nestedFile, nestedEntries)
-                                entries[ArchivePaths.normalize(edit.target)] = Node(false, nestedFile.readBytes())
-                            } finally {
-                                nestedFile.delete()
-                            }
-                        }
-                    }
-                }
-
-                val finalEntries = entries.map { (path, node) -> WritableArchiveEntry(path, node.isDirectory, node.bytes) }
-                val tempFile = File.createTempFile(archive.nameWithoutExtension, ".tmp", archive.parentFile)
-                try {
-                    handler.write(tempFile, finalEntries)
-                    beforeReplace(tempFile, archive)
-                    if (!tempFile.renameTo(archive)) {
-                        Files.move(tempFile.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                    }
-                } catch (e: Exception) {
-                    tempFile.delete()
-                    throw if (e is ArchiveException) e else ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
-                }
-                Unit
+            } catch (e: ArchiveException) {
+                null
+            } catch (e: IOException) {
+                null
             }
         }
 
+    suspend fun edit(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                Result.success(rewrite(archive, edits, meter))
+            } catch (e: ArchiveException) {
+                Result.failure(e)
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+        }
+
+    private suspend fun rewrite(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
+        val handler = handlerOf(archive)
+        if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
+        val raw = handler.readEntries(archive, null)
+        if (raw.any { !ArchivePaths.isSafe(it.path) }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        val tree = LinkedHashMap<String, EntrySource>()
+        raw.forEach { tree[ArchivePaths.normalize(it.path)] = if (it.isDirectory) EntrySource.Folder else EntrySource.Original(it.path, it.size) }
+        val scratch = mutableListOf<File>()
+        val rewritten = File.createTempFile(".clip-edit", ".tmp", archive.parentFile)
+        try {
+            handler.reader(archive, null).use { reader ->
+                for (edit in edits) tree.applyEdit(edit, reader, archive, scratch)
+                handler.write(rewritten, tree.map { (path, source) -> source.writable(path, reader, meter) })
+            }
+            beforeReplace(rewritten, archive)
+            if (!rewritten.renameTo(archive)) Files.move(rewritten.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ArchiveException) {
+            throw e
+        } catch (e: Exception) {
+            throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
+        } finally {
+            rewritten.delete()
+            scratch.forEach { it.delete() }
+        }
+    }
+
     protected open fun beforeReplace(completed: File, original: File) = Unit
+
+    private fun handlerOf(archive: File): ArchiveFormatHandler =
+        ArchiveFormats.handlerFor(ArchiveFormats.detect(archive.name) ?: throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD))
+}
+
+private sealed interface EntrySource {
+    data object Folder : EntrySource
+
+    data class Original(val from: String, val size: Long) : EntrySource
+
+    data class Disk(val file: File) : EntrySource
+}
+
+private fun EntrySource.writable(path: String, reader: ArchiveEntryReader, meter: TransferMeter): WritableArchiveEntry = when (this) {
+    EntrySource.Folder -> WritableArchiveEntry.Folder(path)
+    is EntrySource.Original -> WritableArchiveEntry.Data(path, size, TransferMeter()) { reader.open(from) }
+    is EntrySource.Disk -> WritableArchiveEntry.Data(path, file.length(), meter) { file.inputStream() }
+}
+
+private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
+    edit: ArchiveEdit,
+    reader: ArchiveEntryReader,
+    archive: File,
+    scratch: MutableList<File>,
+) {
+    when (edit) {
+        is ArchiveEdit.Delete -> removeSubtree(ArchivePaths.normalize(edit.path))
+        is ArchiveEdit.Rename -> {
+            val from = ArchivePaths.normalize(edit.path)
+            val parent = from.substringBeforeLast('/', "")
+            renameSubtree(this, from, if (parent.isEmpty()) edit.newName else "$parent/${edit.newName}")
+        }
+        is ArchiveEdit.Copy -> copySubtree(this, ArchivePaths.normalize(edit.path), ArchivePaths.normalize(edit.target))
+        is ArchiveEdit.Move -> {
+            val from = ArchivePaths.normalize(edit.path)
+            copySubtree(this, from, ArchivePaths.normalize(edit.target))
+            removeSubtree(from)
+        }
+        is ArchiveEdit.Paste -> {
+            val dir = ArchivePaths.normalize(edit.targetDir)
+            this[if (dir.isEmpty()) edit.name else "$dir/${edit.name}"] = EntrySource.Disk(edit.file)
+        }
+        is ArchiveEdit.CreateZip -> {
+            val selected = edit.paths.map(ArchivePaths::normalize).flatMap { root -> keys.filter { ArchivePaths.isUnder(it, root) } }.distinct()
+            val nested = File.createTempFile(".clip-nested", ".zip", archive.parentFile).also { scratch += it }
+            ZipFormatHandler.write(nested, selected.mapNotNull { path -> this[path]?.writable(path, reader, TransferMeter()) })
+            this[ArchivePaths.normalize(edit.target)] = EntrySource.Disk(nested)
+        }
+    }
+}
+
+private fun RawArchiveEntry.isSafe(): Boolean =
+    ArchivePaths.isSafe(path) && (symlinkTarget == null || ArchivePaths.resolveSymlink(path, symlinkTarget) != null)
+
+private fun <V> LinkedHashMap<String, V>.removeSubtree(root: String) {
+    keys.removeAll { ArchivePaths.isUnder(it, root) }
 }
 
 private fun <V> renameSubtree(entries: LinkedHashMap<String, V>, from: String, to: String) {

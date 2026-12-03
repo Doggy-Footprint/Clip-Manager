@@ -1,6 +1,4 @@
-fp/god-file	core/data/src/main/java/com/doggy/clip_manager/core/data/operation/ArchiveFormatHandlers.kt	22
 fp/run-catching-suspend	core/data/src/main/java/com/doggy/clip_manager/core/data/media/MediaRepository.kt	1
-fp/run-catching-suspend	core/data/src/main/java/com/doggy/clip_manager/core/data/operation/FileOperationRepository.kt	1
-fp/swallow-generic-catch	core/data/src/main/java/com/doggy/clip_manager/core/data/operation/ArchiveFormatHandlers.kt	5
+fp/swallow-generic-catch	core/data/src/main/java/com/doggy/clip_manager/core/data/operation/ArchiveFormatHandlers.kt	1
 fp/swallow-generic-catch	core/data/src/main/java/com/doggy/clip_manager/core/data/operation/TrashRepository.kt	1
 fp/test-skip	core/data/src/test/java/com/doggy/clip_manager/core/data/FileListingTest.kt	2
