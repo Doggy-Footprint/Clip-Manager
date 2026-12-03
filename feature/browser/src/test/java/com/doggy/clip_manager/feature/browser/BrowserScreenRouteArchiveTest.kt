@@ -99,14 +99,14 @@ class BrowserScreenRouteArchiveTest {
     }
 
     @Test
-    fun zip_fromRowMenu_suggestsTheItemsNameAndLandsUnderTheChosenOne() {
+    fun zip_fromRowMenu_suggestsTheStemAndAddsTheSuffixToTheChosenName() {
         val dir = tempFolder.newFolder("zip-row")
         File(dir, "clip.mp4").writeText("clip")
         showRoute(dir)
 
         openRowMenu("clip.mp4", "압축 (ZIP)")
-        composeTestRule.onNodeWithTag("nameField").assertTextEquals("clip.mp4.zip")
-        composeTestRule.onNodeWithTag("nameField").performTextReplacement("holiday.zip")
+        composeTestRule.onNodeWithTag("nameField").assertTextEquals("clip.zip")
+        composeTestRule.onNodeWithTag("nameField").performTextReplacement("holiday")
         composeTestRule.onNodeWithText("확인").performClick()
 
         awaitUntil { File(dir, "holiday.zip").isFile }
@@ -116,11 +116,42 @@ class BrowserScreenRouteArchiveTest {
     }
 
     @Test
-    fun zip_fromSelection_suggestsTheFoldersName() {
-        val dir = tempFolder.newFolder("trip")
+    fun zip_fromRowMenu_skipsTheArchivesOwnNameAndKeepsAFoldersWholeName() {
+        val dir = tempFolder.newFolder("zip-names")
+        zipOf(File(dir, "bundle.zip"), mapOf("a.txt" to "a"))
+        File(dir, "my.trip").mkdir()
+        showRoute(dir)
+
+        openRowMenu("bundle.zip", "압축 (ZIP)")
+        composeTestRule.onNodeWithTag("nameField").assertTextEquals("bundle (2).zip")
+        composeTestRule.onNodeWithText("취소").performClick()
+
+        openRowMenu("my.trip", "압축 (ZIP)")
+        composeTestRule.onNodeWithTag("nameField").assertTextEquals("my.trip.zip")
+    }
+
+    @Test
+    fun zip_fromSelectionAtTheRoot_suggestsTheStorageLabel() {
+        val dir = tempFolder.newFolder("0")
         File(dir, "a.mp4").writeText("a")
         File(dir, "b.mp4").writeText("b")
         showRoute(dir)
+
+        composeTestRule.onNodeWithText("a.mp4").performTouchInput { longClick() }
+        composeTestRule.onNodeWithText("b.mp4").performClick()
+        composeTestRule.onNodeWithText("ZIP").performClick()
+        composeTestRule.onNodeWithTag("nameField").assertTextEquals("내장 저장소.zip")
+    }
+
+    @Test
+    fun zip_fromSelection_suggestsTheFoldersName() {
+        val root = tempFolder.newFolder("0")
+        val dir = File(root, "trip").apply { mkdir() }
+        File(dir, "a.mp4").writeText("a")
+        File(dir, "b.mp4").writeText("b")
+        showRoute(root)
+        composeTestRule.onNodeWithText("trip").performClick()
+        composeTestRule.waitUntil(5_000) { shows("a.mp4") }
 
         composeTestRule.onNodeWithText("a.mp4").performTouchInput { longClick() }
         composeTestRule.onNodeWithText("b.mp4").performClick()
@@ -137,18 +168,20 @@ class BrowserScreenRouteArchiveTest {
     fun zip_toATakenOrIllegalName_keepsTheDialogOpenWithTheReason() {
         val dir = tempFolder.newFolder("zip-taken")
         File(dir, "clip.mp4").writeText("clip")
-        File(dir, "clip.mp4.zip").writeText("keep")
+        File(dir, "clip.zip").writeText("keep")
         showRoute(dir)
 
         openRowMenu("clip.mp4", "압축 (ZIP)")
+        composeTestRule.onNodeWithTag("nameField").assertTextEquals("clip (2).zip")
+        composeTestRule.onNodeWithTag("nameField").performTextReplacement("clip")
         composeTestRule.onNodeWithText("확인").performClick()
         composeTestRule.waitUntil(5_000) { shows("같은 이름의 항목이 이미 있습니다") }
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("a/b.zip")
         composeTestRule.onNodeWithText("확인").performClick()
         composeTestRule.waitUntil(5_000) { shows("이름에 / 를 쓸 수 없습니다") }
 
-        assertEquals("keep", File(dir, "clip.mp4.zip").readText())
-        assertEquals(setOf("clip.mp4", "clip.mp4.zip"), dir.list().orEmpty().toSet())
+        assertEquals("keep", File(dir, "clip.zip").readText())
+        assertEquals(setOf("clip.mp4", "clip.zip"), dir.list().orEmpty().toSet())
     }
 
     @Test

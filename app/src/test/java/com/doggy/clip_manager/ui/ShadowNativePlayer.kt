@@ -6,7 +6,10 @@ import org.robolectric.annotation.Implements
 @Implements(className = "com.doggy.clip_manager.core.player.NativePlayer")
 class ShadowNativePlayer {
     @Implementation
-    fun nativeOpen(path: String): Long = 1L
+    fun nativeOpen(path: String): Long {
+        openedPaths += path
+        return 1L
+    }
 
     @Implementation
     fun nativeDurationMs(handle: Long): Long = 10_000L
@@ -26,6 +29,7 @@ class ShadowNativePlayer {
 
     companion object {
         var playing = false
+        val openedPaths = mutableListOf<String>()
 
         @JvmStatic
         @Implementation

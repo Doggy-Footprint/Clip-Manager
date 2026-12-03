@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.ViewerState
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,8 +50,9 @@ class ViewerFileActionsHostTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val archives = ArchiveRepository()
+    private var trashClock: () -> Long = System::currentTimeMillis
     private val operations by lazy {
-        OperationViewModel(FileOperationRepository(app, archives), TrashRepository(app, archives) { System.currentTimeMillis() })
+        OperationViewModel(FileOperationRepository(app, archives), TrashRepository(app, archives) { trashClock() })
     }
     private val navigator = ShellNavigator(
         tab = mutableStateOf(TabKey.Tab("files")),
@@ -78,7 +81,7 @@ class ViewerFileActionsHostTest {
     }
 
     private fun handedOff(): Intent {
-        composeTestRule.waitUntil(COLD_IO_TIMEOUT_MS) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitUntil(IO_TIMEOUT_MS) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         return checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
@@ -89,7 +92,10 @@ class ViewerFileActionsHostTest {
     private fun read(uri: Uri): List<Byte> = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes().toList() }
 
     private fun awaitDeleted(file: File) {
-        composeTestRule.waitUntil(COLD_IO_TIMEOUT_MS) { !file.exists() && !operations.busy.value }
+        composeTestRule.waitUntil(IO_TIMEOUT_MS) {
+            shadowOf(Looper.getMainLooper()).idle()
+            !file.exists() && !operations.busy.value
+        }
     }
 
     @Test
@@ -157,6 +163,22 @@ class ViewerFileActionsHostTest {
     }
 
     @Test
+    fun delete_offersUndo_whenTrashingFinishesAfterTheTap() {
+        val tapSettled = CountDownLatch(1)
+        trashClock = { tapSettled.await(); System.currentTimeMillis() }
+        val a = photo("a.jpg", 1)
+        val b = photo("b.jpg", 2)
+        navigator.open(b, listOf(a, b))
+        showOpenViewer()
+
+        choose("삭제")
+        tapSettled.countDown()
+        awaitDeleted(b.file)
+
+        assertEquals(listOf("b.jpg"), operations.undoableTrash.value.map { it.name })
+    }
+
+    @Test
     fun delete_ofTheLastFileInTheQueue_showsThePreviousOne() {
         val a = photo("a.jpg", 1)
         val b = photo("b.jpg", 2)
@@ -198,4 +220,4 @@ class ViewerFileActionsHostTest {
     }
 }
 
-private const val COLD_IO_TIMEOUT_MS = 20_000L
+private const val IO_TIMEOUT_MS = 5_000L

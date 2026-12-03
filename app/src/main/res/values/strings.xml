@@ -6,4 +6,5 @@
     <string name="settings_clicker_bye">bye</string>
     <string name="floating_panel_open">패널 열기</string>
     <string name="floating_panel_close">패널 닫기</string>
+    <string name="incoming_open_failed">이 파일을 열 수 없습니다</string>
 </resources>

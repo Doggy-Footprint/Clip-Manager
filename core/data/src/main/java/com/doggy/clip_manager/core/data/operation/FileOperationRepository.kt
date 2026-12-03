@@ -51,7 +51,7 @@ open class FileOperationRepository @Inject constructor(
             when (conflictPolicy) {
                 ConflictPolicy.ASK -> return OperationOutcome(source, conflict = true)
                 ConflictPolicy.SKIP -> return OperationOutcome(source, skipped = true)
-                ConflictPolicy.AUTO_RENAME -> finalName = uniqueName(baseName, existingNames)
+                ConflictPolicy.AUTO_RENAME -> finalName = nextFreeName(baseName, existingNames)
                 ConflictPolicy.REPLACE -> Unit
             }
         }
@@ -172,6 +172,8 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
+    suspend fun claimZipName(parent: File, name: String): NameChange = claimName(parent, zipFileName(name))
+
     suspend fun createFolder(parent: File, name: String): NameChange = withContext(Dispatchers.IO) {
         when (val claim = claimName(parent, name)) {
             is NameChange.Done -> if (claim.file.mkdir()) claim else NameChange.Failed
@@ -195,7 +197,7 @@ open class FileOperationRepository @Inject constructor(
         val staging = File(parent, ".${UUID.randomUUID()}$PARTIAL_SUFFIX")
         try {
             archives.unpackAll(archive, password, staging, onProgress)
-            val target = File(parent, uniqueName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
+            val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
             if (!staging.renameTo(target)) throw IOException("${target.name} 폴더를 만들 수 없습니다")
             return target
         } finally {
@@ -249,20 +251,6 @@ open class FileOperationRepository @Inject constructor(
         is OperationDestination.Directory -> destination.directory.list()?.toSet() ?: emptySet()
         is OperationDestination.ArchiveDirectory ->
             archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') }.toSet()
-    }
-
-    private fun uniqueName(name: String, existing: Set<String>, folder: Boolean = false): String {
-        if (!existing.contains(name)) return name
-        val dot = if (folder) -1 else name.lastIndexOf('.')
-        val base = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var index = 2
-        var candidate = "$base ($index)$ext"
-        while (existing.contains(candidate)) {
-            index++
-            candidate = "$base ($index)$ext"
-        }
-        return candidate
     }
 
     private suspend fun deleteSource(source: FileOperationSource) {

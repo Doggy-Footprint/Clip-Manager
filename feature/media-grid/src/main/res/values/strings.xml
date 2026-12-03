@@ -8,4 +8,10 @@
     <string name="feature_media_grid_tab_audio">음성</string>
     <string name="feature_media_grid_tab_images">이미지</string>
     <string name="feature_media_grid_pathless_media_debug_toggle">경로 없는 미디어로 취급</string>
+    <string name="feature_media_grid_zip_title">ZIP 만들기</string>
+    <string name="feature_media_grid_zip_location">%1$s에 저장됩니다</string>
+    <string name="feature_media_grid_zip_name_label">파일 이름</string>
+    <string name="feature_media_grid_zip_confirm">만들기</string>
+    <string name="feature_media_grid_zip_cancel">취소</string>
+    <string name="feature_media_grid_zip_failed">ZIP 파일을 만들지 못했습니다</string>
 </resources>

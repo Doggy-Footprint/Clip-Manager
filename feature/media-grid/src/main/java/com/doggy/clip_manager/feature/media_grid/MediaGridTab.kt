@@ -23,13 +23,12 @@ internal class MediaGridTab(
     private val tab: BuiltInTab,
     private val kind: MediaKind,
     override val icon: ImageVector,
-    @param:StringRes private val label: Int,
 ) : TabExtension {
     override val id = tab.tabId
     override val order = tab.order
 
     @Composable
-    override fun label() = stringResource(label)
+    override fun label() = stringResource(kind.tabLabel())
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -44,6 +43,13 @@ internal class MediaGridTab(
             viewModel = viewModel,
         )
     }
+}
+
+@StringRes
+internal fun MediaKind.tabLabel(): Int = when (this) {
+    MediaKind.VIDEO -> R.string.feature_media_grid_tab_videos
+    MediaKind.AUDIO -> R.string.feature_media_grid_tab_audio
+    MediaKind.IMAGE -> R.string.feature_media_grid_tab_images
 }
 
 internal fun MediaEntry.openRequest(): OpenRequest = when (kind) {

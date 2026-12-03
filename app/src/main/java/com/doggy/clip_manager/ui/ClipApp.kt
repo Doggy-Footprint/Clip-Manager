@@ -18,6 +18,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +69,13 @@ fun ClipApp() {
     val openState = rememberSaveable(stateSaver = OpenState.Saver) { mutableStateOf(OpenState()) }
     val fullscreen = rememberSaveable { mutableStateOf(false) }
     val navigator = remember { ShellNavigator(tab, settingsTarget, openState, fullscreen) }
+    val incoming: IncomingViewModel = hiltViewModel()
+    LaunchedEffect(incoming) {
+        incoming.requests.collect { request ->
+            navigator.open(request)
+            if (tab.value == TabKey.Settings) tab.value = firstTabKey(registry.tabIds)
+        }
+    }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
     val defaultPanelOffsetPx = with(density) { dimensionResource(R.dimen.floating_panel_default_offset).toPx() }
