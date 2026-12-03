@@ -7,10 +7,16 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,10 +37,16 @@ class AudioQueueNavigationTest {
     private val second = audio("02_second_tone.mp3")
     private val third = audio("03_low.m4a")
     private val queue = listOf(first, clip, second, third)
+    private val player = testPlayer()
+
+    @After
+    fun release() = player.release()
+
+    private val ExoPlayer.playing: OpenRequest.File get() = listOf(first, second, third).first { it.mediaId == currentMediaItem?.mediaId }
 
     @Test
     fun middleOfQueue_bothButtonsEnabled() {
-        rule.setScreen(FakeNavigator(second, queue), FakeAudioPlayer())
+        rule.setScreen(FakeNavigator(second, queue), player)
 
         rule.onNodeWithContentDescription("이전 파일").assertIsEnabled()
         rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()
@@ -42,7 +54,7 @@ class AudioQueueNavigationTest {
 
     @Test
     fun firstOfQueue_previousDisabledButShown() {
-        rule.setScreen(FakeNavigator(first, queue), FakeAudioPlayer())
+        rule.setScreen(FakeNavigator(first, queue), player)
 
         rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
         rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()
@@ -50,71 +62,102 @@ class AudioQueueNavigationTest {
 
     @Test
     fun openedWithoutQueue_bothButtonsDisabled() {
-        rule.setScreen(FakeNavigator(second), FakeAudioPlayer())
+        rule.setScreen(FakeNavigator(second), player)
 
         rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
         rule.onNodeWithContentDescription("다음 파일").assertIsNotEnabled()
+        assertEquals(1, player.mediaItemCount)
     }
 
     @Test
-    fun previous_skipsOtherKindsAndLoadsTheNeighbor() {
+    fun opening_loadsTheSameKindQueueAndPlaysTheOpenedFile() {
+        rule.setScreen(FakeNavigator(second, queue), player)
+        rule.waitForIdle()
+
+        assertEquals(listOf(first, second, third).map { it.mediaId }, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId })
+        assertEquals(second, player.playing)
+        assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun previous_skipsOtherKindsAndMovesTheNavigator() {
         val navigator = FakeNavigator(second, queue)
-        val player = FakeAudioPlayer()
         rule.setScreen(navigator, player)
 
         rule.onNodeWithContentDescription("이전 파일").performClick()
         rule.waitForIdle()
 
-        assertEquals(first, navigator.openState.current)
-        assertEquals(listOf(second.path, first.path), player.loads)
+        assertEquals(first, navigator.current)
+        assertEquals(first, player.playing)
     }
 
     @Test
-    fun trackEnd_opensAndLoadsTheNextFile() {
+    fun theSessionMovingOnItsOwn_movesTheNavigator() {
         val navigator = FakeNavigator(second, queue)
-        val player = FakeAudioPlayer()
         rule.setScreen(navigator, player)
 
-        rule.runOnIdle { player.complete() }
+        rule.runOnIdle { player.seekToNext() }
+        assertEquals(third, navigator.current)
+        rule.runOnIdle { repeat(2) { player.seekToPrevious() } }
+
+        assertEquals(first, navigator.current)
+    }
+
+    @Test
+    fun inTheBackground_theNavigatorStillFollowsThePlayer() {
+        val navigator = FakeNavigator(second, queue)
+        rule.setScreen(navigator, player)
+        rule.waitForIdle()
+        rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+
+        player.seekToNext()
+
+        assertEquals(third, navigator.current)
+    }
+
+    @Test
+    fun openingAnotherFileOfTheQueue_movesThePlayer() {
+        val navigator = FakeNavigator(first, queue)
+        rule.setScreen(navigator, player)
+        rule.runOnIdle { player.pause() }
+
+        rule.runOnIdle { navigator.openAdjacent(first, 2) }
         rule.waitForIdle()
 
-        assertEquals(third, navigator.openState.current)
-        assertEquals(listOf(second.path, third.path), player.loads)
+        assertEquals(third, player.playing)
+        assertTrue(player.playWhenReady)
     }
 
     @Test
-    fun trackEnd_atTheLastFile_staysPut() {
-        val navigator = FakeNavigator(third, queue)
-        val player = FakeAudioPlayer()
+    fun openingAFileFromAnotherQueue_replacesThePlaylist() {
+        val navigator = FakeNavigator(second, queue)
         rule.setScreen(navigator, player)
+        val other = listOf(audio("x.mp3"), audio("y.mp3"))
 
-        rule.runOnIdle { player.complete() }
+        rule.runOnIdle { navigator.open(other[1], other) }
         rule.waitForIdle()
 
-        assertEquals(third, navigator.openState.current)
-        assertEquals(listOf(third.path), player.loads)
+        assertEquals(other.map { it.mediaId }, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId })
+        assertEquals(other[1].mediaId, player.currentMediaItem?.mediaId)
     }
 
     @Test
-    fun repeatOne_trackEndRestartsInsteadOfAdvancing() {
-        val navigator = FakeNavigator(second, queue)
-        val player = FakeAudioPlayer()
-        rule.setScreen(navigator, player)
+    fun repeatButton_cyclesThePlayersRepeatMode() {
+        rule.setScreen(FakeNavigator(second, queue), player)
 
         rule.onNodeWithContentDescription("반복 안 함").performClick()
+        assertEquals(Player.REPEAT_MODE_ALL, player.repeatMode)
         rule.onNodeWithContentDescription("전체 반복").performClick()
-        rule.onNodeWithContentDescription("한 곡 반복").assertExists()
-        rule.runOnIdle { player.complete() }
-        rule.waitForIdle()
+        assertEquals(Player.REPEAT_MODE_ONE, player.repeatMode)
+        rule.onNodeWithContentDescription("한 곡 반복").performClick()
 
-        assertEquals(second, navigator.current)
-        assertEquals(1, player.restarts)
-        assertEquals(listOf(second.path), player.loads)
+        assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
+        rule.onNodeWithContentDescription("반복 안 함").assertExists()
     }
 
     @Test
     fun shuffleOn_theLastFileGetsANextFromTheShuffledOrder() {
-        rule.setScreen(FakeNavigator(third, queue), FakeAudioPlayer())
+        rule.setScreen(FakeNavigator(third, queue), player)
         rule.onNodeWithContentDescription("다음 파일").assertIsNotEnabled()
 
         rule.onNodeWithContentDescription("셔플").assertIsOff().performClick()
@@ -122,5 +165,18 @@ class AudioQueueNavigationTest {
         rule.onNodeWithContentDescription("셔플").assertIsOn()
         rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
         rule.onNodeWithContentDescription("다음 파일").assertIsEnabled()
+    }
+
+    @Test
+    fun speedChosenOnScreen_carriesToTheNextFile() {
+        rule.setScreen(FakeNavigator(second, queue), player)
+
+        rule.onNodeWithContentDescription("재생 속도").performClick()
+        rule.onNodeWithText("1.5x").performClick()
+        rule.onNodeWithContentDescription("다음 파일").performClick()
+        rule.waitForIdle()
+
+        assertEquals(1.5f, player.playbackParameters.speed)
+        rule.onNodeWithText("1.5x").assertExists()
     }
 }

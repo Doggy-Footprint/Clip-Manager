@@ -1,34 +1,45 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import android.media.MediaMetadataRetriever
-import kotlinx.coroutines.test.runTest
+import android.graphics.Bitmap
+import androidx.media3.common.MediaMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowMediaMetadataRetriever
-import org.robolectric.shadows.util.DataSource
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class AudioTagsTest {
     @Test
-    fun readAudioTags_trimsTagsAndDropsBlankOnes() = runTest {
-        val path = "/sdcard/test/audio/01_orange_tone.mp3"
-        ShadowMediaMetadataRetriever.addMetadata(path, MediaMetadataRetriever.METADATA_KEY_TITLE, "  Orange Tone ")
-        ShadowMediaMetadataRetriever.addMetadata(path, MediaMetadataRetriever.METADATA_KEY_ARTIST, " ")
-        ShadowMediaMetadataRetriever.addMetadata(path, MediaMetadataRetriever.METADATA_KEY_ALBUM, "Fixtures")
+    fun audioTags_trimsTagsAndDropsBlankOnes() {
+        val metadata = MediaMetadata.Builder()
+            .setTitle("  Orange Tone ")
+            .setArtist(" ")
+            .setAlbumTitle("Fixtures")
+            .setDisplayTitle("01_orange_tone.mp3")
+            .build()
 
-        assertEquals(AudioTags(title = "Orange Tone", album = "Fixtures"), readAudioTags(path))
+        assertEquals(AudioTags(title = "Orange Tone", album = "Fixtures"), audioTags(metadata))
     }
 
     @Test
-    fun readAudioTags_fileTheExtractorRejects_hasNoTags() = runTest {
-        val path = "/sdcard/test/audio/broken.mp3"
-        ShadowMediaMetadataRetriever.addException(DataSource.toDataSource(path), RuntimeException("setDataSource failed"))
+    fun audioTags_untaggedFileHasNoTags() {
+        assertEquals(AudioTags(), audioTags(MediaMetadata.Builder().setDisplayTitle("tone.wav").build()))
+    }
 
-        assertEquals(AudioTags(), readAudioTags(path))
+    @Test
+    fun audioTags_decodesEmbeddedArtworkDownToTheTarget() {
+        val png = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(3000, 1500, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+
+        val artwork = checkNotNull(audioTags(MediaMetadata.Builder().setArtworkData(png, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()).artwork)
+
+        assertEquals(1500 to 750, artwork.width to artwork.height)
     }
 
     @Test
