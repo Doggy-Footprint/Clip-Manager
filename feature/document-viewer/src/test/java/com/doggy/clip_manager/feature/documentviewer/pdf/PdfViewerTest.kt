@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -25,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -40,11 +42,19 @@ class PdfViewerTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val fivePages = FakePdfSession(List(5) { PageSize(612, 792) })
 
     private fun show(session: PdfSession) {
         composeTestRule.setContent { PdfViewer(session) }
     }
+
+    private fun sessionOver(engine: PdfEngine) = RendererPdfSession(folder.newFile("document.pdf")) { engine }
+
+    private fun unreadableMessageOn(page: String) =
+        hasText("이 페이지를 열 수 없습니다") and hasAnyAncestor(hasContentDescription(page))
 
     @Test
     fun indicatorShowsTheFirstPageOfTheTotal() {
@@ -135,6 +145,36 @@ class PdfViewerTest {
 
         composeTestRule.waitUntil(5_000) { cutShort.renders.any { it.page == 2 } }
         assertTrue(cutShort.renders.any { it.page == 0 })
+    }
+
+    @Test
+    fun aFirstPageTheEngineCannotOpen_saysSoOnThatPage_andTheDocumentStillOpens() {
+        val firstPageBroken = FakePdfEngine(
+            List(3) { PageSize(612, 792) },
+            openFailures = mapOf(0 to IllegalStateException("cannot load page")),
+        )
+        show(sessionOver(firstPageBroken))
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 3"), 5_000)
+
+        composeTestRule.waitUntilAtLeastOneExists(unreadableMessageOn("1페이지"), 5_000)
+        composeTestRule.waitUntil(5_000) { 1 in firstPageBroken.drawn }
+    }
+
+    @Test
+    fun aPageTheEngineFailsToDraw_saysSo_whileThePagesAroundItRender() {
+        val drawingBreaks = FakePdfEngine(
+            List(3) { PageSize(612, 792) },
+            drawFailures = mapOf(1 to RuntimeException("pdfium could not draw the page")),
+        )
+        show(sessionOver(drawingBreaks))
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 3"), 5_000)
+
+        composeTestRule.waitUntilAtLeastOneExists(unreadableMessageOn("2페이지"), 5_000)
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
+
+        composeTestRule.waitUntil(5_000) { 2 in drawingBreaks.drawn }
+        assertTrue(0 in drawingBreaks.drawn)
     }
 
     @Test
