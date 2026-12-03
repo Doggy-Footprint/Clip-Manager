@@ -21,7 +21,10 @@ extern "C" {
 
 #include "AudioOutput.h"
 #include "Clock.h"
+#include "DecodeTimestamps.h"
+#include "FramePacer.h"
 #include "MediaStreams.h"
+#include "MediaTimeline.h"
 #include "PacketQueue.h"
 #include "SeekController.h"
 #include "SubtitleCues.h"
@@ -52,6 +55,8 @@ public:
     void release();
 
 private:
+    struct AudioHost;
+
     void demuxLoop();
     void videoLoop();
     void audioLoop();
@@ -67,7 +72,6 @@ private:
     void drainHwOutput(uint64_t generation);
     bool hwDecoderStalled();
     void renderSwFrame(AVFrame *frame);
-    void pacePresentation(double ptsSeconds);
 
     JavaVM *vm_;
 
@@ -90,9 +94,12 @@ private:
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
+    FramePacer pacer_{clock_, seekController_, running_, playing_};
     int64_t durationMs_ = 0;
+    MediaTimeline timeline_;
     int videoWidth_ = 0;
     int videoHeight_ = 0;
+    int videoRotation_ = 0;
     std::chrono::steady_clock::time_point seekStart_{};
 
     std::thread demuxThread_;
@@ -115,6 +122,7 @@ private:
     bool hwOutputSeen_ = false;
     bool hwInputQueued_ = false;
     std::chrono::steady_clock::duration hwTimeWithoutOutput_{};
+    DecodeTimestamps decodeTimestamps_;
     AMediaCodec *videoCodec_ = nullptr;
     AVCodecContext *videoCtx_ = nullptr;
     AVBSFContext *bsf_ = nullptr;

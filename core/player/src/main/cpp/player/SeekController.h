@@ -31,6 +31,11 @@ public:
         return requestLocked(renderedMs, 0);
     }
 
+    int64_t positionMs(int64_t renderedMs) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return rendered_ < latest_.generation ? latest_.positionMs : renderedMs;
+    }
+
     std::optional<SeekRequest> take() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_.has_value()) {
@@ -58,7 +63,7 @@ private:
     }
 
     std::atomic<uint64_t> generation_{0};
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::optional<SeekRequest> pending_;
     SeekRequest latest_{0, 0, 0};
     uint64_t rendered_ = 0;

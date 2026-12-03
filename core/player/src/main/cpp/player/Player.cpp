@@ -2,6 +2,7 @@
 
 #include <android/log.h>
 #include <android/native_window_jni.h>
+#include <dlfcn.h>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +13,12 @@
 #include "AudioDecoder.h"
 #include "CodecMap.h"
 #include "DecoderGate.h"
+#include "DisplayGeometry.h"
 #include "TimeStretch.h"
+
+extern "C" {
+#include <libavutil/display.h>
+}
 
 #define LOG_TAG "ClipPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -30,6 +36,39 @@ constexpr int kAudioChannels = 2;
 constexpr int kFallbackSampleRate = 44100;
 
 const char *kindName(StreamKind kind) { return kind == StreamKind::Audio ? "audio" : "subtitle"; }
+
+double displayMatrixRotation(const AVStream *stream) {
+    size_t size = 0;
+    const uint8_t *matrix = av_stream_get_side_data(stream, AV_PKT_DATA_DISPLAYMATRIX, &size);
+    if (matrix == nullptr || size < 9 * sizeof(int32_t)) return NAN;
+    return av_display_rotation_get(reinterpret_cast<const int32_t *>(matrix));
+}
+
+int32_t windowTransformFor(int clockwiseDegrees) {
+    switch (clockwiseDegrees) {
+        case 90: return ANATIVEWINDOW_TRANSFORM_ROTATE_90;
+        case 180: return ANATIVEWINDOW_TRANSFORM_ROTATE_180;
+        case 270: return ANATIVEWINDOW_TRANSFORM_ROTATE_270;
+        default: return ANATIVEWINDOW_TRANSFORM_IDENTITY;
+    }
+}
+
+std::optional<int64_t> microsOf(int64_t ticks, AVRational timeBase) {
+    if (ticks == AV_NOPTS_VALUE) return std::nullopt;
+    return av_rescale_q(ticks, timeBase, AVRational{1, 1000000});
+}
+
+using SetBuffersTransformFn = int32_t (*)(ANativeWindow *, int32_t);
+
+SetBuffersTransformFn setBuffersTransform() {
+    static SetBuffersTransformFn fn = [] {
+        void *android = dlopen("libandroid.so", RTLD_NOW);
+        return android != nullptr
+                       ? reinterpret_cast<SetBuffersTransformFn>(dlsym(android, "ANativeWindow_setBuffersTransform"))
+                       : nullptr;
+    }();
+    return fn;
+}
 }
 
 Player::Player(JavaVM *vm) : vm_(vm) {}
@@ -53,12 +92,14 @@ bool Player::open(const std::string &path) {
     AVStream *videoStream = fmt_->streams[videoStreamIndex_];
     videoTimeBase_ = videoStream->time_base;
     videoParams_ = videoStream->codecpar;
-    videoWidth_ = videoParams_->width;
-    videoHeight_ = videoParams_->height;
     AVRational sar = av_guess_sample_aspect_ratio(fmt_, videoStream, nullptr);
-    if (sar.num > 0 && sar.den > 0 && sar.num != sar.den) {
-        videoWidth_ = static_cast<int>(av_rescale(videoWidth_, sar.num, sar.den));
-    }
+    DisplayGeometry geometry = displayGeometry(videoParams_->width, videoParams_->height, sar.num, sar.den,
+                                               displayMatrixRotation(videoStream));
+    videoWidth_ = geometry.width;
+    videoHeight_ = geometry.height;
+    videoRotation_ = geometry.clockwiseDegrees;
+    LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d", videoParams_->width, videoParams_->height,
+         videoWidth_, videoHeight_, videoRotation_);
     isMpegTs_ = fmt_->iformat && fmt_->iformat->name && std::strstr(fmt_->iformat->name, "mpegts");
     if (!mediaCodecMimeFor(videoParams_->codec_id) && !avcodec_find_decoder(videoParams_->codec_id)) {
         avformat_close_input(&fmt_);
@@ -80,6 +121,9 @@ bool Player::open(const std::string &path) {
     subtitleDecoders_.open(fmt_, tracks_);
 
     durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
+    timeline_ = MediaTimeline(fmt_->start_time != AV_NOPTS_VALUE ? fmt_->start_time : 0);
+    LOGI("timeline start_us=%lld duration_ms=%lld", static_cast<long long>(timeline_.streamMicros(0)),
+         static_cast<long long>(durationMs_));
     clock_.set(0.0);
     opened_ = true;
     running_ = true;
@@ -96,6 +140,7 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
     hwOutputSeen_ = false;
     hwInputQueued_ = false;
     hwTimeWithoutOutput_ = {};
+    decodeTimestamps_.flush();
 
     if (mime && !hwDecoderDisabled_) {
         bool alreadyAnnexB = fmt_->iformat != nullptr && fmt_->iformat->name != nullptr &&
@@ -116,6 +161,7 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
         AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, params->width);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, params->height);
+        if (videoRotation_ != 0) AMediaFormat_setInt32(format, "rotation-degrees", videoRotation_);
         if (id != AV_CODEC_ID_H264 && id != AV_CODEC_ID_HEVC && params->extradata_size > 0) {
             AMediaFormat_setBuffer(format, "csd-0", params->extradata, params->extradata_size);
         }
@@ -195,7 +241,7 @@ void Player::setSpeed(double speed) {
     LOGI("playback speed set speed=%.2f", clamped);
 }
 
-int64_t Player::positionMs() const { return opened_ ? positionMs_.load() : 0; }
+int64_t Player::positionMs() const { return opened_ ? seekController_.positionMs(positionMs_.load()) : 0; }
 
 int64_t Player::durationMs() const { return opened_ ? durationMs_ : 0; }
 
@@ -215,7 +261,7 @@ bool Player::selectAudioTrack(int streamIndex) {
 }
 
 std::string Player::subtitleText(int streamIndex, int64_t positionMs) const {
-    return opened_ ? subtitleCues_.textAt(streamIndex, positionMs) : "";
+    return opened_ ? subtitleCues_.textAt(streamIndex, timeline_.streamMs(positionMs)) : "";
 }
 
 void Player::recordVideoPacket(const AVPacket *packet) {
@@ -276,9 +322,8 @@ void Player::executeSeek(const SeekRequest &request) {
     seekStart_ = std::chrono::steady_clock::now();
     bool seeked = false;
     if (isMpegTs_) {
-        AVStream *stream = fmt_->streams[videoStreamIndex_];
-        int64_t startPts = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
-        int64_t targetPts = startPts + av_rescale_q(request.positionMs, AVRational{1, 1000}, videoTimeBase_);
+        int64_t targetPts =
+                av_rescale_q(timeline_.streamMicros(request.positionMs), AVRational{1, AV_TIME_BASE}, videoTimeBase_);
         auto keyframe = findKeyframeAtOrBefore(targetPts, request.generation);
         if (seekController_.isStale(request.generation)) return;
         if (keyframe) {
@@ -286,7 +331,7 @@ void Player::executeSeek(const SeekRequest &request) {
         }
     }
     if (!seeked) {
-        av_seek_frame(fmt_, -1, request.positionMs * 1000, AVSEEK_FLAG_BACKWARD);
+        av_seek_frame(fmt_, -1, timeline_.streamMicros(request.positionMs), AVSEEK_FLAG_BACKWARD);
     }
     lastKeyframePts_ = AV_NOPTS_VALUE;
     awaitingVideoKeyframe_ = true;
@@ -329,7 +374,7 @@ void Player::demuxLoop() {
                     continue;
                 }
                 awaitingVideoKeyframe_ = false;
-                firstKeyframePts_ = packet->pts;
+                firstKeyframePts_ = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
             }
             videoQueue_.push(packet, currentGeneration);
         } else if (route == PacketRoute::Audio) {
@@ -352,18 +397,11 @@ void Player::demuxLoop() {
     }
 }
 
-void Player::pacePresentation(double ptsSeconds) {
-    while (running_ && playing_) {
-        double wait = clock_.wallSecondsUntil(ptsSeconds);
-        if (wait <= 0.005) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(static_cast<int64_t>(wait * 1000), 20)));
-    }
-}
-
 void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
     ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
+    if (SetBuffersTransformFn transform = setBuffersTransform()) transform(window_, windowTransformFor(videoRotation_));
     ANativeWindow_Buffer buffer;
     int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
     if (locked != 0) {
@@ -392,7 +430,7 @@ void Player::drainHwOutput(uint64_t generation) {
     if (outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) hwOutputSeen_ = true;
     if (outputIndex < 0) return;
     hwOutputSeen_ = true;
-    double pts = info.presentationTimeUs / 1000000.0;
+    double pts = timeline_.positionSeconds(decodeTimestamps_.output(info.presentationTimeUs) / 1000000.0);
     bool render = !seekController_.isStale(generation);
     if (render && pendingImmediateFrame_) {
         clock_.set(pts);
@@ -403,8 +441,7 @@ void Player::drainHwOutput(uint64_t generation) {
              static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                      std::chrono::steady_clock::now() - seekStart_).count()));
     } else if (render) {
-        pacePresentation(pts);
-        render = !seekController_.isStale(generation);
+        render = pacer_.waitFor(pts, generation);
         if (render) {
             positionMs_ = static_cast<int64_t>(pts * 1000);
             seekController_.markRendered(generation);
@@ -432,9 +469,8 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
             uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
             size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
             std::memcpy(buffer, packet->data, copySize);
-            int64_t ptsUs = packet->pts == AV_NOPTS_VALUE
-                                    ? 0
-                                    : static_cast<int64_t>(packet->pts * av_q2d(videoTimeBase_) * 1000000.0);
+            int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
+                                                    microsOf(packet->dts, videoTimeBase_));
             AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
             if (!hwInputQueued_) {
                 hwInputQueued_ = true;
@@ -503,6 +539,7 @@ void Player::videoLoop() {
         }
         if (admission == PacketAdmission::FlushThenFeed) {
             if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
+            decodeTimestamps_.flush();
             if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
 
@@ -518,7 +555,9 @@ void Player::videoLoop() {
                 av_frame_unref(frame);
                 continue;
             }
-            double pts = frame->pts == AV_NOPTS_VALUE ? 0.0 : frame->pts * av_q2d(videoTimeBase_);
+            int64_t ticks = frame->best_effort_timestamp;
+            double pts = ticks == AV_NOPTS_VALUE ? clock_.get()
+                                                 : timeline_.positionSeconds(ticks * av_q2d(videoTimeBase_));
             if (pendingImmediateFrame_) {
                 renderSwFrame(frame);
                 clock_.set(pts);
@@ -529,8 +568,7 @@ void Player::videoLoop() {
                      static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - seekStart_).count()));
             } else {
-                pacePresentation(pts);
-                if (!seekController_.isStale(tagged.generation)) {
+                if (pacer_.waitFor(pts, tagged.generation)) {
                     renderSwFrame(frame);
                     positionMs_ = static_cast<int64_t>(pts * 1000);
                     seekController_.markRendered(tagged.generation);
@@ -542,10 +580,26 @@ void Player::videoLoop() {
     if (frame) av_frame_free(&frame);
 }
 
+struct Player::AudioHost {
+    Player &player;
+    uint64_t generation;
+
+    WriterGate gate() const {
+        if (!player.running_ || player.seekController_.isStale(generation)) return WriterGate::Abandon;
+        return player.playing_ ? WriterGate::Write : WriterGate::Wait;
+    }
+
+    void setClock(double mediaSeconds) { player.clock_.set(mediaSeconds); }
+
+    void sleepSeconds(double seconds) const { std::this_thread::sleep_for(std::chrono::duration<double>(seconds)); }
+};
+
 void Player::audioLoop() {
+    JNIEnv *env = nullptr;
+    bool attached = vm_->AttachCurrentThread(&env, nullptr) == JNI_OK;
     int outSampleRate = audioOutputRate_;
     audioOutput_.open(vm_, outSampleRate, kAudioChannels);
-    if (playing_) audioOutput_.start();
+    AudioWriter<AudioOutput> writer(audioOutput_, outSampleRate, kAudioChannels);
 
     AudioDecoder decoder(outSampleRate, kAudioChannels);
     DecoderGate gate;
@@ -585,7 +639,7 @@ void Player::audioLoop() {
             stretch.reset();
         }
         decoder.decode(packet, [&](const int16_t *pcm, int frames, double pts) {
-            if (seekController_.isStale(tagged.generation) || !playing_) return;
+            if (seekController_.isStale(tagged.generation)) return;
             double speed = clock_.rate();
             if (speed != loggedSpeed) {
                 stretch.setSpeed(speed);
@@ -593,7 +647,7 @@ void Player::audioLoop() {
                 loggedIn = 0;
                 loggedOut = 0;
             }
-            double mediaStart = pts - stretch.bufferedSeconds();
+            double mediaStart = timeline_.positionSeconds(pts) - stretch.bufferedSeconds();
             stretched.clear();
             stretch.process(pcm, frames, &stretched);
             int outFrames = static_cast<int>(stretched.size() / kAudioChannels);
@@ -603,8 +657,8 @@ void Player::audioLoop() {
                          static_cast<long long>(mediaStart * 1000), static_cast<long long>(clock_.get() * 1000));
                     switchedStream = -1;
                 }
-                clock_.set(mediaStart);
-                audioOutput_.write(stretched.data(), outFrames);
+                AudioHost host{*this, tagged.generation};
+                writer.write(host, stretched.data(), outFrames, mediaStart, speed);
             }
             loggedIn += frames;
             loggedOut += outFrames;
@@ -618,6 +672,7 @@ void Player::audioLoop() {
         });
         av_packet_free(&packet);
     }
+    if (attached) vm_->DetachCurrentThread();
 }
 
 void Player::closeVideoDecoder() {

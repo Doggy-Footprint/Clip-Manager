@@ -21,6 +21,8 @@ internal object Desc {
     const val FAVORITE = "좋아요"
     const val EDIT = "편집"
     const val MORE = "퀵 메뉴"
+    const val REWIND = "5초 뒤로"
+    const val FORWARD = "5초 앞으로"
     const val SEEK_BACK = "이전 탐색 위치로"
     const val SEEK_FORWARD = "다음 탐색 위치로"
     const val PREVIOUS = "이전 파일"

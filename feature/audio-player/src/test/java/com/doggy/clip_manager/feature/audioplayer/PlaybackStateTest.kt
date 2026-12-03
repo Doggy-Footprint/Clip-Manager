@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -39,6 +40,14 @@ class PlaybackStateTest {
     fun release() = players.forEach(ExoPlayer::release)
 
     private fun exo() = testPlayer().also { players += it }
+
+    private fun longSilentAdts(frames: Int) = OpenRequest.File(
+        FileOperationSource.Local(
+            File(appContext.cacheDir, "long_silence.aac").apply {
+                writeBytes(ByteArray(frames * SILENT_ADTS_FRAME.size) { SILENT_ADTS_FRAME[it % SILENT_ADTS_FRAME.size] })
+            },
+        ),
+    )
 
     private fun unreadable(name: String) = OpenRequest.File(
         FileOperationSource.Local(File(appContext.cacheDir, name).apply { writeBytes(ByteArray(1)) }),
@@ -122,6 +131,23 @@ class PlaybackStateTest {
     }
 
     @Test
+    fun longAdtsAac_PL9_knowsItsLengthAndSeeksBeforeItIsFullyRead() {
+        val frames = 100_000
+        val lengthMs = frames * ADTS_FRAME_SAMPLES * 1_000L / SILENT_ADTS_RATE
+        val player = exo()
+
+        player.setMediaItem(longSilentAdts(frames).mediaItem())
+        player.prepare()
+        awaitUntil({ "still ${player.playback()} in state ${player.playbackState}" }) {
+            player.playback() is PlaybackState.Loaded || player.playerError != null
+        }
+
+        val playback = player.playback()
+        assertTrue("$playback", playback is PlaybackState.Loaded && abs(playback.durationMs - lengthMs) < lengthMs / 100)
+        assertTrue(player.isCurrentMediaItemSeekable)
+    }
+
+    @Test
     fun anUnreadableFile_showsOpenFailed() {
         val file = unreadable("one_byte.mp3")
         rule.setScreen(FakeNavigator(file), exo())
@@ -160,3 +186,9 @@ class PlaybackStateTest {
         assertTrue(player.currentPosition in 500L..1_500L)
     }
 }
+
+private const val ADTS_FRAME_SAMPLES = 1_024
+private const val SILENT_ADTS_RATE = 8_000
+private val SILENT_ADTS_FRAME = byteArrayOf(
+    0xFF.toByte(), 0xF1.toByte(), 0x6C, 0x40, 0x01, 0x7F, 0xFC.toByte(), 0x01, 0x18, 0x20, 0x07,
+)

@@ -17,6 +17,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import com.doggy.clip_manager.core.model.FileOperationSource
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -28,8 +30,9 @@ private val MUSIC = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContent
 
 @OptIn(UnstableApi::class)
 internal fun queuePlayer(context: Context, extract: Extract, random: Random = Random.Default): ExoPlayer {
+    val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
     val player = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(ArchiveAwareSourceFactory(DefaultMediaSourceFactory(context), extract))
+        .setMediaSourceFactory(ArchiveAwareSourceFactory(DefaultMediaSourceFactory(context, extractors), extractors, extract))
         .setAudioAttributes(MUSIC, true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -77,6 +80,7 @@ private class QueueRules(private val player: ExoPlayer, private val random: Rand
 @OptIn(UnstableApi::class)
 private class ArchiveAwareSourceFactory(
     private val default: MediaSource.Factory,
+    private val extractors: ExtractorsFactory,
     private val extract: Extract,
 ) : MediaSource.Factory by default {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
@@ -86,6 +90,6 @@ private class ArchiveAwareSourceFactory(
         val dataSource = DataSource.Factory {
             ResolvingDataSource(FileDataSource()) { spec -> spec.withUri(Uri.fromFile(file.value)) }
         }
-        return ProgressiveMediaSource.Factory(dataSource).createMediaSource(mediaItem)
+        return ProgressiveMediaSource.Factory(dataSource, extractors).createMediaSource(mediaItem)
     }
 }

@@ -161,6 +161,39 @@ void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
     assert(req->mode == 0);
 }
 
+void test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition() {
+    SeekController controller;
+
+    controller.request(0, 0);
+
+    assert(controller.positionMs(59'967) == 0);
+}
+
+void test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn() {
+    SeekController controller;
+    uint64_t generation = controller.request(65'000, 0);
+
+    controller.markRendered(generation);
+
+    assert(controller.positionMs(60'000) == 60'000);
+}
+
+void test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget() {
+    SeekController controller;
+    uint64_t first = controller.request(10'000, 0);
+    controller.request(20'000, 0);
+
+    controller.markRendered(first);
+
+    assert(controller.positionMs(10'000) == 20'000);
+}
+
+void test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame() {
+    SeekController controller;
+
+    assert(controller.positionMs(1'234) == 1'234);
+}
+
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
     DecoderGate gate;
 
@@ -232,6 +265,10 @@ int main() {
     test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
     test_C19_edge_staleRenderDoesNotSettleNewerTarget();
     test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
+    test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition();
+    test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn();
+    test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget();
+    test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();
