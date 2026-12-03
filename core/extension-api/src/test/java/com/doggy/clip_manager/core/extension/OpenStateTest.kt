@@ -1,0 +1,155 @@
+package com.doggy.clip_manager.core.extension
+
+import androidx.compose.runtime.saveable.SaverScope
+import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class OpenStateTest {
+
+    private val clipA = OpenRequest.Video("/movies/a.mp4")
+    private val clipB = OpenRequest.Video("/movies/b.mkv")
+    private val clipC = OpenRequest.Video("/movies/c.ts")
+    private val photo1 = OpenRequest.Image("content://media/external/images/1")
+    private val photo2 = OpenRequest.Image("content://media/external/images/2")
+    private val photo3 = OpenRequest.Image("content://media/external/images/3")
+    private val song = OpenRequest.File(FileOperationSource.Local(File("/movies/song.mp3")))
+    private val notes = OpenRequest.File(FileOperationSource.Local(File("/movies/notes.txt")))
+    private val uriOnlyClip = OpenRequest.File(FileOperationSource.Content("content://media/external/video/9", "uri.mp4"))
+
+    @Test
+    fun adjacent_skipsRequestsOfOtherKinds() {
+        val state = OpenState().open(clipB, listOf(clipA, photo1, song, clipB, notes, photo2, clipC))
+
+        assertEquals(clipA, state.adjacent(clipB, -1))
+        assertEquals(clipC, state.adjacent(clipB, 1))
+    }
+
+    @Test
+    fun adjacent_isNullPastEitherEnd() {
+        val queue = listOf(photo1, clipA, photo2, clipB)
+
+        assertNull(OpenState().open(clipA, queue).adjacent(clipA, -1))
+        assertNull(OpenState().open(clipB, queue).adjacent(clipB, 1))
+    }
+
+    @Test
+    fun noQueue_hasNoAdjacent() {
+        val state = OpenState().open(photo1)
+
+        assertNull(state.adjacent(photo1, -1))
+        assertNull(state.adjacent(photo1, 1))
+    }
+
+    @Test
+    fun requestMissingFromItsQueue_hasNoAdjacent() {
+        val state = OpenState().open(photo1, listOf(photo2, photo3))
+
+        assertNull(state.adjacent(photo1, -1))
+        assertNull(state.adjacent(photo1, 1))
+    }
+
+    @Test
+    fun overlayQueue_leavesTheVideoQueueAlone() {
+        val state = OpenState()
+            .open(clipA, listOf(clipA, clipB))
+            .open(photo2, listOf(photo1, clipC, photo2, photo3))
+
+        assertEquals(clipB, state.adjacent(clipA, 1))
+        assertEquals(photo3, state.adjacent(photo2, 1))
+        assertEquals(photo1, state.adjacent(photo2, -1))
+        assertEquals(clipB, state.closeOverlay().adjacent(clipA, 1))
+    }
+
+    @Test
+    fun openAdjacent_showsTheNeighborAndKeepsTheQueue() {
+        val state = OpenState().open(photo1, listOf(photo1, clipA, photo2, photo3)).openAdjacent(photo1, 1)
+
+        assertEquals(photo2, state.current)
+        assertEquals(photo1, state.adjacent(photo2, -1))
+        assertEquals(photo3, state.adjacent(photo2, 1))
+    }
+
+    @Test
+    fun openAdjacentOverlay_keepsTheVideoUnderneath() {
+        val state = OpenState()
+            .open(clipA, listOf(clipA, clipB))
+            .open(photo1, listOf(photo1, photo2))
+            .openAdjacent(photo1, 1)
+
+        assertEquals(photo2, state.current)
+        assertEquals(clipA.path, state.video)
+        assertEquals(clipB, state.adjacent(clipA, 1))
+    }
+
+    @Test
+    fun openAdjacentVideo_replacesTheVideoAndClosesTheOverlay() {
+        val queue = listOf(clipA, uriOnlyClip, clipB)
+        val state = OpenState()
+            .open(clipC)
+            .open(uriOnlyClip, queue)
+            .openAdjacent(uriOnlyClip, 1)
+
+        assertEquals(clipB, state.current)
+        assertNull(state.overlay)
+        assertEquals(uriOnlyClip, state.adjacent(clipB, -1))
+    }
+
+    @Test
+    fun openAdjacentFromVideo_toAnOverlayOfTheSameKind_keepsTheVideo() {
+        val state = OpenState().open(clipA, listOf(clipA, uriOnlyClip, clipB)).openAdjacent(clipA, 1)
+
+        assertEquals(uriOnlyClip, state.current)
+        assertEquals(clipA.path, state.video)
+        assertEquals(clipB, state.adjacent(uriOnlyClip, 1))
+    }
+
+    @Test
+    fun requestNoLongerShown_hasNoAdjacentAndOpensNothing() {
+        val state = OpenState().open(photo1, listOf(photo1, photo2, photo3)).open(photo3)
+
+        assertNull(state.adjacent(photo1, 1))
+        assertSame(state, state.openAdjacent(photo1, 1))
+    }
+
+    @Test
+    fun openAdjacentPastTheEnd_changesNothing() {
+        val state = OpenState().open(photo2, listOf(photo1, photo2))
+
+        assertSame(state, state.openAdjacent(photo2, 1))
+    }
+
+    @Test
+    fun archivedEntriesOfOneListing_areAdjacent() {
+        val archive = File("/comics/locked.zip")
+        val password = "secret".toCharArray()
+        val queue = listOf("p/1.png", "p/2.png").map { OpenRequest.File(FileOperationSource.Archived(archive, it, password)) }
+        val opened = OpenRequest.File(FileOperationSource.Archived(archive, "p/1.png", password))
+
+        val state = OpenState().open(opened, queue)
+
+        assertEquals(queue[1], state.adjacent(opened, 1))
+        assertEquals(queue[1], state.openAdjacent(opened, 1).current)
+    }
+
+    @Test
+    fun saverRoundTrip_keepsWhatIsShownAndDropsTheQueues() {
+        val state = OpenState()
+            .open(clipA, listOf(clipA, clipB))
+            .open(photo1, listOf(photo1, photo2))
+
+        val restored = restore(save(state))
+
+        assertEquals(clipA.path, restored.video)
+        assertEquals(photo1, restored.current)
+        assertNull(restored.adjacent(photo1, 1))
+        assertNull(restored.adjacent(clipA, 1))
+    }
+
+    private fun save(state: OpenState): Any = requireNotNull(with(OpenState.Saver) { SaverScope { true }.save(state) })
+
+    private fun restore(saved: Any): OpenState = requireNotNull(OpenState.Saver.restore(saved))
+}

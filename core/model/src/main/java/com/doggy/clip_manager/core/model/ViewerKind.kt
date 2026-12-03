@@ -1,21 +1,24 @@
 package com.doggy.clip_manager.core.model
 
-enum class ViewerKind {
-    VIDEO, AUDIO, IMAGE, PDF, TEXT, CBZ, UNSUPPORTED;
+enum class ViewerKind(val extensions: Set<String>) {
+    VIDEO(setOf("ts", "m2ts", "mts", "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "3gp")),
+    AUDIO(setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "opus")),
+    IMAGE(setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")),
+    PDF(setOf("pdf")),
+    TEXT(
+        setOf(
+            "txt", "md", "markdown", "json", "xml", "csv", "tsv", "log", "ini", "conf", "cfg", "yaml", "yml",
+            "properties", "toml", "srt", "vtt", "ass", "html", "htm", "css", "js", "kt", "java", "py", "sh",
+            "c", "cpp", "h", "gradle", "sql",
+        ),
+    ),
+    CBZ(setOf("cbz")),
+    UNSUPPORTED(emptySet()),
+    ;
 
     companion object {
-        private val VIDEO_EXTENSIONS = setOf("ts", "m2ts", "mts", "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "3gp")
-        private val AUDIO_EXTENSIONS = setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "opus")
-        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+        private val BY_EXTENSION: Map<String, ViewerKind> = entries.flatMap { kind -> kind.extensions.map { it to kind } }.toMap()
 
-        fun of(name: String): ViewerKind = when (name.substringAfterLast('.', "").lowercase()) {
-            in VIDEO_EXTENSIONS -> VIDEO
-            in AUDIO_EXTENSIONS -> AUDIO
-            in IMAGE_EXTENSIONS -> IMAGE
-            "pdf" -> PDF
-            "txt" -> TEXT
-            "cbz" -> CBZ
-            else -> UNSUPPORTED
-        }
+        fun of(name: String): ViewerKind = BY_EXTENSION[name.substringAfterLast('.', "").lowercase()] ?: UNSUPPORTED
     }
 }

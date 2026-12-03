@@ -25,20 +25,49 @@ sealed interface OpenRequest {
     }
 }
 
-data class OpenState(val video: String? = null, val overlay: OpenRequest.Overlay? = null) {
-    val current: OpenRequest? get() = overlay ?: video?.let(OpenRequest::Video)
+data class OpenSlot<out R : OpenRequest>(val request: R, val queue: List<OpenRequest> = emptyList()) {
+    private val sameKind = queue.filter { it.kind == request.kind }
+    private val position = sameKind.indexOf(request)
 
-    fun open(request: OpenRequest): OpenState = when (request) {
-        is OpenRequest.Video -> OpenState(video = request.path)
-        is OpenRequest.Overlay -> copy(overlay = request)
+    fun adjacent(offset: Int): OpenRequest? = if (position < 0) null else sameKind.getOrNull(position + offset)
+}
+
+data class OpenState(
+    val videoSlot: OpenSlot<OpenRequest.Video>? = null,
+    val overlaySlot: OpenSlot<OpenRequest.Overlay>? = null,
+) {
+    val video: String? get() = videoSlot?.request?.path
+    val overlay: OpenRequest.Overlay? get() = overlaySlot?.request
+    val current: OpenRequest? get() = overlay ?: videoSlot?.request
+
+    fun open(request: OpenRequest, queue: List<OpenRequest> = emptyList()): OpenState = when (request) {
+        is OpenRequest.Video -> OpenState(videoSlot = OpenSlot(request, queue))
+        is OpenRequest.Overlay -> copy(overlaySlot = OpenSlot(request, queue))
     }
 
-    fun closeOverlay(): OpenState = copy(overlay = null)
+    fun adjacent(from: OpenRequest, offset: Int): OpenRequest? = slotShowing(from)?.adjacent(offset)
+
+    fun openAdjacent(from: OpenRequest, offset: Int): OpenState {
+        val slot = slotShowing(from) ?: return this
+        return slot.adjacent(offset)?.let { open(it, slot.queue) } ?: this
+    }
+
+    fun closeOverlay(): OpenState = copy(overlaySlot = null)
+
+    private fun slotShowing(request: OpenRequest): OpenSlot<OpenRequest>? = when (request) {
+        is OpenRequest.Video -> videoSlot
+        is OpenRequest.Overlay -> overlaySlot
+    }?.takeIf { it.request == request }
 
     companion object {
         val Saver: Saver<OpenState, Any> = listSaver(
             save = { listOf(it.video, (it.overlay as? OpenRequest.Image)?.uri) },
-            restore = { OpenState(video = it[0], overlay = it[1]?.let(OpenRequest::Image)) },
+            restore = { saved ->
+                OpenState(
+                    videoSlot = saved[0]?.let { OpenSlot(OpenRequest.Video(it)) },
+                    overlaySlot = saved[1]?.let { OpenSlot(OpenRequest.Image(it)) },
+                )
+            },
         )
     }
 }
@@ -48,7 +77,11 @@ interface ExtensionNavigator {
 
     val isFullscreen: Boolean
 
-    fun open(request: OpenRequest)
+    fun open(request: OpenRequest, queue: List<OpenRequest> = emptyList())
+
+    fun adjacent(from: OpenRequest, offset: Int): OpenRequest?
+
+    fun openAdjacent(from: OpenRequest, offset: Int)
 
     fun closeOverlay()
 
