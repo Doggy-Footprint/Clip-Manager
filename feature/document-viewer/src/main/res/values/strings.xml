@@ -1,0 +1,19 @@
+<resources>
+    <string name="feature_document_viewer_page_indicator">%1$d / %2$d</string>
+    <string name="feature_document_viewer_page">%1$d페이지</string>
+    <string name="feature_document_viewer_jump_title">페이지로 이동</string>
+    <string name="feature_document_viewer_jump_range">페이지 (1–%1$d)</string>
+    <string name="feature_document_viewer_jump_confirm">이동</string>
+    <string name="feature_document_viewer_jump_cancel">취소</string>
+    <string name="feature_document_viewer_pdf_failed">PDF를 열 수 없습니다</string>
+    <string name="feature_document_viewer_pdf_protected">암호로 보호된 PDF는 열 수 없습니다</string>
+    <string name="feature_document_viewer_text_failed">파일을 읽을 수 없습니다</string>
+    <string name="feature_document_viewer_text_smaller">글자 작게</string>
+    <string name="feature_document_viewer_text_larger">글자 크게</string>
+    <string name="feature_document_viewer_find">찾기</string>
+    <string name="feature_document_viewer_find_next">다음 결과</string>
+    <string name="feature_document_viewer_find_previous">이전 결과</string>
+    <string name="feature_document_viewer_find_close">찾기 닫기</string>
+    <string name="feature_document_viewer_find_count">%1$d/%2$d</string>
+    <string name="feature_document_viewer_find_count_more">%1$d/%2$d+</string>
+</resources>
