@@ -46,7 +46,7 @@ class ViewerScreenPasswordTest {
     }
 
     @Test
-    fun openEncryptedCbz_V13_showsPasswordDialog() {
+    fun openEncryptedCbz_showsPasswordDialog() {
         val cbz = copyFixture()
         val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context))
 
@@ -59,7 +59,7 @@ class ViewerScreenPasswordTest {
     }
 
     @Test
-    fun openEncryptedCbz_V13_wrongPassword_showsWrongPasswordMessage() {
+    fun openEncryptedCbz_wrongPassword_showsWrongPasswordMessage() {
         val cbz = copyFixture()
         val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context))
 
@@ -76,7 +76,7 @@ class ViewerScreenPasswordTest {
     }
 
     @Test
-    fun openEncryptedCbz_V13_correctPassword_showsPageIndicator() {
+    fun openEncryptedCbz_correctPassword_showsPageIndicator() {
         val cbz = copyFixture()
         val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context))
 

@@ -54,7 +54,7 @@ class DocumentViewerTest {
     }
 
     @Test
-    fun o7_viewerScreen_textSource_backButtonInvokesOnClose() {
+    fun viewerScreen_textSource_backButtonInvokesOnClose() {
         openText("hello")
         composeTestRule.onNode(hasContentDescription("뒤로")).assertHasClickAction().performClick()
         composeTestRule.waitForIdle()

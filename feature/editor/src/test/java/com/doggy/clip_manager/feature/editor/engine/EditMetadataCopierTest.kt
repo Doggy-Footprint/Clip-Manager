@@ -52,7 +52,7 @@ class EditMetadataCopierTest {
     private val ids = FakeIdentity(mapOf("/in.mp4" to "fpSrc", "/out.mp4" to "fpDst"))
 
     @Test
-    fun copier_V16_completedWithFingerprint_C23_callsCopyToOnceAndMapperDropsCutPositions() = runTest {
+    fun copier_completedWithFingerprint_callsCopyToOnceAndMapperDropsCutPositions() = runTest {
         val meta = FakeMetadata()
 
         EditMetadataCopier(ids, meta).onStateChanged(cutSpec, completed("/out.mp4"))
@@ -65,7 +65,7 @@ class EditMetadataCopierTest {
     }
 
     @Test
-    fun copier_V16_mapperScalesMsThroughUsMappingAndFloorsToMs() = runTest {
+    fun copier_mapperScalesMsThroughUsMappingAndFloorsToMs() = runTest {
         val meta = FakeMetadata()
         val spec = cutSpec.copy(effects = EditEffects(speeds = listOf(SpeedRange(TimeRange(2 * S, 4 * S), 2f))))
 
@@ -80,7 +80,7 @@ class EditMetadataCopierTest {
     }
 
     @Test
-    fun copier_V16_completedWithoutSourceFingerprint_doesNothing() = runTest {
+    fun copier_completedWithoutSourceFingerprint_doesNothing() = runTest {
         val meta = FakeMetadata()
 
         EditMetadataCopier(FakeIdentity(mapOf("/out.mp4" to "fpDst")), meta)
@@ -91,14 +91,14 @@ class EditMetadataCopierTest {
     }
 
     @Test
-    fun copier_V16_C24_failedDoesNotCopy() = runTest {
+    fun copier_failedDoesNotCopy() = runTest {
         val meta = FakeMetadata()
         EditMetadataCopier(ids, meta).onStateChanged(cutSpec, failed())
         assertEquals(0, meta.copies.size)
     }
 
     @Test
-    fun copier_V16_C24_cancelledDoesNotCopy() = runTest {
+    fun copier_cancelledDoesNotCopy() = runTest {
         val meta = FakeMetadata()
         EditMetadataCopier(ids, meta).onStateChanged(cutSpec, cancelled())
         assertEquals(0, meta.copies.size)

@@ -30,32 +30,32 @@ class ArchiveRepositoryEditTest {
     private fun initialEntries() = mapOf("orig.txt" to origBytes, "dir/nested.txt" to nestedBytes)
 
     @Test
-    fun edit_V7_zip_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_zip_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.buildZip(tempFolder.newFile("edit.zip"), initialEntries()), "zip")
     }
 
     @Test
-    fun edit_V7_cbz_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_cbz_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.buildZip(tempFolder.newFile("edit.cbz"), initialEntries()), "zip")
     }
 
     @Test
-    fun edit_V7_sevenZ_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_sevenZ_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.build7z(tempFolder.newFile("edit.7z"), initialEntries()), "7z")
     }
 
     @Test
-    fun edit_V7_tarXz_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_tarXz_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.buildTarXz(tempFolder.newFile("edit.tar.xz"), initialEntries()), "xz")
     }
 
     @Test
-    fun edit_V7_tarGz_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_tarGz_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.buildTarGz(tempFolder.newFile("edit.tar.gz"), initialEntries()), "gzip")
     }
 
     @Test
-    fun edit_V7_tar_allSixOperationsReflectedAndFormatUnchanged() = runTest {
+    fun edit_tar_appliesEveryEditKindAndKeepsTheFormat() = runTest {
         runFullScenario(ArchiveFixtures.buildTar(tempFolder.newFile("edit.tar"), initialEntries()), "tar")
     }
 
@@ -142,7 +142,7 @@ class ArchiveRepositoryEditTest {
     }
 
     @Test
-    fun edit_V7_beforeReplaceFailureInjection_keepsOriginalBytesAndLeavesNoTempFiles() = runTest {
+    fun edit_failingBeforeTheReplace_keepsOriginalBytesAndLeavesNoTempFiles() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("replace-fail.zip"), initialEntries())
         val originalBytes = archive.readBytes()
         val parentBefore = archive.parentFile!!.listFiles()!!.map { it.name }.toSet()

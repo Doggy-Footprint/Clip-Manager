@@ -78,7 +78,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun paste_V3_conflict_promptsPerItem() {
+    fun paste_onANameConflict_promptsForOneOfTheStagedSources() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
 
         awaitUntil { viewModel.conflict.value != null }
@@ -89,7 +89,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun resolveConflict_V3_skipWithApplyRemaining_persistsAcrossRemainingConflicts() {
+    fun resolveConflict_skipWithApplyRemaining_persistsAcrossRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
         awaitUntil { viewModel.conflict.value != null }
 
@@ -102,7 +102,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun resolveConflict_V3_autoRenameWithApplyRemaining_persistsAcrossRemainingConflicts() {
+    fun resolveConflict_autoRenameWithApplyRemaining_persistsAcrossRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
         awaitUntil { viewModel.conflict.value != null }
 
@@ -122,7 +122,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun resolveConflict_V3_replace_doesNotApplyToRemainingConflicts() {
+    fun resolveConflict_replace_doesNotApplyToRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
         awaitUntil { viewModel.conflict.value != null }
         val firstConflictSource = viewModel.conflict.value
@@ -137,7 +137,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun cancelConflict_V3_leavesRemainingSourcesUnprocessedAndNothingOverwritten() {
+    fun cancelConflict_leavesRemainingSourcesUnprocessedAndNothingOverwritten() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
         awaitUntil { viewModel.conflict.value != null }
 
@@ -162,7 +162,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun delete_V3_consentGranted_retriesAndSucceeds() {
+    fun delete_consentGranted_retriesAndSucceeds() {
         Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
         TestConsentContentProvider.alwaysDenied = false
         val uri = TestConsentContentProvider.register("granted-1", "consent-payload".toByteArray())
@@ -178,7 +178,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun delete_V3_consentDenied_failsAndKeepsSource() {
+    fun delete_consentDenied_failsAndKeepsSource() {
         Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
         TestConsentContentProvider.alwaysDenied = true
         val uri = TestConsentContentProvider.register("denied-1", "consent-payload".toByteArray())
@@ -225,7 +225,7 @@ class OperationViewModelTest {
     private fun copiesOf(text: String): List<String> = destinationDir.listFiles().orEmpty().filter { it.readText() == text }.map { it.name }
 
     @Test
-    fun paste_V8_moveRenamedAroundAnExistingFile_keepsThatFileAfterConsent() {
+    fun paste_moveRenamedAroundAnExistingFile_keepsThatFileAfterConsent() {
         val consentViewModel = newConsentViewModel()
         stageContentMove(consentViewModel, "moved-1", "a.txt", "moved-a")
         consentViewModel.paste(OperationDestination.Directory(destinationDir))
@@ -242,7 +242,7 @@ class OperationViewModelTest {
     }
 
     @Test
-    fun paste_V8_moveToAFreeName_finishesAfterConsentWithoutAPrompt() {
+    fun paste_moveToAFreeName_finishesAfterConsentWithoutAPrompt() {
         val consentViewModel = newConsentViewModel()
         stageContentMove(consentViewModel, "moved-2", "fresh.txt", "moved-fresh")
         consentViewModel.paste(OperationDestination.Directory(destinationDir))

@@ -13,7 +13,7 @@ import org.junit.Test
 class OrderedTabExtensionsTest {
 
     @Test
-    fun distinctOrders_sortsAscendingByOrder_c1() {
+    fun distinctOrders_sortsAscendingByOrder() {
         val b = FakeTabExtension(id = "b", order = 2)
         val a = FakeTabExtension(id = "a", order = 1)
 
@@ -23,7 +23,7 @@ class OrderedTabExtensionsTest {
     }
 
     @Test
-    fun equalOrders_tieBreaksByIdAscending_c2() {
+    fun equalOrders_tieBreaksByIdAscending() {
         val y = FakeTabExtension(id = "y", order = 5)
         val x = FakeTabExtension(id = "x", order = 5)
 
@@ -33,7 +33,7 @@ class OrderedTabExtensionsTest {
     }
 
     @Test
-    fun empty_returnsEmptyList_c3() {
+    fun empty_returnsEmptyList() {
         val result = orderedTabExtensions(emptySet())
 
         assertTrue(result.isEmpty())
@@ -53,7 +53,7 @@ class OrderedSettingsSectionsTest {
     }
 
     @Test
-    fun equalOrders_tieBreaksByIdAscending_c13() {
+    fun equalOrders_tieBreaksByIdAscending() {
         val b = FakeSettingsSection(id = "b", order = 3)
         val a = FakeSettingsSection(id = "a", order = 3)
 
@@ -63,7 +63,7 @@ class OrderedSettingsSectionsTest {
     }
 
     @Test
-    fun empty_returnsEmptyList_c3() {
+    fun empty_returnsEmptyList() {
         val result = orderedSettingsSections(emptySet())
 
         assertTrue(result.isEmpty())

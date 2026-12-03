@@ -9,7 +9,7 @@ private const val SEC = 1_000_000L
 class EditPlannerTest {
 
     @Test
-    fun keepRangesFromDeletions_C1_normal_singleMiddleDeletionKeepsBeforeAndAfter() {
+    fun keepRangesFromDeletions_singleMiddleDeletionKeepsBeforeAndAfter() {
         val result = EditPlanner.keepRangesFromDeletions(
             durationUs = 10 * SEC,
             deletions = listOf(TimeRange(2 * SEC, 4 * SEC)),
@@ -19,7 +19,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun keepRangesFromDeletions_C2_normal_frontAndBackDeletionsKeepMiddle() {
+    fun keepRangesFromDeletions_frontAndBackDeletionsKeepMiddle() {
         val result = EditPlanner.keepRangesFromDeletions(
             durationUs = 10 * SEC,
             deletions = listOf(TimeRange(0, SEC), TimeRange(9 * SEC, 10 * SEC)),
@@ -29,7 +29,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun keepRangesFromDeletions_C3_edge_unsortedOverlappingDeletionsAreMerged() {
+    fun keepRangesFromDeletions_unsortedOverlappingDeletionsAreMerged() {
         val result = EditPlanner.keepRangesFromDeletions(
             durationUs = 10 * SEC,
             deletions = listOf(
@@ -46,7 +46,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun keepRangesFromDeletions_C4_boundary_touchingDeletionsMergeIntoOneGap() {
+    fun keepRangesFromDeletions_touchingDeletionsMergeIntoOneGap() {
         val result = EditPlanner.keepRangesFromDeletions(
             durationUs = 10 * SEC,
             deletions = listOf(TimeRange(SEC, 2 * SEC), TimeRange(2 * SEC, 3 * SEC)),
@@ -56,7 +56,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun keepRangesFromDeletions_C5_boundary_deletionPastDurationIsClipped() {
+    fun keepRangesFromDeletions_deletionPastDurationIsClipped() {
         val result = EditPlanner.keepRangesFromDeletions(
             durationUs = 10 * SEC,
             deletions = listOf(TimeRange(8 * SEC, 12 * SEC)),
@@ -66,28 +66,28 @@ class EditPlannerTest {
     }
 
     @Test
-    fun keepRangesFromDeletions_C6_error_deletingEntireDurationThrowsEmptyEdit() {
+    fun keepRangesFromDeletions_deletingEntireDurationThrowsEmptyEdit() {
         assertThrows(EmptyEditException::class.java) {
             EditPlanner.keepRangesFromDeletions(10 * SEC, listOf(TimeRange(0, 10 * SEC)))
         }
     }
 
     @Test
-    fun keepRangesFromDeletions_C7_error_zeroLengthRangeThrowsInvalidRange() {
+    fun keepRangesFromDeletions_zeroLengthRangeThrowsInvalidRange() {
         assertThrows(InvalidRangeException::class.java) {
             EditPlanner.keepRangesFromDeletions(10 * SEC, listOf(TimeRange(3 * SEC, 3 * SEC)))
         }
     }
 
     @Test
-    fun keepRangesFromDeletions_C7_error_negativeStartThrowsInvalidRange() {
+    fun keepRangesFromDeletions_negativeStartThrowsInvalidRange() {
         assertThrows(InvalidRangeException::class.java) {
             EditPlanner.keepRangesFromDeletions(10 * SEC, listOf(TimeRange(-1, 2 * SEC)))
         }
     }
 
     @Test
-    fun normalizeKeepRanges_C8_normal_overlappingAndTouchingRangesMerge() {
+    fun normalizeKeepRanges_overlappingAndTouchingRangesMerge() {
         val result = EditPlanner.normalizeKeepRanges(
             durationUs = 10 * SEC,
             ranges = listOf(
@@ -102,7 +102,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun normalizeKeepRanges_C9_boundary_rangeStartingAtOrPastDurationIsDropped() {
+    fun normalizeKeepRanges_rangeStartingAtOrPastDurationIsDropped() {
         val result = EditPlanner.normalizeKeepRanges(
             durationUs = 10 * SEC,
             ranges = listOf(TimeRange(9 * SEC, 11 * SEC), TimeRange(10 * SEC, 12 * SEC)),
@@ -112,28 +112,28 @@ class EditPlannerTest {
     }
 
     @Test
-    fun normalizeKeepRanges_C10_error_onlyRangeStartsAtDurationThrowsEmptyEdit() {
+    fun normalizeKeepRanges_onlyRangeStartsAtDurationThrowsEmptyEdit() {
         assertThrows(EmptyEditException::class.java) {
             EditPlanner.normalizeKeepRanges(10 * SEC, listOf(TimeRange(10 * SEC, 12 * SEC)))
         }
     }
 
     @Test
-    fun normalizeKeepRanges_C7_error_negativeStartThrowsInvalidRange() {
+    fun normalizeKeepRanges_negativeStartThrowsInvalidRange() {
         assertThrows(InvalidRangeException::class.java) {
             EditPlanner.normalizeKeepRanges(10 * SEC, listOf(TimeRange(-1, 2 * SEC)))
         }
     }
 
     @Test
-    fun normalizeKeepRanges_C7_error_zeroLengthRangeThrowsInvalidRange() {
+    fun normalizeKeepRanges_zeroLengthRangeThrowsInvalidRange() {
         assertThrows(InvalidRangeException::class.java) {
             EditPlanner.normalizeKeepRanges(10 * SEC, listOf(TimeRange(3 * SEC, 3 * SEC)))
         }
     }
 
     @Test
-    fun effectiveCutMode_C11_normal_effectsForcePreciseRegardlessOfRequest() {
+    fun effectiveCutMode_effectsForcePreciseRegardlessOfRequest() {
         assertEquals(CutMode.FAST, EditPlanner.effectiveCutMode(CutMode.FAST, EditEffects()))
         assertEquals(
             CutMode.PRECISE,
@@ -146,7 +146,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun snapToKeyframes_C12_normal_startSnapsToLargestKeyframeAtOrBeforeStart() {
+    fun snapToKeyframes_startSnapsToLargestKeyframeAtOrBeforeStart() {
         val result = EditPlanner.snapToKeyframes(
             ranges = listOf(TimeRange(1_500_000, 3 * SEC), TimeRange(5 * SEC, 6 * SEC)),
             keyframesUs = listOf(0L, SEC, 2 * SEC, 5 * SEC),
@@ -156,7 +156,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun snapToKeyframes_C13_edge_snappedRangesThatNowOverlapAreMerged() {
+    fun snapToKeyframes_snappedRangesThatNowOverlapAreMerged() {
         val result = EditPlanner.snapToKeyframes(
             ranges = listOf(TimeRange(0, 1_200_000), TimeRange(1_500_000, 3 * SEC)),
             keyframesUs = listOf(0L, SEC),
@@ -166,7 +166,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun snapToKeyframes_C14_edge_noKeyframeAtOrBeforeStartSnapsToZero() {
+    fun snapToKeyframes_noKeyframeAtOrBeforeStartSnapsToZero() {
         val result = EditPlanner.snapToKeyframes(
             ranges = listOf(TimeRange(500_000, SEC)),
             keyframesUs = emptyList(),
@@ -176,7 +176,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun outputDurationUs_C15_normal_sumsRangeLengths() {
+    fun outputDurationUs_sumsRangeLengths() {
         val result = EditPlanner.outputDurationUs(
             listOf(
                 EditSegment(TimeRange(0, 2 * SEC), 1f, false, false),
@@ -188,7 +188,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun outputDurationUs_C4_boundary_nonIntegralSpeedQuotientFloorsRatherThanRounds() {
+    fun outputDurationUs_nonIntegralSpeedQuotientFloorsRatherThanRounds() {
         val result = EditPlanner.outputDurationUs(
             listOf(EditSegment(TimeRange(0, 1_000_006), 1.25f, false, false)),
         )
@@ -197,70 +197,70 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C7_error_zeroRatioWidthThrowsInvalidEffect() {
+    fun plan_zeroRatioWidthThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(frameLayout = FrameLayout.Ratio(0, 1, FrameMode.CROP)),
         )
     }
 
     @Test
-    fun plan_C7_error_negativeRatioHeightThrowsInvalidEffect() {
+    fun plan_negativeRatioHeightThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(frameLayout = FrameLayout.Ratio(1, -1, FrameMode.CROP)),
         )
     }
 
     @Test
-    fun plan_C7_error_nanCropCoordinateThrowsInvalidEffect() {
+    fun plan_nanCropCoordinateThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(frameLayout = FrameLayout.Ratio(1, 1, FrameMode.CROP, NormalizedPoint(Float.NaN, 0.5f))),
         )
     }
 
     @Test
-    fun plan_C7_error_cropCoordinatePastOneThrowsInvalidEffect() {
+    fun plan_cropCoordinatePastOneThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(frameLayout = FrameLayout.Ratio(1, 1, FrameMode.CROP, NormalizedPoint(0.5f, 1.01f))),
         )
     }
 
     @Test
-    fun plan_C7_error_flipWithoutAxisThrowsInvalidEffect() {
+    fun plan_flipWithoutAxisThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(flips = listOf(FlipRange(TimeRange(0, SEC), horizontal = false, vertical = false))),
         )
     }
 
     @Test
-    fun plan_C7_error_speedBelowAllowedRangeThrowsInvalidEffect() {
+    fun plan_speedBelowAllowedRangeThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(speeds = listOf(SpeedRange(TimeRange(0, SEC), 0.49f))),
         )
     }
 
     @Test
-    fun plan_C7_error_speedBetweenAllowedStepsThrowsInvalidEffect() {
+    fun plan_speedBetweenAllowedStepsThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(speeds = listOf(SpeedRange(TimeRange(0, SEC), 1.1f))),
         )
     }
 
     @Test
-    fun plan_C7_error_nonFiniteSpeedThrowsInvalidEffect() {
+    fun plan_nonFiniteSpeedThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(speeds = listOf(SpeedRange(TimeRange(0, SEC), Float.POSITIVE_INFINITY))),
         )
     }
 
     @Test
-    fun plan_C7_error_zeroLengthEffectRangeThrowsInvalidEffect() {
+    fun plan_zeroLengthEffectRangeThrowsInvalidEffect() {
         assertInvalidEffects(
             EditEffects(flips = listOf(FlipRange(TimeRange(SEC, SEC), horizontal = true, vertical = false))),
         )
     }
 
     @Test
-    fun plan_C7_error_overlappingSpeedRangesThrowInvalidEffect() {
+    fun plan_overlappingSpeedRangesThrowInvalidEffect() {
         assertInvalidEffects(
             EditEffects(
                 speeds = listOf(
@@ -278,7 +278,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C1_normal_originalLayoutWithoutIntervalsKeepsExistingRangesAtOneX() {
+    fun plan_originalLayoutWithoutIntervalsKeepsExistingRangesAtOneX() {
         val result = EditPlanner.plan(10 * SEC, listOf(TimeRange(SEC, 3 * SEC)), EditEffects())
 
         assertEquals(listOf(EditSegment(TimeRange(SEC, 3 * SEC), 1f, false, false)), result.segments)
@@ -287,7 +287,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C3_normal_bothAxisFlipMarksBothAxesOnItsIntersection() {
+    fun plan_bothAxisFlipMarksBothAxesOnItsIntersection() {
         val result = EditPlanner.plan(
             10 * SEC,
             listOf(TimeRange(0, 4 * SEC)),
@@ -305,7 +305,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C4_normal_disjointSpeedsSplitRangesAndLeaveOtherTimeAtOneX() {
+    fun plan_disjointSpeedsSplitRangesAndLeaveOtherTimeAtOneX() {
         val result = EditPlanner.plan(
             10 * SEC,
             listOf(TimeRange(0, 10 * SEC)),
@@ -326,7 +326,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C6_boundary_effectEndingAtKeepStartHasNoNonEmptyIntersection() {
+    fun plan_effectEndingAtKeepStartHasNoNonEmptyIntersection() {
         val result = EditPlanner.plan(
             10 * SEC,
             listOf(TimeRange(2 * SEC, 4 * SEC)),
@@ -337,7 +337,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C6_boundary_speedAtInputStartAndEndUsesAllowedEndpoints() {
+    fun plan_speedAtInputStartAndEndUsesAllowedEndpoints() {
         val result = EditPlanner.plan(
             10 * SEC,
             listOf(TimeRange(0, 10 * SEC)),
@@ -355,7 +355,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C8_edge_sameAxisFlipsCancelWhileDifferentAxisRemains() {
+    fun plan_sameAxisFlipsCancelWhileDifferentAxisRemains() {
         val result = EditPlanner.plan(
             10 * SEC,
             listOf(TimeRange(0, 4 * SEC)),
@@ -373,7 +373,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun plan_C9_edge_effectOutsideKeptTimeLeavesSegmentsUnchangedButStillForcesPrecise() {
+    fun plan_effectOutsideKeptTimeLeavesSegmentsUnchangedButStillForcesPrecise() {
         val effects = EditEffects(flips = listOf(FlipRange(TimeRange(0, SEC), true, false)))
         val result = EditPlanner.plan(10 * SEC, listOf(TimeRange(2 * SEC, 4 * SEC)), effects)
 
@@ -382,7 +382,7 @@ class EditPlannerTest {
     }
 
     @Test
-    fun outputSize_C6_boundary_cropCentersAtZeroAndOnePreserveExactSquareOutput() {
+    fun outputSize_cropCentersAtZeroAndOnePreserveExactSquareOutput() {
         assertEquals(OutputSize(480, 480), EditPlanner.outputSize(640, 360, FrameLayout.Ratio(1, 1, FrameMode.CROP, NormalizedPoint(0f, 0f))))
         assertEquals(OutputSize(480, 480), EditPlanner.outputSize(640, 360, FrameLayout.Ratio(1, 1, FrameMode.CROP, NormalizedPoint(1f, 1f))))
     }

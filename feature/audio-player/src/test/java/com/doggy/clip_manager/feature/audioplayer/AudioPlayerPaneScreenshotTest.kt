@@ -28,18 +28,18 @@ class AudioPlayerPaneScreenshotTest {
     )
 
     @Test
-    fun S1_tablet_taggedPausedInAQueue() {
+    fun tablet_pausedInAQueue_showsTagsRepeatShuffleAndSpeed() {
         capture("S1_tablet_taggedPausedInAQueue", tagged)
     }
 
     @Test
-    fun S2_tablet_unreadableFileFallsBackToTheFileName() {
+    fun tablet_unreadableFile_fallsBackToTheFileName() {
         capture("S2_tablet_unreadableFile", pausedPane.copy(playback = PlaybackState.Error, positionMs = 0))
     }
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-420dpi")
-    fun S3_phoneLandscape_artworkShrinksToFit() {
+    fun phoneLandscape_artworkShrinksToFit() {
         capture("S3_phoneLandscape_artworkShrinks", tagged.copy(playback = PlaybackState.Playing(185_000)))
     }
 

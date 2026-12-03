@@ -56,28 +56,28 @@ class ArchiveOpenSizeTest {
     }
 
     @Test
-    fun open_V11_tarHeaderClaimingEightGigabytes_failsAsCorruptInsteadOfRunningOutOfMemory() = runTest {
+    fun open_tarHeaderClaimingEightGigabytes_failsAsCorruptInsteadOfRunningOutOfMemory() = runTest {
         val archive = tarGzClaimingSize(tempFolder.newFile("fuzzed.tar.gz"), "page.jpg", "tiny".toByteArray(), "77777777777")
 
         assertEquals(ArchiveFailure.CORRUPT, failureOf(archive, "page.jpg"))
     }
 
     @Test
-    fun open_V11_tarGzEntryPastTheCap_failsAsTooLarge() = runTest {
+    fun open_tarGzEntryPastTheCap_failsAsTooLarge() = runTest {
         val archive = tarGzOfZeros(tempFolder.newFile("bomb.tar.gz"), "page.jpg", OPEN_ENTRY_MAX_BYTES + 1L)
 
         assertEquals(ArchiveFailure.TOO_LARGE, failureOf(archive, "page.jpg"))
     }
 
     @Test
-    fun open_V11_zipEntryPastTheCap_failsAsTooLarge() = runTest {
+    fun open_zipEntryPastTheCap_failsAsTooLarge() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("bomb.cbz"), mapOf("page.jpg" to ByteArray(OPEN_ENTRY_MAX_BYTES + 1)))
 
         assertEquals(ArchiveFailure.TOO_LARGE, failureOf(archive, "page.jpg"))
     }
 
     @Test
-    fun open_V11_entryExactlyAtTheCap_returnsEveryByte() = runTest {
+    fun open_entryExactlyAtTheCap_returnsEveryByte() = runTest {
         val archive = tarGzOfZeros(tempFolder.newFile("big.tar.gz"), "page.jpg", OPEN_ENTRY_MAX_BYTES.toLong())
 
         assertEquals(OPEN_ENTRY_MAX_BYTES, repository.open(archive, "page.jpg").size)

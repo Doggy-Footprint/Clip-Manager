@@ -52,7 +52,7 @@ class MediaGridScreenScreenshotTest {
     )
 
     @Test
-    fun entries_C5_normal_C10_edge() = capture("entries") {
+    fun entries_showEachKindAndMarkTheSelectedCell() = capture("entries") {
         MediaGridScreen(
             uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = true,
@@ -63,7 +63,7 @@ class MediaGridScreenScreenshotTest {
     }
 
     @Test
-    fun empty_C6b_boundary() = capture("empty") {
+    fun noEntries_showsTheEmptyState() = capture("empty") {
         MediaGridScreen(
             uiState = MediaGridUiState.Success(emptyList()),
             permissionGranted = true,
@@ -73,7 +73,7 @@ class MediaGridScreenScreenshotTest {
     }
 
     @Test
-    fun permissionRequired_C9_edge() = capture("permission") {
+    fun permissionRequired_showsThePermissionPrompt() = capture("permission") {
         MediaGridScreen(
             uiState = MediaGridUiState.Loading,
             permissionGranted = false,
@@ -83,7 +83,7 @@ class MediaGridScreenScreenshotTest {
     }
 
     @Test
-    fun permissionRequiredOverLoadedEntries_C17_edge() = capture("permission_with_entries") {
+    fun permissionRequiredOverLoadedEntries_showsThePromptInsteadOfTheEntries() = capture("permission_with_entries") {
         MediaGridScreen(
             uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = false,
@@ -93,7 +93,7 @@ class MediaGridScreenScreenshotTest {
     }
 
     @Test
-    fun selectionFollowsSelectedUri_C18_normal() = capture("selected_second") {
+    fun selectedUri_marksThatCell() = capture("selected_second") {
         MediaGridScreen(
             uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = true,

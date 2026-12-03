@@ -11,19 +11,19 @@ class SeekHistoryTest {
     private fun flags(h: SeekHistory) = h.canBack to h.canForward
 
     @Test
-    fun sEmpty_C13_initialFlagsFalse() {
+    fun sEmpty_cannotGoBackOrForward() {
         assertEquals(false to false, flags(SeekHistory()))
     }
 
     @Test
-    fun sEmpty_C13_backReturnsNullAndDoesNotPushCurrent() {
+    fun sEmpty_backReturnsNullAndDoesNotPushCurrent() {
         val h = SeekHistory()
         assertNull(h.back(99))
         assertEquals(false to false, flags(h))
     }
 
     @Test
-    fun sEmpty_C13_forwardReturnsNullAndDoesNotPushCurrent() {
+    fun sEmpty_forwardReturnsNullAndDoesNotPushCurrent() {
         val h = SeekHistory()
         assertNull(h.forward(99))
         assertEquals(false to false, flags(h))
@@ -75,7 +75,7 @@ class SeekHistoryTest {
     private fun both() = SeekHistory().apply { record(1); record(2); back(10) }
 
     @Test
-    fun sBoth_C12_recordClearsForwardAndPushesBack() {
+    fun sBoth_recordClearsForwardAndPushesBack() {
         val h = both()
         h.record(3)
         assertEquals(true to false, flags(h))
@@ -96,7 +96,7 @@ class SeekHistoryTest {
     }
 
     @Test
-    fun sBoth_C12_forwardReturnsToOriginalPositionAndPushesCurrentOntoBack() {
+    fun sBoth_forwardReturnsToOriginalPositionAndPushesCurrentOntoBack() {
         val h = both()
         assertEquals(10L, h.forward(20))
         assertEquals(true to false, flags(h))
@@ -105,7 +105,7 @@ class SeekHistoryTest {
     }
 
     @Test
-    fun record_back_forward_C12_roundTripReturnsOriginalPosition() {
+    fun record_back_forward_roundTripReturnsOriginalPosition() {
         val h = SeekHistory()
         h.record(1_000)
         assertEquals(1_000L, h.back(5_000))
@@ -116,7 +116,7 @@ class SeekHistoryTest {
     private fun full() = SeekHistory().apply { (1L..5L).forEach { record(it) } }
 
     @Test
-    fun sFull_C11_sixthRecordEvictsOldestKeepingFive() {
+    fun sFull_sixthRecordEvictsOldestKeepingFive() {
         val h = full()
         h.record(6)
         val popped = generateSequence { h.back(100) }.toList()
@@ -140,7 +140,7 @@ class SeekHistoryTest {
     }
 
     @Test
-    fun sFull_C11_fiveBacksFillForwardStackWithEachCurrent() {
+    fun sFull_fiveBacksFillForwardStackWithEachCurrent() {
         val h = full()
         val popped = (1..5).map { h.back(100L + it) }
         assertEquals(listOf(5L, 4L, 3L, 2L, 1L), popped)
@@ -150,11 +150,11 @@ class SeekHistoryTest {
     }
 
     @Test
-    fun isTapSeek_C14_zeroChangesIsNotTap() = assertFalse(isTapSeek(0))
+    fun isTapSeek_zeroChangesIsNotTap() = assertFalse(isTapSeek(0))
 
     @Test
-    fun isTapSeek_C14_oneChangeIsTap() = assertTrue(isTapSeek(1))
+    fun isTapSeek_oneChangeIsTap() = assertTrue(isTapSeek(1))
 
     @Test
-    fun isTapSeek_C14_twoChangesIsDrag() = assertFalse(isTapSeek(2))
+    fun isTapSeek_twoChangesIsDrag() = assertFalse(isTapSeek(2))
 }

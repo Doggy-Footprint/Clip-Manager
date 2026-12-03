@@ -34,7 +34,7 @@ class MediaMetadataRepositoryTest {
     private suspend fun positions(fp: String) = repo.observeBookmarks(fp).first().map { it.position }
 
     @Test
-    fun favorite_V9_off_on_off_returnsToOriginalState() = runTest {
+    fun favorite_toggledOnThenOff_returnsToOriginalState() = runTest {
         assertFalse(repo.observeFavorite("fp").first())
         repo.toggleFavorite("fp", MediaKind.VIDEO)
         assertTrue(repo.observeFavorite("fp").first())
@@ -43,7 +43,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun favorite_V9_toggleDoesNotAffectOtherFingerprintAndAllFavoritesListsOnlyOn() = runTest {
+    fun favorite_toggleDoesNotAffectOtherFingerprintAndAllFavoritesListsOnlyOn() = runTest {
         repo.toggleFavorite("fpA", MediaKind.VIDEO)
         repo.toggleFavorite("fpB", MediaKind.VIDEO)
         repo.toggleFavorite("fpB", MediaKind.VIDEO)
@@ -54,7 +54,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun bookmarks_V9_addThreeObservedAscendingThenRemoveByIdThenAllBookmarks() = runTest {
+    fun bookmarks_areListedAscendingPerFileAndRemovedByIdWithoutTouchingOthers() = runTest {
         val id3 = repo.addBookmark("fp", MediaKind.VIDEO, 3_000)
         val id1 = repo.addBookmark("fp", MediaKind.VIDEO, 1_000)
         val id2 = repo.addBookmark("fp", MediaKind.VIDEO, 2_000)
@@ -73,7 +73,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun copyTo_V16_C23_favoriteCopiedAndOnlyMappedBookmarksAddedSourceKept() = runTest {
+    fun copyTo_favoriteCopiedAndOnlyMappedBookmarksAddedSourceKept() = runTest {
         repo.toggleFavorite("src", MediaKind.VIDEO)
         repo.addBookmark("src", MediaKind.VIDEO, 1_000)
         repo.addBookmark("src", MediaKind.VIDEO, 15_000)
@@ -87,7 +87,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun copyTo_V16_mappedValueIsWhatGetsStored() = runTest {
+    fun copyTo_mappedValueIsWhatGetsStored() = runTest {
         repo.addBookmark("src", MediaKind.VIDEO, 2_000)
         repo.addBookmark("src", MediaKind.VIDEO, 4_000)
 
@@ -97,7 +97,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun copyTo_V16_favoriteIsOrNotOverwrite() = runTest {
+    fun copyTo_aNonFavoriteSourceKeepsTheTargetFavorite() = runTest {
         repo.toggleFavorite("dst", MediaKind.VIDEO)
         repo.addBookmark("src", MediaKind.VIDEO, 100)
 
@@ -110,7 +110,7 @@ class MediaMetadataRepositoryTest {
     }
 
     @Test
-    fun copyTo_V16_allPositionsMappedToNullAddsNoBookmarks() = runTest {
+    fun copyTo_allPositionsMappedToNullAddsNoBookmarks() = runTest {
         repo.addBookmark("src", MediaKind.VIDEO, 100)
 
         repo.copyTo("src", "dst") { null }

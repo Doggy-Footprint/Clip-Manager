@@ -42,7 +42,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_localCopySuccess_destinationMatchesAndSourceKept() = runTest {
+    fun copyOrMove_localCopySuccess_destinationMatchesAndSourceKept() = runTest {
         val repository = FileOperationRepository(context, archives)
         val sourceBytes = "copy-me".toByteArray()
         val source = tempFolder.newFile("source.bin").apply { writeBytes(sourceBytes) }
@@ -64,7 +64,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_localMoveSuccess_destinationMatchesAndSourceRemoved() = runTest {
+    fun copyOrMove_localMoveSuccess_destinationMatchesAndSourceRemoved() = runTest {
         val repository = FileOperationRepository(context, archives)
         val sourceBytes = "move-me".toByteArray()
         val source = tempFolder.newFile("source-move.bin").apply { writeBytes(sourceBytes) }
@@ -84,7 +84,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_verificationFailureInjected_sourceKeptAndOutcomeFails() = runTest {
+    fun copyOrMove_verificationFailureInjected_sourceKeptAndOutcomeFails() = runTest {
         val failingRepository = object : FileOperationRepository(context, archives) {
             override fun moveWithinVolume(from: File, to: File): Boolean = false
             public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = false
@@ -107,7 +107,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_contentSourcePermissionDenied_failsAndSourceUnaffected() = runTest {
+    fun copyOrMove_contentSourcePermissionDenied_failsAndWritesNothing() = runTest {
         val repository = FileOperationRepository(context, archives)
         val uri = TestMediaContentProvider.registerPermissionDenied("denied-1")
         val destinationDir = tempFolder.newFolder("dest-denied")
@@ -125,7 +125,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_contentSourceMissingUri_failsAndSourceUnaffected() = runTest {
+    fun copyOrMove_contentSourceMissingUri_failsAndWritesNothing() = runTest {
         val repository = FileOperationRepository(context, archives)
         val uri = TestMediaContentProvider.missingUri("never-registered")
         val destinationDir = tempFolder.newFolder("dest-missing")
@@ -143,7 +143,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_archivedSourceMoveChecksumMismatch_sourceKeptAndOutcomeFails() = runTest {
+    fun copyOrMove_archivedSourceMoveChecksumMismatch_sourceKeptAndOutcomeFails() = runTest {
         val archiveBytes = "archived-bytes".toByteArray()
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("crc-mismatch.zip"), mapOf("inside.txt" to archiveBytes))
         val originalArchiveBytes = archive.readBytes()
@@ -170,7 +170,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_skipConflictPolicy_marksOutcomeSkippedAndNotSucceeded() = runTest {
+    fun copyOrMove_skipConflictPolicy_marksOutcomeSkippedAndNotSucceeded() = runTest {
         val repository = FileOperationRepository(context, archives)
         val existingBytes = "already-here".toByteArray()
         val destinationDir = tempFolder.newFolder("dest-skip")
@@ -193,7 +193,7 @@ class FileOperationRepositoryTest {
     }
 
     @Test
-    fun copyOrMove_V2_contentSourceCopySuccess_destinationMatchesFixtureBytes() = runTest {
+    fun copyOrMove_contentSourceCopySuccess_destinationMatchesFixtureBytes() = runTest {
         val repository = FileOperationRepository(context, archives)
         val bytes = "content-copy".toByteArray()
         val uri = TestMediaContentProvider.register("ok-1", "ok.bin", bytes)

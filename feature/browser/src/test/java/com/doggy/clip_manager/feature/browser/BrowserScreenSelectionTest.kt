@@ -93,7 +93,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun selectButton_V1_entersSelectionMode() {
+    fun selectButton_entersSelectionMode() {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
 
@@ -102,7 +102,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun tappingItems_V1_togglesSelectionCount() {
+    fun tappingItems_togglesSelectionCount() {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
 
@@ -115,7 +115,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun clearButton_V1_deselectsAndExitsSelectionMode() {
+    fun clearButton_deselectsAndExitsSelectionMode() {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(entryA.name).performClick()
@@ -130,7 +130,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun leaveScreen_V1_clearsSelection() {
+    fun leaveScreen_clearsSelection() {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(entryA.name).performClick()
@@ -145,7 +145,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun emptySelection_V1_disablesBottomBarActions() {
+    fun emptySelection_disablesBottomBarActions() {
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
 
@@ -156,7 +156,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun longClickItem_X8_startsSelectionWithThatRowSelected() {
+    fun longClickItem_startsSelectionWithThatRowSelected() {
         composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
 
@@ -167,7 +167,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun longClickItem_X8_selectsAFileWithNoViewer() {
+    fun longClickItem_selectsAFileWithNoViewer() {
         composeTestRule.onNodeWithText(document.name).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
 
@@ -175,7 +175,7 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
-    fun selectAll_X8_selectsEveryRow() {
+    fun selectAll_selectsEveryRow() {
         composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
 
@@ -227,7 +227,7 @@ class BrowserScreenSelectionTest {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     @Test
-    fun share_X11_handsEverySelectedFileToTheShareSheet() {
+    fun share_handsEverySelectedFileToTheShareSheet() {
         composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
         composeTestRule.onNodeWithText(entryB.name).performClick()
         composeTestRule.waitForIdle()

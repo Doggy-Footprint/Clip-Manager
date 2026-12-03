@@ -70,7 +70,7 @@ class BrowserScreenRoutePasteMessageTest {
     }
 
     @Test
-    fun paste_V14_missingContentUri_showsFailureSnackbar() {
+    fun paste_missingContentUri_showsFailureSnackbar() {
         val dir = tempFolder.newFolder("paste-fail-root")
         val destination = tempFolder.newFolder("paste-fail-dest")
         val (_, operations) = setUpRoute(dir)
@@ -94,7 +94,7 @@ class BrowserScreenRoutePasteMessageTest {
     }
 
     @Test
-    fun paste_V14_skippedConflict_showsSkippedCountMessage() {
+    fun paste_skippedConflict_showsSkippedCountMessage() {
         val dir = tempFolder.newFolder("paste-skip-root")
         val destination = tempFolder.newFolder("paste-skip-dest")
         val conflictingSource = File(dir, "conflict.txt").apply { writeText("source-content") }

@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
+import com.doggy.clip_manager.feature.editor.engine.EditPlanner
 import com.doggy.clip_manager.feature.editor.engine.FlipRange
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
@@ -27,12 +28,23 @@ class EditorEffectsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun speedSteps_obligationV5_normal_matchesTheSevenEngineAllowedSteps() {
-        assertEquals(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f), SPEED_STEPS)
+    fun exportSpec_everyOfferedSpeedStepPassesTheEngineEffectCheck() {
+        val durationUs = 1_000 * SEC
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin("/in.mp4", durationUs)
+        SPEED_STEPS.forEachIndexed { i, step ->
+            viewModel.setSelection(i * 10 * SEC, i * 10 * SEC + 5 * SEC)
+            viewModel.addSpeed(step)
+        }
+
+        val effects = requireNotNull(viewModel.exportSpec()).effects
+
+        assertEquals(SPEED_STEPS, effects.speeds.map { it.speed })
+        EditPlanner.validateEffects(effects, durationUs)
     }
 
     @Test
-    fun addSpeed_obligationV5_normal_everySpeedStepIsAccepted() {
+    fun addSpeed_everySpeedStepIsAccepted() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 1_000 * SEC)
 
@@ -46,7 +58,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun addSpeed_obligationV5_error_case11_aSpeedOutsideTheAllowedStepsIsRejected() {
+    fun addSpeed_aSpeedOutsideTheAllowedStepsIsRejected() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -58,7 +70,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateSpeed_obligationV5_error_case11b_aSpeedOutsideTheAllowedStepsIsRejected() {
+    fun updateSpeed_aSpeedOutsideTheAllowedStepsIsRejected() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -72,7 +84,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun addSpeedAndUpdateSpeed_obligationV5_error_case9_anOverlappingRangeIsRejectedByBothAddAndUpdate() {
+    fun addSpeedAndUpdateSpeed_anOverlappingRangeIsRejectedByBothAddAndUpdate() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -91,7 +103,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun addSpeed_obligationV5_boundary_case10_touchingRangesAreAllowedNotOverlapping() {
+    fun addSpeed_touchingRangesAreAllowedNotOverlapping() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -108,7 +120,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun addFlip_obligationV6_error_case12_bothAxesFalseIsRejected() {
+    fun addFlip_bothAxesFalseIsRejected() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -120,7 +132,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateFlip_obligationV6_error_bothAxesFalseIsRejectedAndLeavesTheEntryUnchanged() {
+    fun updateFlip_bothAxesFalseIsRejectedAndLeavesTheEntryUnchanged() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -134,7 +146,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateSpeed_obligationV7_boundary_case14_anOutOfBoundsRangeIsStoredClamped() {
+    fun updateSpeed_anOutOfBoundsRangeIsStoredClamped() {
         val duration = 10 * SEC
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", duration)
@@ -150,7 +162,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateFlip_obligationV7_boundary_case14_anOutOfBoundsRangeIsStoredClamped() {
+    fun updateFlip_anOutOfBoundsRangeIsStoredClamped() {
         val duration = 10 * SEC
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", duration)
@@ -170,7 +182,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun begin_obligationV8_edge_case13a_openingADifferentFileResetsEffectsToDefaults() {
+    fun begin_openingADifferentFileResetsEffectsToDefaults() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/a.mp4", 10 * SEC)
         viewModel.chooseRatio(RatioPreset.WIDE)
@@ -188,7 +200,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun begin_obligationV8_edge_case13b_reopeningAfterEndKeepsTheEffects() {
+    fun begin_reopeningAfterEndKeepsTheEffects() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/a.mp4", 10 * SEC)
         viewModel.chooseRatio(RatioPreset.WIDE)
@@ -209,7 +221,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun begin_obligationV8_edge_case13note_reopeningTheOriginalFileAfterASecondFileResetsEffects() {
+    fun begin_reopeningTheOriginalFileAfterASecondFileResetsEffects() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/a.mp4", 10 * SEC)
         viewModel.chooseRatio(RatioPreset.WIDE)
@@ -228,7 +240,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun removeSpeed_obligationV8_edge_outOfRangeIndexDoesNotThrowAndLeavesTheListUnchanged() {
+    fun removeSpeed_outOfRangeIndexDoesNotThrowAndLeavesTheListUnchanged() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -241,7 +253,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun removeFlip_obligationV8_edge_outOfRangeIndexDoesNotThrowAndLeavesTheListUnchanged() {
+    fun removeFlip_outOfRangeIndexDoesNotThrowAndLeavesTheListUnchanged() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -254,7 +266,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateSpeed_obligationV8_edge_outOfRangeIndexReturnsFalseWithoutThrowing() {
+    fun updateSpeed_outOfRangeIndexReturnsFalseWithoutThrowing() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)
@@ -266,7 +278,7 @@ class EditorEffectsViewModelTest {
     }
 
     @Test
-    fun updateFlip_obligationV8_edge_outOfRangeIndexReturnsFalseWithoutThrowing() {
+    fun updateFlip_outOfRangeIndexReturnsFalseWithoutThrowing() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(0L, 4 * SEC)

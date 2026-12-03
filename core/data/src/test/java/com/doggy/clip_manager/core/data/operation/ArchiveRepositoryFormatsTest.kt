@@ -26,37 +26,37 @@ class ArchiveRepositoryFormatsTest {
     )
 
     @Test
-    fun listAndExtract_V5_zip_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_zip_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("case.zip"), fixtureEntries)
         assertListingAndExtraction(archive)
     }
 
     @Test
-    fun listAndExtract_V5_cbz_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_cbz_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("case.cbz"), fixtureEntries)
         assertListingAndExtraction(archive)
     }
 
     @Test
-    fun listAndExtract_V5_sevenZ_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_sevenZ_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.build7z(tempFolder.newFile("case.7z"), fixtureEntries)
         assertListingAndExtraction(archive)
     }
 
     @Test
-    fun listAndExtract_V5_tarXz_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_tarXz_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.buildTarXz(tempFolder.newFile("case.tar.xz"), fixtureEntries)
         assertListingAndExtraction(archive)
     }
 
     @Test
-    fun listAndExtract_V5_tarGz_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_tarGz_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.buildTarGz(tempFolder.newFile("case.tar.gz"), fixtureEntries)
         assertListingAndExtraction(archive)
     }
 
     @Test
-    fun listAndExtract_V5_tar_namesAndBytesMatchFixture() = runTest {
+    fun listAndExtract_tar_namesAndBytesMatchFixture() = runTest {
         val archive = ArchiveFixtures.buildTar(tempFolder.newFile("case.tar"), fixtureEntries)
         assertListingAndExtraction(archive)
     }

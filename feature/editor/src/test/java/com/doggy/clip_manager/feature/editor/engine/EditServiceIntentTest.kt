@@ -20,7 +20,7 @@ class EditServiceIntentTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test
-    fun decodeStartSpec_C1_normal_singleTextOverlayRoundTripsExactly() {
+    fun decodeStartSpec_singleTextOverlayRoundTripsExactly() {
         val overlay = TextOverlay("t1", TimeRange(0, 2 * SEC), "hello")
         val spec = baseSpec(overlays = listOf(overlay))
 
@@ -31,7 +31,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C2_normal_nonDefaultTextStyleRoundTripsAllFields() {
+    fun decodeStartSpec_nonDefaultTextStyleRoundTripsAllFields() {
         val style = TextOverlayStyle(
             positionX = 0.1f,
             positionY = 0.9f,
@@ -52,7 +52,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C3_normal_nullBackgroundArgbRoundTripsAsNullNotASentinel() {
+    fun decodeStartSpec_nullBackgroundArgbRoundTripsAsNullNotASentinel() {
         val overlay = TextOverlay("t1", TimeRange(0, SEC), "hello", TextOverlayStyle(backgroundArgb = null))
         val spec = baseSpec(overlays = listOf(overlay))
 
@@ -63,7 +63,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C4_normal_imageOverlayRoundTripsAllFields() {
+    fun decodeStartSpec_imageOverlayRoundTripsAllFields() {
         val overlay = ImageOverlay(
             "i1",
             TimeRange(SEC, 3 * SEC),
@@ -79,7 +79,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C5_normal_mixedOverlayListPreservesOrderTypesAndFields() {
+    fun decodeStartSpec_mixedOverlayListPreservesOrderTypesAndFields() {
         val overlays = listOf(
             TextOverlay("t1", TimeRange(0, SEC), "first"),
             ImageOverlay("i1", TimeRange(SEC, 2 * SEC), ImageSource("content://media/1")),
@@ -94,7 +94,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C6_normal_allFourEffectKindsTogetherRoundTripExactly() {
+    fun decodeStartSpec_allFourEffectKindsTogetherRoundTripExactly() {
         val spec = EditSpec(
             inputPath = "/movies/a.mp4",
             keepRanges = listOf(TimeRange(0, 10 * SEC)),
@@ -113,7 +113,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C7_boundary_emptyOverlayListRoundTripsAsEmptyList() {
+    fun decodeStartSpec_emptyOverlayListRoundTripsAsEmptyList() {
         val spec = baseSpec(overlays = emptyList())
 
         val decoded = roundTrip(spec)
@@ -123,7 +123,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C8_boundary_extremeTransformValuesRoundTripAndAreNotNull() {
+    fun decodeStartSpec_extremeTransformValuesRoundTripAndAreNotNull() {
         val transform = OverlayTransform(positionX = 0f, positionY = 1f, scale = 0.001f, alpha = 0f, rotationDegrees = 0f)
         val overlay = ImageOverlay("i1", TimeRange(0, SEC), ImageSource("content://media/1"), transform)
         val spec = baseSpec(overlays = listOf(overlay))
@@ -135,7 +135,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C9_boundary_zeroBackgroundArgbRoundTripsAsZeroNotNull() {
+    fun decodeStartSpec_zeroBackgroundArgbRoundTripsAsZeroNotNull() {
         val overlay = TextOverlay("t1", TimeRange(0, SEC), "hello", TextOverlayStyle(backgroundArgb = 0L))
         val spec = baseSpec(overlays = listOf(overlay))
 
@@ -147,7 +147,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_U3_normal_nonDefaultFrameFlipSpeedRoundTripWhenOverlaysAreEmpty() {
+    fun decodeStartSpec_nonDefaultFrameFlipSpeedRoundTripWhenOverlaysAreEmpty() {
         val spec = EditSpec(
             inputPath = "/movies/a.mp4",
             keepRanges = listOf(TimeRange(0, 10 * SEC)),
@@ -167,7 +167,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C10_error_idArrayShortenedByOneReturnsNull() {
+    fun decodeStartSpec_idArrayShortenedByOneReturnsNull() {
         val idA = "alpha-overlay"
         val idB = "beta-overlay"
         val spec = baseSpec(
@@ -187,7 +187,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C11_error_kindArrayOverwrittenWithUnknownValueReturnsNull() {
+    fun decodeStartSpec_kindArrayOverwrittenWithUnknownValueReturnsNull() {
         val idA = "alpha-overlay"
         val idB = "beta-overlay"
         val spec = baseSpec(
@@ -211,7 +211,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C12_error_oneOverlayArrayElementRemovedWithoutTrimmingOthersReturnsNull() {
+    fun decodeStartSpec_oneOverlayArrayElementRemovedWithoutTrimmingOthersReturnsNull() {
         val idA = "alpha-overlay"
         val idB = "beta-overlay"
         val spec = baseSpec(
@@ -232,7 +232,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C13_error_duplicateIdAcrossTextAndImageOverlayReturnsNull() {
+    fun decodeStartSpec_duplicateIdAcrossTextAndImageOverlayReturnsNull() {
         val spec = baseSpec(
             overlays = listOf(
                 TextOverlay("dup", TimeRange(0, SEC), "first"),
@@ -247,7 +247,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C13_error_duplicateOverlayIdReturnsNull() {
+    fun decodeStartSpec_duplicateOverlayIdReturnsNull() {
         val spec = baseSpec(
             overlays = listOf(
                 TextOverlay("dup", TimeRange(0, SEC), "first"),
@@ -262,7 +262,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C14_error_reversedOverlayRangeReturnsNull() {
+    fun decodeStartSpec_reversedOverlayRangeReturnsNull() {
         val spec = baseSpec(overlays = listOf(TextOverlay("t1", TimeRange(2 * SEC, SEC), "hello")))
         val intent = EditService.encodeStartIntent(context, spec)
 
@@ -272,7 +272,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C15_edge_intentWithNoOverlayExtrasAtAllDecodesToEmptyOverlaysNotNull() {
+    fun decodeStartSpec_intentWithNoOverlayExtrasAtAllDecodesToEmptyOverlaysNotNull() {
         val overlay = TextOverlay("t1", TimeRange(0, SEC), "hello")
         val specWithOverlay = baseSpec(overlays = listOf(overlay))
         val specWithoutOverlay = baseSpec(overlays = emptyList())
@@ -293,7 +293,7 @@ class EditServiceIntentTest {
     }
 
     @Test
-    fun decodeStartSpec_C16_edge_textWithNewlineAndNonAsciiCharactersRoundTripsExactly() {
+    fun decodeStartSpec_textWithNewlineAndNonAsciiCharactersRoundTripsExactly() {
         val overlay = TextOverlay("t1", TimeRange(0, SEC), "안녕\n세계")
         val spec = baseSpec(overlays = listOf(overlay))
 

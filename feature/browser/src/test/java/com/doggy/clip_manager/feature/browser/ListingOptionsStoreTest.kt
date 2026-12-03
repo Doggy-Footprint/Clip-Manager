@@ -31,7 +31,7 @@ class ListingOptionsStoreTest {
     }
 
     @Test
-    fun layout_X15_defaultsToTheListAndKeepsTheSavedChoice() {
+    fun layout_defaultsToTheListAndKeepsTheSavedChoice() {
         assertEquals(EntryLayout.LIST, SharedPreferencesListingOptionsStore(context).loadLayout())
 
         SharedPreferencesListingOptionsStore(context).saveLayout(EntryLayout.GRID)

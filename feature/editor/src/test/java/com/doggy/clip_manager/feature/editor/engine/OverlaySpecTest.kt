@@ -6,14 +6,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 private const val SEC = 1_000_000L
 
 class OverlaySpecTest {
 
     @Test
-    fun textOverlayStyle_R1_normal_defaultIsBottomCenteredOpaqueWhiteSubtitlePresetRatherThanADedicatedSubtitleType() {
-        val default = TextOverlayStyle.Default
+    fun textOverlay_addedWithoutAStyle_isABottomCenteredWhiteSubtitleWithoutABackground() {
+        val default = TextOverlay(id = "t", range = TimeRange(0, SEC), text = "hello").style
 
         assertEquals(0.5f, default.positionX)
         assertEquals(1f, default.positionY)
@@ -24,8 +26,8 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayTransform_R2_normal_defaultIsCenteredUnitScaleFullAlphaNoRotation() {
-        val default = OverlayTransform()
+    fun imageOverlay_addedWithoutATransform_isCenteredAtNaturalSizeFullyOpaqueAndUpright() {
+        val default = ImageOverlay(id = "i", range = TimeRange(0, SEC), source = ImageSource("content://media/1")).transform
 
         assertEquals(0.5f, default.positionX)
         assertEquals(0.5f, default.positionY)
@@ -35,240 +37,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun validateOverlays_R3_error_blankIdThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(id = "", range = TimeRange(0, SEC))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_whitespaceOnlyIdThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(id = "   ", range = TimeRange(0, SEC))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_duplicateIdThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(
-                    textOverlay(id = "a", range = TimeRange(0, SEC)),
-                    textOverlay(id = "a", range = TimeRange(SEC, 2 * SEC)),
-                ),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_zeroLengthRangeThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(range = TimeRange(SEC, SEC))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_startAfterEndRangeThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(range = TimeRange(2 * SEC, SEC))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_blankTextThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(text = "   ")))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionXBelowZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionX = -0.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionXAboveOneThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionX = 1.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionXNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionX = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionXInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(textOverlay(style = TextOverlayStyle(positionX = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionYNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionY = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_textStylePositionYInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(textOverlay(style = TextOverlayStyle(positionY = Float.NEGATIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_fontSizeZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(fontSizePt = 0f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_fontSizeNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(fontSizePt = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_fontSizeInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(textOverlay(style = TextOverlayStyle(fontSizePt = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionXBelowZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionX = -0.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionXAboveOneThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionX = 1.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionXNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionX = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionXInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(positionX = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionYNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionY = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformPositionYInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(positionY = Float.NEGATIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformScaleZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(scale = 0f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformScaleNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(scale = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformScaleInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(scale = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformAlphaBelowZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(alpha = -0.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformAlphaAboveOneThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(alpha = 1.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformAlphaNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(alpha = Float.NaN))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformAlphaInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(alpha = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformRotationNaNThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(rotationDegrees = Float.NaN))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R3_error_imageTransformRotationInfiniteThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(
-                listOf(imageOverlay(transform = OverlayTransform(rotationDegrees = Float.POSITIVE_INFINITY))),
-            )
-        }
-    }
-
-    @Test
-    fun validateOverlays_R4_normal_mixedValidTextAndImageOverlaysDoNotThrow() {
+    fun validateOverlays_mixedValidTextAndImageOverlaysDoNotThrow() {
         EditPlanner.validateOverlays(
             listOf(
                 textOverlay(id = "t1", range = TimeRange(0, SEC), text = "hello"),
@@ -278,7 +47,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun validateOverlays_R4_boundary_positionAndAlphaAtZeroAndOneAreAccepted() {
+    fun validateOverlays_positionAndAlphaAtZeroAndOneAreAccepted() {
         EditPlanner.validateOverlays(
             listOf(
                 textOverlay(id = "t1", range = TimeRange(0, SEC), style = TextOverlayStyle(positionX = 0f, positionY = 0f)),
@@ -298,7 +67,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R5_normal_overlayStartingBeforeZeroIsClippedToZero() {
+    fun normalizeOutputOverlays_overlayStartingBeforeZeroIsClippedToZero() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(-2 * SEC, 3 * SEC))),
@@ -308,7 +77,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R5_normal_overlayEndingAfterDurationIsClippedToDuration() {
+    fun normalizeOutputOverlays_overlayEndingAfterDurationIsClippedToDuration() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(8 * SEC, 15 * SEC))),
@@ -318,7 +87,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R5_normal_overlayFullyInsideDurationIsUntouched() {
+    fun normalizeOutputOverlays_overlayFullyInsideDurationIsUntouched() {
         val overlay = textOverlay(id = "t1", range = TimeRange(2 * SEC, 4 * SEC))
 
         val result = EditPlanner.normalizeOutputOverlays(outputDurationUs = 10 * SEC, overlays = listOf(overlay))
@@ -327,7 +96,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R5_normal_preservesConcreteTypeAndFieldsOfTextOverlay() {
+    fun normalizeOutputOverlays_preservesConcreteTypeAndFieldsOfTextOverlay() {
         val style = TextOverlayStyle(positionX = 0.2f, positionY = 0.3f, fontSizePt = 32f)
         val overlay = TextOverlay(id = "t1", range = TimeRange(2 * SEC, 4 * SEC), text = "caption", style = style)
 
@@ -340,7 +109,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R5_normal_preservesConcreteTypeAndFieldsOfImageOverlay() {
+    fun normalizeOutputOverlays_preservesConcreteTypeAndFieldsOfImageOverlay() {
         val transform = OverlayTransform(positionX = 0.2f, positionY = 0.8f, scale = 1.5f, alpha = 0.5f, rotationDegrees = 90f)
         val source = ImageSource("content://media/1")
         val overlay = ImageOverlay(id = "i1", range = TimeRange(2 * SEC, 4 * SEC), source = source, transform = transform)
@@ -354,7 +123,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R6_boundary_rangeEndingExactlyAtDurationIsKept() {
+    fun normalizeOutputOverlays_rangeEndingExactlyAtDurationIsKept() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(5 * SEC, 10 * SEC))),
@@ -364,7 +133,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R6_boundary_rangeStartingExactlyAtDurationIsDropped() {
+    fun normalizeOutputOverlays_rangeStartingExactlyAtDurationIsDropped() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(10 * SEC, 12 * SEC))),
@@ -374,7 +143,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R6_boundary_rangeEntirelyAfterDurationIsDropped() {
+    fun normalizeOutputOverlays_rangeEntirelyAfterDurationIsDropped() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(11 * SEC, 13 * SEC))),
@@ -384,7 +153,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_normal_addAppendsOverlayToState() {
+    fun overlayEditSession_addAppendsOverlayToState() {
         val session = OverlayEditSession()
         val overlay = textOverlay(id = "t1", range = TimeRange(0, SEC))
 
@@ -394,7 +163,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_error_addingDuplicateIdThrowsAndLeavesListUnchanged() {
+    fun overlayEditSession_addingDuplicateIdThrowsAndLeavesListUnchanged() {
         val session = OverlayEditSession()
         val original = textOverlay(id = "t1", range = TimeRange(0, SEC))
         session.add(original)
@@ -407,7 +176,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_normal_updateReplacesMatchingOverlay() {
+    fun overlayEditSession_updateReplacesMatchingOverlay() {
         val session = OverlayEditSession()
         session.add(textOverlay(id = "t1", range = TimeRange(0, SEC), text = "hello"))
         val updated = textOverlay(id = "t1", range = TimeRange(0, SEC), text = "goodbye")
@@ -418,7 +187,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_error_updatingUnknownIdThrowsInvalidEffect() {
+    fun overlayEditSession_updatingUnknownIdThrowsInvalidEffect() {
         val session = OverlayEditSession()
 
         assertThrows(InvalidEffectException::class.java) {
@@ -429,7 +198,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_error_updatingWithInvalidValueThrowsAndLeavesListUnchanged() {
+    fun overlayEditSession_updatingWithInvalidValueThrowsAndLeavesListUnchanged() {
         val session = OverlayEditSession()
         val original = textOverlay(id = "t1", range = TimeRange(0, SEC), text = "hello")
         session.add(original)
@@ -442,7 +211,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_normal_removeOfKnownIdDropsIt() {
+    fun overlayEditSession_removeOfKnownIdDropsIt() {
         val session = OverlayEditSession()
         session.add(textOverlay(id = "t1", range = TimeRange(0, SEC)))
 
@@ -452,7 +221,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_edge_removeOfUnknownIdIsNoOp() {
+    fun overlayEditSession_removeOfUnknownIdIsNoOp() {
         val session = OverlayEditSession()
         val original = textOverlay(id = "t1", range = TimeRange(0, SEC))
         session.add(original)
@@ -463,7 +232,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_R7_normal_clearRemovesAllOverlays() {
+    fun overlayEditSession_clearRemovesAllOverlays() {
         val session = OverlayEditSession()
         session.add(textOverlay(id = "t1", range = TimeRange(0, SEC)))
         session.add(imageOverlay(id = "i1", range = TimeRange(SEC, 2 * SEC)))
@@ -474,26 +243,26 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun editEffects_R8_normal_overlaysMakeIsPresentTrue() {
+    fun editEffects_overlaysMakeIsPresentTrue() {
         val effects = EditEffects(overlays = listOf(textOverlay(id = "t1", range = TimeRange(0, SEC))))
 
         assertTrue(effects.isPresent)
     }
 
     @Test
-    fun editEffects_R8_normal_noOverlaysOrOtherEffectsMeansIsPresentFalse() {
+    fun editEffects_noOverlaysOrOtherEffectsMeansIsPresentFalse() {
         assertFalse(EditEffects().isPresent)
     }
 
     @Test
-    fun effectiveCutMode_R8_normal_onlyOverlaysPresentForcesRequestedFastToPrecise() {
+    fun effectiveCutMode_onlyOverlaysPresentForcesRequestedFastToPrecise() {
         val effects = EditEffects(overlays = listOf(textOverlay(id = "t1", range = TimeRange(0, SEC))))
 
         assertEquals(CutMode.PRECISE, EditPlanner.effectiveCutMode(CutMode.FAST, effects))
     }
 
     @Test
-    fun normalizeOutputOverlays_R9_normal_processesEveryOverlayInTheListNotJustTheFirst() {
+    fun normalizeOutputOverlays_processesEveryOverlayInTheListNotJustTheFirst() {
         val untouched = textOverlay(id = "t1", range = TimeRange(1 * SEC, 3 * SEC))
         val straddling = textOverlay(id = "t2", range = TimeRange(8 * SEC, 15 * SEC))
         val pastEnd = textOverlay(id = "t3", range = TimeRange(11 * SEC, 13 * SEC))
@@ -510,7 +279,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R9_error_blankIdThrowsInvalidEffectBeforeClipping() {
+    fun normalizeOutputOverlays_blankIdThrowsInvalidEffectBeforeClipping() {
         assertThrows(InvalidEffectException::class.java) {
             EditPlanner.normalizeOutputOverlays(
                 outputDurationUs = 10 * SEC,
@@ -520,7 +289,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R9_error_duplicateIdAcrossElementsThrowsInvalidEffectBeforeClipping() {
+    fun normalizeOutputOverlays_duplicateIdAcrossElementsThrowsInvalidEffectBeforeClipping() {
         assertThrows(InvalidEffectException::class.java) {
             EditPlanner.normalizeOutputOverlays(
                 outputDurationUs = 10 * SEC,
@@ -533,35 +302,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun validateOverlays_R10_error_textStylePositionYBelowZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionY = -0.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R10_error_textStylePositionYAboveOneThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(textOverlay(style = TextOverlayStyle(positionY = 1.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R10_error_imageTransformPositionYBelowZeroThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionY = -0.01f))))
-        }
-    }
-
-    @Test
-    fun validateOverlays_R10_error_imageTransformPositionYAboveOneThrowsInvalidEffect() {
-        assertThrows(InvalidEffectException::class.java) {
-            EditPlanner.validateOverlays(listOf(imageOverlay(transform = OverlayTransform(positionY = 1.01f))))
-        }
-    }
-
-    @Test
-    fun overlayEditSession_R11_normal_updatingOneOverlayLeavesTheOtherUntouchedAndPreservesOrder() {
+    fun overlayEditSession_updatingOneOverlayLeavesTheOtherUntouchedAndPreservesOrder() {
         val session = OverlayEditSession()
         val first = textOverlay(id = "t1", range = TimeRange(0, SEC), text = "first")
         val second = textOverlay(id = "t2", range = TimeRange(SEC, 2 * SEC), text = "second")
@@ -575,7 +316,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun overlayEditSession_F1_edge_updatingWithAnIdCopiedFromAnotherOverlayOverwritesThatOverlaysSlot() {
+    fun overlayEditSession_updatingWithAnIdCopiedFromAnotherOverlayOverwritesThatOverlaysSlot() {
         val session = OverlayEditSession()
         val first = textOverlay(id = "t1", range = TimeRange(0, SEC), text = "first")
         val second = textOverlay(id = "t2", range = TimeRange(SEC, 2 * SEC), text = "second")
@@ -591,7 +332,7 @@ class OverlaySpecTest {
     }
 
     @Test
-    fun normalizeOutputOverlays_R12_boundary_rangeEntirelyBeforeZeroIsDropped() {
+    fun normalizeOutputOverlays_rangeEntirelyBeforeZeroIsDropped() {
         val result = EditPlanner.normalizeOutputOverlays(
             outputDurationUs = 10 * SEC,
             overlays = listOf(textOverlay(id = "t1", range = TimeRange(-3 * SEC, -1 * SEC))),
@@ -599,18 +340,75 @@ class OverlaySpecTest {
 
         assertEquals(emptyList<OverlaySpec>(), result)
     }
-
-    private fun textOverlay(
-        id: String = "t",
-        range: TimeRange = TimeRange(0, SEC),
-        text: String = "hello",
-        style: TextOverlayStyle = TextOverlayStyle.Default,
-    ): TextOverlay = TextOverlay(id = id, range = range, text = text, style = style)
-
-    private fun imageOverlay(
-        id: String = "i",
-        range: TimeRange = TimeRange(0, SEC),
-        source: ImageSource = ImageSource("content://media/1"),
-        transform: OverlayTransform = OverlayTransform(),
-    ): ImageOverlay = ImageOverlay(id = id, range = range, source = source, transform = transform)
 }
+
+@RunWith(Parameterized::class)
+class InvalidOverlayTest(
+    private val label: String,
+    private val overlays: List<OverlaySpec>,
+) {
+
+    @Test
+    fun validateOverlays_rejectsTheListWithInvalidEffect() {
+        assertThrows(label, InvalidEffectException::class.java) {
+            EditPlanner.validateOverlays(overlays)
+        }
+    }
+
+    companion object {
+        private fun case(label: String, vararg overlays: OverlaySpec) = arrayOf<Any>(label, overlays.toList())
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun cases(): List<Array<Any>> = listOf(
+            case("blank id", textOverlay(id = "", range = TimeRange(0, SEC))),
+            case("whitespace-only id", textOverlay(id = "   ", range = TimeRange(0, SEC))),
+            case("duplicate id", textOverlay(id = "a", range = TimeRange(0, SEC)), textOverlay(id = "a", range = TimeRange(SEC, 2 * SEC))),
+            case("zero-length range", textOverlay(range = TimeRange(SEC, SEC))),
+            case("range starting after its end", textOverlay(range = TimeRange(2 * SEC, SEC))),
+            case("blank text", textOverlay(text = "   ")),
+            case("text position x below 0", textOverlay(style = TextOverlayStyle(positionX = -0.01f))),
+            case("text position x above 1", textOverlay(style = TextOverlayStyle(positionX = 1.01f))),
+            case("text position x NaN", textOverlay(style = TextOverlayStyle(positionX = Float.NaN))),
+            case("text position x infinite", textOverlay(style = TextOverlayStyle(positionX = Float.POSITIVE_INFINITY))),
+            case("text position y below 0", textOverlay(style = TextOverlayStyle(positionY = -0.01f))),
+            case("text position y above 1", textOverlay(style = TextOverlayStyle(positionY = 1.01f))),
+            case("text position y NaN", textOverlay(style = TextOverlayStyle(positionY = Float.NaN))),
+            case("text position y infinite", textOverlay(style = TextOverlayStyle(positionY = Float.NEGATIVE_INFINITY))),
+            case("text font size 0", textOverlay(style = TextOverlayStyle(fontSizePt = 0f))),
+            case("text font size NaN", textOverlay(style = TextOverlayStyle(fontSizePt = Float.NaN))),
+            case("text font size infinite", textOverlay(style = TextOverlayStyle(fontSizePt = Float.POSITIVE_INFINITY))),
+            case("image position x below 0", imageOverlay(transform = OverlayTransform(positionX = -0.01f))),
+            case("image position x above 1", imageOverlay(transform = OverlayTransform(positionX = 1.01f))),
+            case("image position x NaN", imageOverlay(transform = OverlayTransform(positionX = Float.NaN))),
+            case("image position x infinite", imageOverlay(transform = OverlayTransform(positionX = Float.POSITIVE_INFINITY))),
+            case("image position y below 0", imageOverlay(transform = OverlayTransform(positionY = -0.01f))),
+            case("image position y above 1", imageOverlay(transform = OverlayTransform(positionY = 1.01f))),
+            case("image position y NaN", imageOverlay(transform = OverlayTransform(positionY = Float.NaN))),
+            case("image position y infinite", imageOverlay(transform = OverlayTransform(positionY = Float.NEGATIVE_INFINITY))),
+            case("image scale 0", imageOverlay(transform = OverlayTransform(scale = 0f))),
+            case("image scale NaN", imageOverlay(transform = OverlayTransform(scale = Float.NaN))),
+            case("image scale infinite", imageOverlay(transform = OverlayTransform(scale = Float.POSITIVE_INFINITY))),
+            case("image alpha below 0", imageOverlay(transform = OverlayTransform(alpha = -0.01f))),
+            case("image alpha above 1", imageOverlay(transform = OverlayTransform(alpha = 1.01f))),
+            case("image alpha NaN", imageOverlay(transform = OverlayTransform(alpha = Float.NaN))),
+            case("image alpha infinite", imageOverlay(transform = OverlayTransform(alpha = Float.POSITIVE_INFINITY))),
+            case("image rotation NaN", imageOverlay(transform = OverlayTransform(rotationDegrees = Float.NaN))),
+            case("image rotation infinite", imageOverlay(transform = OverlayTransform(rotationDegrees = Float.POSITIVE_INFINITY))),
+        )
+    }
+}
+
+private fun textOverlay(
+    id: String = "t",
+    range: TimeRange = TimeRange(0, SEC),
+    text: String = "hello",
+    style: TextOverlayStyle = TextOverlayStyle.Default,
+): TextOverlay = TextOverlay(id = id, range = range, text = text, style = style)
+
+private fun imageOverlay(
+    id: String = "i",
+    range: TimeRange = TimeRange(0, SEC),
+    source: ImageSource = ImageSource("content://media/1"),
+    transform: OverlayTransform = OverlayTransform(),
+): ImageOverlay = ImageOverlay(id = id, range = range, source = source, transform = transform)

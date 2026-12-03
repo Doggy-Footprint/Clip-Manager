@@ -123,11 +123,11 @@ class MediaGridScreenSelectionTest {
     }
 
     @Test
-    fun video_V1_sixCoverageItems() = runSixItemScenario(MediaKind.VIDEO)
+    fun videoCells_selectTapClearLeaveAndLongPress_driveTheSelection() = runSixItemScenario(MediaKind.VIDEO)
 
     @Test
-    fun audio_V1_sixCoverageItems() = runSixItemScenario(MediaKind.AUDIO)
+    fun audioCells_selectTapClearLeaveAndLongPress_driveTheSelection() = runSixItemScenario(MediaKind.AUDIO)
 
     @Test
-    fun image_V1_sixCoverageItems() = runSixItemScenario(MediaKind.IMAGE)
+    fun imageCells_selectTapClearLeaveAndLongPress_driveTheSelection() = runSixItemScenario(MediaKind.IMAGE)
 }

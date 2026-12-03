@@ -27,7 +27,7 @@ class EditorViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun exportSpec_contractE4_normal_handsTheSelectionAndOverlaysToTheExportSpec() {
+    fun exportSpec_handsTheSelectionAndOverlaysToTheExportSpec() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.setSelection(1 * SEC, 5 * SEC)
@@ -43,12 +43,12 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun exportSpec_contractE4_edge_isNullWithoutAnInput() {
+    fun exportSpec_isNullWithoutAnInput() {
         assertNull(EditorViewModel(SavedStateHandle()).exportSpec())
     }
 
     @Test
-    fun addTextOverlay_decisionG4_normal_theDefaultTextIsNotBlank() {
+    fun addTextOverlay_theDefaultTextIsNotBlank() {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         assertTrue(context.getString(R.string.feature_editor_text_default).isNotBlank())

@@ -44,7 +44,7 @@ class LocalFileRepositoryVolumesTest {
     }
 
     @Test
-    fun volumes_X16_aCardAppearsWhenMountedAndLeavesWhenEjected() {
+    fun volumes_aCardAppearsWhenMountedAndLeavesWhenEjected() {
         val card = tempFolder.newFolder("1A2B-3C4D")
         val repository = LocalFileRepository(context)
         assertEquals(emptyList<StorageVolume>(), repository.removableVolumes.value)
@@ -62,7 +62,7 @@ class LocalFileRepositoryVolumesTest {
     }
 
     @Test
-    fun volumes_X16_internalStorageIsTheRootAndNeverARemovableVolume() {
+    fun volumes_internalStorageIsTheRootAndNeverARemovableVolume() {
         val internal = Environment.getExternalStorageDirectory()
         storage.addStorageVolume(volume(internal, "내부 저장공간", Environment.MEDIA_MOUNTED, primary = true))
 
@@ -80,7 +80,7 @@ class LocalFileRepositoryVolumesTest {
 
     @Test
     @Config(sdk = [29])
-    fun volumes_X16_onAndroid10_aMountedCardIsListedOnceByItsLabelAndRoot() {
+    fun volumes_onAndroid10_aMountedCardIsListedOnceByItsLabelAndRoot() {
         val internal = Environment.getExternalStorageDirectory()
         val card = tempFolder.newFolder("5E6F-7A8B")
         val usb = tempFolder.newFolder("9C0D-1E2F")
@@ -94,7 +94,7 @@ class LocalFileRepositoryVolumesTest {
 
     @Test
     @Config(sdk = [29])
-    fun volumes_X16_onAndroid10_aCardAppearsWhenMountedAndLeavesWhenEjected() {
+    fun volumes_onAndroid10_aCardAppearsWhenMountedAndLeavesWhenEjected() {
         val card = tempFolder.newFolder("1A2B-3C4D")
         val repository = LocalFileRepository(reportingAppDirs(appFilesOn(Environment.getExternalStorageDirectory()), appFilesOn(card)))
         assertEquals(emptyList<StorageVolume>(), repository.removableVolumes.value)

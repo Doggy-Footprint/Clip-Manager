@@ -58,7 +58,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P1_normal_pausedShowsPlayIconAndTimes() {
+    fun paused_showsPlayIconAndTimes() {
         capture("P1_normal_paused", baseState, darkContent)
 
         composeTestRule.onNodeWithText("1:05", substring = true).assertExists()
@@ -66,7 +66,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P2_normal_playingShowsPauseIcon() {
+    fun playing_showsPauseIcon() {
         val state = baseState.copy(isPlaying = true)
 
         capture("P2_normal_playing", state, darkContent)
@@ -76,7 +76,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P3_boundary_oneHourAndAboveShowsHhMmSs() {
+    fun anHourOrLonger_showsHoursMinutesAndSeconds() {
         val state = baseState.copy(durationMs = 3_723_000, positionMs = 3_600_000)
 
         capture("P3_boundary_hourFormat", state, darkContent)
@@ -86,7 +86,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P4_edge_whiteVideoContentKeepsOverlayReadable() {
+    fun whiteVideoContent_keepsTheOverlayReadable() {
         capture("P4_edge_whiteContent", baseState, whiteContent)
 
         composeTestRule.onNodeWithText("1:05", substring = true).assertExists()
@@ -95,7 +95,7 @@ class PlayerPaneLayoutScreenshotTest {
 
     @Config(sdk = [35], qualifiers = "w360dp-h640dp-480dpi")
     @Test
-    fun P5_edge_smallScreenLayoutNotClipped() {
+    fun smallScreen_layoutIsNotClipped() {
         capture("P5_edge_smallScreen", baseState, darkContent)
 
         composeTestRule.onNodeWithText("1:05", substring = true).assertExists()
@@ -103,7 +103,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P6_edge_controlsHiddenShowsOnlyVideo() {
+    fun controlsHidden_showsOnlyTheVideo() {
         val state = baseState.copy(controlsVisible = false)
 
         capture("P6_edge_controlsHidden", state, darkContent)
@@ -113,7 +113,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P7_edge_notOpenedShowsFailureTextAndSkipsVideoContent() {
+    fun notOpened_showsFailureTextAndSkipsVideoContent() {
         val state = baseState.copy(opened = false)
         var videoContentInvocations = 0
         val trackedContent: @Composable (Modifier) -> Unit = { modifier ->
@@ -129,7 +129,7 @@ class PlayerPaneLayoutScreenshotTest {
     }
 
     @Test
-    fun P8_edge_nullAspectRatioFillsWholeScreen() {
+    fun unknownAspectRatio_fillsTheWholeScreen() {
         val state = baseState.copy(videoAspectRatio = null)
 
         capture("P8_edge_nullAspect", state, taggedDarkContent)

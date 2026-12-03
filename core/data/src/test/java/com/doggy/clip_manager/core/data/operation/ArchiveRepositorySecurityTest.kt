@@ -25,7 +25,7 @@ class ArchiveRepositorySecurityTest {
     private val wrongPassword = "wrong-password".toCharArray()
 
     @Test
-    fun list_V6_encryptedZip_correctPassword_readOnlyAndEntriesMatch() = runTest {
+    fun list_encryptedZip_correctPassword_readOnlyAndEntriesMatch() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("enc.zip"), entries, correctPassword)
         val originalBytes = archive.readBytes()
 
@@ -44,7 +44,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_encryptedCbz_correctPassword_readOnlyAndEntriesMatch() = runTest {
+    fun list_encryptedCbz_correctPassword_readOnlyAndEntriesMatch() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("enc.cbz"), entries, correctPassword)
 
         val listing = repository.list(archive, password = correctPassword)
@@ -70,7 +70,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_encryptedSevenZ_correctPassword_readOnlyAndEntriesMatch() = runTest {
+    fun list_encryptedSevenZ_correctPassword_readOnlyAndEntriesMatch() = runTest {
         val archive = copySevenZFixture()
         val originalBytes = archive.readBytes()
 
@@ -89,7 +89,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_encryptedSevenZ_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
+    fun list_encryptedSevenZ_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
         val archive = copySevenZFixture()
         val originalBytes = archive.readBytes()
 
@@ -100,7 +100,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_encryptedZip_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
+    fun list_encryptedZip_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("wrong.zip"), entries, correctPassword)
         val originalBytes = archive.readBytes()
 
@@ -111,7 +111,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_encryptedCbz_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
+    fun list_encryptedCbz_wrongPassword_reportsWrongPasswordAndKeepsBytes() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("wrong.cbz"), entries, correctPassword)
         val originalBytes = archive.readBytes()
 
@@ -122,7 +122,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_corruptZip_reportsCorruptAndKeepsBytesAndExtractsNothing() = runTest {
+    fun list_corruptZip_reportsCorruptAndKeepsBytesAndExtractsNothing() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("corrupt.zip"), entries)
         ArchiveFixtures.corrupt(archive)
         val corruptBytes = archive.readBytes()
@@ -138,7 +138,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun list_V6_unsupportedMethodZip_reportsUnsupportedMethodAndKeepsBytes() = runTest {
+    fun list_unsupportedMethodZip_reportsUnsupportedMethodAndKeepsBytes() = runTest {
         val archive = ArchiveFixtures.buildUnsupportedMethodZip(tempFolder.newFile("unsupported.zip"))
         val originalBytes = archive.readBytes()
 
@@ -149,7 +149,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun edit_V6_encryptedZip_editIsRejectedAndArchiveUnchanged() = runTest {
+    fun edit_encryptedZip_editIsRejectedAndArchiveUnchanged() = runTest {
         val archive = ArchiveFixtures.buildZip(tempFolder.newFile("enc-edit.zip"), entries, correctPassword)
         val originalBytes = archive.readBytes()
 
@@ -160,7 +160,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun extract_V8_dotDotEntry_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
+    fun extract_dotDotEntry_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
         val outsideMarker = tempFolder.newFolder("outside")
         val archive = ArchiveFixtures.buildZip(
             tempFolder.newFile("dotdot.zip"),
@@ -178,7 +178,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun extract_V8_absolutePathEntry_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
+    fun extract_absolutePathEntry_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
         val absoluteTarget = File(tempFolder.root, "absolute-escape.txt")
         val archive = ArchiveFixtures.buildZip(
             tempFolder.newFile("absolute.zip"),
@@ -195,7 +195,7 @@ class ArchiveRepositorySecurityTest {
     }
 
     @Test
-    fun extract_V8_symlinkEntryEscapingDestination_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
+    fun extract_symlinkEntryEscapingDestination_reportsUnsafeEntryAndWritesNothingOutsideDestination() = runTest {
         val outsideTarget = tempFolder.newFile("symlink-target.txt")
         outsideTarget.writeText("outside-content")
         val tarWithSymlink = File(tempFolder.root, "symlink.tar")

@@ -7,7 +7,7 @@ import org.junit.Test
 class SlowDetectorTest {
 
     @Test
-    fun onProgress_C19_normal_wellWithinExpectedTimeIsNormal() {
+    fun onProgress_wellWithinExpectedTimeIsNormal() {
         val detector = SlowDetector(expectedDurationMs = 10_000, startMs = 0)
 
         val state = detector.onProgress(5_000, 0.5f)
@@ -16,7 +16,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C20_boundary_exactlyThreeTimesExpectedIsNormal() {
+    fun onProgress_exactlyThreeTimesExpectedIsNormal() {
         val detector = SlowDetector(expectedDurationMs = 10_000, startMs = 0)
 
         val state = detector.onProgress(15_000, 0.5f)
@@ -25,7 +25,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C20_boundary_justOverThreeTimesExpectedIsSlower() {
+    fun onProgress_justOverThreeTimesExpectedIsSlower() {
         val detector = SlowDetector(expectedDurationMs = 10_000, startMs = 0)
 
         val state = detector.onProgress(15_002, 0.5f)
@@ -34,7 +34,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C21_boundary_noProgressSince30000msIsStalled() {
+    fun onProgress_noProgressSince30000msIsStalled() {
         val detector = SlowDetector(expectedDurationMs = 1_000_000, startMs = 0)
         detector.onProgress(1_000, 0.1f)
 
@@ -44,7 +44,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C21_boundary_noProgressSince29999msIsNormal() {
+    fun onProgress_noProgressSince29999msIsNormal() {
         val detector = SlowDetector(expectedDurationMs = 1_000_000, startMs = 0)
         detector.onProgress(1_000, 0.1f)
 
@@ -54,7 +54,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C22_edge_zeroFractionPastThreeTimesExpectedIsSlower() {
+    fun onProgress_zeroFractionPastThreeTimesExpectedIsSlower() {
         val detector = SlowDetector(expectedDurationMs = 5_000, startMs = 0)
 
         val state = detector.onProgress(15_001, 0f)
@@ -63,7 +63,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C23_edge_stalledAndSlowerSimultaneouslyReportsStalled() {
+    fun onProgress_stalledAndSlowerSimultaneouslyReportsStalled() {
         val detector = SlowDetector(expectedDurationMs = 5_000, startMs = 0)
         detector.onProgress(1_000, 0.1f)
 
@@ -73,7 +73,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C24_normal_decreaseIsIgnoredForBothMaxFractionAndStallClock() {
+    fun onProgress_decreaseIsIgnoredForBothMaxFractionAndStallClock() {
         val detector = SlowDetector(expectedDurationMs = 10_000_000, startMs = 0)
 
         assertEquals(SlowState.NORMAL, detector.onProgress(1_000, 0.4f))
@@ -83,7 +83,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C25_error_negativeFractionThrowsAndLeavesStateUnchanged() {
+    fun onProgress_negativeFractionThrowsAndLeavesStateUnchanged() {
         val detector = SlowDetector(expectedDurationMs = 1_000_000, startMs = 0)
         detector.onProgress(1_000, 0.5f)
 
@@ -93,7 +93,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C25_error_fractionAboveOneThrowsAndLeavesStateUnchanged() {
+    fun onProgress_fractionAboveOneThrowsAndLeavesStateUnchanged() {
         val detector = SlowDetector(expectedDurationMs = 1_000_000, startMs = 0)
         detector.onProgress(1_000, 0.5f)
 
@@ -103,7 +103,7 @@ class SlowDetectorTest {
     }
 
     @Test
-    fun onProgress_C25_error_nanFractionThrowsAndLeavesStateUnchanged() {
+    fun onProgress_nanFractionThrowsAndLeavesStateUnchanged() {
         val detector = SlowDetector(expectedDurationMs = 1_000_000, startMs = 0)
         detector.onProgress(1_000, 0.5f)
 

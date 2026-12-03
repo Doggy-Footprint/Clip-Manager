@@ -24,7 +24,7 @@ class MediaAggregationTest {
     )
 
     @Test
-    fun combine_C1_normal_mergesSourcesAndSortsByDateDescThenNameAscCaseInsensitive() {
+    fun combine_mergesSourcesAndSortsByDateDescThenNameAscCaseInsensitive() {
         val banana = entry(uri = "v1", displayName = "Banana", dateModifiedSeconds = 300)
         val apple = entry(uri = "v2", displayName = "apple", dateModifiedSeconds = 300)
         val cherry = entry(uri = "v3", displayName = "Cherry", dateModifiedSeconds = 200)
@@ -37,7 +37,7 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C2_normal_filterRemovesRejectedEntriesAndKeepsOrderOfSurvivors() {
+    fun combine_filterRemovesRejectedEntriesAndKeepsOrderOfSurvivors() {
         val kept1 = entry(uri = "v1", filePath = "/keep/a.mp4", displayName = "A", dateModifiedSeconds = 300)
         val rejected = entry(uri = "v2", filePath = "/reject/b.mp4", displayName = "B", dateModifiedSeconds = 200)
         val kept2 = entry(uri = "v3", filePath = "/keep/c.mp4", displayName = "C", dateModifiedSeconds = 100)
@@ -49,14 +49,14 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C6a_boundary_emptySourceListsProduceEmptyResult() {
+    fun combine_emptySourceListsProduceEmptyResult() {
         val result = MediaAggregation.combine(listOf(emptyList(), emptyList()), emptySet())
 
         assertEquals(emptyList<MediaEntry>(), result)
     }
 
     @Test
-    fun combine_C7_boundary_duplicateUriAcrossSourcesAppearsOnce() {
+    fun combine_duplicateUriAcrossSourcesAppearsOnce() {
         val duplicate = entry(uri = "dup", displayName = "Same", dateModifiedSeconds = 500)
         val other = entry(uri = "other", displayName = "Other", dateModifiedSeconds = 100)
         val sourceA = listOf(duplicate)
@@ -69,7 +69,7 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C11_edge_filterRejectingEverythingProducesEmptyResult() {
+    fun combine_filterRejectingEverythingProducesEmptyResult() {
         val entries = listOf(
             entry(uri = "v1", displayName = "A", dateModifiedSeconds = 300),
             entry(uri = "v2", displayName = "B", dateModifiedSeconds = 200),
@@ -82,7 +82,7 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C12_normal_entryMustPassAllFiltersNotJustOne() {
+    fun combine_entryMustPassAllFiltersNotJustOne() {
         val passesBoth = entry(uri = "v1", displayName = "A", kind = MediaKind.VIDEO, dateModifiedSeconds = 300)
         val passesKindOnly = entry(uri = "v2", displayName = "B", kind = MediaKind.VIDEO, dateModifiedSeconds = 100)
         val passesDateOnly = entry(uri = "v3", displayName = "C", kind = MediaKind.AUDIO, dateModifiedSeconds = 300)
@@ -99,7 +99,7 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C13_edge_duplicateUriKeepsFirstSeenSourceEntry() {
+    fun combine_duplicateUriKeepsFirstSeenSourceEntry() {
         val fromA = entry(uri = "dup", displayName = "FromA", dateModifiedSeconds = 300)
         val fromB = entry(uri = "dup", displayName = "FromB", dateModifiedSeconds = 999)
 
@@ -109,7 +109,7 @@ class MediaAggregationTest {
     }
 
     @Test
-    fun combine_C15_normal_filterAppliesToEverySourceNotOnlyTheFirst() {
+    fun combine_filterAppliesToEverySourceNotOnlyTheFirst() {
         val keptA = entry(uri = "v1", filePath = "/keep/a.mp4", displayName = "A", dateModifiedSeconds = 400)
         val rejectedA = entry(uri = "v2", filePath = "/reject/b.mp4", displayName = "B", dateModifiedSeconds = 300)
         val keptB = entry(uri = "v3", filePath = "/keep/c.mp4", displayName = "C", dateModifiedSeconds = 200)

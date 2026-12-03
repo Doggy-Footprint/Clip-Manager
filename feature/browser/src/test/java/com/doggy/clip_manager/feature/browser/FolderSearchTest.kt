@@ -45,7 +45,7 @@ class FolderSearchTest {
     private fun FolderSearch.paths(): List<String> = results.map { it.file.path }
 
     @Test
-    fun search_X9_matchesNamesInSubfoldersIgnoringCase_shallowFirst() = runTest {
+    fun search_matchesNamesInSubfoldersIgnoringCase_shallowFirst() = runTest {
         val done = searchFolder(root, "trip", ListingOptions()) { tree[it].orEmpty() }.last()
 
         assertEquals(listOf("/storage/trip.mp4", "/storage/Movies/Trip2025", "/storage/Movies/Trip2025/TRIP.txt"), done.paths())
@@ -53,7 +53,7 @@ class FolderSearchTest {
     }
 
     @Test
-    fun search_X9_hiddenEntriesFollowTheHiddenToggle() = runTest {
+    fun search_hiddenEntriesFollowTheHiddenToggle() = runTest {
         val shown = searchFolder(root, "secret", ListingOptions(showHidden = true)) { tree[it].orEmpty() }.last()
         val filtered = searchFolder(root, "secret", ListingOptions()) { tree[it].orEmpty() }.last()
 
@@ -62,7 +62,7 @@ class FolderSearchTest {
     }
 
     @Test
-    fun search_X9_streamsMatchesBeforeTheWalkFinishes() = runTest {
+    fun search_streamsMatchesBeforeTheWalkFinishes() = runTest {
         val early = searchFolder(root, "trip", ListingOptions()) { dir ->
             if (dir == trip) awaitCancellation() else tree[dir].orEmpty()
         }.first { it.results.size == 2 }
@@ -72,7 +72,7 @@ class FolderSearchTest {
     }
 
     @Test
-    fun search_X9b_anEmittedResultListKeepsItsEntriesWhileTheWalkGoesOn() = runTest {
+    fun search_anEmittedResultListKeepsItsEntriesWhileTheWalkGoesOn() = runTest {
         val emitted = searchFolder(root, "trip", ListingOptions()) { tree[it].orEmpty() }.toList()
 
         val all = listOf("/storage/trip.mp4", "/storage/Movies/Trip2025", "/storage/Movies/Trip2025/TRIP.txt")
@@ -80,7 +80,7 @@ class FolderSearchTest {
     }
 
     @Test
-    fun search_X9b_aBurstOfKeystrokesStartsOneWalk() = runTest {
+    fun search_aBurstOfKeystrokesStartsOneWalk() = runTest {
         val walks = AtomicInteger()
         val repository = object : FileRepository {
             override val rootDir = root
@@ -106,7 +106,7 @@ class FolderSearchTest {
     }
 
     @Test
-    fun search_X9_newQueryOrClosingCancelsTheRunningWalk() = runTest {
+    fun search_newQueryOrClosingCancelsTheRunningWalk() = runTest {
         val reachedTrip = Channel<Unit>(Channel.UNLIMITED)
         val cancelled = Channel<Unit>(Channel.UNLIMITED)
         val repository = object : FileRepository {

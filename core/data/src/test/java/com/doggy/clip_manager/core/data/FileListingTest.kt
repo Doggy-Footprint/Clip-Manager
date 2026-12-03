@@ -15,7 +15,7 @@ class FileListingTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun isVideo_C1_normal_recognizesVideoExtensionsCaseInsensitively() {
+    fun isVideo_recognizesVideoExtensionsCaseInsensitively() {
         val names = listOf(
             "a.ts", "a.m2ts", "a.mts", "a.mp4", "a.mkv", "a.avi",
             "a.mov", "a.webm", "a.flv", "a.wmv", "a.3gp", "A.TS"
@@ -27,7 +27,7 @@ class FileListingTest {
     }
 
     @Test
-    fun isVideo_C2_normal_rejectsNonVideoNames() {
+    fun isVideo_rejectsNonVideoNames() {
         val names = listOf("a.txt", "a.jpg", "ts", "a.ts.bak", "")
 
         val results = names.map { FileListing.isVideo(it) }
@@ -36,7 +36,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C3_normal_ordersDirectoriesFirstThenCaseInsensitiveName() {
+    fun list_ordersDirectoriesFirstThenCaseInsensitiveName() {
         val dir = tempFolder.newFolder("root")
         File(dir, "b.ts").createNewFile()
         File(dir, "a.txt").createNewFile()
@@ -51,7 +51,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_X3_normal_carriesSizeModifiedTimeAndChildCounts() {
+    fun list_carriesSizeModifiedTimeAndChildCounts() {
         val dir = tempFolder.newFolder("details")
         val modified = 1_700_000_000_000L
         val clip = File(dir, "clip.mp4").apply { writeBytes(ByteArray(1234)) }
@@ -72,7 +72,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C4_edge_hidesDotEntriesUnlessShowHidden() {
+    fun list_hidesDotEntriesUnlessShowHidden() {
         val dir = tempFolder.newFolder("withHidden")
         File(dir, ".nomedia").createNewFile()
         File(dir, ".hidden").mkdir()
@@ -87,7 +87,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C5_error_nonexistentPathReturnsEmptyListWithoutThrowing() {
+    fun list_nonexistentPathReturnsEmptyListWithoutThrowing() {
         val nonexistent = File(tempFolder.root, "does-not-exist")
 
         val entries = FileListing.list(nonexistent)
@@ -96,7 +96,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C5_error_regularFileReturnsEmptyListWithoutThrowing() {
+    fun list_regularFileReturnsEmptyListWithoutThrowing() {
         val file = tempFolder.newFile("regular.txt")
 
         val entries = FileListing.list(file)
@@ -105,7 +105,7 @@ class FileListingTest {
     }
 
     @Test
-    fun list_C5_error_unreadableDirectoryReturnsEmptyListWithoutThrowing() {
+    fun list_unreadableDirectoryReturnsEmptyListWithoutThrowing() {
         val dir = tempFolder.newFolder("unreadable")
         File(dir, "child.txt").createNewFile()
         val madeUnreadable = dir.setReadable(false, false)

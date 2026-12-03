@@ -19,7 +19,7 @@ class DefaultMediaRepositoryTest {
     }
 
     @Test
-    fun query_C8_error_exceptionFromOneSourceIsAbsorbedAndHealthySourceResultsReturned() = runBlocking {
+    fun query_exceptionFromOneSourceIsAbsorbedAndHealthySourceResultsReturned() = runBlocking {
         val entry1 = MediaEntry(
             uri = "v1",
             filePath = "/storage/emulated/0/Movies/a.mp4",
@@ -49,7 +49,7 @@ class DefaultMediaRepositoryTest {
     }
 
     @Test
-    fun query_C16_normal_injectedFiltersAreAppliedToAggregatedResult() = runBlocking {
+    fun query_injectedFiltersAreAppliedToAggregatedResult() = runBlocking {
         val keptA = entry(uri = "v1", filePath = "/keep/a.mp4", displayName = "A", dateModifiedSeconds = 400)
         val rejectedA = entry(uri = "v2", filePath = "/reject/b.mp4", displayName = "B", dateModifiedSeconds = 300)
         val keptB = entry(uri = "v3", filePath = "/keep/c.mp4", displayName = "C", dateModifiedSeconds = 200)

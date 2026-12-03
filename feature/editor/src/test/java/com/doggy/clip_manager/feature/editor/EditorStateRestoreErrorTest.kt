@@ -29,7 +29,7 @@ class EditorStateRestoreErrorTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun constructor_obligationV3_boundary_case9_anEmptyHandleStartsAtEveryDefault() {
+    fun constructor_anEmptyHandleStartsAtEveryDefault() {
         val viewModel = EditorViewModel(SavedStateHandle())
 
         assertFalse(viewModel.editing)
@@ -49,7 +49,7 @@ class EditorStateRestoreErrorTest {
     }
 
     @Test
-    fun constructor_obligationV3_error_case10_corruptingAnyStoredKeyLeavesEveryF8FieldOriginalOrDefault() {
+    fun constructor_corruptingAnyStoredKeyLeavesEverySavedFieldOriginalOrDefault() {
         val populatedHandle = SavedStateHandle()
         val populated = EditorViewModel(populatedHandle)
         populated.begin("/a.mp4", 20 * SEC)
@@ -190,7 +190,7 @@ class EditorStateRestoreErrorTest {
     private fun rawValuesEqual(a: Any?, b: Any?): Boolean = java.util.Arrays.deepEquals(arrayOf(a), arrayOf(b))
 
     @Test
-    fun constructor_obligationV3_error_case10b_onlyTheDanglingStowedIdIsRemovedWhenOthersStayValid() {
+    fun constructor_onlyTheDanglingStowedIdIsRemovedWhenOthersStayValid() {
         val handleA = SavedStateHandle()
         val vmA = EditorViewModel(handleA)
         vmA.begin("/a.mp4", 10 * SEC)

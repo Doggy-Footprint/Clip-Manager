@@ -55,7 +55,7 @@ class BrowserScreenRouteDeleteTest {
     }
 
     @Test
-    fun delete_V1_viaBrowserScreenRoute_removesItemsAndClearsSelectionWithoutTestRefresh() {
+    fun deleteSelected_removesTheRowsWithoutAManualReloadAndEndsTheSelection() {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
 
         val dir = tempFolder.newFolder("route-root")
@@ -97,7 +97,7 @@ class BrowserScreenRouteDeleteTest {
     }
 
     @Test
-    fun delete_X7_undoFromSnackbar_restoresTheFile() {
+    fun delete_undoFromSnackbar_restoresTheFile() {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-root")
         val file = File(dir, "keep.mp4").apply { writeText("clip") }
@@ -126,7 +126,7 @@ class BrowserScreenRouteDeleteTest {
     }
 
     @Test
-    fun undo_X7b_scrollsTheRestoredRowIntoView() {
+    fun undo_scrollsTheRestoredRowIntoView() {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-scroll")
         val names = (0 until 40).map { "f%02d.txt".format(it) }
@@ -157,7 +157,7 @@ class BrowserScreenRouteDeleteTest {
     }
 
     @Test
-    fun undo_X15_scrollsARestoredRowOfCellsIntoView() {
+    fun undo_scrollsARestoredRowOfCellsIntoView() {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-grid")
         val names = (0 until 40).map { "f%02d.txt".format(it) }

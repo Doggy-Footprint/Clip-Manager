@@ -43,13 +43,13 @@ class BrowserScreenSideSelectionScreenshotTest {
     )
 
     @Test
-    fun selection_EX2_onAPhonePortraitSide() = capture("phone_portrait", PHONE_PORTRAIT_SIDE_WIDTH, PHONE_PORTRAIT_SIDE_HEIGHT, compact = false)
+    fun selectionBars_onAPhonePortraitSide_fitTheWidth() = capture("phone_portrait", PHONE_PORTRAIT_SIDE_WIDTH, PHONE_PORTRAIT_SIDE_HEIGHT, compact = false)
 
     @Test
-    fun selection_EX3_inThePhoneLandscapeStrip() = capture("phone_landscape", THIN_SIDE_WIDTH, PHONE_LANDSCAPE_HEIGHT, compact = true)
+    fun selectionBars_inThePhoneLandscapeStrip_fitTheWidth() = capture("phone_landscape", THIN_SIDE_WIDTH, PHONE_LANDSCAPE_HEIGHT, compact = true)
 
     @Test
-    fun selection_EX2_onTheFoldInnerScreenSide() = capture("fold_inner", WIDE_SIDE_WIDTH, FOLD_INNER_HEIGHT, compact = false)
+    fun selectionBars_onTheFoldInnerScreenSide_fitTheWidth() = capture("fold_inner", WIDE_SIDE_WIDTH, FOLD_INNER_HEIGHT, compact = false)
 
     private fun capture(name: String, width: Dp, height: Dp, compact: Boolean) {
         val context = composeTestRule.activity

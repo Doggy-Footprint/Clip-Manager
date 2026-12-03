@@ -55,7 +55,7 @@ class MediaGridRouteDeleteTest {
     }
 
     @Test
-    fun delete_V1_viaMediaGridRoute_removesItemsAndClearsSelectionWithoutTestRefresh() {
+    fun deleteSelected_removesTheCellsWithoutAManualReloadAndEndsTheSelection() {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         Robolectric.buildContentProvider(TestPlainMediaContentProvider::class.java)
             .create(TestPlainMediaContentProvider.AUTHORITY)

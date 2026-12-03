@@ -74,7 +74,7 @@ class BrowserScreenRouteVolumeTest {
     private fun chip(label: String): SemanticsMatcher = hasText(label) and hasClickAction()
 
     @Test
-    fun volume_X16_theCardIsOneChipAwayAndItsFilesCopyToInternalStorage() {
+    fun volume_theCardIsOneChipAwayAndItsFilesCopyToInternalStorage() {
         showRoute()
         composeTestRule.onNode(chip("내장 저장소") and isSelected()).assertExists()
 
@@ -98,7 +98,7 @@ class BrowserScreenRouteVolumeTest {
     }
 
     @Test
-    fun volume_X16_ejectingTheCardWhileInsideItReturnsHomeWithAMessage() {
+    fun volume_ejectingTheCardWhileInsideItReturnsHomeWithAMessage() {
         showRoute()
         composeTestRule.onNode(chip("SD 카드")).performClick()
         composeTestRule.waitUntil(5_000) { count("DCIM") == 1 }

@@ -20,27 +20,27 @@ private const val SEC = 1_000_000L
 class EditorLogicTest {
 
     @Test
-    fun clampSelection_contractE1_normal_keepsAnInRangeSelection() {
+    fun clampSelection_keepsAnInRangeSelection() {
         assertEquals(TimeRange(1 * SEC, 4 * SEC), clampSelection(10 * SEC, 1 * SEC, 4 * SEC))
     }
 
     @Test
-    fun clampSelection_contractE1_edge_clampsBeyondDuration() {
+    fun clampSelection_clampsBeyondDuration() {
         assertEquals(TimeRange(2 * SEC, 10 * SEC), clampSelection(10 * SEC, 2 * SEC, 99 * SEC))
     }
 
     @Test
-    fun clampSelection_contractE1_edge_clampsBelowZero() {
+    fun clampSelection_clampsBelowZero() {
         assertEquals(TimeRange(0L, 4 * SEC), clampSelection(10 * SEC, -5 * SEC, 4 * SEC))
     }
 
     @Test
-    fun clampSelection_contractE1_edge_aFullyNegativeRangeBecomesTheMinimumAtZero() {
+    fun clampSelection_aFullyNegativeRangeBecomesTheMinimumAtZero() {
         assertEquals(TimeRange(0L, MIN_SELECTION_US), clampSelection(10 * SEC, -5 * SEC, -1 * SEC))
     }
 
     @Test
-    fun clampSelection_contractE1_edge_enforcesMinimumLengthOnAnInvertedRange() {
+    fun clampSelection_enforcesMinimumLengthOnAnInvertedRange() {
         val result = clampSelection(10 * SEC, 5 * SEC, 1 * SEC)
 
         assertEquals(5 * SEC, result.startUs)
@@ -48,12 +48,12 @@ class EditorLogicTest {
     }
 
     @Test
-    fun clampSelection_contractE1_edge_durationShorterThanMinimumCollapsesToWholeInput() {
+    fun clampSelection_durationShorterThanMinimumCollapsesToWholeInput() {
         assertEquals(TimeRange(0L, 1_000L), clampSelection(1_000L, 0L, 1_000L))
     }
 
     @Test
-    fun clampSelection_contractE1_edge_startPastTheLastValidStartIsPulledBack() {
+    fun clampSelection_startPastTheLastValidStartIsPulledBack() {
         val result = clampSelection(10 * SEC, 10 * SEC, 10 * SEC)
 
         assertEquals(10 * SEC - MIN_SELECTION_US, result.startUs)
@@ -61,7 +61,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_contractE2_normal_shiftsSourceTimeByTheCutBeforeIt() {
+    fun toOutputOverlays_shiftsSourceTimeByTheCutBeforeIt() {
         val overlay = text("a", TimeRange(4 * SEC, 6 * SEC))
 
         val result = toOutputOverlays(listOf(TimeRange(3 * SEC, 8 * SEC)), emptyList(), listOf(overlay))
@@ -70,7 +70,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_contractE2_normal_clipsToTheKeptSpan() {
+    fun toOutputOverlays_clipsToTheKeptSpan() {
         val overlay = text("a", TimeRange(0L, 10 * SEC))
 
         val result = toOutputOverlays(listOf(TimeRange(3 * SEC, 8 * SEC)), emptyList(), listOf(overlay))
@@ -79,33 +79,33 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_contractE2_edge_dropsAnOverlayEntirelyInsideTheCut() {
+    fun toOutputOverlays_dropsAnOverlayEntirelyInsideTheCut() {
         val overlay = text("a", TimeRange(0L, 2 * SEC))
 
         assertTrue(toOutputOverlays(listOf(TimeRange(3 * SEC, 8 * SEC)), emptyList(), listOf(overlay)).isEmpty())
     }
 
     @Test
-    fun toOutputOverlays_contractE2_boundary_anOverlayEndingAtTheKeptSpanStartIsDropped() {
+    fun toOutputOverlays_anOverlayEndingAtTheKeptSpanStartIsDropped() {
         val overlay = text("a", TimeRange(2 * SEC, 3 * SEC))
 
         assertTrue(toOutputOverlays(listOf(TimeRange(3 * SEC, 8 * SEC)), emptyList(), listOf(overlay)).isEmpty())
     }
 
     @Test
-    fun toOutputOverlays_contractE2_boundary_anOverlayStartingAtTheKeptSpanEndIsDropped() {
+    fun toOutputOverlays_anOverlayStartingAtTheKeptSpanEndIsDropped() {
         val overlay = text("a", TimeRange(3 * SEC, 3 * SEC + 1))
 
         assertTrue(toOutputOverlays(listOf(TimeRange(0L, 3 * SEC)), emptyList(), listOf(overlay)).isEmpty())
     }
 
     @Test
-    fun toOutputOverlays_contractE2_edge_noKeptSpanDropsEveryOverlay() {
+    fun toOutputOverlays_noKeptSpanDropsEveryOverlay() {
         assertTrue(toOutputOverlays(emptyList(), emptyList(), listOf(text("a", TimeRange(0L, 10 * SEC)))).isEmpty())
     }
 
     @Test
-    fun toOutputOverlays_contractE3_edge_aSplitOverlayGetsDistinctIdsPerSpan() {
+    fun toOutputOverlays_aSplitOverlayGetsDistinctIdsPerSpan() {
         val overlay = image("a", TimeRange(0L, 10 * SEC))
 
         val result = toOutputOverlays(listOf(TimeRange(0L, 2 * SEC), TimeRange(5 * SEC, 6 * SEC)), emptyList(), listOf(overlay))
@@ -115,7 +115,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_contractE3_edge_aThreeWaySplitKeepsEveryIdUnique() {
+    fun toOutputOverlays_aThreeWaySplitKeepsEveryIdUnique() {
         val overlay = text("a", TimeRange(0L, 20 * SEC))
         val keeps = listOf(TimeRange(0L, 2 * SEC), TimeRange(5 * SEC, 6 * SEC), TimeRange(10 * SEC, 14 * SEC))
 
@@ -130,7 +130,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_contractE4_normal_carriesTheSelectionAsTheOnlyKeepRange() {
+    fun editorExportSpec_carriesTheSelectionAsTheOnlyKeepRange() {
         val spec = editorExportSpec(
             "/in.mp4", TimeRange(1 * SEC, 5 * SEC), CutMode.PRECISE,
             listOf(text("a", TimeRange(2 * SEC, 3 * SEC))),
@@ -144,7 +144,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_contractE4_normal_carriesTheChosenFastCutMode() {
+    fun editorExportSpec_carriesTheChosenFastCutMode() {
         val spec = editorExportSpec(
             "/in.mp4", TimeRange(1 * SEC, 5 * SEC), CutMode.FAST, emptyList(),
             FrameLayout.Original, emptyList(), emptyList(),
@@ -155,7 +155,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_contractE4_edge_dropsAnOverlayOutsideTheSelection() {
+    fun editorExportSpec_dropsAnOverlayOutsideTheSelection() {
         val spec = editorExportSpec(
             "/in.mp4", TimeRange(1 * SEC, 5 * SEC), CutMode.PRECISE,
             listOf(text("a", TimeRange(6 * SEC, 7 * SEC))),
@@ -166,7 +166,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun frameLayoutOf_obligationV1_normal_case1_wideCropMakesA16x9RatioWithCenteredCrop() {
+    fun frameLayoutOf_wideCropMakesA16x9RatioWithCenteredCrop() {
         assertEquals(
             FrameLayout.Ratio(16, 9, FrameMode.CROP, NormalizedPoint(0.5f, 0.5f)),
             frameLayoutOf(RatioPreset.WIDE, FrameMode.CROP),
@@ -174,12 +174,12 @@ class EditorLogicTest {
     }
 
     @Test
-    fun frameLayoutOf_obligationV1_edge_case2_originalIgnoresTheChosenMode() {
+    fun frameLayoutOf_originalIgnoresTheChosenMode() {
         assertEquals(FrameLayout.Original, frameLayoutOf(RatioPreset.ORIGINAL, FrameMode.FIT))
     }
 
     @Test
-    fun frameLayoutOf_obligationV1_normal_everyPresetTimesEveryModeMatchesF1() {
+    fun frameLayoutOf_everyPresetAndModeGivesItsCenteredRatioOrOriginal() {
         for (preset in RatioPreset.values()) {
             for (mode in FrameMode.values()) {
                 val expected = if (preset == RatioPreset.ORIGINAL) {
@@ -194,7 +194,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_obligationV2_boundary_case3_aFasterSpeedShrinksTheOverlappingSpan() {
+    fun toOutputOverlays_aFasterSpeedShrinksTheOverlappingSpan() {
         val speeds = listOf(SpeedRange(TimeRange(0L, 4 * SEC), 2f))
         val overlay = text("a", TimeRange(2 * SEC, 6 * SEC))
 
@@ -204,7 +204,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_obligationV2_boundary_case4_aSlowerSpeedGrowsTheOverlappingSpan() {
+    fun toOutputOverlays_aSlowerSpeedGrowsTheOverlappingSpan() {
         val speeds = listOf(SpeedRange(TimeRange(0L, 2 * SEC), 0.5f))
         val overlay = text("a", TimeRange(0L, 2 * SEC))
 
@@ -214,7 +214,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_obligationV2_boundary_case5_theKeepStartOffsetsTheSpeedPiece() {
+    fun toOutputOverlays_theKeepStartOffsetsTheSpeedPiece() {
         val speeds = listOf(SpeedRange(TimeRange(0L, 4 * SEC), 2f))
         val overlay = text("a", TimeRange(3 * SEC, 5 * SEC))
 
@@ -224,7 +224,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun toOutputOverlays_obligationV2_edge_case6_splitAcrossKeepsWithoutCountingTheCutGap() {
+    fun toOutputOverlays_splitAcrossKeepsWithoutCountingTheCutGap() {
         val speeds = listOf(SpeedRange(TimeRange(0L, 6 * SEC), 2f))
         val keeps = listOf(TimeRange(0L, 2 * SEC), TimeRange(4 * SEC, 6 * SEC))
         val overlay = text("a", TimeRange(1 * SEC, 5 * SEC))
@@ -238,7 +238,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_obligationV4_normal_case8_carriesFrameLayoutFlipsSpeedsAndTransformedOverlays() {
+    fun editorExportSpec_carriesFrameLayoutFlipsSpeedsAndTransformedOverlays() {
         val frameLayout = FrameLayout.Ratio(16, 9, FrameMode.FIT, NormalizedPoint(0.5f, 0.5f))
         val flips = listOf(FlipRange(TimeRange(1 * SEC, 3 * SEC), horizontal = true, vertical = false))
         val speeds = listOf(SpeedRange(TimeRange(0L, 2 * SEC), 1.5f))
@@ -258,7 +258,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_obligationV12_normal_case16_effectsInputStillUsesSegmentConcat() {
+    fun editorExportSpec_effectsInputStillUsesSegmentConcat() {
         val frameLayout = FrameLayout.Ratio(16, 9, FrameMode.FIT, NormalizedPoint(0.5f, 0.5f))
         val flips = listOf(FlipRange(TimeRange(1 * SEC, 3 * SEC), horizontal = true, vertical = false))
         val speeds = listOf(SpeedRange(TimeRange(0L, 2 * SEC), 1.5f))
@@ -272,7 +272,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_obligationV12_normal_case16_singleOverlayOnlyStillUsesSegmentConcat() {
+    fun editorExportSpec_singleOverlayOnlyStillUsesSegmentConcat() {
         val overlay = text("a", TimeRange(0L, 4 * SEC))
 
         val spec = editorExportSpec(
@@ -284,7 +284,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_obligationV12_normal_case16_frameLayoutOnlyStillUsesSegmentConcat() {
+    fun editorExportSpec_frameLayoutOnlyStillUsesSegmentConcat() {
         val frameLayout = FrameLayout.Ratio(16, 9, FrameMode.CROP, NormalizedPoint(0.5f, 0.5f))
 
         val spec = editorExportSpec(
@@ -296,7 +296,7 @@ class EditorLogicTest {
     }
 
     @Test
-    fun editorExportSpec_obligationV12_edge_case17_noEffectsOrOverlaysStillUsesSegmentConcat() {
+    fun editorExportSpec_noEffectsOrOverlaysStillUsesSegmentConcat() {
         val spec = editorExportSpec(
             "/in.mp4", TimeRange(0L, 4 * SEC), CutMode.PRECISE, emptyList(),
             FrameLayout.Original, emptyList(), emptyList(),

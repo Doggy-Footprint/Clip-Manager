@@ -131,7 +131,7 @@ class PlaybackStateTest {
     }
 
     @Test
-    fun longAdtsAac_PL9_knowsItsLengthAndSeeksBeforeItIsFullyRead() {
+    fun longAdtsAac_knowsItsLengthAndSeeksBeforeItIsFullyRead() {
         val frames = 100_000
         val lengthMs = frames * ADTS_FRAME_SAMPLES * 1_000L / SILENT_ADTS_RATE
         val player = exo()
