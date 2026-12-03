@@ -31,6 +31,7 @@ RULES = {
     "iso/res-prefix": "Feature resources must start with feature_<module>_ so parallel features cannot collide in the merged R.",
     "fp/suppression": "FP-4.3: fix the warning instead of suppressing it.",
     "fp/test-skip": "FP-4.2: a skipped or assumed-away test proves nothing. Make the test deterministic or delete it.",
+    "fp/spec-code-test-name": "A test name must say what the test checks. A spec code such as V1, PL9, c3, obligationV2, field01 or case4 means nothing without the spec. Name the subject, the condition and the result, and put any code-to-name map in the commit message.",
     "fp/stub": "FP-4.5: stubs and TODO markers ship unfinished work. Implement it or remove the call path.",
     "fp/run-catching-suspend": "FP-1.2: runCatching around a suspend call also catches CancellationException, so a cancelled coroutine turns into a failure. Use try/catch for the specific exception the call throws.",
     "fp/swallow-generic-catch": "FP-1.2: catching Exception/Throwable and returning a default hides bugs and coroutine cancellation. Catch the specific exception at the boundary, or let it propagate.",
@@ -100,6 +101,11 @@ def gradle_project_refs(text: str) -> list[tuple[int, str]]:
 SUPPRESSION = re.compile(r"@(file:)?Suppress(Lint)?\(")
 TEST_SKIP = re.compile(r"@Ignore\b|\bassume(True|False|NotNull|That)\(")
 STUB = re.compile(r"\bTODO\(|NotImplementedError")
+TEST_ANNOTATION = re.compile(r"@Test\b")
+TEST_FUN = re.compile(r"\bfun\s+`?([^`(]+)`?\s*\(")
+SPEC_CODE = re.compile(
+    r"(?:^|_)(?:[a-z]\d{1,2}[a-z]?|[A-Z]{1,2}\d{1,3}[a-z]?|obligation[A-Za-z0-9]*|field\d+|item\d+|req\d+|case\d+)(?=_|$)"
+)
 SUSPEND_STDLIB = {
     "withContext", "delay", "await", "awaitAll", "joinAll", "join", "emit", "collect", "collectLatest",
     "yield", "withTimeout", "withTimeoutOrNull", "suspendCancellableCoroutine", "suspendCoroutine",
@@ -141,6 +147,19 @@ GENERIC_CATCH = re.compile(
 )
 
 
+def test_names(text: str) -> list[tuple[int, str]]:
+    lines = text.splitlines()
+    names = []
+    for i, line in enumerate(lines):
+        if TEST_ANNOTATION.search(line):
+            for j in range(i, min(i + 4, len(lines))):
+                fun = TEST_FUN.search(lines[j])
+                if fun:
+                    names.append((j + 1, fun.group(1)))
+                    break
+    return names
+
+
 SHARED_METADATA_MODULE = "core/database"
 FINGERPRINT_ENTITY = re.compile(r"@Entity\b[^{]*?\bclass\s+\w+\s*\((?:[^()]|\([^()]*\))*\bfingerprint\b", re.S)
 
@@ -162,6 +181,10 @@ def lint_kotlin(mod: Module, f: str, text: str, suspend_names: set[str]) -> list
             out.append(Violation("fp/stub", mod.path, f, i, line.strip()))
         if is_main and "!!" in code:
             out.append(Violation("fp/non-null-assert", mod.path, f, i, line.strip()))
+    if is_test:
+        for i, name in test_names(text):
+            if SPEC_CODE.search(name):
+                out.append(Violation("fp/spec-code-test-name", mod.path, f, i, name))
     if is_main:
         for line in run_catching_suspend(text, suspend_names):
             out.append(Violation("fp/run-catching-suspend", mod.path, f, line))

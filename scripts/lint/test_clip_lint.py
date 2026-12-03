@@ -126,6 +126,30 @@ class RuleTest(unittest.TestCase):
         self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", "class T {\n  @Ignore fun t() {}\n}\n")
         self.assert_only("fp/test-skip")
 
+    def test_spec_code_in_a_test_name(self):
+        self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", (
+            "class T {\n"
+            "  @Test fun open_V1_showsTheFile() {}\n"
+            "  @Test\n  fun seek_c3_movesBack() = Unit\n"
+            "  @Test\n  @Config(sdk = [29])\n  fun restore_obligationV2_normal_field01_keepsTheEntry() {}\n"
+            "}\n"
+        ))
+        self.repo.write(f"feature/alpha/src/androidTest/java/{PKG}/feature/alpha/A.kt", "class A {\n  @Test fun play_PL9_resumes() {}\n}\n")
+        self.assert_only("fp/spec-code-test-name", 4)
+
+    def test_test_names_without_spec_codes_are_allowed(self):
+        self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", (
+            "class T {\n"
+            "  @Test fun open_mp4_playsTheFile() {}\n"
+            "  @Test fun volumes_onAndroid10_listsTheCard() {}\n"
+            "  @Test fun decode_h264Stream_showsTheFirstFrame() {}\n"
+            "  @Test fun formatSize_exactlyOneMiBIsOneMegabyte() {}\n"
+            "  fun fixture_V1() {}\n"
+            "}\n"
+        ))
+        self.repo.write(*kt("feature/alpha", "M", "fun decode_V1() = 1\n"))
+        self.assertEqual(self.repo.rules(), [])
+
     def test_stub(self):
         self.repo.write(*kt("feature/alpha", "S", 'fun f(): Int = TODO("later")\n'))
         self.assert_only("fp/stub")
