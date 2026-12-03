@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -133,5 +135,58 @@ class ViewerFrameTest {
         composeTestRule.onNodeWithText("broken").assertExists()
         composeTestRule.onNode(hasContentDescription("뒤로")).performClick()
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun withoutFileActions_theBarOffersNoFileMenu() {
+        composeTestRule.setContent {
+            ViewerFrame(ViewerState.Ready(Unit), onClose = {}, title = "photo.jpg") {}
+        }
+
+        composeTestRule.onNodeWithContentDescription("파일 메뉴").assertDoesNotExist()
+    }
+
+    @Test
+    fun fileMenu_sitsAfterTheViewersOwnActions_andRunsTheChosenAction() {
+        val chosen = mutableListOf<String>()
+        val actions = ViewerFileActions(
+            onShare = { chosen += "share" },
+            onOpenWith = { chosen += "openWith" },
+            onDelete = { chosen += "delete" },
+        )
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalViewerFileActions provides actions) {
+                ViewerFrame(ViewerState.Ready(Unit), onClose = {}, title = "photo.jpg", actions = {
+                    IconButton(onClick = {}) { Text("info") }
+                }) {}
+            }
+        }
+
+        val info = composeTestRule.onNodeWithText("info").getUnclippedBoundsInRoot()
+        val menu = composeTestRule.onNodeWithContentDescription("파일 메뉴").getUnclippedBoundsInRoot()
+        assertTrue("menu $menu sits right of info $info", menu.left >= info.right)
+        for (label in listOf("공유", "다른 앱으로 열기", "삭제")) {
+            composeTestRule.onNodeWithContentDescription("파일 메뉴").performClick()
+            composeTestRule.onNodeWithText(label).performClick()
+            composeTestRule.onNodeWithText(label).assertDoesNotExist()
+        }
+
+        assertEquals(listOf("share", "openWith", "delete"), chosen)
+    }
+
+    @Test
+    fun fileMenu_staysReachableWhenTheViewerFailsToOpenTheFile() {
+        var openedWith = 0
+        val actions = ViewerFileActions(onShare = {}, onOpenWith = { openedWith++ }, onDelete = {})
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalViewerFileActions provides actions) {
+                ViewerFrame<Unit>(ViewerState.Failed("열 수 없습니다"), onClose = {}) {}
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("파일 메뉴").performClick()
+        composeTestRule.onNodeWithText("다른 앱으로 열기").performClick()
+
+        assertEquals(1, openedWith)
     }
 }

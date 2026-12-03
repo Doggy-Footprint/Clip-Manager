@@ -14,10 +14,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.handoff.rememberFileHandoff
+import com.doggy.clip_manager.core.model.FileOperationSource
+import kotlinx.coroutines.launch
 
 @Composable
 fun SelectionTopBar(
@@ -47,8 +52,10 @@ fun SelectionBottomBar(
     onDelete: () -> Unit,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
+    share: List<FileOperationSource>? = null,
 ) {
     Row(modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        if (share != null) ShareButton(share)
         TextButton(onClick = onCopy, enabled = enabled) { Text("복사") }
         TextButton(onClick = onMove, enabled = enabled) { Text("이동") }
         TextButton(onClick = onZip, enabled = enabled) { Text("ZIP") }
@@ -57,6 +64,20 @@ fun SelectionBottomBar(
             Icon(ClipIcons.MoreVert, contentDescription = "정보")
         }
     }
+}
+
+@Composable
+private fun ShareButton(sources: List<FileOperationSource>) {
+    val handoff = rememberFileHandoff()
+    val scope = rememberCoroutineScope()
+    val shareable = remember(sources) { sources.isNotEmpty() && sources.all(::isShareableFile) }
+    TextButton(onClick = { scope.launch { handoff.share(sources) } }, enabled = shareable) { Text("공유") }
+}
+
+private fun isShareableFile(source: FileOperationSource): Boolean = when (source) {
+    is FileOperationSource.Local -> !source.file.isDirectory
+    is FileOperationSource.Content -> true
+    is FileOperationSource.Archived -> false
 }
 
 @Composable
@@ -77,10 +98,18 @@ fun ItemActionsMenu(
     onInfo: () -> Unit,
     onOpenAsFolder: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    onOpenWith: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onOpenAsFolder != null) {
             DropdownMenuItem(text = { Text("폴더로 열기") }, onClick = { onDismiss(); onOpenAsFolder() })
+        }
+        if (onOpenWith != null) {
+            DropdownMenuItem(text = { Text("다른 앱으로 열기") }, onClick = { onDismiss(); onOpenWith() })
+        }
+        if (onShare != null) {
+            DropdownMenuItem(text = { Text("공유") }, onClick = { onDismiss(); onShare() })
         }
         if (onRename != null) {
             DropdownMenuItem(text = { Text("이름 바꾸기") }, onClick = { onDismiss(); onRename() })

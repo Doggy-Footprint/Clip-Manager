@@ -5,4 +5,8 @@
     <string name="core_ui_size_unit_mb">MB</string>
     <string name="core_ui_size_unit_gb">GB</string>
     <string name="core_ui_viewer_close">뒤로</string>
+    <string name="core_ui_viewer_file_menu">파일 메뉴</string>
+    <string name="core_ui_viewer_share">공유</string>
+    <string name="core_ui_viewer_open_with">다른 앱으로 열기</string>
+    <string name="core_ui_viewer_delete">삭제</string>
 </resources>
