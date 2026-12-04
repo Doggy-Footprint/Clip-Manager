@@ -18,7 +18,7 @@ struct Playback {
     Playback(double mediaSeconds) {
         clock.set(mediaSeconds);
         clock.resume();
-        generation = seeks.request(static_cast<int64_t>(mediaSeconds * 1000), SeekMode::Keyframe);
+        generation = seeks.request(static_cast<int64_t>(mediaSeconds * 1000), SeekMode::Exact);
     }
 
     Clock clock;
@@ -44,7 +44,7 @@ void test_PL3_normal_backwardSeekEndsTheWaitForAFrameOfTheOldPosition() {
     Playback playback(100.0);
     std::thread seekBack([&] {
         std::this_thread::sleep_for(milliseconds(30));
-        playback.seeks.request(90'000, SeekMode::Keyframe);
+        playback.seeks.request(90'000, SeekMode::Exact);
         playback.clock.set(90.0);
         std::this_thread::sleep_for(milliseconds(1500));
         playback.running = false;

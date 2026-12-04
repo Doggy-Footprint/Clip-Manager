@@ -87,12 +87,6 @@ void endOfStreamAfterTheLandingDrawsNothingMore() {
     assert(!landing.endOfStream().has_value());
 }
 
-void keyframeSeekLandsOnTheFirstDecodedFrame() {
-    std::vector<double> fromKeyframe = framesFrom(6.0, 90, 30.0);
-
-    assert(landingFrame(SeekMode::Keyframe, 8033, fromKeyframe, Stream::Continues) == 6.0);
-}
-
 void scrubSeekLandsOnTheFirstDecodedFrame() {
     std::vector<double> fromKeyframe = framesFrom(6.0, 90, 30.0);
 
@@ -111,7 +105,6 @@ int main() {
     exactSeekPastTheDecodedFramesDrawsNothingWhileTheStreamContinues();
     endOfStreamWithoutADecodedFrameDrawsNothing();
     endOfStreamAfterTheLandingDrawsNothingMore();
-    keyframeSeekLandsOnTheFirstDecodedFrame();
     scrubSeekLandsOnTheFirstDecodedFrame();
 
     std::printf("SeekLanding tests: all passed\n");

@@ -37,14 +37,14 @@ void test_C13_normal_onlyLatestRequestSurvivesMerge() {
 
     uint64_t g1 = controller.request(1000, SeekMode::Scrub);
     uint64_t g2 = controller.request(2000, SeekMode::Scrub);
-    uint64_t g3 = controller.request(3000, SeekMode::Keyframe);
+    uint64_t g3 = controller.request(3000, SeekMode::Exact);
     assert(g1 < g2);
     assert(g2 < g3);
 
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 3000);
-    assert(req->mode == SeekMode::Keyframe);
+    assert(req->mode == SeekMode::Exact);
     assert(req->generation == g3);
 
     assert(!controller.take().has_value());
@@ -108,7 +108,7 @@ void test_C16_edge_concurrentRequestsLeaveConsistentFinalState() {
 void test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget() {
     SeekController controller;
 
-    controller.request(11366, SeekMode::Keyframe);
+    controller.request(11366, SeekMode::Exact);
     controller.take();
 
     controller.requestRestore(0);
@@ -125,7 +125,7 @@ void test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget() {
 void test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition() {
     SeekController controller;
 
-    controller.request(11366, SeekMode::Keyframe);
+    controller.request(11366, SeekMode::Exact);
     controller.take();
     uint64_t restored = controller.requestRestore(0);
     controller.take();
@@ -179,14 +179,14 @@ void restoreOfADrawnFrameSeeksExactlyBackToIt() {
 void test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition() {
     SeekController controller;
 
-    controller.request(0, SeekMode::Keyframe);
+    controller.request(0, SeekMode::Exact);
 
     assert(controller.positionMs(59'967) == 0);
 }
 
 void test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn() {
     SeekController controller;
-    uint64_t generation = controller.request(65'000, SeekMode::Keyframe);
+    uint64_t generation = controller.request(65'000, SeekMode::Exact);
 
     controller.markRendered(generation);
 
@@ -195,8 +195,8 @@ void test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn() {
 
 void test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget() {
     SeekController controller;
-    uint64_t first = controller.request(10'000, SeekMode::Keyframe);
-    controller.request(20'000, SeekMode::Keyframe);
+    uint64_t first = controller.request(10'000, SeekMode::Exact);
+    controller.request(20'000, SeekMode::Exact);
 
     controller.markRendered(first);
 
@@ -212,14 +212,14 @@ void test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame() {
 void test_PL4_normal_seekNotYetOnScreenIsStillSeeking() {
     SeekController controller;
 
-    controller.request(60'000, SeekMode::Keyframe);
+    controller.request(60'000, SeekMode::Exact);
 
     assert(controller.isSeeking());
 }
 
 void test_PL4_normal_seekOnScreenIsNoLongerSeeking() {
     SeekController controller;
-    uint64_t generation = controller.request(60'000, SeekMode::Keyframe);
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
 
     controller.markRendered(generation);
 
@@ -228,8 +228,8 @@ void test_PL4_normal_seekOnScreenIsNoLongerSeeking() {
 
 void test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking() {
     SeekController controller;
-    uint64_t first = controller.request(50'000, SeekMode::Keyframe);
-    controller.request(60'000, SeekMode::Keyframe);
+    uint64_t first = controller.request(50'000, SeekMode::Exact);
+    controller.request(60'000, SeekMode::Exact);
 
     controller.markRendered(first);
 
@@ -238,7 +238,7 @@ void test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking() {
 
 void test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn() {
     SeekController controller;
-    controller.markRendered(controller.request(59'000, SeekMode::Keyframe));
+    controller.markRendered(controller.request(59'000, SeekMode::Exact));
 
     uint64_t restore = controller.requestRestore(59'500);
     assert(controller.isSeeking());
