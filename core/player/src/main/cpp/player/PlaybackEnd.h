@@ -5,6 +5,8 @@
 #include <mutex>
 #include <optional>
 
+#include "SeekController.h"
+
 namespace clip {
 
 class PlaybackEnd {
@@ -28,6 +30,10 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         if (videoGeneration_ != latestGeneration) return false;
         return !hasAudio_ || (audioGeneration_ == latestGeneration && clockSeconds >= audioEndSeconds_);
+    }
+
+    uint64_t restore(SeekController &seeks, int64_t renderedMs, int64_t endMs, double clockSeconds) {
+        return seeks.requestRestore(renderedMs);
     }
 
 private:

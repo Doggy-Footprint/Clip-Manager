@@ -715,7 +715,10 @@ void Player::videoLoop() {
             }
             decoderReady = hasWindow && initVideoDecoder(videoParams_);
             gate = DecoderGate{};
-            if (decoderReady) seekController_.requestRestore(positionMs_.load());
+            if (decoderReady) {
+                int64_t renderedMs = positionMs_.load();
+                playbackEnd_->restore(seekController_, renderedMs, std::max(durationMs_, renderedMs), clock_.get());
+            }
             wake_.notify();
         }
         if (!decoderReady || (!playing_ && !pendingImmediateFrame_)) {
