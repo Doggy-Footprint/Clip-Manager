@@ -1,0 +1,9 @@
+API 28
+
+photo.png: opened in the image viewer
+photo.heic: opened in the image viewer
+photo.heif: opened in the image viewer
+photo.avif: image viewer opened and says: '이미지를 열 수 없습니다: photo.avif'
+crash buffer empty
+no new anr
+RESULT 1 of 4 photos did not open in the app on API 28
