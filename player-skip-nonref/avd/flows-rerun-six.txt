@@ -1,0 +1,12 @@
+load load averages: 12.65 33.15 44.52
+PASS P8
+load load averages: 13.12 29.18 42.18
+PASS P9
+load load averages: 8.70 25.66 40.21
+PASS P11
+load load averages: 6.44 22.42 38.17
+PASS P12
+load load averages: 6.69 19.75 36.19
+PASS P14
+load load averages: 7.64 17.60 34.26
+PASS R4

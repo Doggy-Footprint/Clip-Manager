@@ -1,0 +1,30 @@
+12-05 01:39:08.846 21432 21432 I ClipPlayer: seek request generation=10 positionMs=40000 mode=1
+12-05 01:39:08.849 21432 21735 I ClipPlayer: seek executed generation=10 positionMs=40000 prepare_ms=1
+12-05 01:39:08.910 21432 21736 I ClipPlayer: first frame after seek latency_ms=62 position_ms=39966 decoder=sw flush_ms=0.4 frames_decoded=75 frames_held=75 disposable_skipped=45
+12-05 01:39:17.966 21432 21432 I ClipPlayer: seek request generation=11 positionMs=9779 mode=-1
+12-05 01:39:17.966 21432 21432 I ClipPlayer: seek request generation=12 positionMs=9779 mode=1
+12-05 01:39:17.974 21432 21735 I ClipPlayer: seek executed generation=12 positionMs=9779 prepare_ms=0
+12-05 01:39:18.018 21432 21736 I ClipPlayer: first frame after seek latency_ms=44 position_ms=9800 decoder=sw flush_ms=0.7 frames_decoded=58 frames_held=57 disposable_skipped=57
+12-05 01:39:26.377 21432 21432 I ClipPlayer: seek request generation=13 positionMs=18559 mode=1
+12-05 01:39:26.381 21432 21735 I ClipPlayer: seek executed generation=13 positionMs=18559 prepare_ms=1
+12-05 01:39:26.439 21432 21736 I ClipPlayer: first frame after seek latency_ms=59 position_ms=18566 decoder=sw flush_ms=0.6 frames_decoded=10 frames_held=9 disposable_skipped=8
+12-05 01:39:36.393 21432 21432 I ClipPlayer: seek request generation=14 positionMs=30266 mode=1
+12-05 01:39:36.394 21432 21735 I ClipPlayer: seek executed generation=14 positionMs=30266 prepare_ms=0
+12-05 01:39:36.400 21432 21736 I ClipPlayer: first frame after seek latency_ms=6 position_ms=30266 decoder=sw flush_ms=0.2 frames_decoded=5 frames_held=4 disposable_skipped=4
+12-05 01:40:12.315 22383 22600 I ClipPlayer: seek executed generation=1 positionMs=0 prepare_ms=0
+12-05 01:40:13.338 22383 22600 I ClipPlayer: seek executed generation=2 positionMs=0 prepare_ms=0
+12-05 01:40:13.386 22383 22601 I ClipPlayer: first frame after seek latency_ms=47 position_ms=0 decoder=sw flush_ms=0.0 frames_decoded=1 frames_held=0 disposable_skipped=0
+12-05 01:40:23.777 22383 22383 I ClipPlayer: seek request generation=3 positionMs=8133 mode=1
+12-05 01:40:23.784 22383 22600 I ClipPlayer: seek executed generation=3 positionMs=8133 prepare_ms=1
+12-05 01:40:23.828 22383 22601 I ClipPlayer: first frame after seek latency_ms=45 position_ms=8133 decoder=sw flush_ms=0.6 frames_decoded=33 frames_held=32 disposable_skipped=32
+12-05 01:40:31.135 22383 22600 I ClipPlayer: seek executed generation=4 positionMs=8133 prepare_ms=0
+12-05 01:40:31.223 22383 22601 I ClipPlayer: first frame after seek latency_ms=88 position_ms=8133 decoder=sw flush_ms=0.0 frames_decoded=33 frames_held=32 disposable_skipped=32
+12-05 01:41:06.988 22808 23026 I ClipPlayer: seek executed generation=1 positionMs=0 prepare_ms=0
+12-05 01:41:07.050 22808 23027 I ClipPlayer: first frame after seek latency_ms=61 position_ms=10 decoder=sw flush_ms=0.0 frames_decoded=1 frames_held=0 disposable_skipped=0
+12-05 01:41:18.720 22808 22808 I ClipPlayer: seek request generation=2 positionMs=9377 mode=1
+12-05 01:41:18.727 22808 23026 I ClipPlayer: seek executed generation=2 positionMs=9377 prepare_ms=1
+12-05 01:41:18.791 22808 23027 I ClipPlayer: first frame after seek latency_ms=65 position_ms=9377 decoder=sw flush_ms=0.1 frames_decoded=102 frames_held=101 disposable_skipped=0
+12-05 01:41:27.306 22808 22808 I ClipPlayer: seek request generation=3 positionMs=40008 mode=-1
+12-05 01:41:27.306 22808 22808 I ClipPlayer: seek request generation=4 positionMs=40008 mode=1
+12-05 01:41:27.312 22808 23026 I ClipPlayer: seek executed generation=4 positionMs=40008 prepare_ms=1
+12-05 01:41:27.363 22808 23027 I ClipPlayer: first frame after seek latency_ms=51 position_ms=39977 decoder=sw flush_ms=0.1 frames_decoded=120 frames_held=120 disposable_skipped=0

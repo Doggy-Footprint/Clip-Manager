@@ -1,0 +1,5 @@
+HEVC_10bit_4K_HDR.mp4 packets=300 disposable=179 share=59.7%
+HEVC_1080p_60fps.mp4 packets=1200 disposable=719 share=59.9%
+seek_gop6s.mp4 packets=1200 disposable=593 share=49.4%
+h264.ts.es packets=92 disposable=45 share=48.9%
+hevc.ts.es packets=122 disposable=72 share=59.0%

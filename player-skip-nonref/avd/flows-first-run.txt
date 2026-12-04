@@ -1,0 +1,19 @@
+PASS P0a
+PASS P1
+PASS P2
+PASS P3
+PASS P4
+PASS P5
+PASS P6
+PASS P7
+FAIL P8: FAIL P8: 2.0x advanced -38s in 17s
+FAIL P9: FAIL P9: second cue never shown
+PASS P10
+FAIL P11: FAIL P11: horizontal swipe did not seek forward
+FAIL P12: 
+FAIL P14: 
+FAIL R4: FAIL R4: video kept playing (8s) while Settings covered it
+PASS R5
+PASS G4v
+PASS B2c
+flows: 12 pass, 6 fail

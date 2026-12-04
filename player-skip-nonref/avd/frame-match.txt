@@ -1,0 +1,8 @@
+/private/tmp/claude-501/s/711121420236/scratchpad/seek/fixtures/seek_gop6s_bf0.mp4: 1 file pushed, 0 skipped. 322.2 MB/s (841166 bytes in 0.002s)
+/private/tmp/claude-501/s/711121420236/scratchpad/seek/fixtures/seek_gop6s_bf2.mp4: 1 file pushed, 0 skipped. 275.9 MB/s (648038 bytes in 0.002s)
+seek_gop6s_bf0.mp4 step 1 position_ms=8566
+seek_gop6s_bf0.mp4 step 2 position_ms=13566
+seek_gop6s_bf0.mp4 step 3 position_ms=18566
+seek_gop6s_bf2.mp4 step 1 position_ms=8233
+seek_gop6s_bf2.mp4 step 2 position_ms=13233
+seek_gop6s_bf2.mp4 step 3 position_ms=18233

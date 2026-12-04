@@ -1,0 +1,52 @@
+== s21-1080p-B-r1 01:32:59
+crash lines for app: 0
+landings: 11
+== s21-1080p-D-r1 01:34:42
+crash lines for app: 0
+landings: 11
+== s21-4k-B-r1 01:36:24
+crash lines for app: 0
+landings: 11
+== s21-4k-D-r1 01:37:58
+crash lines for app: 0
+landings: 11
+== s21-h264gop6-B-r1 01:39:28
+no seek bar for 0.30
+crash lines for app: 0
+landings: 10
+== s21-h264gop6-D-r1 01:41:22
+no seek bar for 0.30
+crash lines for app: 0
+landings: 10
+== s21-1080p-D-r2 01:43:20
+crash lines for app: 0
+landings: 11
+== s21-1080p-B-r2 01:45:00
+crash lines for app: 0
+landings: 11
+== s21-4k-D-r2 01:46:40
+crash lines for app: 0
+landings: 11
+== s21-4k-B-r2 01:48:11
+crash lines for app: 0
+landings: 11
+== s21-h264gop6-D-r2 01:49:44
+no seek bar for 0.30
+crash lines for app: 0
+landings: 10
+== s21-h264gop6-B-r2 01:51:42
+no seek bar for 0.30
+crash lines for app: 0
+landings: 10
+s21-1080p-B-r1: n=10 decoder=hw latency median=262 min=40 max=414 frames median=124 fit=36ms+1.87ms/frame in_flight_max=12 out_wait=72ms in_wait=22ms out_timeouts=0.8 flush=4.4ms
+s21-1080p-B-r2: n=10 decoder=hw latency median=264 min=47 max=406 frames median=124 fit=41ms+1.83ms/frame in_flight_max=13 out_wait=73ms in_wait=21ms out_timeouts=0.7 flush=4.6ms
+s21-1080p-D-r1: n=10 decoder=hw latency median=130 min=43 max=176 frames median=50 fit=37ms+1.75ms/frame in_flight_max=8 out_wait=36ms in_wait=10ms out_timeouts=0.5 flush=4.3ms
+s21-1080p-D-r2: n=10 decoder=hw latency median=123 min=41 max=180 frames median=50 fit=33ms+1.84ms/frame in_flight_max=8 out_wait=36ms in_wait=9ms out_timeouts=0.2 flush=4.0ms
+s21-4k-B-r1: n=10 decoder=hw latency median=624 min=71 max=1412 frames median=92 fit=59ms+6.24ms/frame in_flight_max=11 out_wait=404ms in_wait=59ms out_timeouts=2.3 flush=3.8ms
+s21-4k-B-r2: n=10 decoder=hw latency median=624 min=66 max=1418 frames median=92 fit=59ms+6.26ms/frame in_flight_max=11 out_wait=407ms in_wait=57ms out_timeouts=2.4 flush=2.4ms
+s21-4k-D-r1: n=10 decoder=hw latency median=284 min=46 max=608 frames median=38 fit=48ms+6.47ms/frame in_flight_max=8 out_wait=181ms in_wait=25ms out_timeouts=1.8 flush=3.2ms
+s21-4k-D-r2: n=10 decoder=hw latency median=287 min=45 max=617 frames median=38 fit=45ms+6.56ms/frame in_flight_max=8 out_wait=187ms in_wait=24ms out_timeouts=2.0 flush=3.2ms
+s21-h264gop6-B-r1: n=9 decoder=hw latency median=172 min=73 max=285 frames median=99 fit=31ms+1.57ms/frame in_flight_max=8 out_wait=48ms in_wait=16ms out_timeouts=0.1 flush=3.5ms
+s21-h264gop6-B-r2: n=9 decoder=hw latency median=185 min=59 max=272 frames median=99 fit=32ms+1.45ms/frame in_flight_max=8 out_wait=45ms in_wait=16ms out_timeouts=0.0 flush=3.1ms
+s21-h264gop6-D-r1: n=9 decoder=hw latency median=103 min=43 max=153 frames median=50 fit=30ms+1.47ms/frame in_flight_max=7 out_wait=27ms in_wait=9ms out_timeouts=0.2 flush=3.2ms
+s21-h264gop6-D-r2: n=9 decoder=hw latency median=98 min=48 max=158 frames median=50 fit=32ms+1.42ms/frame in_flight_max=8 out_wait=28ms in_wait=9ms out_timeouts=0.1 flush=2.9ms

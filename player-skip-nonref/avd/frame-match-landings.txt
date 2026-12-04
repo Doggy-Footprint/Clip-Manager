@@ -1,0 +1,8 @@
+12-05 01:42:03.909 23288 23552 I ClipPlayer: first frame after seek latency_ms=15 position_ms=0 decoder=sw flush_ms=0.0 frames_decoded=1 frames_held=0 disposable_skipped=0
+12-05 01:42:10.651 23288 23552 I ClipPlayer: first frame after seek latency_ms=112 position_ms=8566 decoder=sw flush_ms=0.2 frames_decoded=78 frames_held=77 disposable_skipped=0
+12-05 01:42:14.595 23288 23552 I ClipPlayer: first frame after seek latency_ms=44 position_ms=13566 decoder=sw flush_ms=0.3 frames_decoded=48 frames_held=47 disposable_skipped=0
+12-05 01:42:18.473 23288 23552 I ClipPlayer: first frame after seek latency_ms=41 position_ms=18566 decoder=sw flush_ms=0.4 frames_decoded=18 frames_held=17 disposable_skipped=0
+12-05 01:42:48.663 23694 23911 I ClipPlayer: first frame after seek latency_ms=29 position_ms=0 decoder=sw flush_ms=0.0 frames_decoded=1 frames_held=0 disposable_skipped=0
+12-05 01:42:54.982 23694 23911 I ClipPlayer: first frame after seek latency_ms=33 position_ms=8233 decoder=sw flush_ms=0.2 frames_decoded=35 frames_held=34 disposable_skipped=33
+12-05 01:42:58.858 23694 23911 I ClipPlayer: first frame after seek latency_ms=43 position_ms=13233 decoder=sw flush_ms=0.3 frames_decoded=20 frames_held=19 disposable_skipped=18
+12-05 01:43:02.844 23694 23911 I ClipPlayer: first frame after seek latency_ms=32 position_ms=18233 decoder=sw flush_ms=0.5 frames_decoded=5 frames_held=4 disposable_skipped=3
