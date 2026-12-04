@@ -188,6 +188,21 @@ class AudioQueueNavigationTest {
     }
 
     @Test
+    fun pickingTheFileShuffleWouldPlayLast_stillPlaysEveryOtherFileAfterIt() {
+        val navigator = FakeNavigator(first, queue)
+        rule.setScreen(navigator, player)
+        rule.onNodeWithContentDescription("셔플").performClick()
+        val shuffledLast = rule.runOnIdle { listOf(first, second, third)[player.currentTimeline.getLastWindowIndex(true)] }
+
+        rule.runOnIdle { navigator.open(shuffledLast, queue) }
+        rule.waitForIdle()
+        val played = listOf(player.playing) + List(2) { rule.runOnIdle { player.seekToNext() }.let { player.playing } }
+
+        assertEquals(shuffledLast, played.first())
+        assertEquals(setOf(first, second, third), played.toSet())
+    }
+
+    @Test
     fun speedChosenOnScreen_carriesToTheNextFile() {
         rule.setScreen(FakeNavigator(second, queue), player)
 

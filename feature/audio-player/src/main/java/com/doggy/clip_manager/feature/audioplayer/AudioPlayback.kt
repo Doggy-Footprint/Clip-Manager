@@ -1,11 +1,14 @@
 package com.doggy.clip_manager.feature.audioplayer
 
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.C
@@ -13,7 +16,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import androidx.media3.exoplayer.ExoPlayer
 
 internal sealed interface PlaybackState {
     data object Idle : PlaybackState
@@ -83,13 +85,37 @@ internal fun rememberSnapshot(player: Player): PlayerSnapshot {
     return snapshot
 }
 
+internal data class ResumePoint(
+    val mediaId: String,
+    val positionMs: Long,
+    val playing: Boolean,
+    val speed: Float,
+    val repeat: RepeatMode,
+    val shuffle: Boolean,
+)
+
+private fun Player.resumePoint(): ResumePoint? = currentMediaItem?.let {
+    ResumePoint(it.mediaId, currentPosition, playWhenReady, playbackParameters.speed, RepeatMode.of(repeatMode), shuffleModeEnabled)
+}
+
+private class Restored(val point: ResumePoint?)
+
 @Composable
-internal fun rememberAudioPlayer(extract: Extract): ExoPlayer {
+internal fun rememberSavedResumePoint(player: Player): ResumePoint? = rememberSaveable(
+    saver = Saver<Restored, List<Any>>(
+        save = { player.resumePoint()?.run { listOf(mediaId, positionMs, playing, speed, repeat.name, shuffle) } },
+        restore = { Restored(ResumePoint(it[0] as String, it[1] as Long, it[2] as Boolean, it[3] as Float, RepeatMode.valueOf(it[4] as String), it[5] as Boolean)) },
+    ),
+) { Restored(null) }.point
+
+@Composable
+internal fun rememberAudioPlayer(extract: Extract): Player {
     val context = LocalContext.current.applicationContext
-    val player = remember { queuePlayer(context, extract) }
+    val activity = LocalActivity.current
+    val player = remember { NowPlaying.player ?: queuePlayer(context, extract) }
     DisposableEffect(player) {
         NowPlaying.start(context, player)
-        onDispose { NowPlaying.end(player) }
+        onDispose { if (activity?.isChangingConfigurations != true) NowPlaying.end(player) }
     }
     return player
 }

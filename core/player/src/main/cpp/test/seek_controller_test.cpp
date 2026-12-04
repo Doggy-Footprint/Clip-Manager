@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cassert>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
@@ -12,20 +13,22 @@
 using clip::DecoderGate;
 using clip::PacketAdmission;
 using clip::SeekController;
+using clip::SeekMode;
 using clip::SeekRequest;
+using std::chrono::milliseconds;
 
 namespace {
 
 void test_C12_normal_singleRequestIsTakenExactlyOnce() {
     SeekController controller;
 
-    uint64_t g = controller.request(1000, -1);
+    uint64_t g = controller.request(1000, SeekMode::Scrub);
     assert(g == controller.generation());
 
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 1000);
-    assert(req->mode == -1);
+    assert(req->mode == SeekMode::Scrub);
     assert(req->generation == g);
 
     assert(!controller.take().has_value());
@@ -34,16 +37,16 @@ void test_C12_normal_singleRequestIsTakenExactlyOnce() {
 void test_C13_normal_onlyLatestRequestSurvivesMerge() {
     SeekController controller;
 
-    uint64_t g1 = controller.request(1000, -1);
-    uint64_t g2 = controller.request(2000, -1);
-    uint64_t g3 = controller.request(3000, 0);
+    uint64_t g1 = controller.request(1000, SeekMode::Scrub);
+    uint64_t g2 = controller.request(2000, SeekMode::Scrub);
+    uint64_t g3 = controller.request(3000, SeekMode::Exact);
     assert(g1 < g2);
     assert(g2 < g3);
 
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 3000);
-    assert(req->mode == 0);
+    assert(req->mode == SeekMode::Exact);
     assert(req->generation == g3);
 
     assert(!controller.take().has_value());
@@ -52,8 +55,8 @@ void test_C13_normal_onlyLatestRequestSurvivesMerge() {
 void test_C14_normal_isStaleReflectsWhetherGenerationIsLatest() {
     SeekController controller;
 
-    uint64_t g1 = controller.request(1000, -1);
-    uint64_t g2 = controller.request(2000, -1);
+    uint64_t g1 = controller.request(1000, SeekMode::Scrub);
+    uint64_t g2 = controller.request(2000, SeekMode::Scrub);
 
     assert(controller.isStale(g1));
     assert(!controller.isStale(g2));
@@ -84,7 +87,7 @@ void test_C16_edge_concurrentRequestsLeaveConsistentFinalState() {
     for (int t = 0; t < kThreads; ++t) {
         producers.emplace_back([&controller, t, kRequestsPerThread]() {
             for (int i = 0; i < kRequestsPerThread; ++i) {
-                controller.request(static_cast<int64_t>(t * kRequestsPerThread + i), -1);
+                controller.request(static_cast<int64_t>(t * kRequestsPerThread + i), SeekMode::Scrub);
             }
         });
     }
@@ -107,7 +110,7 @@ void test_C16_edge_concurrentRequestsLeaveConsistentFinalState() {
 void test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget() {
     SeekController controller;
 
-    controller.request(11366, 0);
+    controller.request(11366, SeekMode::Exact);
     controller.take();
 
     controller.requestRestore(0);
@@ -124,7 +127,7 @@ void test_C17_normal_restoreBeforeTargetFrameRenderedKeepsTarget() {
 void test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition() {
     SeekController controller;
 
-    controller.request(11366, 0);
+    controller.request(11366, SeekMode::Exact);
     controller.take();
     uint64_t restored = controller.requestRestore(0);
     controller.take();
@@ -139,16 +142,16 @@ void test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition() {
 void test_C19_edge_staleRenderDoesNotSettleNewerTarget() {
     SeekController controller;
 
-    uint64_t g1 = controller.request(1000, -1);
+    uint64_t g1 = controller.request(1000, SeekMode::Scrub);
     controller.take();
-    controller.request(2000, -1);
+    controller.request(2000, SeekMode::Scrub);
     controller.markRendered(g1);
 
     controller.requestRestore(1000);
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 2000);
-    assert(req->mode == -1);
+    assert(req->mode == SeekMode::Scrub);
 }
 
 void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
@@ -158,20 +161,34 @@ void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 0);
-    assert(req->mode == 0);
+    assert(req->mode == SeekMode::Exact);
+}
+
+void restoreOfADrawnFrameSeeksExactlyBackToIt() {
+    SeekController controller;
+    uint64_t generation = controller.request(8'000, SeekMode::Exact);
+    controller.take();
+    controller.markRendered(generation);
+
+    controller.requestRestore(8'033);
+    std::optional<SeekRequest> req = controller.take();
+
+    assert(req.has_value());
+    assert(req->positionMs == 8'033);
+    assert(req->mode == SeekMode::Exact);
 }
 
 void test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition() {
     SeekController controller;
 
-    controller.request(0, 0);
+    controller.request(0, SeekMode::Exact);
 
     assert(controller.positionMs(59'967) == 0);
 }
 
 void test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn() {
     SeekController controller;
-    uint64_t generation = controller.request(65'000, 0);
+    uint64_t generation = controller.request(65'000, SeekMode::Exact);
 
     controller.markRendered(generation);
 
@@ -180,8 +197,8 @@ void test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn() {
 
 void test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget() {
     SeekController controller;
-    uint64_t first = controller.request(10'000, 0);
-    controller.request(20'000, 0);
+    uint64_t first = controller.request(10'000, SeekMode::Exact);
+    controller.request(20'000, SeekMode::Exact);
 
     controller.markRendered(first);
 
@@ -197,14 +214,14 @@ void test_PL4_boundary_playerThatNeverSoughtReportsTheRenderedFrame() {
 void test_PL4_normal_seekNotYetOnScreenIsStillSeeking() {
     SeekController controller;
 
-    controller.request(60'000, 0);
+    controller.request(60'000, SeekMode::Exact);
 
     assert(controller.isSeeking());
 }
 
 void test_PL4_normal_seekOnScreenIsNoLongerSeeking() {
     SeekController controller;
-    uint64_t generation = controller.request(60'000, 0);
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
 
     controller.markRendered(generation);
 
@@ -213,8 +230,8 @@ void test_PL4_normal_seekOnScreenIsNoLongerSeeking() {
 
 void test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking() {
     SeekController controller;
-    uint64_t first = controller.request(50'000, 0);
-    controller.request(60'000, 0);
+    uint64_t first = controller.request(50'000, SeekMode::Exact);
+    controller.request(60'000, SeekMode::Exact);
 
     controller.markRendered(first);
 
@@ -223,7 +240,7 @@ void test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking() {
 
 void test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn() {
     SeekController controller;
-    controller.markRendered(controller.request(59'000, 0));
+    controller.markRendered(controller.request(59'000, SeekMode::Exact));
 
     uint64_t restore = controller.requestRestore(59'500);
     assert(controller.isSeeking());
@@ -236,6 +253,54 @@ void test_PL4_boundary_playerThatNeverSoughtIsNotSeeking() {
     SeekController controller;
 
     assert(!controller.isSeeking());
+}
+
+void seekIsLandingUntilItsFrameIsDrawn() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+
+    assert(controller.landingInProgress(generation));
+
+    controller.markRendered(generation);
+    assert(!controller.landingInProgress(generation));
+}
+
+void playerThatNeverSoughtHasNoLandingInProgress() {
+    SeekController controller;
+
+    assert(!controller.landingInProgress(controller.generation()));
+}
+
+void landingWithoutProgressForTheStallTimeoutIsNoLongerInProgress() {
+    SeekController controller;
+    SeekController::Time requested = SeekController::now();
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time afterRequest = SeekController::now();
+
+    assert(controller.landingInProgress(generation, requested + SeekController::kLandingStallTimeout - milliseconds(1)));
+    assert(!controller.landingInProgress(generation, afterRequest + SeekController::kLandingStallTimeout));
+}
+
+void decodedFramesKeepASlowLandingInProgress() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time decoded = SeekController::now() + milliseconds(1500);
+
+    controller.markLandingProgress(generation, decoded);
+
+    assert(controller.landingInProgress(generation, decoded + SeekController::kLandingStallTimeout - milliseconds(1)));
+    assert(!controller.landingInProgress(generation, decoded + SeekController::kLandingStallTimeout));
+}
+
+void progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress() {
+    SeekController controller;
+    uint64_t older = controller.request(50'000, SeekMode::Exact);
+    uint64_t newest = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time afterRequest = SeekController::now();
+
+    controller.markLandingProgress(older, afterRequest + milliseconds(1500));
+
+    assert(!controller.landingInProgress(newest, afterRequest + SeekController::kLandingStallTimeout));
 }
 
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
@@ -309,6 +374,7 @@ int main() {
     test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
     test_C19_edge_staleRenderDoesNotSettleNewerTarget();
     test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
+    restoreOfADrawnFrameSeeksExactlyBackToIt();
     test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition();
     test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn();
     test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget();
@@ -318,6 +384,11 @@ int main() {
     test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking();
     test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn();
     test_PL4_boundary_playerThatNeverSoughtIsNotSeeking();
+    seekIsLandingUntilItsFrameIsDrawn();
+    playerThatNeverSoughtHasNoLandingInProgress();
+    landingWithoutProgressForTheStallTimeoutIsNoLongerInProgress();
+    decodedFramesKeepASlowLandingInProgress();
+    progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();
