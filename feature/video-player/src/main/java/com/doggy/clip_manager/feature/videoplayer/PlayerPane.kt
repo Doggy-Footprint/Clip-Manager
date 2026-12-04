@@ -139,7 +139,7 @@ private fun PlayerContent(
     val trackChoices = viewModel.trackChoices
     var subtitleText by remember { mutableStateOf<String?>(null) }
     val pausedAtMs = if (isPlaying) null else sliderPositionMs.toLong()
-    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitle, isPlaying, pausedAtMs) {
+    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
         if (trackChoices.subtitle == SubtitleChoice.Off) {
             subtitleText = null
             return@LaunchedEffect
