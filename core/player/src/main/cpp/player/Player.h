@@ -170,6 +170,7 @@ private:
     AVCodecContext *videoCtx_ = nullptr;
     AVBSFContext *bsf_ = nullptr;
     struct SwsContext *sws_ = nullptr;
+    std::vector<uint8_t> unturnedRgba_;
 
     bool hasAudio_ = false;
     int audioOutputRate_ = 0;
