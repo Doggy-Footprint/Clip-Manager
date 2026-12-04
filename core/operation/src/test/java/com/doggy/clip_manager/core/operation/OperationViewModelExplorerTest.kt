@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,8 +26,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class OperationViewModelExplorerTest {
 
+    private val main = UnconfinedTestDispatcher()
+
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val mainDispatcherRule = MainDispatcherRule(main)
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -79,6 +82,31 @@ class OperationViewModelExplorerTest {
         awaitUntil { file.exists() && !viewModel.busy.value }
 
         assertEquals("data", file.readText())
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun delete_offeringUndo_withdrawsTheOfferOnceTheUndoWindowPasses() {
+        val file = tempFolder.newFile("late.txt")
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
+        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
+        main.scheduler.advanceTimeBy(UNDO_WINDOW_MS - 1)
+        assertFalse(viewModel.undoableTrash.value.isEmpty())
+        main.scheduler.advanceTimeBy(2)
+
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun deleteOfferingShellUndo_offersTheUndoToTheShellAndNotToTheScreen() {
+        val file = tempFolder.newFile("viewer.mp4")
+
+        viewModel.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
+        awaitUntil { viewModel.shellUndoableTrash.value.isNotEmpty() }
+
+        assertEquals(listOf("viewer.mp4"), viewModel.shellUndoableTrash.value.map { it.name })
         assertTrue(viewModel.undoableTrash.value.isEmpty())
     }
 

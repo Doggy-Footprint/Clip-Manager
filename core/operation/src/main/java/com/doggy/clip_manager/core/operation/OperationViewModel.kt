@@ -25,15 +25,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-private sealed interface PendingConsent {
-    data object PasteRetry : PendingConsent
-    data class DeleteRetry(
-        val source: FileOperationSource,
-        val remaining: List<FileOperationSource>,
-        val restorable: List<TrashEntry>?,
-    ) : PendingConsent
-}
-
 @HiltViewModel
 class OperationViewModel @Inject constructor(
     private val fileOperationRepository: FileOperationRepository,
@@ -63,8 +54,9 @@ class OperationViewModel @Inject constructor(
     private val _trashEntries = MutableStateFlow<List<TrashEntry>>(emptyList())
     val trashEntries: StateFlow<List<TrashEntry>> = _trashEntries.asStateFlow()
 
-    private val _undoableTrash = MutableStateFlow<List<TrashEntry>>(emptyList())
-    val undoableTrash: StateFlow<List<TrashEntry>> = _undoableTrash.asStateFlow()
+    private val trashUndo = TrashUndo(viewModelScope)
+    val undoableTrash: StateFlow<List<TrashEntry>> = trashUndo.onScreen
+    val shellUndoableTrash: StateFlow<List<TrashEntry>> = trashUndo.inShell
 
     private val _showTrash = MutableStateFlow(false)
     val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
@@ -224,10 +216,15 @@ class OperationViewModel @Inject constructor(
 
     fun delete(sources: List<FileOperationSource>, offerUndo: Boolean = false) {
         if (sources.isEmpty()) return
-        viewModelScope.launch { runDeleteQueue(sources, if (offerUndo) emptyList() else null) }
+        viewModelScope.launch { runDeleteQueue(sources, if (offerUndo) emptyList() else null, undoInShell = false) }
     }
 
-    private suspend fun runDeleteQueue(sources: List<FileOperationSource>, restorable: List<TrashEntry>?) {
+    fun deleteOfferingShellUndo(sources: List<FileOperationSource>) {
+        if (sources.isEmpty()) return
+        viewModelScope.launch { runDeleteQueue(sources, emptyList(), undoInShell = true) }
+    }
+
+    private suspend fun runDeleteQueue(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean) {
         _busy.value = true
         var remaining = sources
         var trashed = restorable
@@ -236,7 +233,7 @@ class OperationViewModel @Inject constructor(
             val outcome = try {
                 trashRepository.delete(listOf(source)).first()
             } catch (e: ConsentRequiredException) {
-                pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1), trashed)
+                pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1), trashed, undoInShell)
                 _consentRequest.value = e.intentSender
                 _busy.value = false
                 return
@@ -249,12 +246,12 @@ class OperationViewModel @Inject constructor(
         }
         _busy.value = false
         clearSelection()
-        if (!trashed.isNullOrEmpty()) _undoableTrash.value = trashed
+        if (!trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
         bumpRefresh()
     }
 
     fun undoTrash(entries: List<TrashEntry>) {
-        _undoableTrash.value = emptyList()
+        if (entries == trashUndo.onScreen.value) trashUndo.dropFromScreen()
         viewModelScope.launch {
             _busy.value = true
             val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
@@ -264,9 +261,9 @@ class OperationViewModel @Inject constructor(
         }
     }
 
-    fun consumeUndoableTrash() {
-        _undoableTrash.value = emptyList()
-    }
+    fun consumeUndoableTrash() = trashUndo.dropFromScreen()
+
+    internal fun takeShellUndo() = trashUndo.takeFromShell()
 
     suspend fun rename(file: File, newName: String): NameChange =
         fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) bumpRefresh() }
@@ -389,7 +386,7 @@ class OperationViewModel @Inject constructor(
                 launchPaste { runPasteQueue(session, null) }
             }
             is PendingConsent.DeleteRetry -> viewModelScope.launch {
-                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable)
+                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable, pending.undoInShell)
             }
         }
     }
