@@ -141,6 +141,7 @@ fun BrowserScreenRoute(
             onSearchChange = viewModel::setSearch,
             onPlaceClick = viewModel::goTo,
             scrollMemory = viewModel.scrollMemory,
+            nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
         )

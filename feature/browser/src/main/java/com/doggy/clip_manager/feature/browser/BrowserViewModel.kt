@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.FileListing
@@ -70,6 +71,7 @@ class BrowserViewModel @Inject constructor(
     private val layout = MutableStateFlow(optionsStore.loadLayout())
     private val searchQuery = MutableStateFlow<String?>(null)
     internal val scrollMemory = ScrollMemory()
+    internal val nameRequests = mutableStateOf<NameRequest?>(null)
     private val bookmarkDirs = MutableStateFlow(bookmarkStore.load())
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
