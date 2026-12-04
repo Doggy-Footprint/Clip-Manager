@@ -1,0 +1,14 @@
+first fix57 flow run, 03:23-03:36 KST: A1, A2, A3 PASS. A5 and A6 left no verdict and no screenshot. R2 hung in "ui.py goto test/audio_long" and was killed at 03:36.
+host load averages at 03:35: 57.04 45.61 31.99 (top processes: six eslint runs from another project, then qemu)
+/data/anr on the AVD after the hang:
+anr_2026-12-05-03-35-09-155: Cmd line: com.google.android.apps.docs Subject: ContentProvider not responding
+anr_2026-12-05-03-35-11-353: Cmd line: system_server Subject: Blocked in monitor com.android.server.am.ActivityManagerService on monitor thread (watchdog.monitor) for 33s, Blocked in handler on display thread (android.display) for 39s, Blocked in handler on ActivityManager (ActivityManager) for 46s
+anr_2026-12-05-03-36-41-772: Cmd line: com.doggy.clip_manager Subject: Input dispatching timed out (... MainActivity ... Waited 5222ms for FocusEvent(hasFocus=true)).
+clip_manager main thread in that trace: Runnable, at PhoneWindow.getDecorView <- ComponentActivity$ReportFullyDrawnExecutorImpl.onDraw <- ViewRootImpl.draw <- Choreographer.doFrame
+uiautomator dump took 58 s at 03:37 and 2 s at 03:41 after the load dropped to 10.
+
+cpu-check.sh at host load 7-16, main thread cpu over 30 s of playback of long_tone_90s.mp3:
+fix57: 37 ticks (100 per s)
+master: 48 ticks (100 per s)
+
+rerun of A5, A6, R2 on the same fix57 apk at 03:44: all PASS (flows-57b.txt)

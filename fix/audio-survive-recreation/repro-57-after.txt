@@ -1,0 +1,11 @@
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/repro-57.sh fix57
+before dark mode: title=Long Tone elapsed=26s speed=1.5x playing
+after dark mode:  title=Long Tone elapsed=52s speed=1.5x playing
+PASS dark mode: 19s -> 40s, still 1.5x and playing
+paused before process death: title=Long Tone elapsed=83s speed=1.25x paused
+process after kill: gone
+after process death: title=Long Tone elapsed=83s speed=1.25x paused
+PASS process death: paused at 83s 1.25x -> 83s 1.25x paused
+crash buffer empty
+no new anr
+exit=0

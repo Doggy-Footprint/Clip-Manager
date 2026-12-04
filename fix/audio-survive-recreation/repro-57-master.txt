@@ -1,0 +1,9 @@
+before dark mode: title=Long Tone elapsed=26s speed=1.5x playing
+after dark mode:  title=Long Tone elapsed=11s speed=1x playing
+FAIL dark mode: 19s at 1.5x playing -> 3s at 1x playing
+paused before process death: title=Long Tone elapsed=17s speed=1.25x paused
+process after kill: gone
+after process death: title=Long Tone elapsed=12s speed=1x playing
+FAIL process death: paused at 17s 1.25x -> 4s at 1x playing
+crash buffer empty
+no new anr

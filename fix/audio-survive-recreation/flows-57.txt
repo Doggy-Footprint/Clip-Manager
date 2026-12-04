@@ -1,0 +1,6 @@
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/run-audio-flows.sh fix57
+[A1-tags-artwork] PASS A1
+[A2-time-labels] labels: '0:02' '0:14'  -> '0:07' '0:14' 
+[A2-time-labels] PASS A2
+[A3-audio-next] PASS A3
+exit=1
