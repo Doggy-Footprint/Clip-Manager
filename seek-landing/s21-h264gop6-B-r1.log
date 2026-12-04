@@ -1,0 +1,28 @@
+12-05 00:24:47.342 18746 18795 I ClipPlayer: first frame after seek latency_ms=35 position_ms=0 decoder=hw flush_ms=0.0 inputs_queued=4 outputs_unrendered=0 max_in_flight=4 input_timeouts=0 output_timeouts=2 input_wait_ms=0.2 output_wait_ms=25.9
+12-05 00:25:30.396 18746 18746 I ClipPlayer: seek request generation=2 positionMs=22243 mode=-1
+12-05 00:25:30.396 18746 18746 I ClipPlayer: seek request generation=3 positionMs=22243 mode=1
+12-05 00:25:30.609 18746 18795 I ClipPlayer: first frame after seek latency_ms=206 position_ms=22266 decoder=hw flush_ms=2.7 inputs_queued=134 outputs_unrendered=128 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=19.2 output_wait_ms=55.2
+12-05 00:25:35.396 18746 18746 I ClipPlayer: seek request generation=4 positionMs=33269 mode=-1
+12-05 00:25:35.396 18746 18746 I ClipPlayer: seek request generation=5 positionMs=33269 mode=1
+12-05 00:25:35.595 18746 18795 I ClipPlayer: first frame after seek latency_ms=194 position_ms=33300 decoder=hw flush_ms=3.8 inputs_queued=104 outputs_unrendered=99 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=18.7 output_wait_ms=49.2
+12-05 00:25:40.494 18746 18746 I ClipPlayer: seek request generation=6 positionMs=6730 mode=-1
+12-05 00:25:40.494 18746 18746 I ClipPlayer: seek request generation=7 positionMs=6730 mode=1
+12-05 00:25:40.565 18746 18795 I ClipPlayer: first frame after seek latency_ms=67 position_ms=6733 decoder=hw flush_ms=2.8 inputs_queued=27 outputs_unrendered=22 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=8.6 output_wait_ms=18.1
+12-05 00:25:45.546 18746 18746 I ClipPlayer: seek request generation=8 positionMs=26602 mode=-1
+12-05 00:25:45.546 18746 18746 I ClipPlayer: seek request generation=9 positionMs=26602 mode=1
+12-05 00:25:45.695 18746 18795 I ClipPlayer: first frame after seek latency_ms=146 position_ms=26633 decoder=hw flush_ms=2.9 inputs_queued=86 outputs_unrendered=79 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=11.2 output_wait_ms=37.7
+12-05 00:25:50.627 18746 18746 I ClipPlayer: seek request generation=10 positionMs=17756 mode=-1
+12-05 00:25:50.627 18746 18746 I ClipPlayer: seek request generation=11 positionMs=17756 mode=1
+12-05 00:25:50.932 18746 18795 I ClipPlayer: first frame after seek latency_ms=304 position_ms=17766 decoder=hw flush_ms=4.7 inputs_queued=178 outputs_unrendered=173 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=24.6 output_wait_ms=73.9
+12-05 00:25:55.653 18746 18746 I ClipPlayer: seek request generation=12 positionMs=37692 mode=-1
+12-05 00:25:55.653 18746 18746 I ClipPlayer: seek request generation=13 positionMs=37692 mode=1
+12-05 00:25:55.782 18746 18795 I ClipPlayer: first frame after seek latency_ms=124 position_ms=37700 decoder=hw flush_ms=2.2 inputs_queued=55 outputs_unrendered=51 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=9.0 output_wait_ms=31.7
+12-05 00:26:00.719 18746 18746 I ClipPlayer: seek request generation=14 positionMs=13397 mode=-1
+12-05 00:26:00.719 18746 18746 I ClipPlayer: seek request generation=15 positionMs=13397 mode=1
+12-05 00:26:00.803 18746 18795 I ClipPlayer: first frame after seek latency_ms=82 position_ms=13400 decoder=hw flush_ms=3.2 inputs_queued=49 outputs_unrendered=42 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=6.2 output_wait_ms=23.3
+12-05 00:26:05.916 18746 18746 I ClipPlayer: seek request generation=16 positionMs=28846 mode=-1
+12-05 00:26:05.917 18746 18746 I ClipPlayer: seek request generation=17 positionMs=28846 mode=1
+12-05 00:26:06.176 18746 18795 I ClipPlayer: first frame after seek latency_ms=257 position_ms=28866 decoder=hw flush_ms=1.9 inputs_queued=151 outputs_unrendered=146 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=23.7 output_wait_ms=55.1
+12-05 00:26:11.069 18746 18746 I ClipPlayer: seek request generation=18 positionMs=4551 mode=-1
+12-05 00:26:11.069 18746 18746 I ClipPlayer: seek request generation=19 positionMs=4551 mode=1
+12-05 00:26:11.325 18746 18795 I ClipPlayer: first frame after seek latency_ms=253 position_ms=4566 decoder=hw flush_ms=8.2 inputs_queued=142 outputs_unrendered=137 max_in_flight=7 input_timeouts=0 output_timeouts=0 input_wait_ms=22.2 output_wait_ms=57.1
