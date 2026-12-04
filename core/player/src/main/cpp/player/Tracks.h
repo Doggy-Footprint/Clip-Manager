@@ -14,6 +14,8 @@ struct StreamInfo {
     bool playable;
     std::string language;
     std::string title;
+    bool isDefault = false;
+    bool forced = false;
 };
 
 enum class PacketRoute { Video, Audio, Subtitle, Drop };

@@ -74,6 +74,11 @@ public:
         return result;
     }
 
+    bool hasPending() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return pending_.has_value();
+    }
+
     uint64_t generation() const {
         return generation_.load(std::memory_order_relaxed);
     }

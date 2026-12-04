@@ -33,6 +33,10 @@ internal class QueueNavigator : ExtensionNavigator {
         closed++
     }
 
+    override fun closeVideo() {
+        openState = openState.closeVideo()
+    }
+
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit

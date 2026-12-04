@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -42,8 +43,10 @@ internal fun ZipNameDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var input by remember(initialName) { mutableStateOf(TextFieldValue(initialName, TextRange(0, zipStemLength(initialName)))) }
-    var error by remember(initialName) { mutableStateOf<Int?>(null) }
+    var input by rememberSaveable(initialName, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initialName, TextRange(0, zipStemLength(initialName))))
+    }
+    var error by rememberSaveable(initialName) { mutableStateOf<Int?>(null) }
     var busy by remember(initialName) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val submit: () -> Unit = {

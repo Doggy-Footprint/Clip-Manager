@@ -8,9 +8,11 @@ data class MediaTrack(
     val language: String?,
     val title: String?,
     val playable: Boolean,
+    val isDefault: Boolean = false,
+    val forced: Boolean = false,
 )
 
-private const val ID_FIELDS = 3
+private const val ID_FIELDS = 5
 private const val LABEL_FIELDS = 2
 private const val NATIVE_AUDIO = 0
 
@@ -26,6 +28,8 @@ internal fun mediaTracks(ids: IntArray?, labels: Array<String>?): List<MediaTrac
             language = labels[label].ifEmpty { null },
             title = labels[label + 1].ifEmpty { null },
             playable = ids[id + 2] != 0,
+            isDefault = ids[id + 3] != 0,
+            forced = ids[id + 4] != 0,
         )
     }
 }

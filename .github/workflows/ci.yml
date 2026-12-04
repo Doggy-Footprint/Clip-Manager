@@ -51,6 +51,11 @@ jobs:
       - name: Screenshot verify mode is committed
         run: scripts/check-screenshot-config.sh
 
+      - name: FFmpeg for the native decoder tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg pkg-config libavformat-dev libavcodec-dev libswresample-dev libavutil-dev
+
       - name: Native host tests
         run: scripts/test-native.sh
 

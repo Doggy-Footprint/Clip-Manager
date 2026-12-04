@@ -56,6 +56,8 @@ data class OpenState(
 
     fun closeOverlay(): OpenState = copy(overlaySlot = null)
 
+    fun closeVideo(): OpenState = copy(videoSlot = null)
+
     private fun slotShowing(request: OpenRequest): OpenSlot<OpenRequest>? = when (request) {
         is OpenRequest.Video -> videoSlot
         is OpenRequest.Overlay -> overlaySlot
@@ -78,6 +80,8 @@ interface ExtensionNavigator {
     fun openAdjacent(from: OpenRequest, offset: Int)
 
     fun closeOverlay()
+
+    fun closeVideo()
 
     fun setFullscreen(fullscreen: Boolean)
 
