@@ -114,6 +114,7 @@ private fun PlayerContent(
     var wasPlayingBeforeDrag by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionCount by remember { mutableIntStateOf(0) }
+    var endedAtMs by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(isDragging) {
         var previousPositionMs = -1L
@@ -123,6 +124,7 @@ private fun PlayerContent(
             sliderPositionMs = positionMs.toFloat()
             isPlaying = player.isPlaying()
             if (reachedEnd(previousPositionMs, positionMs, durationMs, isPlaying, isSeeking)) {
+                endedAtMs = positionMs
                 player.finish(viewModel.repeatMode, queue)
                 isPlaying = player.isPlaying()
             }
@@ -195,8 +197,7 @@ private fun PlayerContent(
             aspectPreference.mode = mode
         },
         onTogglePlayback = {
-            val isSeeking = player.isSeeking()
-            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs, isSeeking)) player.seekTo(0, SeekMode.EXACT)
+            if (!player.isPlaying() && player.positionMs() == endedAtMs) player.seekTo(0, SeekMode.EXACT)
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()
             interactionCount++
