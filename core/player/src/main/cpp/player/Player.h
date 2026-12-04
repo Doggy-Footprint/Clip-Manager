@@ -101,7 +101,7 @@ private:
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
-    SeekLanding landing_;
+    SeekLanding landing_{SeekMode::Exact, 0};
     uint64_t landingGeneration_ = 0;
     FramePacer pacer_{clock_, seekController_, running_, playing_};
     int64_t durationMs_ = 0;

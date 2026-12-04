@@ -7,7 +7,7 @@
 
 namespace clip {
 
-enum class SeekMode : int { Scrub = -1, Keyframe = 0, Exact = 1 };
+enum class SeekMode : int { Scrub = -1, Exact = 1 };
 
 struct SeekRequest {
     int64_t positionMs;
@@ -79,7 +79,7 @@ private:
     std::atomic<uint64_t> generation_{0};
     mutable std::mutex mutex_;
     std::optional<SeekRequest> pending_;
-    SeekRequest latest_{0, SeekMode::Keyframe, 0};
+    SeekRequest latest_{0, SeekMode::Exact, 0};
     uint64_t rendered_ = 0;
 };
 

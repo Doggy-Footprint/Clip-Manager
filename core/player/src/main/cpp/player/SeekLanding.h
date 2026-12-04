@@ -13,7 +13,6 @@ class SeekLanding {
 public:
     static constexpr int64_t kToleranceMs = 1;
 
-    SeekLanding() = default;
     SeekLanding(SeekMode mode, int64_t targetMs) : mode_(mode), targetMs_(targetMs) {}
 
     FrameLanding offer(double positionSeconds) {
@@ -32,8 +31,8 @@ public:
     }
 
 private:
-    SeekMode mode_ = SeekMode::Keyframe;
-    int64_t targetMs_ = 0;
+    SeekMode mode_;
+    int64_t targetMs_;
     std::optional<double> heldSeconds_;
 };
 
