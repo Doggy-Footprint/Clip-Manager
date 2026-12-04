@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import kotlin.math.min
@@ -58,6 +59,21 @@ class ZoomableTest {
 
         composeTestRule.onNodeWithTag("zoom").performTouchInput { doubleClick(center) }
         composeTestRule.waitForIdle()
+        assertEquals(ZoomTransform.Identity, zoom.transform)
+    }
+
+    @Test
+    fun twoQuickSwipes_atFit_doNotZoom() {
+        val zoom = ZoomState(landscape)
+        composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
+
+        composeTestRule.onNodeWithTag("zoom").performTouchInput {
+            swipeDown(startY = height * 0.25f, endY = height * 0.75f, durationMillis = 80)
+            advanceEventTime(50)
+            swipeDown(startY = height * 0.25f, endY = height * 0.75f, durationMillis = 80)
+        }
+        composeTestRule.waitForIdle()
+
         assertEquals(ZoomTransform.Identity, zoom.transform)
     }
 
