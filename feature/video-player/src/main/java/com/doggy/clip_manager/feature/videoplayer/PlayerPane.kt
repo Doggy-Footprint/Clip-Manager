@@ -2,10 +2,12 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,6 +43,7 @@ internal fun PlayerPane(
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
     onStartEdit: ((durationUs: Long) -> Unit)? = null,
     sizeBytes: Long? = null,
     queue: PlayQueue? = null,
@@ -50,6 +53,7 @@ internal fun PlayerPane(
 ) {
     HideSystemBars(hidden = isFullscreen)
     if (path == null) {
+        SideEffect(viewModel::close)
         EmptyState(
             icon = ClipIcons.Video,
             title = stringResource(R.string.feature_video_player_empty_title),
@@ -57,6 +61,8 @@ internal fun PlayerPane(
         )
         return
     }
+    val onBack = onClose?.let { close -> if (isFullscreen) onToggleFullscreen else close }
+    BackHandler(enabled = onBack != null) { onBack?.invoke() }
     LaunchedEffect(path) {
         viewModel.open(path)
         metadataViewModel.bind(path, MediaKind.VIDEO)
@@ -69,7 +75,7 @@ internal fun PlayerPane(
     val currentPath = viewModel.path ?: return
     key(currentPath) {
         Box(modifier) {
-            PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onStartEdit)
+            PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onBack, onStartEdit)
         }
     }
 }
@@ -83,6 +89,7 @@ private fun PlayerContent(
     fileActions: ViewerFileActions?,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
+    onBack: (() -> Unit)?,
     onStartEdit: ((durationUs: Long) -> Unit)?,
 ) {
     val player = viewModel.player
@@ -114,6 +121,7 @@ private fun PlayerContent(
     var wasPlayingBeforeDrag by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionCount by remember { mutableIntStateOf(0) }
+    var endedAtMs by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(isDragging) {
         var previousPositionMs = -1L
@@ -123,6 +131,7 @@ private fun PlayerContent(
             sliderPositionMs = positionMs.toFloat()
             isPlaying = player.isPlaying()
             if (reachedEnd(previousPositionMs, positionMs, durationMs, isPlaying, isSeeking)) {
+                endedAtMs = positionMs
                 player.finish(viewModel.repeatMode, queue)
                 isPlaying = player.isPlaying()
             }
@@ -195,15 +204,14 @@ private fun PlayerContent(
             aspectPreference.mode = mode
         },
         onTogglePlayback = {
-            val isSeeking = player.isSeeking()
-            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs, isSeeking)) player.seekTo(0, SeekMode.KEYFRAME)
+            if (!player.isPlaying() && player.positionMs() == endedAtMs) player.seekTo(0, SeekMode.EXACT)
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()
             interactionCount++
         },
         onSkip = { deltaMs ->
             val target = skipTargetMs(player.positionMs(), deltaMs, durationMs)
-            player.seekTo(target, SeekMode.KEYFRAME)
+            player.seekTo(target, SeekMode.EXACT)
             sliderPositionMs = target.toFloat()
             interactionCount++
         },
@@ -224,8 +232,10 @@ private fun PlayerContent(
         },
         isFullscreen = isFullscreen,
         onToggleFullscreen = onToggleFullscreen,
+        onBack = onBack,
         onStartEdit = onStartEdit?.let { start -> { start(durationMs * 1_000L) } },
         onSeekFinished = {
+            player.seekTo(sliderPositionMs.toLong(), SeekMode.EXACT)
             scrubThrottle.onDragEnd()
             isDragging = false
             gestureRecorder.onFinished()
@@ -239,13 +249,13 @@ private fun PlayerContent(
         onRemoveBookmark = metadataViewModel::removeBookmark,
         onSeekTo = { positionMs ->
             val target = positionMs.coerceIn(0L, maxOf(durationMs, 0L))
-            player.seekTo(target, SeekMode.KEYFRAME)
+            player.seekTo(target, SeekMode.EXACT)
             sliderPositionMs = target.toFloat()
             interactionCount++
         },
         onSeekBack = {
             seekHistory.back(player.positionMs())?.let { target ->
-                player.seekTo(target, SeekMode.KEYFRAME)
+                player.seekTo(target, SeekMode.EXACT)
                 sliderPositionMs = target.toFloat()
             }
             canSeekBack = seekHistory.canBack
@@ -254,7 +264,7 @@ private fun PlayerContent(
         },
         onSeekForward = {
             seekHistory.forward(player.positionMs())?.let { target ->
-                player.seekTo(target, SeekMode.KEYFRAME)
+                player.seekTo(target, SeekMode.EXACT)
                 sliderPositionMs = target.toFloat()
             }
             canSeekBack = seekHistory.canBack

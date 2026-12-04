@@ -157,7 +157,7 @@ class ViewerFileActionsHostTest {
 
         assertEquals(c, navigator.openState.overlay)
         assertEquals(listOf(a, c), navigator.openState.overlaySlot?.queue)
-        assertEquals(listOf("b.jpg"), operations.undoableTrash.value.map { it.name })
+        assertEquals(listOf("b.jpg"), operations.shellUndoableTrash.value.map { it.name })
     }
 
     @Test
@@ -173,7 +173,7 @@ class ViewerFileActionsHostTest {
         tapSettled.countDown()
         awaitDeleted(b.file)
 
-        assertEquals(listOf("b.jpg"), operations.undoableTrash.value.map { it.name })
+        assertEquals(listOf("b.jpg"), operations.shellUndoableTrash.value.map { it.name })
     }
 
     @Test
@@ -213,9 +213,9 @@ class ViewerFileActionsHostTest {
         showOpenViewer()
 
         choose("삭제")
-        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.undoableTrash.value.isNotEmpty() }
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.shellUndoableTrash.value.isNotEmpty() }
         assertFalse(file.exists())
-        operations.undoTrash(operations.undoableTrash.value)
+        operations.undoTrash(operations.shellUndoableTrash.value)
         composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { file.exists() && !operations.busy.value }
 
         assertEquals(listOf<Byte>(9), file.readBytes().toList())

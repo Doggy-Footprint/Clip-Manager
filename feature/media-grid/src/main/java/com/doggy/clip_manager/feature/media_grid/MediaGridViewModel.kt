@@ -29,7 +29,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -45,7 +44,6 @@ class MediaGridViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    private val kind = MutableStateFlow(MediaKind.VIDEO)
     private val reloadCount = MutableStateFlow(0)
 
     val selectedUri: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_SELECTED_URI, null)
@@ -53,15 +51,13 @@ class MediaGridViewModel @Inject constructor(
     val treatAsPathless: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_TREAT_AS_PATHLESS, false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<MediaGridUiState> = combine(kind, reloadCount) { kind, _ -> kind }
-        .mapLatest { kind ->
-            MediaGridUiState.Success(mediaRepository.query(MediaQuery(setOf(kind))))
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaGridUiState.Loading)
-
-    fun setKind(newKind: MediaKind) {
-        kind.value = newKind
+    private val uiStates: Map<MediaKind, StateFlow<MediaGridUiState>> = MediaKind.entries.associateWith { kind ->
+        reloadCount
+            .mapLatest { MediaGridUiState.Success(mediaRepository.query(MediaQuery(setOf(kind)))) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaGridUiState.Loading)
     }
+
+    fun uiState(kind: MediaKind): StateFlow<MediaGridUiState> = uiStates.getValue(kind)
 
     fun reload() {
         reloadCount.value++
@@ -90,7 +86,7 @@ fun MediaGridRoute(
     operations: OperationViewModel = hiltViewModel(),
 ) {
     val permission = rememberStoragePermissionState()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState(kind).collectAsStateWithLifecycle()
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
     val message by operations.message.collectAsStateWithLifecycle()
     val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
@@ -98,7 +94,6 @@ fun MediaGridRoute(
 
     BackHandler(enabled = selectionMode && navigator.openState.overlay == null) { operations.clearSelection() }
 
-    LaunchedEffect(kind) { viewModel.setKind(kind) }
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
     }

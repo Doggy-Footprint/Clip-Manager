@@ -48,7 +48,9 @@ std::vector<StreamInfo> probeStreams(const AVFormatContext *fmt) {
         StreamKind kind = kindOf(stream->codecpar->codec_type);
         AVCodecID id = stream->codecpar->codec_id;
         bool playable = kind == StreamKind::Subtitle ? isTextSubtitle(id) : avcodec_find_decoder(id) != nullptr;
-        streams.push_back({static_cast<int>(i), kind, playable, tag(stream, "language"), tag(stream, "title")});
+        streams.push_back({static_cast<int>(i), kind, playable, tag(stream, "language"), tag(stream, "title"),
+                           (stream->disposition & AV_DISPOSITION_DEFAULT) != 0,
+                           (stream->disposition & AV_DISPOSITION_FORCED) != 0});
     }
     return streams;
 }

@@ -30,12 +30,25 @@ bool AudioDecoder::open(const AVStream *stream) {
         return false;
     }
     timeBase_ = stream->time_base;
-    swr_alloc_set_opts2(&swr_, &outLayout_, AV_SAMPLE_FMT_S16, outSampleRate_, &context_->ch_layout,
-                        context_->sample_fmt, context_->sample_rate, 0, nullptr);
+    return true;
+}
+
+bool AudioDecoder::convertsFrom(const AVFrame *frame) {
+    if (swr_ != nullptr && frame->format == inFormat_ && frame->sample_rate == inSampleRate_ &&
+        av_channel_layout_compare(&frame->ch_layout, &inLayout_) == 0) {
+        return true;
+    }
+    swr_free(&swr_);
+    av_channel_layout_uninit(&inLayout_);
+    swr_alloc_set_opts2(&swr_, &outLayout_, AV_SAMPLE_FMT_S16, outSampleRate_, &frame->ch_layout,
+                        static_cast<AVSampleFormat>(frame->format), frame->sample_rate, 0, nullptr);
     if (swr_ == nullptr || swr_init(swr_) < 0) {
-        close();
+        swr_free(&swr_);
         return false;
     }
+    av_channel_layout_copy(&inLayout_, &frame->ch_layout);
+    inFormat_ = frame->format;
+    inSampleRate_ = frame->sample_rate;
     return true;
 }
 
@@ -47,6 +60,10 @@ void AudioDecoder::decode(const AVPacket *packet, const Sink &sink) {
     if (context_ == nullptr) return;
     avcodec_send_packet(context_, packet);
     while (avcodec_receive_frame(context_, frame_) == 0) {
+        if (!convertsFrom(frame_)) {
+            av_frame_unref(frame_);
+            continue;
+        }
         int capacity = swr_get_out_samples(swr_, frame_->nb_samples);
         pcm_.resize(static_cast<size_t>(capacity) * outChannels_);
         auto *out = reinterpret_cast<uint8_t *>(pcm_.data());
@@ -60,7 +77,8 @@ void AudioDecoder::decode(const AVPacket *packet, const Sink &sink) {
 
 void AudioDecoder::close() {
     if (context_ != nullptr) avcodec_free_context(&context_);
-    if (swr_ != nullptr) swr_free(&swr_);
+    swr_free(&swr_);
+    av_channel_layout_uninit(&inLayout_);
 }
 
 }

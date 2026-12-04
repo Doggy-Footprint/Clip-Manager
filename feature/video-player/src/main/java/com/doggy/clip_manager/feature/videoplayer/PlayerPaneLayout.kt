@@ -40,6 +40,7 @@ internal fun PlayerPaneLayout(
     videoContent: @Composable (Modifier) -> Unit,
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onStartEdit: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit = {},
     onAddBookmark: (positionMs: Long) -> Unit = {},
@@ -138,6 +139,7 @@ internal fun PlayerPaneLayout(
                 Column(modifier = Modifier.fillMaxSize()) {
                     PlayerTopBar(
                         uiState = uiState,
+                        onBack = onBack,
                         onAddBookmark = onAddBookmark,
                         onOpenBookmarks = { bookmarkSheetVisible = true },
                         onToggleFavorite = onToggleFavorite,

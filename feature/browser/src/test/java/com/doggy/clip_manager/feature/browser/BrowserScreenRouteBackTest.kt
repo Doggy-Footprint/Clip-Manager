@@ -52,6 +52,7 @@ class BrowserScreenRouteBackTest {
         val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
+            if (navigator.openState.video != null) BackHandler { navigator.closeVideo() }
             if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }
             if (browserShown) BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
@@ -98,6 +99,30 @@ class BrowserScreenRouteBackTest {
         pressBack()
 
         composeTestRule.waitUntil(5_000) { shows("inner") && !shows("notes.txt") }
+    }
+
+    @Test
+    fun back_afterTheBrowserReturnsUnderAnOpenVideo_closesTheVideoAndStaysInTheFolder() {
+        val dir = tempFolder.newFolder("back-root")
+        File(dir, "inner").mkdir()
+        File(dir, "inner/clip.mp4").writeBytes(ByteArray(16))
+        showRoute(dir)
+        tap("inner")
+        tap("clip.mp4")
+        assertEquals(File(dir, "inner/clip.mp4").path, navigator.openState.video)
+        browserShown = false
+        composeTestRule.waitForIdle()
+        browserShown = true
+        composeTestRule.waitForIdle()
+
+        pressBack()
+
+        assertEquals(null, navigator.openState.video)
+        composeTestRule.waitUntil(5_000) { shows("clip.mp4") }
+
+        pressBack()
+
+        composeTestRule.waitUntil(5_000) { shows("inner") && !shows("clip.mp4") }
     }
 
     @Test

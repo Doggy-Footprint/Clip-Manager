@@ -107,6 +107,10 @@ internal class FakeNavigator(current: OpenRequest, queue: List<OpenRequest> = em
         openState = openState.closeOverlay()
     }
 
+    override fun closeVideo() {
+        openState = openState.closeVideo()
+    }
+
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit

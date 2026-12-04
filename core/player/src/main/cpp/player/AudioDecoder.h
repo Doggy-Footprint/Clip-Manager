@@ -26,6 +26,7 @@ public:
     void decode(const AVPacket *packet, const Sink &sink);
 
 private:
+    bool convertsFrom(const AVFrame *frame);
     void close();
 
     int outSampleRate_;
@@ -34,6 +35,9 @@ private:
     AVRational timeBase_{1, 1};
     AVCodecContext *context_ = nullptr;
     SwrContext *swr_ = nullptr;
+    AVChannelLayout inLayout_{};
+    int inFormat_ = AV_SAMPLE_FMT_NONE;
+    int inSampleRate_ = 0;
     AVFrame *frame_ = nullptr;
     std::vector<int16_t> pcm_;
 };
