@@ -43,7 +43,7 @@ public:
     void pause();
     bool isPlaying() const;
     bool isSeeking() const;
-    void seekTo(int64_t positionMs, int mode);
+    void seekTo(int64_t positionMs, SeekMode mode);
     void setSpeed(double speed);
     int64_t positionMs() const;
     int64_t durationMs() const;

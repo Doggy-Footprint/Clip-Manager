@@ -229,11 +229,11 @@ bool Player::isPlaying() const { return playing_; }
 
 bool Player::isSeeking() const { return opened_ && seekController_.isSeeking(); }
 
-void Player::seekTo(int64_t positionMs, int mode) {
+void Player::seekTo(int64_t positionMs, SeekMode mode) {
     if (!opened_) return;
     uint64_t generation = seekController_.request(positionMs, mode);
     LOGI("seek request generation=%llu positionMs=%lld mode=%d",
-         static_cast<unsigned long long>(generation), static_cast<long long>(positionMs), mode);
+         static_cast<unsigned long long>(generation), static_cast<long long>(positionMs), static_cast<int>(mode));
 }
 
 void Player::setSpeed(double speed) {
