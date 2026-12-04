@@ -63,6 +63,20 @@ bool isBefore(int64_t pts, AVRational timeBase, int64_t startPts, AVRational sta
     return pts != AV_NOPTS_VALUE && startPts != AV_NOPTS_VALUE && av_compare_ts(pts, timeBase, startPts, startTimeBase) < 0;
 }
 
+NalCodec nalCodecOf(AVCodecID id) {
+    switch (id) {
+        case AV_CODEC_ID_H264: return NalCodec::H264;
+        case AV_CODEC_ID_HEVC: return NalCodec::Hevc;
+        default: return NalCodec::Other;
+    }
+}
+
+int64_t streamEndMs(const AVStream *stream, const MediaTimeline &timeline, int64_t containerDurationMs) {
+    if (stream->start_time == AV_NOPTS_VALUE || stream->duration == AV_NOPTS_VALUE) return containerDurationMs;
+    double endSeconds = (stream->start_time + stream->duration) * av_q2d(stream->time_base);
+    return static_cast<int64_t>(timeline.positionSeconds(endSeconds) * 1000);
+}
+
 double millis(std::chrono::steady_clock::duration duration) {
     return std::chrono::duration<double, std::milli>(duration).count();
 }
@@ -131,8 +145,12 @@ bool Player::open(const std::string &path) {
 
     durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
     timeline_ = MediaTimeline(fmt_->start_time != AV_NOPTS_VALUE ? fmt_->start_time : 0);
-    LOGI("timeline start_us=%lld duration_ms=%lld", static_cast<long long>(timeline_.streamMicros(0)),
-         static_cast<long long>(durationMs_));
+    videoEndMs_ = streamEndMs(videoStream, timeline_, durationMs_);
+    disposablePictures_ = DisposablePictures(nalCodecOf(videoParams_->codec_id), videoParams_->extradata,
+                                             static_cast<size_t>(std::max(videoParams_->extradata_size, 0)));
+    LOGI("timeline start_us=%lld duration_ms=%lld video_end_ms=%lld",
+         static_cast<long long>(timeline_.streamMicros(0)), static_cast<long long>(durationMs_),
+         static_cast<long long>(videoEndMs_));
     clock_.set(0.0);
     opened_ = true;
     running_ = true;
@@ -362,7 +380,7 @@ void Player::executeSeek(const SeekRequest &request) {
 
 void Player::beginLanding(uint64_t generation) {
     SeekRequest request = seekController_.latest();
-    landing_ = SeekLanding(request.mode, request.positionMs);
+    landing_ = SeekLanding(request.mode, request.positionMs, videoEndMs_);
     landingGeneration_ = generation;
     landingWork_ = LandingWork{};
     seekController_.markLandingProgress(generation);
@@ -380,13 +398,14 @@ void Player::land(double pts, uint64_t generation) {
     if (useHwDecoder_) {
         LOGI("first frame after seek latency_ms=%lld position_ms=%lld decoder=hw flush_ms=%.1f inputs_queued=%d "
              "outputs_unrendered=%d max_in_flight=%d input_timeouts=%d output_timeouts=%d input_wait_ms=%.1f "
-             "output_wait_ms=%.1f",
+             "output_wait_ms=%.1f disposable_skipped=%d",
              latencyMs, positionMs, millis(work.flush), work.inputsQueued, work.outputsUnrendered, work.maxInFlight,
-             work.inputTimeouts, work.outputTimeouts, millis(work.inputWait), millis(work.outputWait));
+             work.inputTimeouts, work.outputTimeouts, millis(work.inputWait), millis(work.outputWait),
+             work.disposableSkipped);
     } else {
         LOGI("first frame after seek latency_ms=%lld position_ms=%lld decoder=sw flush_ms=%.1f frames_decoded=%d "
-             "frames_held=%d",
-             latencyMs, positionMs, millis(work.flush), work.framesDecoded, work.framesHeld);
+             "frames_held=%d disposable_skipped=%d",
+             latencyMs, positionMs, millis(work.flush), work.framesDecoded, work.framesHeld, work.disposableSkipped);
     }
 }
 
@@ -396,6 +415,13 @@ bool Player::awaitFrameDemand(uint64_t generation) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return false;
+}
+
+bool Player::skipsDisposable(const AVPacket *packet) const {
+    if (!pendingImmediateFrame_ || packet->pts == AV_NOPTS_VALUE) return false;
+    double position = timeline_.positionSeconds(packet->pts * av_q2d(videoTimeBase_));
+    return landing_.neverDraws(position) &&
+           disposablePictures_.matches(packet->data, static_cast<size_t>(packet->size));
 }
 
 void Player::demuxLoop() {
@@ -689,6 +715,11 @@ void Player::videoLoop() {
             decodeTimestamps_.flush();
             if (videoCtx_) avcodec_flush_buffers(videoCtx_);
             landingWork_.flush += std::chrono::steady_clock::now() - flushStart;
+        }
+        if (!endOfStream && skipsDisposable(packet)) {
+            ++landingWork_.disposableSkipped;
+            av_packet_free(&packet);
+            continue;
         }
 
         if (useHwDecoder_) {

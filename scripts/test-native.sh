@@ -29,6 +29,7 @@ run_test() {
 
 run_test seek_controller_test
 run_test seek_landing_test
+run_test disposable_pictures_test
 run_test clock_test
 run_test time_stretch_test TimeStretch.cpp
 run_test tracks_test
