@@ -1,0 +1,119 @@
+# #39 AVD before (master a95ac36)
+/private/tmp/claude-501/s/711121420236/scratchpad/handoff/tinyapk/probe.apk: 1 file pushed, 0 skipped. 2.8 MB/s (8538 bytes in 0.003s)
+probe installed before: 
+install appop: No operations.
+Default mode: default
+after tap:     topResumedActivity=ActivityRecord{ff3609c u0 com.doggy.clip_manager/.MainActivity t1065}
+shot /private/tmp/claude-501/s/711121420236/scratchpad/handoff/shots/apk-avd-before-chooser.png
+no installer entry in chooser
+after pick:     topResumedActivity=ActivityRecord{ff3609c u0 com.doggy.clip_manager/.MainActivity t1065}
+shot /private/tmp/claude-501/s/711121420236/scratchpad/handoff/shots/apk-avd-before-after.png
+12-05 06:04:17.276  4241  4241 I ResolverListAdapter: Add DisplayResolveInfo component: ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}, intent component: ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}
+12-05 06:04:17.285   580   602 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=content://com.doggy.clip_manager.handoff/... typ=application/vnd.android.package-archive flg=0x3000001 cmp=com.google.android.packageinstaller/com.android.packageinstaller.InstallStart} with LAUNCH_MULTIPLE from uid 10207 (realCallingUid=10107) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-05 06:04:17.291   580   620 I ActivityManager: Start proc 4271:com.google.android.packageinstaller/u0a96 for next-top-activity {com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}
+12-05 06:04:17.346  4271  4271 E InstallStart: Requesting uid 10207 needs to declare permission android.permission.REQUEST_INSTALL_PACKAGES
+probe installed after: 
+RESULT apk: no installer screen
+
+# #39 S21+ before (master)
+12-05 06:09:23.935 18441 18441 E InstallStart: Requesting uid 10027 needs to declare permission android.permission.REQUEST_INSTALL_PACKAGES
+
+# #39 AVD after
+/private/tmp/claude-501/s/711121420236/scratchpad/handoff/tinyapk/probe.apk: 1 file pushed, 0 skipped. 6.8 MB/s (8538 bytes in 0.001s)
+probe installed before: 
+install appop: No operations.
+Default mode: default
+after tap:     topResumedActivity=ActivityRecord{995efb0 u0 com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity t1223}
+shot /private/tmp/claude-501/s/711121420236/scratchpad/handoff/shots/apk-avd-after-chooser.png
+no installer entry in chooser
+after pick:     topResumedActivity=ActivityRecord{995efb0 u0 com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity t1223}
+shot /private/tmp/claude-501/s/711121420236/scratchpad/handoff/shots/apk-avd-after-after.png
+LinearLayout       [366, 312, 914, 480] 'android:id/parentPanel'
+LinearLayout       [366, 312, 914, 370] 'android:id/topPanel'
+LinearLayout       [366, 312, 914, 362] 'android:id/title_template'
+ImageView          [390, 330, 422, 362] 'android:id/icon'
+ScrollView         [366, 370, 914, 411] 'android:id/scrollView'
+ScrollView         [366, 418, 914, 480] 'android:id/buttonPanel'
+12-05 08:51:39.648  3779  3779 I ResolverListAdapter: Add DisplayResolveInfo component: ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}, intent component: ComponentInfo{com.google.android.packageinstaller/com.android.packageinstaller.InstallStart}
+12-05 08:51:39.661   574  1206 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=content://com.doggy.clip_manager.handoff/... typ=application/vnd.android.package-archive flg=0x3000001 cmp=com.google.android.packageinstaller/com.android.packageinstaller.InstallStart} with LAUNCH_MULTIPLE from uid 10207 (realCallingUid=10107) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+probe installed after: 
+RESULT apk: installer screen shown
+cancelled installer via =Cancel
+probe installed at end: []
+
+# #39 S21+ after: top=PackageInstallerActivity, unknown-sources dialog shown, Cancel tapped, probe not installed
+
+# #40 AVD before-1500, first run (right after pm clear; log captured inline before the rerun overwrote the file)
+app pid after share: 4467 (alive), no share sheet appeared
+12-05 06:05:17.361   580   897 W BpBinder: Large outgoing transaction of 634200 bytes, interface descriptor , code 54
+12-05 06:05:17.361   580   897 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 634200)
+12-05 06:05:17.365   580   897 W ActivityTaskManager: Exception when starting activity com.android.intentresolver/.ChooserActivityLauncher
+12-05 06:05:17.365   580   897 W ActivityTaskManager: android.os.TransactionTooLargeException: data parcel size 634200 bytes
+
+# #40 AVD before-1500, second run
+files: 1500
+top:   ResumedActivity: ActivityRecord{e73920a u0 com.android.intentresolver/.ChooserActivityLauncher t1067}
+app pid after share: 4906
+12-05 06:06:08.919  1134  1570 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 06:06:20.942  1134  2502 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 06:06:23.899  4906  4906 W BpBinder: Large outgoing transaction of 630880 bytes, interface descriptor , code 1
+12-05 06:06:23.949  1134  1573 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+RESULT share-many N=1500: share sheet opened
+
+# #40 AVD before-3000
+files: 3000
+top:       topResumedActivity=ActivityRecord{208ca14 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t706}
+app pid after share: <dead>
+CRASH:
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: FATAL EXCEPTION: main
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: Process: com.doggy.clip_manager, PID: 5303
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: 	at com.doggy.clip_manager.core.handoff.FileHandoff.start(FileHandoff.kt:65)
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: 	at com.doggy.clip_manager.core.handoff.FileHandoff.share(FileHandoff.kt:29)
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: 	at com.doggy.clip_manager.core.handoff.FileHandoff$share$1.invokeSuspend(Unknown Source:15)
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: Caused by: android.os.TransactionTooLargeException: data parcel size 1272880 bytes
+12-05 06:07:00.061  1134  1573 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 06:07:11.459  5303  5303 W BpBinder: Large outgoing transaction of 1272880 bytes, interface descriptor , code 1
+12-05 06:07:11.475  5303  5303 E AndroidRuntime: Caused by: android.os.TransactionTooLargeException: data parcel size 1272880 bytes
+RESULT share-many N=3000: CRASH
+
+# #40 AVD before-1000
+files: 1000
+top:     topResumedActivity=ActivityRecord{316cfe5 u0 com.android.intentresolver/.ChooserActivityLauncher t1069}
+app pid after share: 5710
+12-05 06:08:00.294  5710  5710 W BpBinder: Large outgoing transaction of 416880 bytes, interface descriptor , code 1
+12-05 06:08:00.321   580   827 W BpBinder: Large outgoing transaction of 420200 bytes, interface descriptor , code 54
+RESULT share-many N=1000: share sheet opened
+
+# #40 AVD after-1500
+files: 1500
+top:     topResumedActivity=ActivityRecord{8d2a071 u0 com.doggy.clip_manager/.MainActivity t1224}
+app pid after share: 4155
+12-05 08:52:10.177  1043  2096 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:52:34.206  1043  2045 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+RESULT share-many N=1500: no crash, app stayed in front (no share sheet)
+
+# #40 AVD after-3000
+files: 3000
+top:     topResumedActivity=ActivityRecord{789e479 u0 com.doggy.clip_manager/.MainActivity t1225}
+app pid after share: 4736
+12-05 08:53:37.573  1043  1058 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:54:04.634  1043  1616 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:54:07.642  1043  2056 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+RESULT share-many N=3000: no crash, app stayed in front (no share sheet)
+
+# #40 AVD after-500
+files: 500
+top:     topResumedActivity=ActivityRecord{5cd5a4b u0 com.android.intentresolver/.ChooserActivityLauncher t1226}
+app pid after share: 5166
+12-05 08:54:16.652  1043  2057 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:54:19.653  1043  2087 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:54:28.670  1043  1057 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 08:54:37.699  1043  2049 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+RESULT share-many N=500: share sheet opened
+
+# flows after
+X12-row-open-with: PASS X12
+X20-unsupported: PASS X20
+X8-selection: PASS X8
+X11g-grid-share-zip: PASS X11g
+left on AVD: 0
