@@ -29,6 +29,7 @@ internal object Desc {
     const val NEXT = "다음 파일"
     const val DELETE = "북마크 삭제"
     const val MARKER_TAG = "bookmarkMarker"
+    const val CLOSE = "뒤로"
 }
 
 internal fun desc(d: String): SemanticsMatcher = hasContentDescription(d)
