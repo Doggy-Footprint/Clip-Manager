@@ -14,6 +14,7 @@
 #include "CodecMap.h"
 #include "DecoderGate.h"
 #include "DisplayGeometry.h"
+#include "RotatedRgba.h"
 #include "TimeStretch.h"
 
 extern "C" {
@@ -506,8 +507,11 @@ void Player::demuxLoop() {
 void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
-    ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
-    if (SetBuffersTransformFn transform = setBuffersTransform()) transform(window_, windowTransformFor(videoRotation_));
+    SetBuffersTransformFn transform = setBuffersTransform();
+    int turnHere = transform != nullptr ? 0 : videoRotation_;
+    RgbaSize size = rotatedSize(frame->width, frame->height, turnHere);
+    ANativeWindow_setBuffersGeometry(window_, size.width, size.height, WINDOW_FORMAT_RGBA_8888);
+    if (transform != nullptr) transform(window_, windowTransformFor(videoRotation_));
     ANativeWindow_Buffer buffer;
     int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
     if (locked != 0) {
@@ -516,9 +520,20 @@ void Player::renderSwFrame(AVFrame *frame) {
     }
     sws_ = sws_getCachedContext(sws_, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format),
                                  frame->width, frame->height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-    uint8_t *dst[4] = {static_cast<uint8_t *>(buffer.bits), nullptr, nullptr, nullptr};
-    int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
-    sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+    auto *windowBits = static_cast<uint8_t *>(buffer.bits);
+    if (turnHere == 0) {
+        uint8_t *dst[4] = {windowBits, nullptr, nullptr, nullptr};
+        int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
+        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+    } else {
+        int rowBytes = frame->width * 4;
+        unturnedRgba_.resize(static_cast<size_t>(rowBytes) * frame->height);
+        uint8_t *dst[4] = {unturnedRgba_.data(), nullptr, nullptr, nullptr};
+        int dstStride[4] = {rowBytes, 0, 0, 0};
+        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+        copyRotatedRgba(unturnedRgba_.data(), frame->width, frame->height, rowBytes, windowBits, buffer.stride * 4,
+                        turnHere);
+    }
     ANativeWindow_unlockAndPost(window_);
 }
 
