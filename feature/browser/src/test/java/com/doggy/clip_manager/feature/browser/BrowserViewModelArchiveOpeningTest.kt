@@ -1,0 +1,69 @@
+package com.doggy.clip_manager.feature.browser
+
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class BrowserViewModelArchiveOpeningTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var home: File
+    private lateinit var music: File
+    private lateinit var pack: File
+
+    @Before
+    fun createFolders() {
+        home = tempFolder.newFolder("opening-home")
+        music = File(home, "Music").apply { mkdir() }
+        pack = File(home, "pack.zip")
+        ZipOutputStream(pack.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("inside.txt"))
+            zip.write("x".toByteArray())
+            zip.closeEntry()
+        }
+    }
+
+    private fun TestScope.browse(): BrowserViewModel {
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        return viewModel
+    }
+
+    private suspend fun BrowserViewModel.enteredArchiveWithin(millis: Long): BrowserUiState.Success? =
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(millis) { uiState.first { (it as? BrowserUiState.Success)?.archive != null } as BrowserUiState.Success }
+        }
+
+    @Test
+    fun openArchive_movingOnBeforeItListsLeavesTheUserWhereTheyWent() = runTest {
+        val viewModel = browse()
+
+        viewModel.openArchive(pack)
+        viewModel.open(FileEntry(music, isDirectory = true, isVideo = false))
+
+        assertNull(viewModel.enteredArchiveWithin(2_000))
+        assertEquals(music, (viewModel.uiState.value as BrowserUiState.Success).currentDir)
+    }
+}
