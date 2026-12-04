@@ -30,7 +30,12 @@ public:
     uint64_t requestRestore(int64_t renderedMs) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (seekingLocked()) return requestLocked(latest_.positionMs, latest_.mode);
-        return requestLocked(renderedMs, SeekMode::Keyframe);
+        return requestLocked(renderedMs, SeekMode::Exact);
+    }
+
+    SeekRequest latest() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return latest_;
     }
 
     int64_t positionMs(int64_t renderedMs) const {

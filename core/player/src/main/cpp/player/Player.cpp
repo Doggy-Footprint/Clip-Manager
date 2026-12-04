@@ -58,6 +58,10 @@ std::optional<int64_t> microsOf(int64_t ticks, AVRational timeBase) {
     return av_rescale_q(ticks, timeBase, AVRational{1, 1000000});
 }
 
+bool isBefore(int64_t pts, AVRational timeBase, int64_t startPts, AVRational startTimeBase) {
+    return pts != AV_NOPTS_VALUE && startPts != AV_NOPTS_VALUE && av_compare_ts(pts, timeBase, startPts, startTimeBase) < 0;
+}
+
 using SetBuffersTransformFn = int32_t (*)(ANativeWindow *, int32_t);
 
 SetBuffersTransformFn setBuffersTransform() {
@@ -139,6 +143,8 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
     useHwDecoder_ = false;
     hwOutputSeen_ = false;
     hwInputQueued_ = false;
+    hwStreamEnded_ = false;
+    heldHwOutput_ = -1;
     hwTimeWithoutOutput_ = {};
     decodeTimestamps_.flush();
 
@@ -338,6 +344,8 @@ void Player::executeSeek(const SeekRequest &request) {
     lastKeyframePts_ = AV_NOPTS_VALUE;
     awaitingVideoKeyframe_ = true;
     firstKeyframePts_ = AV_NOPTS_VALUE;
+    exactAudioStartMicros_ =
+            request.mode == SeekMode::Exact ? timeline_.streamMicros(request.positionMs) : AV_NOPTS_VALUE;
     videoQueue_.flush();
     audioQueue_.flush();
     pendingImmediateFrame_ = true;
@@ -347,13 +355,40 @@ void Player::executeSeek(const SeekRequest &request) {
                  std::chrono::steady_clock::now() - seekStart_).count()));
 }
 
+void Player::beginLanding(uint64_t generation) {
+    SeekRequest request = seekController_.latest();
+    landing_ = SeekLanding(request.mode, request.positionMs);
+    landingGeneration_ = generation;
+}
+
+void Player::land(double pts, uint64_t generation) {
+    clock_.set(pts);
+    positionMs_ = static_cast<int64_t>(pts * 1000);
+    seekController_.markRendered(generation);
+    pendingImmediateFrame_ = false;
+    LOGI("first frame after seek latency_ms=%lld position_ms=%lld",
+         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                 std::chrono::steady_clock::now() - seekStart_).count()),
+         static_cast<long long>(positionMs_.load()));
+}
+
+bool Player::awaitFrameDemand(uint64_t generation) {
+    while (running_ && !surfaceChanged_ && !seekController_.isStale(generation)) {
+        if (playing_ || pendingImmediateFrame_) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+}
+
 void Player::demuxLoop() {
     uint64_t currentGeneration = 0;
+    bool endOfStreamQueued = false;
     while (running_) {
         auto request = seekController_.take();
         if (request) {
             executeSeek(*request);
             currentGeneration = request->generation;
+            endOfStreamQueued = false;
             continue;
         }
         if (videoQueue_.size() >= kMaxQueuedPackets || audioQueue_.size() >= kMaxQueuedPackets) {
@@ -364,6 +399,10 @@ void Player::demuxLoop() {
         int ret = av_read_frame(fmt_, packet);
         if (ret < 0) {
             av_packet_free(&packet);
+            if (ret == AVERROR_EOF && !endOfStreamQueued) {
+                videoQueue_.push(nullptr, currentGeneration);
+                endOfStreamQueued = true;
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -381,10 +420,12 @@ void Player::demuxLoop() {
             videoQueue_.push(packet, currentGeneration);
         } else if (route == PacketRoute::Audio) {
             AVRational audioTimeBase = fmt_->streams[packet->stream_index]->time_base;
-            bool beforeKeyframe = awaitingVideoKeyframe_ ||
-                                  (firstKeyframePts_ != AV_NOPTS_VALUE && packet->pts != AV_NOPTS_VALUE &&
-                                   av_compare_ts(packet->pts, audioTimeBase, firstKeyframePts_, videoTimeBase_) < 0);
-            if (beforeKeyframe) {
+            bool beforeStart =
+                    exactAudioStartMicros_ != AV_NOPTS_VALUE
+                            ? isBefore(packet->pts, audioTimeBase, exactAudioStartMicros_, AVRational{1, AV_TIME_BASE})
+                            : awaitingVideoKeyframe_ ||
+                                      isBefore(packet->pts, audioTimeBase, firstKeyframePts_, videoTimeBase_);
+            if (beforeStart) {
                 av_packet_free(&packet);
             } else {
                 firstKeyframePts_ = AV_NOPTS_VALUE;
@@ -432,16 +473,23 @@ void Player::drainHwOutput(uint64_t generation) {
     if (outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) hwOutputSeen_ = true;
     if (outputIndex < 0) return;
     hwOutputSeen_ = true;
+    if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+        hwStreamEnded_ = true;
+        if (info.size == 0) {
+            AMediaCodec_releaseOutputBuffer(videoCodec_, outputIndex, false);
+            return;
+        }
+    }
     double pts = timeline_.positionSeconds(decodeTimestamps_.output(info.presentationTimeUs) / 1000000.0);
     bool render = !seekController_.isStale(generation);
     if (render && pendingImmediateFrame_) {
-        clock_.set(pts);
-        positionMs_ = static_cast<int64_t>(pts * 1000);
-        seekController_.markRendered(generation);
-        pendingImmediateFrame_ = false;
-        LOGI("first frame after seek latency_ms=%lld",
-             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                     std::chrono::steady_clock::now() - seekStart_).count()));
+        if (landing_.offer(pts) == FrameLanding::Hold) {
+            releaseHeldHwOutput();
+            heldHwOutput_ = outputIndex;
+            return;
+        }
+        releaseHeldHwOutput();
+        land(pts, generation);
     } else if (render) {
         render = pacer_.waitFor(pts, generation);
         if (render) {
@@ -450,6 +498,24 @@ void Player::drainHwOutput(uint64_t generation) {
         }
     }
     AMediaCodec_releaseOutputBuffer(videoCodec_, outputIndex, render);
+}
+
+void Player::releaseHeldHwOutput() {
+    if (heldHwOutput_ < 0) return;
+    AMediaCodec_releaseOutputBuffer(videoCodec_, heldHwOutput_, false);
+    heldHwOutput_ = -1;
+}
+
+void Player::endHwStream(uint64_t generation) {
+    feedAndDrainHw(nullptr, generation);
+    while (!hwStreamEnded_ && awaitFrameDemand(generation)) drainHwOutput(generation);
+    std::optional<double> heldPts = hwStreamEnded_ ? landing_.endOfStream() : std::nullopt;
+    if (heldPts && !seekController_.isStale(generation)) {
+        AMediaCodec_releaseOutputBuffer(videoCodec_, heldHwOutput_, true);
+        heldHwOutput_ = -1;
+        land(*heldPts, generation);
+    }
+    releaseHeldHwOutput();
 }
 
 void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
@@ -467,22 +533,27 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
         if (hwDecoderStalled()) return;
         ssize_t inputIndex = AMediaCodec_dequeueInputBuffer(videoCodec_, 10000);
         if (inputIndex >= 0) {
-            size_t bufferSize = 0;
-            uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
-            size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
-            std::memcpy(buffer, packet->data, copySize);
-            int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
-                                                    microsOf(packet->dts, videoTimeBase_));
-            AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
+            if (packet == nullptr) {
+                AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+            } else {
+                size_t bufferSize = 0;
+                uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
+                size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
+                std::memcpy(buffer, packet->data, copySize);
+                int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
+                                                        microsOf(packet->dts, videoTimeBase_));
+                AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
+            }
             if (!hwInputQueued_) {
                 hwInputQueued_ = true;
                 feedStart = std::chrono::steady_clock::now();
             }
             break;
         }
+        if (!awaitFrameDemand(generation)) return;
         drainHwOutput(generation);
     }
-    drainHwOutput(generation);
+    if (awaitFrameDemand(generation)) drainHwOutput(generation);
     accountWait();
     hwDecoderStalled();
 }
@@ -505,6 +576,7 @@ void Player::renderHwFrame(AVPacket *packet, uint64_t generation) {
 
 void Player::videoLoop() {
     AVFrame *frame = av_frame_alloc();
+    AVFrame *held = av_frame_alloc();
     bool decoderReady = false;
     DecoderGate gate;
     while (running_) {
@@ -530,29 +602,41 @@ void Player::videoLoop() {
         TaggedPacket tagged;
         if (!videoQueue_.pop(&tagged)) break;
         AVPacket *packet = tagged.packet;
+        bool endOfStream = packet == nullptr;
         if (seekController_.isStale(tagged.generation)) {
             av_packet_free(&packet);
             continue;
         }
-        PacketAdmission admission = gate.admit(tagged.generation, packet->flags & AV_PKT_FLAG_KEY);
+        PacketAdmission admission = gate.admit(tagged.generation, !endOfStream && (packet->flags & AV_PKT_FLAG_KEY));
         if (admission == PacketAdmission::Drop) {
             av_packet_free(&packet);
             continue;
         }
         if (admission == PacketAdmission::FlushThenFeed) {
             if (useHwDecoder_ && videoCodec_) AMediaCodec_flush(videoCodec_);
+            hwStreamEnded_ = false;
+            heldHwOutput_ = -1;
             decodeTimestamps_.flush();
             if (videoCtx_) avcodec_flush_buffers(videoCtx_);
         }
+        if (tagged.generation != landingGeneration_) {
+            beginLanding(tagged.generation);
+            av_frame_unref(held);
+        }
 
         if (useHwDecoder_) {
-            renderHwFrame(packet, tagged.generation);
+            if (endOfStream) {
+                endHwStream(tagged.generation);
+            } else {
+                renderHwFrame(packet, tagged.generation);
+            }
             continue;
         }
 
         avcodec_send_packet(videoCtx_, packet);
         av_packet_free(&packet);
-        while (avcodec_receive_frame(videoCtx_, frame) == 0) {
+        int received = 0;
+        while (awaitFrameDemand(tagged.generation) && (received = avcodec_receive_frame(videoCtx_, frame)) == 0) {
             if (seekController_.isStale(tagged.generation)) {
                 av_frame_unref(frame);
                 continue;
@@ -561,14 +645,14 @@ void Player::videoLoop() {
             double pts = ticks == AV_NOPTS_VALUE ? clock_.get()
                                                  : timeline_.positionSeconds(ticks * av_q2d(videoTimeBase_));
             if (pendingImmediateFrame_) {
+                if (landing_.offer(pts) == FrameLanding::Hold) {
+                    av_frame_unref(held);
+                    av_frame_move_ref(held, frame);
+                    continue;
+                }
+                av_frame_unref(held);
                 renderSwFrame(frame);
-                clock_.set(pts);
-                positionMs_ = static_cast<int64_t>(pts * 1000);
-                seekController_.markRendered(tagged.generation);
-                pendingImmediateFrame_ = false;
-                LOGI("first frame after seek latency_ms=%lld",
-                     static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                             std::chrono::steady_clock::now() - seekStart_).count()));
+                land(pts, tagged.generation);
             } else {
                 if (pacer_.waitFor(pts, tagged.generation)) {
                     renderSwFrame(frame);
@@ -578,7 +662,16 @@ void Player::videoLoop() {
             }
             av_frame_unref(frame);
         }
+        if (received == AVERROR_EOF) {
+            std::optional<double> heldPts = landing_.endOfStream();
+            if (heldPts && !seekController_.isStale(tagged.generation)) {
+                renderSwFrame(held);
+                land(*heldPts, tagged.generation);
+            }
+            av_frame_unref(held);
+        }
     }
+    av_frame_free(&held);
     if (frame) av_frame_free(&frame);
 }
 
