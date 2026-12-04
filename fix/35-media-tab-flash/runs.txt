@@ -19,3 +19,16 @@ PASS r35: no switch showed the previous tab's list (3 runs)
 Unit test, origin/master plus the new test:
 MediaGridRouteTabSwitchTest > switchingTabs_showsTheNewTabsListWithoutTheOldTabsInBetween FAILED (MediaGridRouteTabSwitchTest.kt:79)
 With the fix: :feature:media-grid:testDebugUnitTest passes (with Roborazzi verify).
+
+AVD clip_tablet_1280x800, HQA_RUNS=3 HQA_CROP=360:220:98:80 ./repro/r35.sh <tag>
+(the AVD has far fewer media than the S21+, so its query is faster and the stale window shorter)
+origin/master app:
+run 1: runs: R.RG STALE
+run 2: runs: R.G CLEAN
+run 3: runs: R.G CLEAN
+FAIL r35: the Videos list showed under the Images tab in 1 of 3 switches
+fix app:
+run 1: runs: R.G CLEAN
+run 2: runs: R.G CLEAN
+run 3: runs: R. CLEAN
+PASS r35: no switch showed the previous tab's list (3 runs)

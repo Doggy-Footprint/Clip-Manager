@@ -22,3 +22,15 @@ PdfViewerTest > doubleTap_afterPinchingOut_fitsThePageWidthAgain FAILED  (PdfVie
 PdfViewerTest > onAWideLowScreen_pinchingOut_showsAWholePageInTheMiddle FAILED  (PdfViewerTest.kt:220)
 15 tests completed, 2 failed
 With the fix: :feature:document-viewer:testDebugUnitTest passes (with Roborazzi verify).
+
+AVD clip_tablet_1280x800 (landscape), PDF pane 806x688 px:
+HQA_UINPUT=1 ./repro/r52.sh <tag>   (reads the bounds of node 1페이지; a whole page has height/width 1.415)
+origin/master app:
+before pinch: page 1 at [466,80][1272,768] ratio=0.854
+after pinch:  page 1 at [466,80][1272,768] ratio=0.854
+FAIL r52: page 1 is cut off (ratio 0.854, whole page is 1.415)
+fix app:
+before pinch: page 1 at [466,80][1272,768] ratio=0.854
+after pinch:  page 1 at [626,77][1112,763] ratio=1.412
+PASS r52: a whole page is on screen
+Harness flows on the fix app, same session: PASS D1 D2 B2a B3c G3 X15 G5 X11g. crash buffer empty.

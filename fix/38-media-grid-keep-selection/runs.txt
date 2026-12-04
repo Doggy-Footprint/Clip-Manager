@@ -17,3 +17,7 @@ logcat -b crash: empty in both runs.
 Unit test, origin/master plus the new test:
 MediaGridScreenRecreationTest > recreatingTheActivity_keepsTheSelectionAndTheZipNameBeingTyped FAILED (MediaGridScreenRecreationTest.kt:97)
 With the fix: :feature:media-grid:testDebugUnitTest passes (with Roborazzi verify).
+
+AVD clip_tablet_1280x800, ./repro/r38.sh <tag>
+origin/master app: after dark mode LOST '=선택 해제 (2)', so the zip steps cannot start. FAIL r38: 3 things lost
+fix app: after dark mode ok '=선택 해제 (2)'; after font size ok '=ZIP 만들기' and 'hqa_typed_name'. PASS r38
