@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -29,12 +30,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,9 +44,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import com.doggy.clip_manager.feature.documentviewer.R
 import java.io.IOException
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -101,11 +103,13 @@ private fun PdfPages(state: PdfPagesState) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clipToBounds()
-            .onSizeChanged { state.zoom.onViewportChanged(it.toSize()) }
             .zoomAndPan(state.zoom),
     ) {
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val geometry = PageGeometry(leftPx = gapPx.toFloat(), widthPx = (constraints.maxWidth - gapPx * 2).coerceAtLeast(1))
+        val viewport = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val frame = ZoomFrame(viewport, fitPageScale(viewport.height, geometry.widthPx / state.tallestPage.aspectRatio + gapPx * 2))
+        SideEffect { state.zoom.onFrameChanged(frame) }
         val renderWidthPx = geometry.widthPx.coerceAtMost(MAX_BASE_WIDTH_PX)
         LaunchedEffect(state, geometry) {
             snapshotFlow { state.tileTrigger(geometry) }.collectLatest {
@@ -120,6 +124,7 @@ private fun PdfPages(state: PdfPagesState) {
             userScrollEnabled = false,
             modifier = Modifier
                 .fillMaxSize()
+                .tallEnoughToFillTheScreenAt { state.zoom.zoom.scale }
                 .graphicsLayer {
                     val transform = state.zoom.zoom
                     transformOrigin = TransformOrigin(0f, 0f)
@@ -152,6 +157,12 @@ private fun PdfPages(state: PdfPagesState) {
             onDismiss = { jumping = false },
         )
     }
+}
+
+private fun Modifier.tallEnoughToFillTheScreenAt(scale: () -> Float): Modifier = layout { measurable, constraints ->
+    val height = ceil(constraints.maxHeight / scale().coerceAtMost(FIT_WIDTH_ZOOM)).toInt()
+    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
 }
 
 @Composable
