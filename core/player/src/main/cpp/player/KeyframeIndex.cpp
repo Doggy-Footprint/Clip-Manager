@@ -16,8 +16,11 @@ void KeyframeIndex::record(const AVPacket *packet) {
     lastPts_ = pts;
 }
 
-std::optional<KeyframeEntry> KeyframeIndex::findAtOrBefore(AVFormatContext *fmt, int streamIndex, int64_t targetPts,
+std::optional<KeyframeEntry> KeyframeIndex::findAtOrBefore(AVFormatContext *fmt, int streamIndex, int64_t requestedPts,
                                                            const std::function<bool()> &abandoned) {
+    AVStream *stream = fmt->streams[streamIndex];
+    int64_t startPts = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
+    int64_t targetPts = std::max(requestedPts, startPts);
     auto it = index_.upper_bound(targetPts);
     if (it != index_.begin()) {
         auto prev = std::prev(it);
@@ -27,14 +30,16 @@ std::optional<KeyframeEntry> KeyframeIndex::findAtOrBefore(AVFormatContext *fmt,
         }
     }
 
-    AVStream *stream = fmt->streams[streamIndex];
-    int64_t startPts = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
     int64_t window = maxInterval_ > 0 ? maxInterval_ : av_rescale_q(2, AVRational{1, 1}, stream->time_base);
     AVPacket *packet = av_packet_alloc();
     std::optional<KeyframeEntry> best;
     while (!abandoned()) {
         int64_t probeFrom = std::max(startPts, targetPts - window);
-        av_seek_frame(fmt, streamIndex, probeFrom, AVSEEK_FLAG_BACKWARD);
+        if (probeFrom == startPts) {
+            av_seek_frame(fmt, streamIndex, 0, AVSEEK_FLAG_BYTE);
+        } else {
+            av_seek_frame(fmt, streamIndex, probeFrom, AVSEEK_FLAG_BACKWARD);
+        }
         lastPts_ = AV_NOPTS_VALUE;
         while (av_read_frame(fmt, packet) >= 0) {
             bool isVideo = packet->stream_index == streamIndex;
