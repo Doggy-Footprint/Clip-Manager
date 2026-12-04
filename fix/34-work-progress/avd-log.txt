@@ -1,0 +1,38 @@
+--- master: p34-delete-progress.sh
+files: 400
+FAIL deleting 400 files shows a progress dialog
+left after cancel: 0
+FAIL cancel stops the delete partway (left 0 of 400)
+FAIL the cancel says how many it moved
+PASS no crash or new ANR
+fails=3
+exit 3
+
+--- stack: p34-delete-progress.sh
+files: 400
+PASS deleting 400 files shows a progress dialog
+left after cancel: 246
+PASS cancel stops the delete partway (left 246 of 400)
+FAIL the cancel says how many it moved
+PASS no crash or new ANR
+fails=1
+exit 1
+
+--- stack: e7b-cancel-renamed-copy.sh
+source files: 155
+PASS the progress dialog showed and took the cancel
+PASS cancelled copy leaves no half-copied folder (left: none)
+PASS the folder that was already there is untouched
+PASS no crash or new ANR
+fails=0
+exit 0
+
+--- stack: p29-undo-over-app.sh
+/private/tmp/claude-501/s/711121420236/scratchpad/hqa/p29_view.jpg: 1 file pushed, 0 skipped. 16.9 MB/s (16802 bytes in 0.001s)
+PASS image tab delete shows the undo right away
+PASS files tab opened later shows no stale undo
+PASS files tab delete shows the undo
+PASS files tab after 12s away shows no stale undo
+PASS no crash or new ANR
+fails=0
+exit 0

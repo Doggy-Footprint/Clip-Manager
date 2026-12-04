@@ -1,0 +1,37 @@
+--- flow: V5-cancel-folder-copy
+crash buffer empty
+no new anr
+PASS V5
+exit 0
+--- flow: G4s-delete-only-video
+crash buffer empty
+no new anr
+PASS G4s
+exit 0
+--- flow: G4v-video-file-menu
+crash buffer empty
+no new anr
+PASS G4v
+exit 0
+--- flow: V1-trash-unwritable
+crash buffer empty
+no new anr
+PASS V1
+exit 0
+--- flow: X1-rename
+crash buffer empty
+no new anr
+PASS X1
+exit 0
+--- flow: B2d-back-selection
+crash buffer empty
+no new anr
+PASS B2d
+exit 0
+--- flow: G5-back-after-tab-switch
+crash buffer empty
+no new anr
+PASS G5
+exit 0
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 79.8 MB/s (41419170 bytes in 0.495s)
+pushed 207 files
