@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -15,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -51,11 +54,11 @@ class BrowserScreenRouteBookmarkTest {
         File(root, "photos/2025").mkdirs()
     }
 
-    private fun showRoute() {
+    private fun showRoute(volumes: MutableStateFlow<List<StorageVolume>> = MutableStateFlow(emptyList())) {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), bookmarkStore)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root, volumes), archives, InMemoryListingOptionsStore(), bookmarkStore)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
@@ -141,5 +144,36 @@ class BrowserScreenRouteBookmarkTest {
         composeTestRule.waitUntil(5_000) { !showsMissing("gone") }
         assertEquals(listOf(File(root, "music")), bookmarkStore.stored)
         composeTestRule.onNodeWithText("photos").assertExists()
+    }
+
+    @Test
+    fun bookmark_aFolderOnAnUnpluggedVolumeShowsAsMissing() {
+        val stick = StorageVolume("USB 드라이브", tempFolder.newFolder("5E6F-7A8B"))
+        val movies = File(stick.root, "Movies").apply { mkdir() }
+        val volumes = MutableStateFlow(listOf(stick))
+        bookmarkStore.stored = listOf(movies)
+        showRoute(volumes)
+        composeTestRule.waitUntil(5_000) { count("Movies") == 1 && !showsMissing("Movies") }
+
+        stick.root.deleteRecursively()
+        volumes.value = emptyList()
+
+        composeTestRule.waitUntil(5_000) { showsMissing("Movies") }
+    }
+
+    @Test
+    fun bookmark_tappingAFolderThatVanishedStaysPutAndSaysSo() {
+        val music = File(root, "music")
+        bookmarkStore.stored = listOf(music)
+        showRoute()
+        composeTestRule.waitUntil(5_000) { count("music") == 2 }
+
+        music.delete()
+        composeTestRule.onNode(hasText("music") and isSelectable()).performClick()
+
+        composeTestRule.waitUntil(5_000) { count("music 폴더가 없습니다") == 1 }
+        composeTestRule.waitUntil(5_000) { showsMissing("music") }
+        composeTestRule.onNodeWithText("photos").assertExists()
+        assertEquals(listOf(music), bookmarkStore.stored)
     }
 }
