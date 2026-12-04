@@ -16,28 +16,43 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class BrowserViewModelVolumeTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val internal = File("/storage/emulated/0")
-    private val card = StorageVolume("SD 카드", File("/storage/1A2B-3C4D"))
-    private val usb = StorageVolume("USB 드라이브", File("/storage/5E6F-7A8B"))
-    private val dcim = File(card.root, "DCIM")
-    private val volumes = MutableStateFlow(listOf(card, usb))
-    private val repository = TestFileRepository(
-        rootDir = internal,
-        entriesByDir = mapOf(
-            internal to listOf(FileEntry(File(internal, "Music"), isDirectory = true, isVideo = false)),
-            card.root to listOf(FileEntry(dcim, isDirectory = true, isVideo = false)),
-            dcim to listOf(FileEntry(File(dcim, "clip.mp4"), isDirectory = false, isVideo = true)),
-        ),
-        removableVolumes = volumes,
-    )
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private lateinit var internal: File
+    private lateinit var card: StorageVolume
+    private lateinit var usb: StorageVolume
+    private lateinit var dcim: File
+    private lateinit var volumes: MutableStateFlow<List<StorageVolume>>
+    private lateinit var repository: TestFileRepository
+
+    @Before
+    fun createVolumes() {
+        internal = tempFolder.newFolder("emulated-0")
+        card = StorageVolume("SD 카드", tempFolder.newFolder("1A2B-3C4D"))
+        usb = StorageVolume("USB 드라이브", tempFolder.newFolder("5E6F-7A8B"))
+        dcim = File(card.root, "DCIM").apply { mkdir() }
+        volumes = MutableStateFlow(listOf(card, usb))
+        repository = TestFileRepository(
+            rootDir = internal,
+            entriesByDir = mapOf(
+                internal to listOf(FileEntry(File(internal, "Music"), isDirectory = true, isVideo = false)),
+                card.root to listOf(FileEntry(dcim, isDirectory = true, isVideo = false)),
+                dcim to listOf(FileEntry(File(dcim, "clip.mp4"), isDirectory = false, isVideo = true)),
+            ),
+            removableVolumes = volumes,
+        )
+    }
 
     private fun TestScope.browse(): BrowserViewModel {
         val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())

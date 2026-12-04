@@ -82,6 +82,9 @@ class BrowserViewModel @Inject constructor(
     private val _lostVolume = MutableStateFlow<StorageVolume?>(null)
     val lostVolume: StateFlow<StorageVolume?> = _lostVolume.asStateFlow()
 
+    private val _missingFolder = MutableStateFlow<File?>(null)
+    val missingFolder: StateFlow<File?> = _missingFolder.asStateFlow()
+
     init {
         viewModelScope.launch {
             var mounted = fileRepository.removableVolumes.value
@@ -118,7 +121,7 @@ class BrowserViewModel @Inject constructor(
         request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, reloadCount) { dirs, _ ->
+    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, _, _ ->
         dirs.map { Bookmark(it, missing = !it.isDirectory) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -206,6 +209,10 @@ class BrowserViewModel @Inject constructor(
         _lostVolume.value = null
     }
 
+    fun consumeMissingFolder() {
+        _missingFolder.value = null
+    }
+
     private fun returnHome(lost: StorageVolume) {
         searchQuery.value = null
         _lostVolume.value = lost
@@ -214,7 +221,12 @@ class BrowserViewModel @Inject constructor(
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> moveTo(place.dir, null)
+            is Place.Folder -> if (place.dir.isDirectory) {
+                moveTo(place.dir, null)
+            } else {
+                _missingFolder.value = place.dir
+                reload()
+            }
             is Place.InArchive -> archiveState.value?.let { moveTo(currentDir.value, it.copy(path = place.path)) }
         }
     }
