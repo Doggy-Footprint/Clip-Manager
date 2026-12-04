@@ -1,0 +1,19 @@
+hw: paused at 3s, keyframes every 6s
+FAIL hw-skip-forward-x1: at 6s, wanted 7..9s
+FAIL hw-skip-forward-x2: at 6s, wanted 12..14s
+FAIL hw-skip-forward-x3: at 6s, wanted 17..19s
+FAIL hw-skip-back: at 0s, wanted 12..14s
+FAIL hw-slider-tap-23s: at 18s, wanted 22..24s
+FAIL hw-slider-tap-end: at 36s, wanted 39..39s
+swipe overlay target 0:14
+FAIL hw-swipe: at 12s, wanted 13..15s
+playing double-tap asked for 23766ms
+FAIL hw-playing-double-tap: at 20s, wanted 23..26s
+restore: landed at 22s before Home
+PASS hw-restore-after-home: at 18s, wanted 16..18s
+sw: paused at 4s
+FAIL sw-skip-forward: at 6s, wanted 8..10s
+FAIL sw-slider-tap-end: at 36s, wanted 39..39s
+crash buffer empty
+no new anr
+FAIL SEEK-EXACT: hw-skip-forward-x1 hw-skip-forward-x2 hw-skip-forward-x3 hw-skip-back hw-slider-tap-23s hw-slider-tap-end hw-swipe hw-playing-double-tap sw-skip-forward sw-slider-tap-end

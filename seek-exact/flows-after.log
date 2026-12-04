@@ -1,0 +1,25 @@
+PASS P0a
+PASS P1
+PASS P2
+PASS P3
+PASS P4
+PASS P5
+PASS P6
+PASS P7
+FAIL P8
+    tap '2.0x' at 881,180
+    media 18s -> 41s over 17s wall
+    FAIL P8: 2.0x advanced 23s in 17s
+PASS P9
+PASS P10
+PASS P11
+PASS P12
+FAIL P14
+    tap '퀵 메뉴' at 1248,56
+    tap '화면 채우기' at 417,721
+    control not found: =퀵 메뉴
+PASS R4
+PASS R5
+PASS G4v
+PASS B2c
+flows: 16 pass, 2 fail

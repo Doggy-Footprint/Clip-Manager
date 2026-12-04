@@ -1,0 +1,30 @@
+12-04 20:19:46.639 12354 12354 I ClipPlayer: seek request generation=10 positionMs=40000 mode=1
+12-04 20:19:46.641 12354 12571 I ClipPlayer: seek executed generation=10 positionMs=40000 prepare_ms=0
+12-04 20:19:46.719 12354 12572 I ClipPlayer: first frame after seek latency_ms=79 position_ms=39966
+12-04 20:19:55.204 12354 12354 I ClipPlayer: seek request generation=11 positionMs=9779 mode=-1
+12-04 20:19:55.204 12354 12354 I ClipPlayer: seek request generation=12 positionMs=9779 mode=1
+12-04 20:19:55.206 12354 12571 I ClipPlayer: seek executed generation=12 positionMs=9779 prepare_ms=0
+12-04 20:19:55.283 12354 12572 I ClipPlayer: first frame after seek latency_ms=76 position_ms=9800
+12-04 20:20:03.408 12354 12354 I ClipPlayer: seek request generation=13 positionMs=18559 mode=1
+12-04 20:20:03.410 12354 12571 I ClipPlayer: seek executed generation=13 positionMs=18559 prepare_ms=0
+12-04 20:20:03.453 12354 12572 I ClipPlayer: first frame after seek latency_ms=43 position_ms=18566
+12-04 20:20:13.238 12354 12354 I ClipPlayer: seek request generation=14 positionMs=30300 mode=1
+12-04 20:20:13.242 12354 12571 I ClipPlayer: seek executed generation=14 positionMs=30300 prepare_ms=0
+12-04 20:20:13.271 12354 12572 I ClipPlayer: first frame after seek latency_ms=29 position_ms=30300
+12-04 20:20:48.515 13213 13422 I ClipPlayer: seek executed generation=1 positionMs=0 prepare_ms=0
+12-04 20:20:49.546 13213 13422 I ClipPlayer: seek executed generation=2 positionMs=0 prepare_ms=0
+12-04 20:20:49.581 13213 13423 I ClipPlayer: first frame after seek latency_ms=35 position_ms=0
+12-04 20:21:00.057 13213 13213 I ClipPlayer: seek request generation=3 positionMs=8100 mode=1
+12-04 20:21:00.059 13213 13422 I ClipPlayer: seek executed generation=3 positionMs=8100 prepare_ms=0
+12-04 20:21:00.134 13213 13423 I ClipPlayer: first frame after seek latency_ms=75 position_ms=8100
+12-04 20:21:07.351 13213 13422 I ClipPlayer: seek executed generation=4 positionMs=8100 prepare_ms=0
+12-04 20:21:07.483 13213 13423 I ClipPlayer: first frame after seek latency_ms=131 position_ms=8100
+12-04 20:21:42.576 13642 13847 I ClipPlayer: seek executed generation=1 positionMs=0 prepare_ms=0
+12-04 20:21:42.619 13642 13848 I ClipPlayer: first frame after seek latency_ms=43 position_ms=10
+12-04 20:21:54.153 13642 13642 I ClipPlayer: seek request generation=2 positionMs=9343 mode=1
+12-04 20:21:54.158 13642 13847 I ClipPlayer: seek executed generation=2 positionMs=9343 prepare_ms=0
+12-04 20:21:54.199 13642 13848 I ClipPlayer: first frame after seek latency_ms=41 position_ms=9343
+12-04 20:22:02.641 13642 13642 I ClipPlayer: seek request generation=3 positionMs=40008 mode=-1
+12-04 20:22:02.641 13642 13642 I ClipPlayer: seek request generation=4 positionMs=40008 mode=1
+12-04 20:22:02.645 13642 13847 I ClipPlayer: seek executed generation=4 positionMs=40008 prepare_ms=1
+12-04 20:22:02.688 13642 13848 I ClipPlayer: first frame after seek latency_ms=43 position_ms=39977
