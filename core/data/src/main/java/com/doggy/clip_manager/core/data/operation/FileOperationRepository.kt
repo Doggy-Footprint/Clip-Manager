@@ -209,7 +209,7 @@ open class FileOperationRepository @Inject constructor(
         sweepStalePartials(parent)
         return withPartial(parent) { staging ->
             archives.unpackAll(archive, password, staging, onProgress)
-            val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
+            val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), caseInsensitiveNames(parent.list().orEmpty().asList()), folder = true))
             if (!staging.renameTo(target)) throw UserFacingException("${target.name} 폴더를 만들 수 없습니다")
             target
         }
@@ -260,7 +260,7 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun existingNamesAt(destination: OperationDestination): Set<String> = when (destination) {
         is OperationDestination.Directory -> sweepStalePartials(destination.directory)
         is OperationDestination.ArchiveDirectory ->
-            archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') }.toSet()
+            caseInsensitiveNames(archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') })
     }
 
     private suspend fun deleteSource(source: FileOperationSource) {

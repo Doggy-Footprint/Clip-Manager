@@ -13,7 +13,7 @@ fun zipBaseOf(name: String, isDirectory: Boolean): String = when {
 
 fun suggestZipName(base: String, dir: File): String {
     val wanted = "${base.trim()}$ZIP_SUFFIX".takeIf { base.isNotBlank() && parseEntryName(it) is ParsedName.Valid }
-    return nextFreeName(wanted ?: FALLBACK_ZIP_NAME, dir.list().orEmpty().toSet())
+    return nextFreeName(wanted ?: FALLBACK_ZIP_NAME, caseInsensitiveNames(dir.list().orEmpty().asList()))
 }
 
 fun zipStemLength(name: String): Int =
