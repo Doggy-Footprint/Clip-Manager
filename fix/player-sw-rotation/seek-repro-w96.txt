@@ -1,0 +1,21 @@
+/private/tmp/claude-501/s/711121420236/scratchpad/seek/fixtures/seek_gop6s.mp4: 1 file pushed, 0 skipped. 355.6 MB/s (1315149 bytes in 0.004s)
+/private/tmp/claude-501/s/711121420236/scratchpad/seek/fixtures/seek_gop6s_sw.mkv: 1 file pushed, 0 skipped. 555.3 MB/s (2591307 bytes in 0.004s)
+hw: paused at 3s, keyframes every 6s
+PASS hw-skip-forward-x1: at 8s, wanted 7..9s
+PASS hw-skip-forward-x2: at 13s, wanted 12..14s
+PASS hw-skip-forward-x3: at 18s, wanted 17..19s
+PASS hw-skip-back: at 13s, wanted 12..14s
+PASS hw-slider-tap-23s: at 23s, wanted 22..24s
+PASS hw-slider-tap-end: at 39s, wanted 39..39s
+swipe overlay target 0:18
+PASS hw-swipe: at 18s, wanted 17..19s
+playing double-tap asked for 30266ms
+PASS hw-playing-double-tap: at 32s, wanted 30..33s
+restore: landed at 8s before Home
+PASS hw-restore-after-home: at 8s, wanted 7..9s
+sw: paused at 4s
+PASS sw-skip-forward: at 9s, wanted 8..10s
+PASS sw-slider-tap-end: at 39s, wanted 39..39s
+crash buffer empty
+no new anr
+PASS SEEK-EXACT

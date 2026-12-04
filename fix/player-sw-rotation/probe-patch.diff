@@ -1,0 +1,12 @@
+diff --git a/core/player/src/main/cpp/player/Player.cpp b/core/player/src/main/cpp/player/Player.cpp
+index bb7aa89..c48e13c 100644
+--- a/core/player/src/main/cpp/player/Player.cpp
++++ b/core/player/src/main/cpp/player/Player.cpp
+@@ -87,6 +87,7 @@ double millis(std::chrono::steady_clock::duration duration) {
+ using SetBuffersTransformFn = int32_t (*)(ANativeWindow *, int32_t);
+ 
+ SetBuffersTransformFn setBuffersTransform() {
++    if (true) return static_cast<SetBuffersTransformFn>(nullptr);
+     static SetBuffersTransformFn fn = [] {
+         void *android = dlopen("libandroid.so", RTLD_NOW);
+         return android != nullptr

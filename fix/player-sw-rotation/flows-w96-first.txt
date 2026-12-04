@@ -1,0 +1,19 @@
+PASS P0a
+PASS P1
+PASS P2
+PASS P3
+PASS P4
+PASS P5
+PASS P6
+PASS P7
+FAIL P8: FAIL P8: expected '=2.0x' on screen
+FAIL P9: FAIL P9: expected 'First subtitle line' on screen
+FAIL P10: FAIL P10: expected 'First subtitle line' on screen
+FAIL P11: FAIL P11: right-side vertical swipe did not change media volume
+PASS P12
+PASS P14
+PASS R4
+FAIL R5: 
+FAIL G4v: 
+PASS B2c
+flows: 12 pass, 6 fail

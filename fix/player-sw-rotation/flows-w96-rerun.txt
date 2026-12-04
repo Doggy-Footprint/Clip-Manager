@@ -1,0 +1,10 @@
+rerun of the six first-run failures on the same build:
+FAIL P8: 
+PASS P9
+PASS P10
+PASS P11
+PASS R5
+PASS G4v
+
+[exited with code 0]
+P8 twice more: PASS (media 21s -> 52s over 15s wall), FAIL (media 25s -> 0s over 29s wall: the 60 s clip at 2x ended and moved to the next file)
