@@ -90,10 +90,13 @@ class ZoomState(
     }
 
     internal suspend fun fling(velocity: Offset) = mutex.mutate {
-        AnimationState(Offset.VectorConverter, transform.offset, AnimationVector2D(velocity.x, velocity.y))
+        var travelled = Offset.Zero
+        AnimationState(Offset.VectorConverter, Offset.Zero, AnimationVector2D(velocity.x, velocity.y))
             .animateDecay(exponentialDecay()) {
-                val next = frame.clamp(transform.copy(offset = value))
-                if (next == transform) cancelAnimation()
+                val step = value - travelled
+                travelled = value
+                val next = frame.clamp(transform.copy(offset = transform.offset + step))
+                if (step != Offset.Zero && next == transform) cancelAnimation()
                 transform = next
             }
     }
