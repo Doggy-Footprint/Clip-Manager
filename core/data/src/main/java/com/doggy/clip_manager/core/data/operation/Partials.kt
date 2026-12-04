@@ -25,7 +25,7 @@ internal suspend fun <T> withPartial(parent: File, block: suspend (File) -> T): 
 
 internal fun sweepStalePartials(folder: File): Set<String> {
     val root = folder.canonicalFile
-    val names = folder.list().orEmpty().toMutableSet()
+    val names = caseInsensitiveNames(folder.list().orEmpty().asList())
     names.filter { partialName.matches(it) && File(root, it) !in livePartials }.forEach { stale ->
         File(root, stale).deleteRecursively()
         names -= stale
