@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.operation
 
 import android.content.IntentSender
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
@@ -24,32 +25,22 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-private sealed interface PendingConsent {
-    data object PasteRetry : PendingConsent
-    data class DeleteRetry(
-        val source: FileOperationSource,
-        val remaining: List<FileOperationSource>,
-        val restorable: List<TrashEntry>?,
-    ) : PendingConsent
-}
-
 @HiltViewModel
 class OperationViewModel @Inject constructor(
     private val fileOperationRepository: FileOperationRepository,
     private val trashRepository: TrashRepository,
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
 
-    private val _selected = MutableStateFlow<List<FileOperationSource>>(emptyList())
+    private val _selected = MutableStateFlow(Selection())
     val selected: StateFlow<List<FileOperationSource>> = _selected.asStateFlow()
 
-    private val _staged = MutableStateFlow<List<FileOperationSource>>(emptyList())
-    val staged: StateFlow<List<FileOperationSource>> = _staged.asStateFlow()
-
-    private val _stagedMove = MutableStateFlow(false)
-    val stagedMove: StateFlow<Boolean> = _stagedMove.asStateFlow()
+    private val staging = Staging(savedState)
+    val staged: StateFlow<List<FileOperationSource>> = staging.sources
+    val stagedMove: StateFlow<Boolean> = staging.move
 
     private val _conflict = MutableStateFlow<FileOperationSource?>(null)
     val conflict: StateFlow<FileOperationSource?> = _conflict.asStateFlow()
@@ -63,8 +54,9 @@ class OperationViewModel @Inject constructor(
     private val _trashEntries = MutableStateFlow<List<TrashEntry>>(emptyList())
     val trashEntries: StateFlow<List<TrashEntry>> = _trashEntries.asStateFlow()
 
-    private val _undoableTrash = MutableStateFlow<List<TrashEntry>>(emptyList())
-    val undoableTrash: StateFlow<List<TrashEntry>> = _undoableTrash.asStateFlow()
+    private val trashUndo = TrashUndo(viewModelScope)
+    val undoableTrash: StateFlow<List<TrashEntry>> = trashUndo.onScreen
+    val shellUndoableTrash: StateFlow<List<TrashEntry>> = trashUndo.inShell
 
     private val _showTrash = MutableStateFlow(false)
     val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
@@ -105,25 +97,22 @@ class OperationViewModel @Inject constructor(
 
     fun beginSelection(source: FileOperationSource) {
         _selectionMode.value = true
-        if (source !in _selected.value) _selected.value = _selected.value + source
+        _selected.value += source
     }
 
     fun selectAll(sources: List<FileOperationSource>) {
         _selectionMode.value = true
-        _selected.value = sources.distinct()
+        _selected.value = Selection(sources)
     }
 
     fun clearSelection() {
         _selectionMode.value = false
-        _selected.value = emptyList()
+        _selected.value = Selection()
     }
 
     fun toggle(source: FileOperationSource) {
-        _selected.value = if (_selected.value.contains(source)) {
-            _selected.value - source
-        } else {
-            _selected.value + source
-        }
+        val selection = _selected.value
+        _selected.value = if (source in selection) selection - source else selection + source
     }
 
     fun leaveScreen() {
@@ -132,22 +121,23 @@ class OperationViewModel @Inject constructor(
 
     fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
         if (sources.isEmpty()) return
-        _staged.value = sources
-        _stagedMove.value = move
+        staging.set(sources, move)
         clearSelection()
     }
 
     fun cancelStage() {
-        _staged.value = emptyList()
-        paste = null
+        staging.clear()
     }
 
     fun paste(destination: OperationDestination) {
-        if (_staged.value.isEmpty() || _busy.value) return
-        val session = PasteSession(fileOperationRepository, _staged.value, destination, _stagedMove.value) { _transfer.value = it }
+        val sources = staging.sources.value
+        if (sources.isEmpty() || _busy.value) return
+        val move = staging.move.value
+        val session = PasteSession(fileOperationRepository, sources, destination, move) { _transfer.value = it }
+        staging.clear()
         paste = session
         _busy.value = true
-        _transferKind.value = if (_stagedMove.value) TransferKind.MOVE else TransferKind.COPY
+        _transferKind.value = if (move) TransferKind.MOVE else TransferKind.COPY
         _transfer.value = session.progress
         launchPaste {
             session.measure()
@@ -190,7 +180,6 @@ class OperationViewModel @Inject constructor(
     }
 
     private fun finishPaste(summary: String) {
-        _staged.value = emptyList()
         paste = null
         pasteJob = null
         _transfer.value = null
@@ -221,16 +210,21 @@ class OperationViewModel @Inject constructor(
 
     fun cancelConflict() {
         _conflict.value = null
-        paste = null
-        _busy.value = false
+        val session = paste ?: return
+        finishPaste(session.summary(cancelled = true))
     }
 
     fun delete(sources: List<FileOperationSource>, offerUndo: Boolean = false) {
         if (sources.isEmpty()) return
-        viewModelScope.launch { runDeleteQueue(sources, if (offerUndo) emptyList() else null) }
+        viewModelScope.launch { runDeleteQueue(sources, if (offerUndo) emptyList() else null, undoInShell = false) }
     }
 
-    private suspend fun runDeleteQueue(sources: List<FileOperationSource>, restorable: List<TrashEntry>?) {
+    fun deleteOfferingShellUndo(sources: List<FileOperationSource>) {
+        if (sources.isEmpty()) return
+        viewModelScope.launch { runDeleteQueue(sources, emptyList(), undoInShell = true) }
+    }
+
+    private suspend fun runDeleteQueue(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean) {
         _busy.value = true
         var remaining = sources
         var trashed = restorable
@@ -239,7 +233,7 @@ class OperationViewModel @Inject constructor(
             val outcome = try {
                 trashRepository.delete(listOf(source)).first()
             } catch (e: ConsentRequiredException) {
-                pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1), trashed)
+                pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1), trashed, undoInShell)
                 _consentRequest.value = e.intentSender
                 _busy.value = false
                 return
@@ -252,12 +246,12 @@ class OperationViewModel @Inject constructor(
         }
         _busy.value = false
         clearSelection()
-        if (!trashed.isNullOrEmpty()) _undoableTrash.value = trashed
+        if (!trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
         bumpRefresh()
     }
 
     fun undoTrash(entries: List<TrashEntry>) {
-        _undoableTrash.value = emptyList()
+        if (entries == trashUndo.onScreen.value) trashUndo.dropFromScreen()
         viewModelScope.launch {
             _busy.value = true
             val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
@@ -267,9 +261,9 @@ class OperationViewModel @Inject constructor(
         }
     }
 
-    fun consumeUndoableTrash() {
-        _undoableTrash.value = emptyList()
-    }
+    fun consumeUndoableTrash() = trashUndo.dropFromScreen()
+
+    internal fun takeShellUndo() = trashUndo.takeFromShell()
 
     suspend fun rename(file: File, newName: String): NameChange =
         fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) bumpRefresh() }
@@ -392,7 +386,7 @@ class OperationViewModel @Inject constructor(
                 launchPaste { runPasteQueue(session, null) }
             }
             is PendingConsent.DeleteRetry -> viewModelScope.launch {
-                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable)
+                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable, pending.undoInShell)
             }
         }
     }

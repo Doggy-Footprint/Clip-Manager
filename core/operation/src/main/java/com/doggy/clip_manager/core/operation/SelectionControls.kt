@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -42,6 +44,9 @@ private val BarPadding = 4.dp
 private val CheckboxRowPadding = 12.dp
 private val CheckboxLabelGap = 8.dp
 private val DialogButtonSpacing = 8.dp
+private val BarButtonSpacing = 8.dp
+private val GuideTopGap = 12.dp
+private val GuideLineGap = 4.dp
 
 private class BarAction(val label: String, val enabled: Boolean, val onClick: () -> Unit)
 
@@ -98,7 +103,10 @@ fun SelectionBottomBar(
 ) {
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
-    val shareable = remember(share) { !share.isNullOrEmpty() && share.all(::isShareableFile) }
+    val shareableBySource = remember { HashMap<FileOperationSource, Boolean>() }
+    val shareable = remember(share) {
+        !share.isNullOrEmpty() && share.all { shareableBySource.getOrPut(it) { isShareableFile(it) } }
+    }
     val actions = listOfNotNull(
         share?.let { sources -> BarAction("공유", shareable) { scope.launch { handoff.share(sources) } } },
         BarAction("복사", enabled, onCopy),
@@ -149,22 +157,50 @@ private fun isShareableFile(source: FileOperationSource): Boolean = when (source
 }
 
 @Composable
-fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier) {
+fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier, onCancel: (() -> Unit)? = null) {
     val label = "붙여넣기"
+    val cancelLabel = "취소"
+    val cancelText = @Composable { if (onCancel != null) TextButton(onClick = onCancel) { Text(cancelLabel) } }
     FirstFitting(
         listOf(
-            @Composable { PasteRow { Button(onClick = onPaste) { Text(label) } } },
-            @Composable { PasteRow { Button(onClick = onPaste, contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(label) } } },
-            @Composable { PasteRow { FilledIconButton(onClick = onPaste) { Icon(Icons.Rounded.ContentPaste, contentDescription = label) } } },
+            @Composable {
+                PasteRow {
+                    cancelText()
+                    Button(onClick = onPaste) { Text(label) }
+                }
+            },
+            @Composable {
+                PasteRow {
+                    cancelText()
+                    Button(onClick = onPaste, contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(label) }
+                }
+            },
+            @Composable {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    if (onCancel != null) IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, contentDescription = cancelLabel) }
+                    FilledIconButton(onClick = onPaste) { Icon(Icons.Rounded.ContentPaste, contentDescription = label) }
+                }
+            },
         ),
         modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-private fun PasteRow(button: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(BarPadding), horizontalArrangement = Arrangement.Center) { button() }
+private fun PasteRow(buttons: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(BarPadding),
+        horizontalArrangement = Arrangement.spacedBy(BarButtonSpacing, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { buttons() }
 }
+
+private val conflictChoices = listOf(
+    "건너뛰기: 이 항목만 빼고 붙여넣습니다",
+    "자동 이름 변경: 이름 뒤에 (2) 같은 번호를 붙여 붙여넣습니다",
+    "덮어쓰기: 있던 항목을 바꿉니다. 폴더는 내용을 합칩니다",
+    "취소: 붙여넣기를 멈춥니다. 이미 붙여넣은 항목은 남습니다",
+)
 
 @Composable
 fun ConflictDialog(
@@ -184,8 +220,11 @@ fun ConflictDialog(
         onDismissRequest = onCancel,
         title = { Text("이름 충돌") },
         text = {
-            Column {
-                Text(name)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("‘$name’ 항목이 이 폴더에 이미 있습니다. 어떻게 할지 고르세요.")
+                Column(Modifier.padding(top = GuideTopGap), verticalArrangement = Arrangement.spacedBy(GuideLineGap)) {
+                    conflictChoices.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
