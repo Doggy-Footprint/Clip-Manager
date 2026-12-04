@@ -27,6 +27,7 @@ extern "C" {
 #include "MediaTimeline.h"
 #include "PacketQueue.h"
 #include "SeekController.h"
+#include "SeekLanding.h"
 #include "SubtitleCues.h"
 #include "Tracks.h"
 
@@ -43,7 +44,7 @@ public:
     void pause();
     bool isPlaying() const;
     bool isSeeking() const;
-    void seekTo(int64_t positionMs, int mode);
+    void seekTo(int64_t positionMs, SeekMode mode);
     void setSpeed(double speed);
     int64_t positionMs() const;
     int64_t durationMs() const;
@@ -63,6 +64,9 @@ private:
     void audioLoop();
 
     void executeSeek(const SeekRequest &request);
+    void beginLanding(uint64_t generation);
+    void land(double pts, uint64_t generation);
+    bool awaitFrameDemand(uint64_t generation);
     struct KeyframeEntry { int64_t pts; int64_t pos; };
     std::optional<KeyframeEntry> findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation);
     void recordVideoPacket(const AVPacket *packet);
@@ -71,6 +75,8 @@ private:
     void renderHwFrame(AVPacket *packet, uint64_t generation);
     void feedAndDrainHw(AVPacket *packet, uint64_t generation);
     void drainHwOutput(uint64_t generation);
+    void endHwStream(uint64_t generation);
+    void releaseHeldHwOutput();
     bool hwDecoderStalled();
     void renderSwFrame(AVFrame *frame);
 
@@ -95,6 +101,8 @@ private:
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
+    SeekLanding landing_;
+    uint64_t landingGeneration_ = 0;
     FramePacer pacer_{clock_, seekController_, running_, playing_};
     int64_t durationMs_ = 0;
     MediaTimeline timeline_;
@@ -118,10 +126,13 @@ private:
     int64_t lastKeyframePts_ = AV_NOPTS_VALUE;
     bool awaitingVideoKeyframe_ = false;
     int64_t firstKeyframePts_ = AV_NOPTS_VALUE;
+    int64_t exactAudioStartMicros_ = AV_NOPTS_VALUE;
     bool useHwDecoder_ = false;
     bool hwDecoderDisabled_ = false;
     bool hwOutputSeen_ = false;
     bool hwInputQueued_ = false;
+    bool hwStreamEnded_ = false;
+    ssize_t heldHwOutput_ = -1;
     std::chrono::steady_clock::duration hwTimeWithoutOutput_{};
     DecodeTimestamps decodeTimestamps_;
     AMediaCodec *videoCodec_ = nullptr;
