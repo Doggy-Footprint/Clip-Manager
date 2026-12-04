@@ -136,6 +136,25 @@ class TrashRepositoryVolumeTest {
     }
 
     @Test
+    fun list_ofAnExpiredEntryOnAReadOnlyCard_stillListsIt() = runTest {
+        val trash = File(card, ".clip_trash").apply { mkdirs() }
+        File(trash, "old-id").writeText("old")
+        File(trash, "metadata.json").writeText(
+            """[{"id":"old-id","name":"old.txt","originalParent":"${card.absolutePath}","archiveOrigin":"","deletedAtMillis":0}]""",
+        )
+        trash.setWritable(false)
+        val aWeekLater = TrashRepository(context, ArchiveRepository()) { 604_800_000L }
+
+        val listed = try {
+            aWeekLater.list()
+        } finally {
+            trash.setWritable(true)
+        }
+
+        assertEquals(listOf("old.txt"), listed.map { it.name })
+    }
+
+    @Test
     fun delete_aFileThatIsAlreadyGone_isNotBlamedOnTheTrash() = runTest {
         val gone = File(card, "gone.mp4")
 
