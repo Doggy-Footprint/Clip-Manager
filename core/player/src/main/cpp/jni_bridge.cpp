@@ -8,7 +8,7 @@
 
 namespace {
 JavaVM *g_vm = nullptr;
-constexpr int kTrackIdFields = 3;
+constexpr int kTrackIdFields = 5;
 constexpr int kTrackLabelFields = 2;
 
 clip::Player *playerOf(jlong handle) { return reinterpret_cast<clip::Player *>(handle); }
@@ -64,6 +64,11 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeIsSeeking(JNIEnv *, 
     return reinterpret_cast<clip::Player *>(handle)->isSeeking();
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeIsEnded(JNIEnv *, jobject, jlong handle) {
+    return playerOf(handle)->isEnded();
+}
+
 JNIEXPORT void JNICALL
 Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSeekTo(JNIEnv *, jobject, jlong handle, jlong positionMs, jint mode) {
     reinterpret_cast<clip::Player *>(handle)->seekTo(positionMs, static_cast<clip::SeekMode>(mode));
@@ -103,6 +108,8 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeTrackIds(JNIEnv *env
         ids.push_back(track.index);
         ids.push_back(track.kind == clip::StreamKind::Audio ? 0 : 1);
         ids.push_back(track.playable ? 1 : 0);
+        ids.push_back(track.isDefault ? 1 : 0);
+        ids.push_back(track.forced ? 1 : 0);
     }
     jintArray array = env->NewIntArray(static_cast<jsize>(ids.size()));
     if (array != nullptr) env->SetIntArrayRegion(array, 0, static_cast<jsize>(ids.size()), ids.data());

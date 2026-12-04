@@ -45,6 +45,8 @@ internal class PdfPagesState(private val session: PdfSession, val info: PdfInfo,
 
     fun sizeOf(page: Int): PageSize = sizes[page] ?: info.placeholderSize
 
+    val tallestPage: PageSize by derivedStateOf { (sizes.values + info.placeholderSize).minBy { it.aspectRatio } }
+
     fun tileTrigger(geometry: PageGeometry): Any = listOf(
         zoom.zoom,
         zoom.viewport,

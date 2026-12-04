@@ -27,10 +27,12 @@ extern "C" {
 #include "MediaStreams.h"
 #include "MediaTimeline.h"
 #include "PacketQueue.h"
+#include "PlaybackEnd.h"
 #include "SeekController.h"
 #include "SeekLanding.h"
 #include "SubtitleCues.h"
 #include "Tracks.h"
+#include "Wakeup.h"
 
 namespace clip {
 
@@ -45,6 +47,7 @@ public:
     void pause();
     bool isPlaying() const;
     bool isSeeking() const;
+    bool isEnded() const;
     void seekTo(int64_t positionMs, SeekMode mode);
     void setSpeed(double speed);
     int64_t positionMs() const;
@@ -83,6 +86,7 @@ private:
     void beginLanding(uint64_t generation);
     void land(double pts, uint64_t generation);
     bool awaitFrameDemand(uint64_t generation);
+    bool queuesFull() const;
     bool skipsDisposable(const AVPacket *packet) const;
     struct KeyframeEntry { int64_t pts; int64_t pos; };
     std::optional<KeyframeEntry> findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation);
@@ -112,8 +116,9 @@ private:
     SubtitleDecoders subtitleDecoders_;
     SubtitleCues subtitleCues_;
 
-    PacketQueue videoQueue_;
-    PacketQueue audioQueue_;
+    Wakeup wake_;
+    PacketQueue videoQueue_{wake_};
+    PacketQueue audioQueue_{wake_};
     SeekController seekController_;
     Clock clock_;
 
@@ -124,6 +129,7 @@ private:
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
     SeekLanding landing_{SeekMode::Exact, 0, 0};
+    std::optional<PlaybackEnd> playbackEnd_;
     DisposablePictures disposablePictures_;
     int64_t videoEndMs_ = 0;
     uint64_t landingGeneration_ = 0;
@@ -164,6 +170,7 @@ private:
     AVCodecContext *videoCtx_ = nullptr;
     AVBSFContext *bsf_ = nullptr;
     struct SwsContext *sws_ = nullptr;
+    std::vector<uint8_t> unturnedRgba_;
 
     bool hasAudio_ = false;
     int audioOutputRate_ = 0;

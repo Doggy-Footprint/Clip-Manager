@@ -122,7 +122,6 @@ class ClipAppTest {
         compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
         compose.onNode(hasText(BROWSER_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertIsDisplayed()
-        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
         clickRail("동영상")
         clickRail("파일")
         assertNotEquals(unselected, backgroundOf(listItem(BROWSER_VIDEO)))
@@ -180,7 +179,6 @@ class ClipAppTest {
         click(listItem(GRID_VIDEO))
 
         compose.onNodeWithContentDescription(EDIT).assertIsDisplayed()
-        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
         clickRail("파일")
         click(listItem(BROWSER_VIDEO))
         clickRail("동영상")

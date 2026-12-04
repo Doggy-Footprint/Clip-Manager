@@ -95,7 +95,7 @@ fun BrowserScreenRoute(
         operations.consumeCreated()
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
-    val viewerOpen = navigator.openState.overlay != null
+    val viewerOpen = navigator.openState.current != null
     BackHandler(enabled = permission.granted && !viewerOpen && (selectionMode || activeSearch != null || !isAtRoot)) {
         when {
             selectionMode -> operations.clearSelection()

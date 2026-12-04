@@ -14,6 +14,7 @@
 #include "CodecMap.h"
 #include "DecoderGate.h"
 #include "DisplayGeometry.h"
+#include "RotatedRgba.h"
 #include "TimeStretch.h"
 
 extern "C" {
@@ -30,6 +31,8 @@ namespace {
 constexpr size_t kMaxQueuedPackets = 256;
 constexpr std::chrono::milliseconds kHwFirstOutputTimeout{1000};
 constexpr int64_t kHwWaitUs = 10000;
+constexpr std::chrono::milliseconds kSurfaceApplyTimeout{500};
+constexpr std::chrono::milliseconds kLandingGatePoll{10};
 constexpr double kMinSpeed = 0.25;
 constexpr double kMaxSpeed = 2.0;
 constexpr int kStretchLogSeconds = 5;
@@ -131,8 +134,9 @@ bool Player::open(const std::string &path) {
 
     tracks_ = TrackTable(videoStreamIndex_, probeStreams(fmt_));
     for (const StreamInfo &track : tracks_.tracks()) {
-        LOGI("track stream=%d kind=%s playable=%d language=%s title=%s", track.index, kindName(track.kind),
-             track.playable ? 1 : 0, track.language.c_str(), track.title.c_str());
+        LOGI("track stream=%d kind=%s playable=%d default=%d forced=%d language=%s title=%s", track.index,
+             kindName(track.kind), track.playable ? 1 : 0, track.isDefault ? 1 : 0, track.forced ? 1 : 0,
+             track.language.c_str(), track.title.c_str());
     }
     int audioStream = tracks_.initialAudio(av_find_best_stream(fmt_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0));
     audioTrack_.select(audioStream);
@@ -152,6 +156,7 @@ bool Player::open(const std::string &path) {
          static_cast<long long>(timeline_.streamMicros(0)), static_cast<long long>(durationMs_),
          static_cast<long long>(videoEndMs_));
     clock_.set(0.0);
+    playbackEnd_.emplace(hasAudio_);
     opened_ = true;
     running_ = true;
     demuxThread_ = std::thread(&Player::demuxLoop, this);
@@ -234,10 +239,11 @@ void Player::setSurface(JNIEnv *env, jobject surface) {
         window_ = newWindow;
     }
     surfaceChanged_ = true;
-    auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-    while (opened_ && surfaceChanged_ && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
+    wake_.notify();
+    auto start = std::chrono::steady_clock::now();
+    bool applied = wake_.waitFor(kSurfaceApplyTimeout, [this] { return !opened_ || !surfaceChanged_; });
+    LOGI("surface set window=%d applied=%d wait_ms=%.1f", newWindow != nullptr ? 1 : 0, applied ? 1 : 0,
+         millis(std::chrono::steady_clock::now() - start));
 }
 
 void Player::play() {
@@ -245,6 +251,7 @@ void Player::play() {
     playing_ = true;
     clock_.resume();
     audioOutput_.start();
+    wake_.notify();
 }
 
 void Player::pause() {
@@ -252,15 +259,19 @@ void Player::pause() {
     playing_ = false;
     clock_.pause();
     audioOutput_.stop();
+    wake_.notify();
 }
 
 bool Player::isPlaying() const { return playing_; }
 
 bool Player::isSeeking() const { return opened_ && seekController_.isSeeking(); }
 
+bool Player::isEnded() const { return opened_ && playbackEnd_->ended(seekController_.generation(), clock_.get()); }
+
 void Player::seekTo(int64_t positionMs, SeekMode mode) {
     if (!opened_) return;
     uint64_t generation = seekController_.request(positionMs, mode);
+    wake_.notify();
     LOGI("seek request generation=%llu positionMs=%lld mode=%d",
          static_cast<unsigned long long>(generation), static_cast<long long>(positionMs), static_cast<int>(mode));
 }
@@ -272,7 +283,11 @@ void Player::setSpeed(double speed) {
     LOGI("playback speed set speed=%.2f", clamped);
 }
 
-int64_t Player::positionMs() const { return opened_ ? seekController_.positionMs(positionMs_.load()) : 0; }
+int64_t Player::positionMs() const {
+    if (!opened_) return 0;
+    if (isEnded()) return std::max(durationMs_, positionMs_.load());
+    return seekController_.positionMs(positionMs_.load());
+}
 
 int64_t Player::durationMs() const { return opened_ ? durationMs_ : 0; }
 
@@ -391,6 +406,7 @@ void Player::land(double pts, uint64_t generation) {
     positionMs_ = static_cast<int64_t>(pts * 1000);
     seekController_.markRendered(generation);
     pendingImmediateFrame_ = false;
+    wake_.notify();
     auto latencyMs = static_cast<long long>(
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - seekStart_).count());
     auto positionMs = static_cast<long long>(positionMs_.load());
@@ -410,11 +426,13 @@ void Player::land(double pts, uint64_t generation) {
 }
 
 bool Player::awaitFrameDemand(uint64_t generation) {
-    while (running_ && !surfaceChanged_ && !seekController_.isStale(generation)) {
-        if (playing_ || pendingImmediateFrame_) return true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
-    return false;
+    auto interrupted = [&] { return !running_ || surfaceChanged_ || seekController_.isStale(generation); };
+    wake_.wait([&] { return interrupted() || playing_ || pendingImmediateFrame_; });
+    return !interrupted();
+}
+
+bool Player::queuesFull() const {
+    return videoQueue_.size() >= kMaxQueuedPackets || audioQueue_.size() >= kMaxQueuedPackets;
 }
 
 bool Player::skipsDisposable(const AVPacket *packet) const {
@@ -433,21 +451,23 @@ void Player::demuxLoop() {
             executeSeek(*request);
             currentGeneration = request->generation;
             endOfStreamQueued = false;
+            wake_.notify();
             continue;
         }
-        if (videoQueue_.size() >= kMaxQueuedPackets || audioQueue_.size() >= kMaxQueuedPackets) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (endOfStreamQueued || queuesFull()) {
+            wake_.wait([&] {
+                return !running_ || seekController_.hasPending() || (!endOfStreamQueued && !queuesFull());
+            });
             continue;
         }
         AVPacket *packet = av_packet_alloc();
         int ret = av_read_frame(fmt_, packet);
         if (ret < 0) {
             av_packet_free(&packet);
-            if (ret == AVERROR_EOF && !endOfStreamQueued) {
-                videoQueue_.push(nullptr, currentGeneration);
-                endOfStreamQueued = true;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            if (ret != AVERROR_EOF) LOGW("demux read failed rc=%d, ending the stream", ret);
+            videoQueue_.push(nullptr, currentGeneration);
+            if (hasAudio_) audioQueue_.push(nullptr, currentGeneration);
+            endOfStreamQueued = true;
             continue;
         }
         PacketRoute route = tracks_.route(packet->stream_index);
@@ -487,8 +507,11 @@ void Player::demuxLoop() {
 void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
-    ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
-    if (SetBuffersTransformFn transform = setBuffersTransform()) transform(window_, windowTransformFor(videoRotation_));
+    SetBuffersTransformFn transform = setBuffersTransform();
+    int turnHere = transform != nullptr ? 0 : videoRotation_;
+    RgbaSize size = rotatedSize(frame->width, frame->height, turnHere);
+    ANativeWindow_setBuffersGeometry(window_, size.width, size.height, WINDOW_FORMAT_RGBA_8888);
+    if (transform != nullptr) transform(window_, windowTransformFor(videoRotation_));
     ANativeWindow_Buffer buffer;
     int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
     if (locked != 0) {
@@ -497,9 +520,20 @@ void Player::renderSwFrame(AVFrame *frame) {
     }
     sws_ = sws_getCachedContext(sws_, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format),
                                  frame->width, frame->height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-    uint8_t *dst[4] = {static_cast<uint8_t *>(buffer.bits), nullptr, nullptr, nullptr};
-    int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
-    sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+    auto *windowBits = static_cast<uint8_t *>(buffer.bits);
+    if (turnHere == 0) {
+        uint8_t *dst[4] = {windowBits, nullptr, nullptr, nullptr};
+        int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
+        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+    } else {
+        int rowBytes = frame->width * 4;
+        unturnedRgba_.resize(static_cast<size_t>(rowBytes) * frame->height);
+        uint8_t *dst[4] = {unturnedRgba_.data(), nullptr, nullptr, nullptr};
+        int dstStride[4] = {rowBytes, 0, 0, 0};
+        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
+        copyRotatedRgba(unturnedRgba_.data(), frame->width, frame->height, rowBytes, windowBits, buffer.stride * 4,
+                        turnHere);
+    }
     ANativeWindow_unlockAndPost(window_);
 }
 
@@ -596,6 +630,7 @@ void Player::endHwStream(uint64_t generation) {
         land(*heldPts, generation);
     }
     releaseHeldHwOutput();
+    if (hwStreamEnded_ && !seekController_.isStale(generation)) playbackEnd_->videoEnded(generation);
 }
 
 bool Player::queueHwInput(AVPacket *packet) {
@@ -681,17 +716,20 @@ void Player::videoLoop() {
             decoderReady = hasWindow && initVideoDecoder(videoParams_);
             gate = DecoderGate{};
             if (decoderReady) seekController_.requestRestore(positionMs_.load());
+            wake_.notify();
         }
-        if (!decoderReady) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if (!decoderReady || (!playing_ && !pendingImmediateFrame_)) {
+            wake_.wait([&] {
+                return !running_ || surfaceChanged_ || (decoderReady && (playing_ || pendingImmediateFrame_));
+            });
             continue;
         }
-        if (!playing_ && !pendingImmediateFrame_) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::optional<TaggedPacket> next = videoQueue_.tryPop();
+        if (!next) {
+            wake_.wait([this] { return !running_ || surfaceChanged_ || !videoQueue_.empty(); });
             continue;
         }
-        TaggedPacket tagged;
-        if (!videoQueue_.pop(&tagged)) break;
+        TaggedPacket tagged = *next;
         AVPacket *packet = tagged.packet;
         bool endOfStream = packet == nullptr;
         if (seekController_.isStale(tagged.generation)) {
@@ -770,6 +808,7 @@ void Player::videoLoop() {
                 land(*heldPts, tagged.generation);
             }
             av_frame_unref(held);
+            if (!seekController_.isStale(tagged.generation)) playbackEnd_->videoEnded(tagged.generation);
         }
     }
     av_frame_free(&held);
@@ -789,6 +828,15 @@ struct Player::AudioHost {
     void setClock(double mediaSeconds) { player.clock_.set(mediaSeconds); }
 
     void sleepSeconds(double seconds) const { std::this_thread::sleep_for(std::chrono::duration<double>(seconds)); }
+
+    void awaitGate() const {
+        auto opened = [this] { return gate() != WriterGate::Wait; };
+        if (player.playing_) {
+            player.wake_.waitFor(kLandingGatePoll, opened);
+        } else {
+            player.wake_.wait([&] { return opened() || player.playing_; });
+        }
+    }
 };
 
 void Player::audioLoop() {
@@ -806,19 +854,26 @@ void Player::audioLoop() {
     int64_t loggedIn = 0;
     int64_t loggedOut = 0;
     int switchedStream = -1;
+    std::optional<uint64_t> writtenGeneration;
+    double writtenEndSeconds = PlaybackEnd::kNoSamples;
     while (running_) {
         if (!playing_) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            wake_.wait([this] { return !running_ || playing_; });
             continue;
         }
-        TaggedPacket tagged;
-        if (!audioQueue_.pop(&tagged)) break;
+        std::optional<TaggedPacket> next = audioQueue_.tryPop();
+        if (!next) {
+            wake_.wait([this] { return !running_ || !audioQueue_.empty(); });
+            continue;
+        }
+        TaggedPacket tagged = *next;
         AVPacket *packet = tagged.packet;
         if (seekController_.isStale(tagged.generation)) {
             av_packet_free(&packet);
             continue;
         }
-        AudioAdmission admission = audioTrack_.admit(packet->stream_index);
+        bool endOfStream = packet == nullptr;
+        AudioAdmission admission = endOfStream ? AudioAdmission::Decode : audioTrack_.admit(packet->stream_index);
         if (admission == AudioAdmission::Drop) {
             av_packet_free(&packet);
             continue;
@@ -856,6 +911,10 @@ void Player::audioLoop() {
                 }
                 AudioHost host{*this, tagged.generation};
                 writer.write(host, stretched.data(), outFrames, mediaStart, speed);
+                if (!seekController_.isStale(tagged.generation)) {
+                    writtenGeneration = tagged.generation;
+                    writtenEndSeconds = mediaStart + outFrames * speed / outSampleRate;
+                }
             }
             loggedIn += frames;
             loggedOut += outFrames;
@@ -868,6 +927,10 @@ void Player::audioLoop() {
             }
         });
         av_packet_free(&packet);
+        if (endOfStream && !seekController_.isStale(tagged.generation)) {
+            playbackEnd_->audioEnded(tagged.generation, writtenGeneration == tagged.generation ? writtenEndSeconds
+                                                                                               : PlaybackEnd::kNoSamples);
+        }
     }
     if (attached) vm_->DetachCurrentThread();
 }
@@ -891,8 +954,7 @@ void Player::release() {
     if (!opened_ && !running_) return;
     running_ = false;
     playing_ = false;
-    videoQueue_.abort();
-    audioQueue_.abort();
+    wake_.notify();
     if (demuxThread_.joinable()) demuxThread_.join();
     if (videoThread_.joinable()) videoThread_.join();
     if (audioThread_.joinable()) audioThread_.join();

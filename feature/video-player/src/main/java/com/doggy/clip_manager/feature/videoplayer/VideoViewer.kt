@@ -49,6 +49,7 @@ internal class VideoViewer @Inject constructor(
                     path = path,
                     isFullscreen = navigator.isFullscreen,
                     onToggleFullscreen = { navigator.setFullscreen(!navigator.isFullscreen) },
+                    onClose = navigator::closeVideo,
                     onStartEdit = { durationUs -> path?.let { startEditing(it, durationUs) } },
                     queue = request?.let { PlayQueue(navigator, it) },
                     fileActions = LocalViewerFileActions.current,

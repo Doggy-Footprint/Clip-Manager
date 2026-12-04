@@ -164,6 +164,17 @@ void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
     assert(req->mode == SeekMode::Exact);
 }
 
+void aRequestIsPendingUntilTheDemuxerTakesIt() {
+    SeekController controller;
+    assert(!controller.hasPending());
+    controller.request(1000, SeekMode::Exact);
+    assert(controller.hasPending());
+    controller.take();
+    assert(!controller.hasPending());
+    controller.requestRestore(1000);
+    assert(controller.hasPending());
+}
+
 void restoreOfADrawnFrameSeeksExactlyBackToIt() {
     SeekController controller;
     uint64_t generation = controller.request(8'000, SeekMode::Exact);
@@ -374,6 +385,7 @@ int main() {
     test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
     test_C19_edge_staleRenderDoesNotSettleNewerTarget();
     test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
+    aRequestIsPendingUntilTheDemuxerTakesIt();
     restoreOfADrawnFrameSeeksExactlyBackToIt();
     test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition();
     test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn();

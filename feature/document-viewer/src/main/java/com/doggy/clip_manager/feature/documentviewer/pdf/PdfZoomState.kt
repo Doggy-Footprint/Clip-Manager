@@ -25,23 +25,26 @@ private const val DOUBLE_TAP_MILLIS = 250
 internal class PdfZoomState(private val list: LazyListState, private val scope: CoroutineScope) {
     var zoom by mutableStateOf(Zoom())
         private set
-    var viewport by mutableStateOf(Size.Zero)
-        private set
+    private var frame by mutableStateOf(ZoomFrame(Size.Zero, FIT_WIDTH_ZOOM))
+    val viewport: Size get() = frame.viewport
     private var motion: Job? = null
 
-    fun onViewportChanged(size: Size) {
-        viewport = size
-        zoom = zoom.clampedTo(size)
+    fun onFrameChanged(newFrame: ZoomFrame) {
+        frame = newFrame
+        zoom = zoom.clampedTo(newFrame)
     }
 
     fun zoomBy(factor: Float, focus: Offset) {
-        zoom = zoom.zoomedAt(focus, factor, viewport)
+        val wanted = zoom.scaledAt(focus, factor, frame)
+        val shown = wanted.clampedTo(frame)
+        list.dispatchRawDelta((shown.offset.y - wanted.offset.y) / shown.scale)
+        zoom = shown
     }
 
     fun panBy(delta: Offset): Offset {
         val before = zoom
         val scrolled = list.dispatchRawDelta(-delta.y / before.scale) * before.scale
-        val after = before.translatedBy(Offset(delta.x, delta.y + scrolled), viewport)
+        val after = before.translatedBy(Offset(delta.x, delta.y + scrolled), frame)
         zoom = after
         return after.offset - before.offset - Offset(0f, scrolled)
     }
@@ -64,7 +67,7 @@ internal class PdfZoomState(private val list: LazyListState, private val scope: 
 
     fun toggleZoom(focus: Offset) {
         stop()
-        val target = if (zoom.isZoomed) MIN_ZOOM else DOUBLE_TAP_ZOOM
+        val target = if (zoom.fitsWidth) DOUBLE_TAP_ZOOM else FIT_WIDTH_ZOOM
         motion = scope.launch {
             animate(zoom.scale, target, animationSpec = tween(DOUBLE_TAP_MILLIS)) { scale, _ -> zoomBy(scale / zoom.scale, focus) }
         }
