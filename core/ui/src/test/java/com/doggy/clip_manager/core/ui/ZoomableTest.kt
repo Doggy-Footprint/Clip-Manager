@@ -94,6 +94,26 @@ class ZoomableTest {
     }
 
     @Test
+    fun flick_whileZoomed_keepsGlidingAfterTheFingerLifts() {
+        val zoom = ZoomState(landscape)
+        composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
+        composeTestRule.onNodeWithTag("zoom").performTouchInput { doubleClick(center) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("zoom").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(-5f, 0f)) }
+            repeat(9) { moveBy(Offset(5f, 0f)) }
+            up()
+        }
+        val released = zoom.transform.offset.x
+        composeTestRule.mainClock.advanceTimeBy(2_000)
+
+        assertTrue("let go at $released, came to rest at ${zoom.transform.offset.x}", zoom.transform.offset.x > released)
+    }
+
+    @Test
     fun swipe_atFit_pagesTheParentPager() {
         val pager = showPager(listOf(ZoomState(landscape), ZoomState(landscape)))
 
