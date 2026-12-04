@@ -54,13 +54,19 @@ private fun playableUri(source: FileOperationSource): Uri = when (source) {
     is FileOperationSource.Archived -> Uri.fromFile(source.archive).buildUpon().fragment(source.path).build()
 }
 
-internal fun Player.show(queue: List<OpenRequest.File>, request: OpenRequest.File) {
+internal fun Player.show(queue: List<OpenRequest.File>, request: OpenRequest.File, saved: ResumePoint? = null) {
     val ids = queue.map { it.mediaId }
     val index = ids.indexOf(request.mediaId)
     if (currentMediaItemIndex == index && List(mediaItemCount) { getMediaItemAt(it).mediaId } == ids) return
-    setMediaItems(queue.map { it.mediaItem() }, index, C.TIME_UNSET)
+    val resume = saved?.takeIf { mediaItemCount == 0 && it.mediaId == request.mediaId }
+    resume?.let {
+        setPlaybackSpeed(it.speed)
+        repeatMode = it.repeat.playerMode
+        shuffleModeEnabled = it.shuffle
+    }
+    setMediaItems(queue.map { it.mediaItem() }, index, resume?.positionMs ?: C.TIME_UNSET)
     prepare()
-    play()
+    playWhenReady = resume?.playing ?: true
 }
 
 internal class NavigatorFollowsPlayer(private val navigator: ExtensionNavigator) : Player.Listener {
