@@ -26,10 +26,14 @@ import kotlinx.coroutines.delay
 
 private const val SHOW_AFTER_MILLIS = 500L
 
-enum class TransferKind(val title: String) {
+enum class TransferKind(val title: String, val cancellable: Boolean = true) {
     COPY("복사 중"),
     MOVE("이동 중"),
     EXTRACT("압축 푸는 중"),
+    DELETE("삭제 중"),
+    ZIP("압축하는 중", cancellable = false),
+    RESTORE("복원 중", cancellable = false),
+    EMPTY_TRASH("휴지통 비우는 중", cancellable = false),
 }
 
 @Composable
@@ -46,11 +50,11 @@ internal fun TransferProgressHost(operations: OperationViewModel) {
         }
     }
     val current = progress
-    if (shown && current != null) TransferDialog(current, kind, onCancel = operations::cancelTransfer)
+    if (shown && current != null) TransferDialog(current, kind, onCancel = if (kind.cancellable) operations::cancelTransfer else null)
 }
 
 @Composable
-fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: () -> Unit) {
+fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: (() -> Unit)?) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = {},
@@ -59,22 +63,32 @@ fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: () 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(progress.currentName ?: "준비 중…", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (progress.bytesTotal > 0L) {
-                    LinearProgressIndicator(
-                        progress = { (progress.bytesDone.toFloat() / progress.bytesTotal).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                val fraction = progress.fraction()
+                if (fraction != null) {
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                Text(
-                    "파일 ${progress.filesDone}/${progress.filesTotal} · " +
-                        "${Formatter.formatShortFileSize(context, progress.bytesDone)}/${Formatter.formatShortFileSize(context, progress.bytesTotal)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                val counts = listOfNotNull(
+                    "파일 ${progress.filesDone}/${progress.filesTotal}".takeIf { progress.filesTotal > 0 },
+                    "${Formatter.formatShortFileSize(context, progress.bytesDone)}/${Formatter.formatShortFileSize(context, progress.bytesTotal)}"
+                        .takeIf { progress.bytesTotal > 0L },
                 )
+                if (counts.isNotEmpty()) {
+                    Text(
+                        counts.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onCancel) { Text("취소") } },
+        confirmButton = { onCancel?.let { TextButton(onClick = it) { Text("취소") } } },
     )
+}
+
+private fun TransferProgress.fraction(): Float? = when {
+    bytesTotal > 0L -> (bytesDone.toFloat() / bytesTotal).coerceIn(0f, 1f)
+    filesTotal > 0 -> (filesDone.toFloat() / filesTotal).coerceIn(0f, 1f)
+    else -> null
 }
