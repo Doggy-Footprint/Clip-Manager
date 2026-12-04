@@ -60,6 +60,7 @@ run_test audio_writer_test
 run_test frame_pacer_test
 run_test media_timeline_test
 run_test decode_timestamps_test
+run_test playback_end_test
 build_ffmpeg_test audio_decoder_test AudioDecoder.cpp
 "$TMP_DIR/audio_decoder_test" "$(channel_switch_fixture)"
 build_ffmpeg_test packet_queue_test
