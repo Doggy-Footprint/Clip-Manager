@@ -55,7 +55,7 @@ class BrowserScreenPlayingRowTest {
                 onRequestPermission = {},
                 onEntryClick = {},
                 onNavigateUp = {},
-                selectedPath = playing.absolutePath,
+                playingPath = playing.absolutePath,
                 operations = operations,
             )
         }

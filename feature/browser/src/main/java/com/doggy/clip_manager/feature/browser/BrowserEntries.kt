@@ -5,9 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -26,6 +29,8 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
@@ -39,6 +44,7 @@ import com.doggy.clip_manager.core.ui.isImageFileName
 internal class EntryActions(
     val source: FileOperationSource,
     val selected: Boolean,
+    val playing: Boolean,
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
     val onOpenAsFolder: (() -> Unit)?,
@@ -76,6 +82,23 @@ internal fun selectionColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
 
 @Composable
+internal fun nameColor(playing: Boolean): Color =
+    if (playing) MaterialTheme.colorScheme.primary else Color.Unspecified
+
+internal fun Modifier.selectedState(actions: EntryActions): Modifier =
+    if (actions.selected) semantics { selected = true } else this
+
+@Composable
+internal fun PlayingMark(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.Rounded.GraphicEq,
+        contentDescription = stringResource(R.string.feature_browser_playing),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier,
+    )
+}
+
+@Composable
 internal fun FileRow(
     entry: FileEntry,
     actions: EntryActions,
@@ -87,7 +110,7 @@ internal fun FileRow(
     val (icon, tint) = entryIcon(entry)
     val details = location ?: entryDetails(entry, showHidden)
     ListItem(
-        headlineContent = { Text(entry.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+        headlineContent = { Text(entry.file.name, color = nameColor(actions.playing), maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
         supportingContent = if (details.isEmpty()) null else {
             { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
@@ -105,12 +128,23 @@ internal fun FileRow(
                 fallback()
             }
         },
-        trailingContent = operations?.let { { EntryMenuButton(entry, actions, it) } },
+        trailingContent = if (actions.playing || operations != null) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (actions.playing) PlayingMark()
+                    if (operations != null) EntryMenuButton(entry, actions, operations)
+                }
+            }
+        } else {
+            null
+        },
         colors = ListItemDefaults.colors(containerColor = selectionColor(actions.selected)),
-        modifier = Modifier.combinedClickable(
-            onClick = actions.onClick,
-            onLongClick = actions.onLongClick,
-        ),
+        modifier = Modifier
+            .combinedClickable(
+                onClick = actions.onClick,
+                onLongClick = actions.onLongClick,
+            )
+            .selectedState(actions),
     )
 }
 
@@ -133,6 +167,7 @@ internal fun CompactFileCell(
                     onClick = actions.onClick,
                     onLongClick = { if (operations != null) menuExpanded = true },
                 )
+                .selectedState(actions)
                 .padding(dimensionResource(R.dimen.feature_browser_compact_cell_padding)),
         ) {
             val cellIconModifier = Modifier.size(dimensionResource(R.dimen.feature_browser_compact_icon_size))
@@ -150,12 +185,16 @@ internal fun CompactFileCell(
             } else {
                 fallback()
             }
-            Text(
-                entry.file.name,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (actions.playing) PlayingMark(Modifier.size(dimensionResource(R.dimen.feature_browser_playing_mark_size)))
+                Text(
+                    entry.file.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = nameColor(actions.playing),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (operations != null) EntryMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }, entry = entry, actions = actions, operations = operations)
     }
