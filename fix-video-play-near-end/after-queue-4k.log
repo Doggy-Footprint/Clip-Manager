@@ -1,0 +1,36 @@
+06:20:13.591 R1      : open row y=1000
+06:20:13.737 ClipPlayer: timeline start_us=0 duration_ms=10000 video_end_ms=10000
+06:20:13.968 ClipPlayer: first frame after seek latency_ms=48 position_ms=0 decoder=hw flush_ms=0.0 inputs_queued=5 outputs_unrendered=0 max_in_flight=5 input_timeouts=0 output_timeouts=3 input_wait_ms=0.8 output_wait_ms=40.1 disposable_skipped=0
+06:20:15.867 R1      : tap pause
+06:20:16.812 R1      : drag 505 to 954 frac=0.95
+06:20:17.015 ClipPlayer: seek request generation=2 positionMs=2850 mode=-1
+06:20:17.070 ClipPlayer: first frame after seek latency_ms=54 position_ms=0 decoder=hw flush_ms=7.6 inputs_queued=5 outputs_unrendered=0 max_in_flight=5 input_timeouts=0 output_timeouts=1 input_wait_ms=2.5 output_wait_ms=14.3 disposable_skipped=0
+06:20:17.101 ClipPlayer: seek request generation=3 positionMs=3409 mode=-1
+06:20:17.159 ClipPlayer: first frame after seek latency_ms=53 position_ms=0 decoder=hw flush_ms=3.0 inputs_queued=7 outputs_unrendered=0 max_in_flight=7 input_timeouts=0 output_timeouts=2 input_wait_ms=2.9 output_wait_ms=27.3 disposable_skipped=0
+06:20:17.195 ClipPlayer: seek request generation=4 positionMs=3996 mode=-1
+06:20:17.242 ClipPlayer: first frame after seek latency_ms=44 position_ms=0 decoder=hw flush_ms=2.5 inputs_queued=6 outputs_unrendered=0 max_in_flight=6 input_timeouts=0 output_timeouts=2 input_wait_ms=3.0 output_wait_ms=24.0 disposable_skipped=0
+06:20:17.283 ClipPlayer: seek request generation=5 positionMs=4498 mode=-1
+06:20:17.335 ClipPlayer: first frame after seek latency_ms=50 position_ms=0 decoder=hw flush_ms=2.4 inputs_queued=7 outputs_unrendered=0 max_in_flight=7 input_timeouts=0 output_timeouts=2 input_wait_ms=2.5 output_wait_ms=23.6 disposable_skipped=0
+06:20:17.367 ClipPlayer: seek request generation=6 positionMs=5049 mode=-1
+06:20:17.414 ClipPlayer: first frame after seek latency_ms=47 position_ms=0 decoder=hw flush_ms=3.3 inputs_queued=6 outputs_unrendered=0 max_in_flight=6 input_timeouts=0 output_timeouts=1 input_wait_ms=5.5 output_wait_ms=13.5 disposable_skipped=0
+06:20:17.468 ClipPlayer: seek request generation=7 positionMs=5633 mode=-1
+06:20:17.517 ClipPlayer: first frame after seek latency_ms=48 position_ms=0 decoder=hw flush_ms=2.6 inputs_queued=7 outputs_unrendered=0 max_in_flight=7 input_timeouts=0 output_timeouts=1 input_wait_ms=4.0 output_wait_ms=12.6 disposable_skipped=0
+06:20:17.551 ClipPlayer: seek request generation=8 positionMs=6149 mode=-1
+06:20:17.605 ClipPlayer: first frame after seek latency_ms=51 position_ms=0 decoder=hw flush_ms=1.9 inputs_queued=5 outputs_unrendered=0 max_in_flight=5 input_timeouts=0 output_timeouts=2 input_wait_ms=2.8 output_wait_ms=23.0 disposable_skipped=0
+06:20:17.639 ClipPlayer: seek request generation=9 positionMs=6650 mode=-1
+06:20:17.693 ClipPlayer: first frame after seek latency_ms=50 position_ms=0 decoder=hw flush_ms=7.4 inputs_queued=6 outputs_unrendered=0 max_in_flight=6 input_timeouts=0 output_timeouts=1 input_wait_ms=2.4 output_wait_ms=18.4 disposable_skipped=0
+06:20:17.739 ClipPlayer: seek request generation=10 positionMs=7250 mode=-1
+06:20:17.794 ClipPlayer: first frame after seek latency_ms=53 position_ms=0 decoder=hw flush_ms=3.6 inputs_queued=5 outputs_unrendered=0 max_in_flight=5 input_timeouts=0 output_timeouts=2 input_wait_ms=2.2 output_wait_ms=23.4 disposable_skipped=0
+06:20:17.833 ClipPlayer: seek request generation=11 positionMs=7800 mode=-1
+06:20:17.894 ClipPlayer: first frame after seek latency_ms=56 position_ms=0 decoder=hw flush_ms=4.2 inputs_queued=7 outputs_unrendered=0 max_in_flight=7 input_timeouts=0 output_timeouts=2 input_wait_ms=2.0 output_wait_ms=24.2 disposable_skipped=0
+06:20:17.910 ClipPlayer: seek request generation=12 positionMs=8301 mode=-1
+06:20:17.984 ClipPlayer: first frame after seek latency_ms=70 position_ms=8333 decoder=hw flush_ms=2.4 inputs_queued=10 outputs_unrendered=0 max_in_flight=10 input_timeouts=0 output_timeouts=2 input_wait_ms=7.1 output_wait_ms=27.1 disposable_skipped=0
+06:20:18.007 ClipPlayer: seek request generation=13 positionMs=8852 mode=-1
+06:20:18.085 ClipPlayer: first frame after seek latency_ms=71 position_ms=8333 decoder=hw flush_ms=3.9 inputs_queued=11 outputs_unrendered=0 max_in_flight=11 input_timeouts=0 output_timeouts=4 input_wait_ms=4.0 output_wait_ms=45.0 disposable_skipped=0
+06:20:18.098 ClipPlayer: seek request generation=14 positionMs=9402 mode=-1
+06:20:18.146 ClipPlayer: seek request generation=15 positionMs=9602 mode=1
+06:20:18.195 R1      : released
+06:20:18.370 ClipPlayer: first frame after seek latency_ms=213 position_ms=9633 decoder=hw flush_ms=1.1 inputs_queued=34 outputs_unrendered=27 max_in_flight=7 input_timeouts=0 output_timeouts=3 input_wait_ms=3.8 output_wait_ms=188.3 disposable_skipped=15
+06:20:19.559 R1      : tap play
+06:20:20.405 ClipPlayer: timeline start_us=0 duration_ms=20000 video_end_ms=20000
+06:20:20.572 ClipPlayer: first frame after seek latency_ms=37 position_ms=0 decoder=hw flush_ms=0.0 inputs_queued=4 outputs_unrendered=0 max_in_flight=4 input_timeouts=0 output_timeouts=2 input_wait_ms=5.3 output_wait_ms=26.7 disposable_skipped=0

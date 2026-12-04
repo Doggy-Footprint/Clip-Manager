@@ -1,0 +1,21 @@
+R1 on the S21+, portrait. Repeat off. Files from /sdcard/Download/ClipTest/실기기/동영상.
+Each run: open the file, pause, drag the seek bar from 30% to 95% (4K, 10 s) or 97% (1080p, 20 s),
+release, wait about 1 s, press play. ClipPlayer "seek request ... mode=1" is an exact seek; "timeline" is a file being opened.
+
+before = apk built from perf/player-skip-nonref with only the new test added (cd7d2b3)
+after  = apk built from fix/video-play-near-end (90ff0f6)
+
+Opened from the folder list (queue, so the next file should start at the end): probe.sh, nav2.sh
+  before 4K     drop lands at 9551 ms; play -> seek request positionMs=0; next file opens 10.6 s after play
+  before 1080p  drop lands at 19658 ms; play -> seek request positionMs=0; replays from 0:00
+  after 4K      drop lands at 9602 ms; play -> no seek; next file (20 s) opens 0.85 s after play
+  after 1080p   drop lands at 19627 ms; play -> no seek; next file (30 s) opens 0.91 s after play
+
+Opened by a VIEW intent (no queue, so playback stops at the end): probe2.sh
+  before 4K     drop lands at 9566 ms; play -> seek request positionMs=0; seek bar shows 0:00, then 0:03 two seconds later
+  before 1080p  drop lands at 19579 ms; play -> seek request positionMs=0
+  after 4K      drop lands at 9600 ms; play -> no seek; stops at the end (play icon); play again -> positionMs=0, restarts
+  after 1080p   drop lands at 19622 ms; play -> no seek; stops at the end; play again -> positionMs=0, restarts
+
+before-*-strip.png: the seek bar row right after play, then +2 s, +4 s, +8 s (controls hide while playing).
+after-*-strip.png: right after play, +2 s, +8 s, then 2 s after pressing play again at the end.
