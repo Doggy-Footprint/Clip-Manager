@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cassert>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
@@ -14,6 +15,7 @@ using clip::PacketAdmission;
 using clip::SeekController;
 using clip::SeekMode;
 using clip::SeekRequest;
+using std::chrono::milliseconds;
 
 namespace {
 
@@ -253,6 +255,54 @@ void test_PL4_boundary_playerThatNeverSoughtIsNotSeeking() {
     assert(!controller.isSeeking());
 }
 
+void seekIsLandingUntilItsFrameIsDrawn() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+
+    assert(controller.landingInProgress(generation));
+
+    controller.markRendered(generation);
+    assert(!controller.landingInProgress(generation));
+}
+
+void playerThatNeverSoughtHasNoLandingInProgress() {
+    SeekController controller;
+
+    assert(!controller.landingInProgress(controller.generation()));
+}
+
+void landingWithoutProgressForTheStallTimeoutIsNoLongerInProgress() {
+    SeekController controller;
+    SeekController::Time requested = SeekController::now();
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time afterRequest = SeekController::now();
+
+    assert(controller.landingInProgress(generation, requested + SeekController::kLandingStallTimeout - milliseconds(1)));
+    assert(!controller.landingInProgress(generation, afterRequest + SeekController::kLandingStallTimeout));
+}
+
+void decodedFramesKeepASlowLandingInProgress() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time decoded = SeekController::now() + milliseconds(1500);
+
+    controller.markLandingProgress(generation, decoded);
+
+    assert(controller.landingInProgress(generation, decoded + SeekController::kLandingStallTimeout - milliseconds(1)));
+    assert(!controller.landingInProgress(generation, decoded + SeekController::kLandingStallTimeout));
+}
+
+void progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress() {
+    SeekController controller;
+    uint64_t older = controller.request(50'000, SeekMode::Exact);
+    uint64_t newest = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time afterRequest = SeekController::now();
+
+    controller.markLandingProgress(older, afterRequest + milliseconds(1500));
+
+    assert(!controller.landingInProgress(newest, afterRequest + SeekController::kLandingStallTimeout));
+}
+
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
     DecoderGate gate;
 
@@ -334,6 +384,11 @@ int main() {
     test_PL4_edge_frameOfAnOlderSeekLeavesTheNewestSeeking();
     test_PL4_edge_restoreAfterANewSurfaceIsSeekingUntilItsFrameIsDrawn();
     test_PL4_boundary_playerThatNeverSoughtIsNotSeeking();
+    seekIsLandingUntilItsFrameIsDrawn();
+    playerThatNeverSoughtHasNoLandingInProgress();
+    landingWithoutProgressForTheStallTimeoutIsNoLongerInProgress();
+    decodedFramesKeepASlowLandingInProgress();
+    progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();

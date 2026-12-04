@@ -365,6 +365,7 @@ void Player::beginLanding(uint64_t generation) {
     landing_ = SeekLanding(request.mode, request.positionMs);
     landingGeneration_ = generation;
     landingWork_ = LandingWork{};
+    seekController_.markLandingProgress(generation);
 }
 
 void Player::land(double pts, uint64_t generation) {
@@ -525,6 +526,7 @@ void Player::drainHwOutput(uint64_t generation) {
         if (landing_.offer(pts) == FrameLanding::Hold) {
             releaseHeldHwOutput();
             heldHwOutput_ = outputIndex;
+            seekController_.markLandingProgress(generation);
             return;
         }
         releaseHeldHwOutput();
@@ -692,6 +694,7 @@ void Player::videoLoop() {
             if (pendingImmediateFrame_) {
                 if (landing_.offer(pts) == FrameLanding::Hold) {
                     ++landingWork_.framesHeld;
+                    seekController_.markLandingProgress(tagged.generation);
                     av_frame_unref(held);
                     av_frame_move_ref(held, frame);
                     continue;
@@ -727,7 +730,8 @@ struct Player::AudioHost {
 
     WriterGate gate() const {
         if (!player.running_ || player.seekController_.isStale(generation)) return WriterGate::Abandon;
-        return player.playing_ ? WriterGate::Write : WriterGate::Wait;
+        if (!player.playing_ || player.seekController_.landingInProgress(generation)) return WriterGate::Wait;
+        return WriterGate::Write;
     }
 
     void setClock(double mediaSeconds) { player.clock_.set(mediaSeconds); }
