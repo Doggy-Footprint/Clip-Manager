@@ -65,6 +65,26 @@ class OpenStateTest {
     }
 
     @Test
+    fun closeVideo_keepsTheOverlayAndItsQueue() {
+        val state = OpenState()
+            .open(clipA, listOf(clipA, clipB))
+            .open(photo1, listOf(photo1, photo2))
+            .closeVideo()
+
+        assertNull(state.video)
+        assertEquals(photo1, state.current)
+        assertEquals(photo2, state.adjacent(photo1, 1))
+    }
+
+    @Test
+    fun closeVideo_withNoOverlay_showsNothing() {
+        val state = OpenState().open(clipA, listOf(clipA, clipB)).closeVideo()
+
+        assertNull(state.current)
+        assertNull(state.adjacent(clipA, 1))
+    }
+
+    @Test
     fun openAdjacent_showsTheNeighborAndKeepsTheQueue() {
         val state = OpenState().open(photo1, listOf(photo1, clipA, photo2, photo3)).openAdjacent(photo1, 1)
 

@@ -28,6 +28,10 @@ class RecordingNavigator(initial: OpenState = OpenState()) : ExtensionNavigator 
         openState = openState.closeOverlay()
     }
 
+    override fun closeVideo() {
+        openState = openState.closeVideo()
+    }
+
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit

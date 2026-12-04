@@ -301,8 +301,8 @@ internal class ShellNavigator(
         open.value = open.value.closeOverlay()
     }
 
-    fun closeVideo() {
-        open.value = open.value.copy(videoSlot = null)
+    override fun closeVideo() {
+        open.value = open.value.closeVideo()
         fullscreen.value = false
     }
 
