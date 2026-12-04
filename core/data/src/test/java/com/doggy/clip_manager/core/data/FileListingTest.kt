@@ -87,6 +87,20 @@ class FileListingTest {
     }
 
     @Test
+    fun list_neverShowsTheTrashFolderEvenWithHiddenEntriesShown() {
+        val storage = tempFolder.newFolder("storage")
+        File(storage, ".clip_trash").mkdir()
+        File(storage, ".hidden").mkdir()
+        File(storage, "visible.mp4").createNewFile()
+
+        val withHidden = FileListing.arrange(FileListing.list(storage), ListingOptions(showHidden = true))
+        val parentCount = FileListing.list(tempFolder.root).single { it.file == storage }.children
+
+        assertEquals(listOf(".hidden", "visible.mp4"), withHidden.map { it.file.name })
+        assertEquals(ChildCount(visible = 1, hidden = 1), parentCount)
+    }
+
+    @Test
     fun list_nonexistentPathReturnsEmptyListWithoutThrowing() {
         val nonexistent = File(tempFolder.root, "does-not-exist")
 
