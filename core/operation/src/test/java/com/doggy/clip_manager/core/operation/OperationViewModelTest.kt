@@ -150,6 +150,35 @@ class OperationViewModelTest {
         }
     }
 
+    @Test
+    fun cancelConflict_endsThePasteAndSaysItWasCancelled() {
+        viewModel.paste(OperationDestination.Directory(destinationDir))
+        awaitUntil { viewModel.conflict.value != null }
+
+        viewModel.cancelConflict()
+
+        assertTrue("message=${viewModel.message.value}", viewModel.message.value.orEmpty().contains("취소"))
+        assertEquals(emptyList<FileOperationSource>(), viewModel.staged.value)
+        assertFalse(viewModel.busy.value)
+    }
+
+    @Test
+    fun paste_takesTheStagedSourcesSoThePasteBarLeavesWhileItRuns() {
+        viewModel.paste(OperationDestination.Directory(destinationDir))
+
+        assertEquals(emptyList<FileOperationSource>(), viewModel.staged.value)
+    }
+
+    @Test
+    fun cancelStage_dropsTheStagedSourcesWithoutPasting() {
+        viewModel.cancelStage()
+
+        assertEquals(emptyList<FileOperationSource>(), viewModel.staged.value)
+        viewModel.paste(OperationDestination.Directory(destinationDir))
+        assertNull(viewModel.conflict.value)
+        assertEquals(existingContent.keys, destinationDir.list().orEmpty().toSet())
+    }
+
     @After
     fun tearDownConsentProvider() {
         TestConsentContentProvider.reset()

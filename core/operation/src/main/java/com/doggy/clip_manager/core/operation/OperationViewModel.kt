@@ -139,12 +139,12 @@ class OperationViewModel @Inject constructor(
 
     fun cancelStage() {
         _staged.value = emptyList()
-        paste = null
     }
 
     fun paste(destination: OperationDestination) {
         if (_staged.value.isEmpty() || _busy.value) return
         val session = PasteSession(fileOperationRepository, _staged.value, destination, _stagedMove.value) { _transfer.value = it }
+        _staged.value = emptyList()
         paste = session
         _busy.value = true
         _transferKind.value = if (_stagedMove.value) TransferKind.MOVE else TransferKind.COPY
@@ -190,7 +190,6 @@ class OperationViewModel @Inject constructor(
     }
 
     private fun finishPaste(summary: String) {
-        _staged.value = emptyList()
         paste = null
         pasteJob = null
         _transfer.value = null
@@ -221,8 +220,8 @@ class OperationViewModel @Inject constructor(
 
     fun cancelConflict() {
         _conflict.value = null
-        paste = null
-        _busy.value = false
+        val session = paste ?: return
+        finishPaste(session.summary(cancelled = true))
     }
 
     fun delete(sources: List<FileOperationSource>, offerUndo: Boolean = false) {

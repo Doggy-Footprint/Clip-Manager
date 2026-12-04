@@ -245,11 +245,43 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun pasteBar_inThePhoneLandscapeStrip_keepsPasteWhole() {
-        showAt(96.dp, fontScale = 1.3f) { PasteBar(onPaste = {}) }
+    fun pasteBar_inThePhoneLandscapeStrip_keepsPasteAndCancelWhole() {
+        showAt(96.dp, fontScale = 1.3f) { PasteBar(onPaste = {}, onCancel = {}) }
 
         assertEveryButtonWholeInsideTheBar()
-        assertEquals(setOf("붙여넣기"), reachableLabels())
+        assertEquals(setOf("붙여넣기", "취소"), reachableLabels())
+    }
+
+    @Test
+    fun pasteBar_cancel_reportsTheCancelAndNotAPaste() {
+        var pastes = 0
+        var cancels = 0
+        showAt(360.dp) { PasteBar(onPaste = { pastes++ }, onCancel = { cancels++ }) }
+
+        composeTestRule.onNodeWithText("취소").performClick()
+
+        assertEquals(0 to 1, pastes to cancels)
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h854dp-480dpi")
+    fun conflictDialog_saysWhatClashesAndWhatEachChoiceDoes() {
+        composeTestRule.setContent {
+            ConflictDialog(
+                name = "many",
+                applyRemaining = false,
+                onApplyRemainingChange = {},
+                onSkip = {},
+                onAutoRename = {},
+                onReplace = {},
+                onCancel = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("‘many’ 항목이 이 폴더에 이미 있습니다", substring = true).assertExists()
+        listOf("건너뛰기:", "자동 이름 변경:", "덮어쓰기:", "취소:").forEach { choice ->
+            composeTestRule.onNodeWithText(choice, substring = true).assertExists()
+        }
     }
 
     @Test
@@ -286,7 +318,7 @@ class SelectionControlsTest {
                         SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {})
                         SelectionTopBar(selectionMode = false, count = 0, onSelect = {}, onExit = {})
                         SelectionBottomBar(true, {}, {}, {}, {}, {}, share = emptyList())
-                        PasteBar(onPaste = {})
+                        PasteBar(onPaste = {}, onCancel = {})
                     }
                 }
             }
