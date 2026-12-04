@@ -116,6 +116,14 @@ class FileOperationRepositoryNamingTest {
             ".." to InvalidNameReason.RESERVED,
             "a/b" to InvalidNameReason.ILLEGAL_CHARACTER,
             "a\u0000b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "what?.txt" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a:b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a*b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a\"b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a<b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a>b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a|b" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a\\b" to InvalidNameReason.ILLEGAL_CHARACTER,
             "x".repeat(256) to InvalidNameReason.TOO_LONG,
             "가".repeat(86) to InvalidNameReason.TOO_LONG,
         )
@@ -176,6 +184,8 @@ class FileOperationRepositoryNamingTest {
         assertEquals(NameChange.InvalidName(InvalidNameReason.EMPTY), repository.createFolder(dir, " "))
         assertEquals(NameChange.InvalidName(InvalidNameReason.RESERVED), repository.createFolder(dir, ".."))
         assertEquals(NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER), repository.createFolder(dir, "a/b"))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER), repository.createFolder(dir, "a:b"))
+        assertEquals(NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER), repository.claimZipName(dir, "what?"))
         assertEquals(NameChange.InvalidName(InvalidNameReason.TOO_LONG), repository.createFolder(dir, "y".repeat(300)))
         assertEquals(0, dir.list()?.size)
     }
