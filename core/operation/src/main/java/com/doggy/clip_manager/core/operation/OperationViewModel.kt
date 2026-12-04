@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.operation
 
 import android.content.IntentSender
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
@@ -37,6 +38,7 @@ private sealed interface PendingConsent {
 class OperationViewModel @Inject constructor(
     private val fileOperationRepository: FileOperationRepository,
     private val trashRepository: TrashRepository,
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val _selectionMode = MutableStateFlow(false)
@@ -45,11 +47,9 @@ class OperationViewModel @Inject constructor(
     private val _selected = MutableStateFlow(Selection())
     val selected: StateFlow<List<FileOperationSource>> = _selected.asStateFlow()
 
-    private val _staged = MutableStateFlow<List<FileOperationSource>>(emptyList())
-    val staged: StateFlow<List<FileOperationSource>> = _staged.asStateFlow()
-
-    private val _stagedMove = MutableStateFlow(false)
-    val stagedMove: StateFlow<Boolean> = _stagedMove.asStateFlow()
+    private val staging = Staging(savedState)
+    val staged: StateFlow<List<FileOperationSource>> = staging.sources
+    val stagedMove: StateFlow<Boolean> = staging.move
 
     private val _conflict = MutableStateFlow<FileOperationSource?>(null)
     val conflict: StateFlow<FileOperationSource?> = _conflict.asStateFlow()
@@ -129,22 +129,23 @@ class OperationViewModel @Inject constructor(
 
     fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
         if (sources.isEmpty()) return
-        _staged.value = sources
-        _stagedMove.value = move
+        staging.set(sources, move)
         clearSelection()
     }
 
     fun cancelStage() {
-        _staged.value = emptyList()
+        staging.clear()
     }
 
     fun paste(destination: OperationDestination) {
-        if (_staged.value.isEmpty() || _busy.value) return
-        val session = PasteSession(fileOperationRepository, _staged.value, destination, _stagedMove.value) { _transfer.value = it }
-        _staged.value = emptyList()
+        val sources = staging.sources.value
+        if (sources.isEmpty() || _busy.value) return
+        val move = staging.move.value
+        val session = PasteSession(fileOperationRepository, sources, destination, move) { _transfer.value = it }
+        staging.clear()
         paste = session
         _busy.value = true
-        _transferKind.value = if (_stagedMove.value) TransferKind.MOVE else TransferKind.COPY
+        _transferKind.value = if (move) TransferKind.MOVE else TransferKind.COPY
         _transfer.value = session.progress
         launchPaste {
             session.measure()
