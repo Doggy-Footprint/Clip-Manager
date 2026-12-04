@@ -1,0 +1,8 @@
+reopen: back after 9 s of playback -> video closed
+reopen: seek request generation=1 positionMs=53400, video area changed by 3.3 luma over 1 s
+arrow: controls shown before the tap: yes
+arrow: video closed, in app yes
+second back after closing: in app yes, list changed
+fullscreen: status bar visible=false
+fullscreen back 1: status bar visible=true, video shown
+fullscreen back 2: video closed, in app yes

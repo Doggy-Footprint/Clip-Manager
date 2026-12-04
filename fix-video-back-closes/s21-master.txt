@@ -1,0 +1,5 @@
+F4 master back in a subfolder with a video open: in app, video still shown, list changed
+  /private/tmp/claude-501/s/711121420236/scratchpad/vv2/out/F4-master-subfolder-after.png
+F4 master back in a subfolder after a tab switch: in app, video still shown, list changed
+  /private/tmp/claude-501/s/711121420236/scratchpad/vv2/out/F4-master-tab-switch-after.png
+F4 master back at the root with a video open: left the app
