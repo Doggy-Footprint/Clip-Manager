@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.data
 
+import com.doggy.clip_manager.core.data.operation.TRASH_DIR_NAME
 import com.doggy.clip_manager.core.model.ChildCount
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.ViewerKind
@@ -11,7 +12,7 @@ object FileListing {
     fun list(dir: File): List<FileEntry> {
         if (!dir.isDirectory) return emptyList()
         val files = dir.listFiles() ?: return emptyList()
-        return files.map(::entryOf)
+        return files.filter { it.name != TRASH_DIR_NAME }.map(::entryOf)
     }
 
     fun arrange(entries: List<FileEntry>, options: ListingOptions): List<FileEntry> {
@@ -47,7 +48,7 @@ object FileListing {
     }
 
     private fun childCountOf(dir: File): ChildCount? {
-        val names = dir.list() ?: return null
+        val names = dir.list()?.filter { it != TRASH_DIR_NAME } ?: return null
         val hidden = names.count(::isHidden)
         return ChildCount(visible = names.size - hidden, hidden = hidden)
     }
