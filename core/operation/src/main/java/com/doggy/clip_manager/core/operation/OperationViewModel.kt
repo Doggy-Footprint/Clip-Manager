@@ -42,7 +42,7 @@ class OperationViewModel @Inject constructor(
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
 
-    private val _selected = MutableStateFlow<List<FileOperationSource>>(emptyList())
+    private val _selected = MutableStateFlow(Selection())
     val selected: StateFlow<List<FileOperationSource>> = _selected.asStateFlow()
 
     private val _staged = MutableStateFlow<List<FileOperationSource>>(emptyList())
@@ -105,25 +105,22 @@ class OperationViewModel @Inject constructor(
 
     fun beginSelection(source: FileOperationSource) {
         _selectionMode.value = true
-        if (source !in _selected.value) _selected.value = _selected.value + source
+        _selected.value += source
     }
 
     fun selectAll(sources: List<FileOperationSource>) {
         _selectionMode.value = true
-        _selected.value = sources.distinct()
+        _selected.value = Selection(sources)
     }
 
     fun clearSelection() {
         _selectionMode.value = false
-        _selected.value = emptyList()
+        _selected.value = Selection()
     }
 
     fun toggle(source: FileOperationSource) {
-        _selected.value = if (_selected.value.contains(source)) {
-            _selected.value - source
-        } else {
-            _selected.value + source
-        }
+        val selection = _selected.value
+        _selected.value = if (source in selection) selection - source else selection + source
     }
 
     fun leaveScreen() {

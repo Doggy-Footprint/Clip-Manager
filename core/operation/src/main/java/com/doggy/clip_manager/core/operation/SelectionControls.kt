@@ -103,7 +103,10 @@ fun SelectionBottomBar(
 ) {
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
-    val shareable = remember(share) { !share.isNullOrEmpty() && share.all(::isShareableFile) }
+    val shareableBySource = remember { HashMap<FileOperationSource, Boolean>() }
+    val shareable = remember(share) {
+        !share.isNullOrEmpty() && share.all { shareableBySource.getOrPut(it) { isShareableFile(it) } }
+    }
     val actions = listOfNotNull(
         share?.let { sources -> BarAction("공유", shareable) { scope.launch { handoff.share(sources) } } },
         BarAction("복사", enabled, onCopy),

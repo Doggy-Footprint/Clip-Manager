@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -40,6 +43,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -169,6 +173,24 @@ class SelectionControlsTest {
         showBar(share = listOf(FileOperationSource.Local(photo), inZip))
 
         composeTestRule.onNodeWithText("공유").assertIsNotEnabled()
+    }
+
+    @Test
+    fun selectionBar_whenOneSourceIsToggled_doesNotRecheckTheOthersOnDisk() {
+        val stats = AtomicInteger()
+        val photos = (1..300).map { FileOperationSource.Local(StatCountingFile(tempFolder.newFile("p$it.jpg").path, stats)) }
+        var share by mutableStateOf(photos)
+        composeTestRule.setContent { SelectionBottomBar(true, {}, {}, {}, {}, {}, share = share) }
+        composeTestRule.onNodeWithText("공유").assertIsEnabled()
+        stats.set(0)
+
+        share = photos - photos[150]
+        composeTestRule.waitForIdle()
+        share = photos
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("공유").assertIsEnabled()
+        assertEquals(0, stats.get())
     }
 
     @Test
@@ -374,3 +396,10 @@ private const val BAR = "bar"
 private const val MORE = "더보기"
 private val SMALLEST_BUTTON_FACE = 40.dp
 private val BOTTOM_ACTIONS = setOf("공유", "복사", "이동", "ZIP", "삭제", "정보")
+
+private class StatCountingFile(path: String, private val stats: AtomicInteger) : File(path) {
+    override fun isDirectory(): Boolean {
+        stats.incrementAndGet()
+        return super.isDirectory()
+    }
+}
