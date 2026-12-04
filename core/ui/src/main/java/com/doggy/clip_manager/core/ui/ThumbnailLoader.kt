@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.doggy.clip_manager.core.model.ViewerKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -18,9 +19,7 @@ fun interface ThumbnailLoader {
 
 val LocalThumbnailLoader = staticCompositionLocalOf<ThumbnailLoader> { LocalFileThumbnailLoader }
 
-private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
-
-fun isImageFileName(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
+fun isImageFileName(name: String): Boolean = ViewerKind.of(name) == ViewerKind.IMAGE
 
 object LocalFileThumbnailLoader : ThumbnailLoader {
     private const val CACHE_ENTRIES = 64
