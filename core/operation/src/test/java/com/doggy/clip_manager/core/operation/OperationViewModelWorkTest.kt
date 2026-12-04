@@ -74,10 +74,7 @@ class OperationViewModelWorkTest {
         }
     }
 
-    private fun awaitTrashHeld() {
-        main.scheduler.runCurrent()
-        assertTrue(trashHeld.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
-    }
+    private fun awaitTrashHeld() = awaitUntil { trashHeld.count == 0L }
 
     private fun files(vararg names: String): List<File> {
         val dir = tempFolder.newFolder()
