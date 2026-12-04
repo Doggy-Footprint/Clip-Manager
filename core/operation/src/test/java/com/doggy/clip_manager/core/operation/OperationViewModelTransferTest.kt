@@ -10,14 +10,8 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import kotlin.random.Random
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.launch
-import org.junit.After
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,22 +35,20 @@ class OperationViewModelTransferTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val archives = ArchiveRepository()
+    private val verifyHeld = CompletableDeferred<Unit>()
+    private val verifyGoesOn = CompletableDeferred<Unit>()
+    private var holdVerifyOf: String? = null
     private val viewModel by lazy {
-        OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() })
-    }
-    private val watcherThread = Executors.newSingleThreadExecutor()
-    private val watcherLags = CountDownLatch(1)
-    private val seen = CopyOnWriteArrayList<TransferProgress?>()
-
-    @After
-    fun stopWatching() {
-        watcherLags.countDown()
-        watcherThread.shutdownNow()
-    }
-
-    private fun watchTransfer() {
-        watcherThread.execute { watcherLags.await() }
-        CoroutineScope(watcherThread.asCoroutineDispatcher()).launch { viewModel.transfer.collect { seen += it } }
+        val repository = object : FileOperationRepository(context, archives) {
+            override suspend fun verify(source: FileOperationSource, destination: File): Boolean {
+                if (destination.name == holdVerifyOf) {
+                    verifyHeld.complete(Unit)
+                    verifyGoesOn.await()
+                }
+                return super.verify(source, destination)
+            }
+        }
+        OperationViewModel(repository, TrashRepository(context, archives) { System.currentTimeMillis() })
     }
 
     private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
@@ -78,20 +70,22 @@ class OperationViewModelTransferTest {
         val big = tempFolder.newFile("big.bin").apply { writeBytes(Random(1).nextBytes(3 * 256 * 1024 + 9)) }
         val small = tempFolder.newFile("small.bin").apply { writeBytes(Random(2).nextBytes(100)) }
         val destination = tempFolder.newFolder("dest")
-        val total = big.length() + small.length()
+        holdVerifyOf = big.name
         stage(move = false, big, small)
-        watchTransfer()
 
         viewModel.paste(OperationDestination.Directory(destination))
-        awaitUntil { !viewModel.busy.value }
-        watcherLags.countDown()
-        awaitUntil { seen.isNotEmpty() }
+        awaitUntil { verifyHeld.isCompleted }
 
-        val measured = seen.filterNotNull().filter { it.bytesTotal == total }
-        assertTrue("progress must carry the measured totals, seen=$seen", measured.isNotEmpty() && measured.all { it.filesTotal == 2 })
-        assertTrue("progress must never go back", measured.zipWithNext().all { (a, b) -> b.bytesDone >= a.bytesDone })
+        val total = big.length() + small.length()
+        assertEquals(
+            TransferProgress(bytesDone = big.length(), bytesTotal = total, filesDone = 1, filesTotal = 2, currentName = big.name),
+            viewModel.transfer.value,
+        )
+        verifyGoesOn.complete(Unit)
+        awaitUntil { !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
         assertArrayEquals(big.readBytes(), File(destination, "big.bin").readBytes())
+        assertArrayEquals(small.readBytes(), File(destination, "small.bin").readBytes())
     }
 
     @Test
