@@ -1,0 +1,19 @@
+--- master: p29-undo-over-app.sh
+/private/tmp/claude-501/s/711121420236/scratchpad/hqa/p29_view.jpg: 1 file pushed, 0 skipped. 16.6 MB/s (16802 bytes in 0.001s)
+FAIL image tab delete shows the undo right away
+FAIL files tab opened later shows no stale undo
+PASS files tab delete shows the undo
+FAIL files tab after 12s away shows no stale undo
+PASS no crash or new ANR
+fails=3
+exit 3
+
+--- stack: p29-undo-over-app.sh
+/private/tmp/claude-501/s/711121420236/scratchpad/hqa/p29_view.jpg: 1 file pushed, 0 skipped. 37.5 MB/s (16802 bytes in 0.000s)
+PASS image tab delete shows the undo right away
+PASS files tab opened later shows no stale undo
+PASS files tab delete shows the undo
+PASS files tab after 12s away shows no stale undo
+PASS no crash or new ANR
+fails=0
+exit 0

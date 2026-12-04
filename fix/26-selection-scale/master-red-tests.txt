@@ -1,0 +1,3 @@
+MasterRed26Test on origin/master a95ac36: tests=2 failures=2
+- selectionBar_whenOneSourceIsToggled_doesNotRecheckTheOthersOnDisk: java.lang.AssertionError: expected:<0> but was:<599>
+- selected_answersMembershipWithoutComparingAgainstEverySelectedSource: java.lang.AssertionError: compared 29955 times for 10 lookups

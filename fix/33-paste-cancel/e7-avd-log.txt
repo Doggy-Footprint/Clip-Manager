@@ -1,0 +1,25 @@
+--- master: e7-paste-cancel.sh
+source files: 155
+PASS first copy lands all 155 files
+FAIL conflict dialog says where the name clashes and what to do
+FAIL paste bar is gone after cancelling the conflict
+timeout waiting for 복사 중
+FAIL cancelled copy leaves no half-copied folder (left: many (2))
+PASS the first copy is still whole
+FAIL paste bar offers a cancel that releases the staging
+PASS no crash or new ANR
+fails=4
+exit 4
+
+--- stack: e7-paste-cancel.sh
+source files: 155
+PASS first copy lands all 155 files
+PASS conflict dialog says where the name clashes and what to do
+PASS paste bar is gone after cancelling the conflict
+timeout waiting for 복사 중
+FAIL cancelled copy leaves no half-copied folder (left: many (2))
+PASS the first copy is still whole
+PASS paste bar offers a cancel that releases the staging
+PASS no crash or new ANR
+fails=1
+exit 1

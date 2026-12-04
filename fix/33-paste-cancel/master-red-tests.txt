@@ -1,0 +1,4 @@
+MasterRed33Test on origin/master a95ac36: tests=3 failures=3
+- conflictDialog_saysWhatClashesAndWhatEachChoiceDoes: java.lang.AssertionError: Failed: assertExists.
+- cancelConflict_endsThePasteAndSaysItWasCancelled: java.lang.AssertionError: message=null staged=[Local(file=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit11377708952137189140/sources/a.txt)]
+- paste_takesTheStagedSourcesSoThePasteBarLeavesWhileItRuns: java.lang.AssertionError: expected:<[]> but was:<[Local(file=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit8930554092526642145/sources/a.txt)]>

@@ -1,0 +1,15 @@
+--- master: p31-process-death.sh
+PASS paste bar shows after staging
+PASS process is gone after am kill (pid='')
+FAIL paste bar is back after process death
+PASS no crash or new ANR
+fails=1
+exit 1
+
+--- stack: p31-process-death.sh
+PASS paste bar shows after staging
+PASS process is gone after am kill (pid='')
+PASS paste bar is back after process death
+PASS no crash or new ANR
+fails=0
+exit 0

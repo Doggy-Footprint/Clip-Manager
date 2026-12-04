@@ -1,0 +1,4 @@
+
+LaggingCollectorReproTest > paste_publishesProgressWithTheMeasuredTotalsThenClears FAILED
+    java.lang.AssertionError at LaggingCollectorReproTest.kt:91
+
