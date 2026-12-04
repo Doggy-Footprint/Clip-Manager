@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import javax.inject.Inject
 
 private const val RESUME_LOOKUP_LIMIT = 500
@@ -76,7 +77,7 @@ class PlayerViewModel @Inject internal constructor(
         tracks = if (ok) next.tracks() else emptyList()
         audioTrack = if (ok) next.audioTrack() else null
         externalSubtitles = null
-        subtitleChoice = firstEmbeddedSubtitle(trackChoices.subtitles)
+        subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
