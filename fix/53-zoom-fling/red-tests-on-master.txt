@@ -1,0 +1,16 @@
+ImageFileNameTest.photoNames_getAnImageThumbnail: FAILED java.lang.AssertionError: expected:<{a.jpg=true, b.PNG=true, c.webp=true, IMG_0001.HEIC=true, burst.heif=true, sticker.avif=true}> but was:<{a.jpg=true, b.PNG=true, c.webp=true, IM
+ImageFileNameTest.videoAndOtherNames_doNotGetAnImageThumbnail: passed 
+ZoomableTest.swipe_atFit_pagesTheParentPager: passed 
+ZoomableTest.doubleTap_zoomsIn_andDoubleTapAgainReturnsToFit: passed 
+ZoomableTest.swipe_whileZoomed_pansFirst_andPagesOnceTheEdgeIsShown: passed 
+ZoomableTest.pinch_onALongScreenshot_reachesItsOriginalPixels: passed 
+ZoomableTest.pinch_zoomsAroundTheFingers_upToTheMaximum: passed 
+ZoomableTest.flick_whileZoomed_keepsGlidingAfterTheFingerLifts: FAILED java.lang.AssertionError: let go at 10.0, came to rest at 10.0
+ZoomableTest.twoQuickSwipes_atFit_doNotZoom: FAILED java.lang.AssertionError: expected:<ZoomTransform(scale=1.0, offset=Offset(0.0, 0.0))> but was:<ZoomTransform(scale=2.5, offset=Offset(0.0, -31.6))>
+ZoomableTest.swipe_whileZoomed_pagesBackOnceTheLeftEdgeIsShown: passed 
+ViewerKindTest.transportStream_staysVideo: passed 
+ViewerKindTest.heifAndAvifPhotos_openAsImages: FAILED java.lang.AssertionError: expected:<{IMG_0001.HEIC=IMAGE, burst.heif=IMAGE, sticker.avif=IMAGE}> but was:<{IMG_0001.HEIC=UNSUPPORTED, burst.heif=UNSUPPORTED, sticker.avif=UNSUPPORT
+ViewerKindTest.everyDeclaredExtension_resolvesToItsOwnKind: passed 
+ViewerKindTest.commonTextFormats_openAsText: passed 
+ViewerKindTest.unknownOrMissingExtension_isUnsupported: passed 
+ViewerKindTest.extensionCase_doesNotMatter: passed 
