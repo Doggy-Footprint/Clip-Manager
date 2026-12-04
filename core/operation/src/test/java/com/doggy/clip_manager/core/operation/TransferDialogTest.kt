@@ -43,6 +43,24 @@ class TransferDialogTest {
     }
 
     @Test
+    fun countsFilesAloneWhenTheWorkHasNoBytes() {
+        composeRule.setContent { TransferDialog(TransferProgress(filesDone = 1, filesTotal = 4, currentName = "b.jpg"), TransferKind.DELETE, onCancel = {}) }
+
+        composeRule.onNodeWithText("삭제 중").assertIsDisplayed()
+        composeRule.onNodeWithText("파일 1/4").assertIsDisplayed()
+        composeRule.onNodeWithText("취소").assertIsDisplayed()
+    }
+
+    @Test
+    fun offersNoCancelForWorkThatCannotStopHalfway() {
+        composeRule.setContent { TransferDialog(TransferProgress(currentName = "photos.zip"), TransferKind.ZIP, onCancel = null) }
+
+        composeRule.onNodeWithText("압축하는 중").assertIsDisplayed()
+        composeRule.onNodeWithText("photos.zip").assertIsDisplayed()
+        composeRule.onNodeWithText("취소").assertDoesNotExist()
+    }
+
+    @Test
     fun namesAnExtractionAsOne() {
         composeRule.setContent { TransferDialog(TransferProgress(0L, 10L, 0, 1, "page.png"), TransferKind.EXTRACT, onCancel = {}) }
 
