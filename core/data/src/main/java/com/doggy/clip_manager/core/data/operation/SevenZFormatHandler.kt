@@ -57,7 +57,12 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
     override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> =
         open(archive, password).use { file ->
             file.namedEntries(archive).map { (name, entry) ->
-                RawArchiveEntry(name, entry.isDirectory, if (entry.hasStream()) entry.size else 0L)
+                RawArchiveEntry(
+                    name,
+                    entry.isDirectory,
+                    if (entry.hasStream()) entry.size else 0L,
+                    modifiedMillis = if (entry.hasLastModifiedDate) entry.lastModifiedDate.time else null,
+                )
             }
         }
 

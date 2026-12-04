@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.util.TreeSet
 
 enum class InvalidNameReason { EMPTY, RESERVED, ILLEGAL_CHARACTER, TOO_LONG }
 
@@ -17,6 +18,8 @@ private val refusedOnSharedStorage = Regex("""[\x00-\x1F\x7F"*/:<>?\\|]""")
 
 internal fun onDiskName(name: String): String = name.replace(refusedOnSharedStorage, "_")
 
+internal fun caseInsensitiveNames(names: Iterable<String>): MutableSet<String> = names.toCollection(TreeSet(String.CASE_INSENSITIVE_ORDER))
+
 internal class DiskPaths {
     private val mapped = HashMap<String, String>()
     private val taken = HashMap<String, MutableSet<String>>()
@@ -24,7 +27,7 @@ internal class DiskPaths {
     fun of(path: String): String = mapped[path] ?: run {
         val parent = path.substringBeforeLast('/', "")
         val diskParent = if (parent.isEmpty()) "" else of(parent)
-        val used = taken.getOrPut(diskParent) { HashSet() }
+        val used = taken.getOrPut(diskParent) { caseInsensitiveNames(emptyList()) }
         val name = nextFreeName(onDiskName(path.substringAfterLast('/')), used).also { used += it }
         (if (diskParent.isEmpty()) name else "$diskParent/$name").also { mapped[path] = it }
     }
@@ -40,7 +43,7 @@ internal fun parseEntryName(raw: String): ParsedName {
     val reason = when {
         name.isEmpty() -> InvalidNameReason.EMPTY
         name == "." || name == ".." -> InvalidNameReason.RESERVED
-        '/' in name || '\u0000' in name -> InvalidNameReason.ILLEGAL_CHARACTER
+        refusedOnSharedStorage.containsMatchIn(name) -> InvalidNameReason.ILLEGAL_CHARACTER
         name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> InvalidNameReason.TOO_LONG
         else -> return ParsedName.Valid(name)
     }

@@ -54,7 +54,7 @@ class TrashRepositoryVolumeTest {
         val outcome = repository.delete(listOf(FileOperationSource.Local(clip))).single() as TrashOutcome.Trashed
 
         assertFalse(clip.exists())
-        assertEquals(listOf("${outcome.entry.id}_clip.mp4"), payloadsIn(card))
+        assertEquals(1, payloadsIn(card).size)
         assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
         assertEquals(listOf("clip.mp4"), repository.list().map { it.name })
 
@@ -76,8 +76,9 @@ class TrashRepositoryVolumeTest {
 
         repository.delete(listOf(FileOperationSource.Local(internal), FileOperationSource.Local(onCard)))
 
-        assertEquals(listOf("note.txt"), payloadsIn(Environment.getExternalStorageDirectory()).map { it.substringAfter('_') })
-        assertEquals(listOf("song.mp3"), payloadsIn(card).map { it.substringAfter('_') })
+        assertEquals(1, payloadsIn(Environment.getExternalStorageDirectory()).size)
+        assertEquals(1, payloadsIn(card).size)
+        assertEquals("card", File(card, ".clip_trash").listFiles().orEmpty().single { it.name != "metadata.json" }.readText())
         assertEquals(setOf("note.txt", "song.mp3"), repository.list().map { it.name }.toSet())
 
         assertTrue(repository.empty().isSuccess)

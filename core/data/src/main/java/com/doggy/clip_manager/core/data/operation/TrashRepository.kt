@@ -39,15 +39,18 @@ sealed interface TrashOutcome {
 }
 
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
-private const val TRASH_DIR_NAME = ".clip_trash"
+internal const val TRASH_DIR_NAME = ".clip_trash"
 private const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."
+private const val DELETE_FAILED = "삭제하지 못했습니다"
+private const val RESTORE_FAILED = "복원하지 못했습니다"
+private const val EMPTY_FAILED = "휴지통을 비우지 못했습니다"
 
 private inline fun <T> writingTrash(write: () -> T): T = try {
     write()
 } catch (e: NoSuchFileException) {
     throw e
 } catch (e: IOException) {
-    throw IOException(TRASH_UNWRITABLE, e)
+    throw UserFacingException(TRASH_UNWRITABLE, e)
 }
 
 @Singleton
@@ -109,7 +112,7 @@ class TrashRepository @Inject constructor(
         } catch (e: ConsentRequiredException) {
             throw e
         } catch (e: Exception) {
-            TrashOutcome.Failed(source, e.message ?: "삭제 실패")
+            TrashOutcome.Failed(source, userMessageOf(e, DELETE_FAILED))
         }
     }
 
@@ -121,7 +124,7 @@ class TrashRepository @Inject constructor(
             }
             is FileOperationSource.Content -> {
                 val uri = Uri.parse(source.uri)
-                val input = resolver.openInputStream(uri) ?: throw IllegalStateException("URI를 열 수 없습니다")
+                val input = resolver.openInputStream(uri) ?: throw UserFacingException("URI를 열 수 없습니다")
                 input.use { from -> writingTrash { payload.outputStream().use { from.copyTo(it) } } }
                 resolver.deleteWithConsent(uri)
             }
@@ -137,12 +140,12 @@ class TrashRepository @Inject constructor(
         runCatching {
             val (trashDir, metadata) = trashDirs().map { it to readMetadata(it).toMutableList() }
                 .firstOrNull { (_, entries) -> entries.any { it.id == id } }
-                ?: throw NoSuchElementException("휴지통 항목을 찾을 수 없습니다")
+                ?: throw UserFacingException("휴지통 항목을 찾을 수 없습니다")
             val entry = metadata.first { it.id == id }
             val payload = payloadOf(trashDir, entry)
-            if (!payload.exists()) throw IllegalStateException("복원할 파일이 없습니다")
+            if (!payload.exists()) throw UserFacingException("복원할 파일이 없습니다")
             val destDir = if (entry.archiveOrigin != null) File(entry.archiveOrigin).parentFile else File(entry.originalParent)
-            if (destDir == null) throw IllegalStateException("복원 대상 폴더를 확인할 수 없습니다")
+            if (destDir == null) throw UserFacingException("복원 대상 폴더를 확인할 수 없습니다")
             destDir.mkdirs()
             val name = restoreName(onDiskName(entry.name), destDir)
             val target = File(destDir, name)
@@ -153,7 +156,7 @@ class TrashRepository @Inject constructor(
             metadata.remove(entry)
             writeMetadata(trashDir, metadata)
             target
-        }
+        }.withUserMessage(RESTORE_FAILED)
     }
 
     private fun restoreName(name: String, destDir: File): String {
@@ -176,7 +179,7 @@ class TrashRepository @Inject constructor(
                 trashDir.listFiles()?.forEach { file -> if (file != metadataFileOf(trashDir)) file.deleteRecursively() }
                 writeMetadata(trashDir, emptyList())
             }
-        }
+        }.withUserMessage(EMPTY_FAILED)
     }
 
     suspend fun expire(): Int = editLedger {
@@ -195,7 +198,11 @@ class TrashRepository @Inject constructor(
 
     private suspend fun <T> editLedger(edit: suspend () -> T): T = withContext(Dispatchers.IO) { ledgerLock.withLock { edit() } }
 
-    private fun payloadOf(trashDir: File, entry: TrashEntry): File = File(trashDir, "${entry.id}_${onDiskName(entry.name)}")
+    private fun payloadOf(trashDir: File, entry: TrashEntry): File {
+        val payload = File(trashDir, entry.id)
+        val legacy = File(trashDir, "${entry.id}_${onDiskName(entry.name)}")
+        return if (!payload.exists() && legacy.exists()) legacy else payload
+    }
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
 

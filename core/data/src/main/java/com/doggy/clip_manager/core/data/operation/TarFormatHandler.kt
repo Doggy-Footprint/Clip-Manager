@@ -47,6 +47,7 @@ internal class TarFormatHandler(private val compression: TarCompression) : Archi
                     isDirectory = entry.isDirectory,
                     size = entry.size,
                     symlinkTarget = if (entry.isSymbolicLink) entry.linkName else null,
+                    modifiedMillis = entry.modTime.time,
                 )
                 entry = tar.nextEntry
             }

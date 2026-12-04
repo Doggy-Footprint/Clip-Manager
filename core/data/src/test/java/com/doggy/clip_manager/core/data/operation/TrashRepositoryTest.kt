@@ -161,6 +161,34 @@ class TrashRepositoryTest {
     }
 
     @Test
+    fun delete_aFileWhoseNameIsNearTheNameLimit_isTrashedAndRestoredUnderItsName() = runTest {
+        val repository = newRepository()
+        val source = File(tempFolder.newFolder("long-name"), "a".repeat(226) + ".mp4").apply { writeText("long") }
+
+        val outcome = repository.delete(listOf(FileOperationSource.Local(source))).single()
+
+        assertTrue("long name was not trashed: $outcome", outcome is TrashOutcome.Trashed)
+        assertFalse(source.exists())
+        val restored = repository.restore((outcome as TrashOutcome.Trashed).entry.id).getOrThrow()
+        assertEquals(source, restored)
+        assertEquals("long", restored.readText())
+    }
+
+    @Test
+    fun expire_anEntryTrashedUnderTheOldPayloadName_removesItsFile() = runTest {
+        val trashDir = File(Environment.getExternalStorageDirectory(), ".clip_trash").apply { mkdirs() }
+        val payload = File(trashDir, "legacy-id_old.txt").apply { writeText("old") }
+        File(trashDir, "metadata.json").writeText(
+            """[{"id":"legacy-id","name":"old.txt","originalParent":"","archiveOrigin":"","deletedAtMillis":0}]""",
+        )
+        currentTime = SEVEN_DAYS_MS
+
+        assertEquals(1, newRepository().expire())
+
+        assertFalse(payload.exists())
+    }
+
+    @Test
     fun restore_nameCollisionAtDestination_usesRestoreSuffix() = runTest {
         val repository = newRepository()
         val originalDir = tempFolder.newFolder("collision-parent")
