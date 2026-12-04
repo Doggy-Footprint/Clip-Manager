@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="floating_panel_toggle_icon">#FFFFFFFF</color>
+    <color name="fullscreen_inset">#FF000000</color>
 </resources>
