@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -17,6 +18,11 @@ struct SeekRequest {
 
 class SeekController {
 public:
+    using Time = std::chrono::steady_clock::time_point;
+    static constexpr std::chrono::milliseconds kLandingStallTimeout{2000};
+
+    static Time now() { return std::chrono::steady_clock::now(); }
+
     uint64_t request(int64_t positionMs, SeekMode mode) {
         std::lock_guard<std::mutex> lock(mutex_);
         return requestLocked(positionMs, mode);
@@ -25,6 +31,16 @@ public:
     void markRendered(uint64_t generation) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (generation > rendered_) rendered_ = generation;
+    }
+
+    void markLandingProgress(uint64_t generation, Time at = now()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (generation == latest_.generation) progressAt_ = at;
+    }
+
+    bool landingInProgress(uint64_t generation, Time at = now()) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return rendered_ < generation && at - progressAt_ < kLandingStallTimeout;
     }
 
     uint64_t requestRestore(int64_t renderedMs) {
@@ -73,6 +89,7 @@ private:
         uint64_t generation = generation_.fetch_add(1, std::memory_order_relaxed) + 1;
         latest_ = SeekRequest{positionMs, mode, generation};
         pending_ = latest_;
+        progressAt_ = now();
         return generation;
     }
 
@@ -81,6 +98,7 @@ private:
     std::optional<SeekRequest> pending_;
     SeekRequest latest_{0, SeekMode::Exact, 0};
     uint64_t rendered_ = 0;
+    Time progressAt_{};
 };
 
 }
