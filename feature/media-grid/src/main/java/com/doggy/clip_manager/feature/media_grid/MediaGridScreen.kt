@@ -22,11 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,14 +72,18 @@ internal fun MediaGridScreen(
 ) {
     val success = uiState as? MediaGridUiState.Success
 
-    DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
+    var enteredBefore by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!enteredBefore) operations?.clearSelection()
+        enteredBefore = true
+    }
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
-    var applyRemaining by remember { mutableStateOf(false) }
-    var zipName by remember { mutableStateOf<String?>(null) }
+    var applyRemaining by rememberSaveable { mutableStateOf(false) }
+    var zipName by rememberSaveable { mutableStateOf<String?>(null) }
     val tabName = stringResource((success?.entries?.firstOrNull()?.kind ?: MediaKind.VIDEO).tabLabel())
     val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name, isDirectory = false) } ?: tabName
 
