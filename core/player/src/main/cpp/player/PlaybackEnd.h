@@ -33,7 +33,16 @@ public:
     }
 
     uint64_t restore(SeekController &seeks, int64_t renderedMs, int64_t endMs, double clockSeconds) {
-        return seeks.requestRestore(renderedMs);
+        uint64_t before = seeks.generation();
+        if (!ended(before, clockSeconds)) return seeks.requestRestore(renderedMs);
+        uint64_t generation = seeks.requestRestore(endMs);
+        if (generation == before + 1) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            videoGeneration_ = generation;
+            audioGeneration_ = generation;
+            audioEndSeconds_ = kNoSamples;
+        }
+        return generation;
     }
 
 private:
