@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 
 private const val SEVEN_DAYS_MS = 604_800_000L
 private const val DAY_MS = 86_400_000L
+private val LEDGER_FILES = setOf("metadata.json", "expiry-start")
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -46,18 +47,18 @@ class TrashRepositoryTest {
         val repository = newRepository()
         val base = 10_000_000_000L
 
-        currentTime = base + 1
-        val underFile = tempFolder.newFile("under.bin").apply { writeBytes("under".toByteArray()) }
-        repository.delete(listOf(FileOperationSource.Local(underFile)))
-        val underId = repository.list().single { it.name == "under.bin" }.id
+        currentTime = base - 1
+        val overFile = tempFolder.newFile("over.bin").apply { writeBytes("over".toByteArray()) }
+        repository.delete(listOf(FileOperationSource.Local(overFile)))
 
         currentTime = base
         val exactFile = tempFolder.newFile("exact.bin").apply { writeBytes("exact".toByteArray()) }
         repository.delete(listOf(FileOperationSource.Local(exactFile)))
 
-        currentTime = base - 1
-        val overFile = tempFolder.newFile("over.bin").apply { writeBytes("over".toByteArray()) }
-        repository.delete(listOf(FileOperationSource.Local(overFile)))
+        currentTime = base + 1
+        val underFile = tempFolder.newFile("under.bin").apply { writeBytes("under".toByteArray()) }
+        repository.delete(listOf(FileOperationSource.Local(underFile)))
+        val underId = repository.list().single { it.name == "under.bin" }.id
 
         assertEquals(3, repository.list().size)
 
@@ -72,6 +73,8 @@ class TrashRepositoryTest {
 
     private val internalTrash: File get() = File(Environment.getExternalStorageDirectory(), ".clip_trash")
 
+    private fun payloadsInTrash(): List<File> = internalTrash.listFiles().orEmpty().filter { it.name !in LEDGER_FILES }
+
     @Test
     fun list_aWeekAfterADelete_noLongerShowsTheEntryAndFreesItsSpace() = runTest {
         val repository = newRepository()
@@ -81,7 +84,7 @@ class TrashRepositoryTest {
         currentTime = 1_000L + SEVEN_DAYS_MS
 
         assertEquals(emptyList<TrashEntry>(), repository.list())
-        assertEquals(listOf("metadata.json"), internalTrash.list().orEmpty().toList())
+        assertEquals(emptyList<File>(), payloadsInTrash())
     }
 
     @Test
@@ -113,8 +116,7 @@ class TrashRepositoryTest {
         currentTime = 1_000L + SEVEN_DAYS_MS
         repository.delete(listOf(FileOperationSource.Local(File(tempFolder.newFolder("second"), "new.txt").apply { writeText("new") })))
 
-        val payloads = internalTrash.listFiles().orEmpty().filter { it.name != "metadata.json" }
-        assertEquals(listOf("new"), payloads.map { it.readText() })
+        assertEquals(listOf("new"), payloadsInTrash().map { it.readText() })
     }
 
     @Test
@@ -229,9 +231,11 @@ class TrashRepositoryTest {
         File(trashDir, "metadata.json").writeText(
             """[{"id":"legacy-id","name":"old.txt","originalParent":"","archiveOrigin":"","deletedAtMillis":0}]""",
         )
+        val repository = newRepository()
+        assertEquals(0, repository.expire())
         currentTime = SEVEN_DAYS_MS
 
-        assertEquals(1, newRepository().expire())
+        assertEquals(1, repository.expire())
 
         assertFalse(payload.exists())
     }

@@ -44,7 +44,7 @@ class TrashRepositoryVolumeTest {
     }
 
     private fun payloadsIn(root: File): List<String> =
-        File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it != "metadata.json" }
+        File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it !in setOf("metadata.json", "expiry-start") }
 
     @Test
     fun delete_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack() = runTest {
@@ -78,7 +78,7 @@ class TrashRepositoryVolumeTest {
 
         assertEquals(1, payloadsIn(Environment.getExternalStorageDirectory()).size)
         assertEquals(1, payloadsIn(card).size)
-        assertEquals("card", File(card, ".clip_trash").listFiles().orEmpty().single { it.name != "metadata.json" }.readText())
+        assertEquals("card", File(File(card, ".clip_trash"), payloadsIn(card).single()).readText())
         assertEquals(setOf("note.txt", "song.mp3"), repository.list().map { it.name }.toSet())
 
         assertTrue(repository.empty().isSuccess)
