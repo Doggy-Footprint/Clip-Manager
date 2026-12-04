@@ -24,8 +24,8 @@ internal fun reachedEnd(previousPositionMs: Long, positionMs: Long, durationMs: 
 internal fun NativePlayer.finish(mode: RepeatMode, queue: PlayQueue?) {
     when (endAction(mode, queue?.has(1) == true)) {
         EndAction.STOP -> pause()
-        EndAction.REPLAY -> seekTo(0, SeekMode.KEYFRAME)
+        EndAction.REPLAY -> seekTo(0, SeekMode.EXACT)
         EndAction.NEXT -> queue?.move(1)
-        EndAction.FIRST -> if (queue?.moveToFirst() != true) seekTo(0, SeekMode.KEYFRAME)
+        EndAction.FIRST -> if (queue?.moveToFirst() != true) seekTo(0, SeekMode.EXACT)
     }
 }

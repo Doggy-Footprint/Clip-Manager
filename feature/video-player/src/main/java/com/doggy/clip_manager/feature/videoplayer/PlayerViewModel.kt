@@ -112,7 +112,7 @@ class PlayerViewModel @Inject internal constructor(
         val last = recents.observeRecent(RESUME_LOOKUP_LIMIT).first().firstOrNull { it.path == newPath }
         val resumeMs = resumePositionMs(last?.lastPositionMs, next.durationMs())
         if (resumeMs > 0) {
-            next.seekTo(resumeMs, SeekMode.KEYFRAME)
+            next.seekTo(resumeMs, SeekMode.EXACT)
             resumedAtMs = resumeMs
         }
         next.play()
