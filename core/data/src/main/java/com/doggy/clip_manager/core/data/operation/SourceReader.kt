@@ -18,7 +18,7 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Local -> source.file
         is FileOperationSource.Content -> cacheFile(source.name).also { target ->
             context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.copyTo(it) } }
-                ?: throw IllegalStateException("URI를 열 수 없습니다")
+                ?: throw UserFacingException("URI를 열 수 없습니다")
         }
         is FileOperationSource.Archived -> cacheFile(source.name).also {
             archives.unpack(source.archive, source.path, source.password, it, TransferMeter())
@@ -34,7 +34,7 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Local -> source.file.readText(Charsets.UTF_8)
         is FileOperationSource.Content -> context.contentResolver.openInputStream(Uri.parse(source.uri))
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
-            ?: throw IllegalStateException("URI를 열 수 없습니다")
+            ?: throw UserFacingException("URI를 열 수 없습니다")
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)
     }
 

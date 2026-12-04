@@ -13,8 +13,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
 import java.nio.file.Files
 import java.util.UUID
 import javax.inject.Inject
@@ -82,7 +80,7 @@ open class FileOperationRepository @Inject constructor(
             return OperationOutcome(source, destinationName = target.name)
         }
         if (source is FileOperationSource.Local && source.file.isDirectory && target.canonicalFile.startsWith(source.file.canonicalFile)) {
-            throw IllegalArgumentException(INTO_ITSELF)
+            throw UserFacingException(INTO_ITSELF)
         }
         directory.mkdirs()
         val verified = withPartial(directory) { staging ->
@@ -109,7 +107,7 @@ open class FileOperationRepository @Inject constructor(
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
-        if (landsInside(source, destination, name)) throw IllegalArgumentException(INTO_ITSELF)
+        if (landsInside(source, destination, name)) throw UserFacingException(INTO_ITSELF)
         val staging = Files.createTempDirectory("clip_stage").toFile()
         try {
             val payload = (source as? FileOperationSource.Local)?.file
@@ -136,7 +134,7 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun materialize(source: FileOperationSource, target: File, meter: TransferMeter) = when (source) {
         is FileOperationSource.Local -> copyLocal(source.file, target, meter)
         is FileOperationSource.Content -> transferFile(target, meter) {
-            resolver.openInputStream(Uri.parse(source.uri)) ?: throw FileNotFoundException("URI를 열 수 없습니다")
+            resolver.openInputStream(Uri.parse(source.uri)) ?: throw UserFacingException("URI를 열 수 없습니다")
         }
         is FileOperationSource.Archived -> archives.unpack(source.archive, source.path, source.password, target, meter)
     }
@@ -204,15 +202,15 @@ open class FileOperationRepository @Inject constructor(
     }
 
     suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
-        withContext(Dispatchers.IO) { untrustedResult { extractBeside(archive, password, onProgress) } }
+        withContext(Dispatchers.IO) { untrustedResult { extractBeside(archive, password, onProgress) }.withUserMessage() }
 
     private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): File {
-        val parent = archive.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
+        val parent = archive.absoluteFile.parentFile ?: throw UserFacingException("상위 폴더가 없습니다")
         sweepStalePartials(parent)
         return withPartial(parent) { staging ->
             archives.unpackAll(archive, password, staging, onProgress)
             val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), parent.list().orEmpty().toSet(), folder = true))
-            if (!staging.renameTo(target)) throw IOException("${target.name} 폴더를 만들 수 없습니다")
+            if (!staging.renameTo(target)) throw UserFacingException("${target.name} 폴더를 만들 수 없습니다")
             target
         }
     }
@@ -277,10 +275,10 @@ open class FileOperationRepository @Inject constructor(
     }
 
     suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> =
-        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target) } }
+        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target) }.withUserMessage(ZIP_FAILED) }
 
     private suspend fun writeZip(sources: List<FileOperationSource>, target: File): File {
-        val parent = target.absoluteFile.parentFile ?: throw IOException("상위 폴더가 없습니다")
+        val parent = target.absoluteFile.parentFile ?: throw UserFacingException("상위 폴더가 없습니다")
         sweepStalePartials(parent)
         val staging = Files.createTempDirectory("clip_zip").toFile()
         try {
@@ -337,10 +335,11 @@ private inline fun outcomeOf(source: FileOperationSource, block: () -> Operation
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    OperationOutcome(source, error = e.message ?: "작업 실패")
+    OperationOutcome(source, error = userMessageOf(e))
 }
 
 private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
+private const val ZIP_FAILED = "ZIP 파일을 만들지 못했습니다"
 
 private object NoOpMediaIdentityRepository : MediaIdentityRepository {
     override suspend fun resolve(path: String): String? = null
