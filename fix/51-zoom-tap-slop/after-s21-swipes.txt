@@ -1,0 +1,5 @@
+photo: two quick downward swipes -> not zoomed
+photo: then a double tap -> zoomed
+cbz: on the last page (blue 192), next page is a -300px swipe
+cbz: two quick swipes on the last page -> not zoomed
+cbz: a double tap in the middle -> zoomed
