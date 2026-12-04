@@ -20,10 +20,15 @@ internal suspend fun InputStream.pumpTo(output: OutputStream, meter: TransferMet
     }
 }
 
-internal suspend fun transferFile(target: File, meter: TransferMeter, open: () -> InputStream) {
+internal suspend fun transferFile(target: File, meter: TransferMeter, modifiedMillis: Long? = null, open: () -> InputStream) {
     meter.startFile(target.name)
     open().use { input -> target.outputStream().use { input.pumpTo(it, meter) } }
+    modifiedMillis?.let(target::keepModified)
     meter.finishFile()
+}
+
+internal fun File.keepModified(millis: Long) {
+    if (millis > 0L) setLastModified(millis)
 }
 
 internal fun InputStream.drain() {
