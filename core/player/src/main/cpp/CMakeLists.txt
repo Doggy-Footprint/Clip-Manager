@@ -15,6 +15,7 @@ add_library(clipplayer SHARED
     player/Player.cpp
     player/AudioDecoder.cpp
     player/AudioOutput.cpp
+    player/KeyframeIndex.cpp
     player/MediaStreams.cpp
     player/SubtitleCues.cpp
     player/TimeStretch.cpp
