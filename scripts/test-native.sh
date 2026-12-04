@@ -27,9 +27,9 @@ run_test() {
     "$TMP_DIR/$name"
 }
 
-run_media_test() {
-    local name="$1" fixture="$2"
-    shift 2
+build_ffmpeg_test() {
+    local name="$1"
+    shift
     local sources=("$TEST_DIR/$name.cpp")
     for impl in "$@"; do
         sources+=("$PLAYER_DIR/$impl")
@@ -37,7 +37,6 @@ run_media_test() {
     local ffmpeg_flags
     ffmpeg_flags="$(pkg-config --cflags --libs libavformat libavcodec libswresample libavutil)"
     c++ -std=c++17 -O2 -pthread -I "$PLAYER_DIR" "${sources[@]}" $ffmpeg_flags -o "$TMP_DIR/$name"
-    "$TMP_DIR/$name" "$fixture"
 }
 
 channel_switch_fixture() {
@@ -61,4 +60,7 @@ run_test audio_writer_test
 run_test frame_pacer_test
 run_test media_timeline_test
 run_test decode_timestamps_test
-run_media_test audio_decoder_test "$(channel_switch_fixture)" AudioDecoder.cpp
+build_ffmpeg_test audio_decoder_test AudioDecoder.cpp
+"$TMP_DIR/audio_decoder_test" "$(channel_switch_fixture)"
+build_ffmpeg_test packet_queue_test
+"$TMP_DIR/packet_queue_test"

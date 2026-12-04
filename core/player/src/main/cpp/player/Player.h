@@ -31,6 +31,7 @@ extern "C" {
 #include "SeekLanding.h"
 #include "SubtitleCues.h"
 #include "Tracks.h"
+#include "Wakeup.h"
 
 namespace clip {
 
@@ -83,6 +84,7 @@ private:
     void beginLanding(uint64_t generation);
     void land(double pts, uint64_t generation);
     bool awaitFrameDemand(uint64_t generation);
+    bool queuesFull() const;
     bool skipsDisposable(const AVPacket *packet) const;
     struct KeyframeEntry { int64_t pts; int64_t pos; };
     std::optional<KeyframeEntry> findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation);
@@ -112,8 +114,9 @@ private:
     SubtitleDecoders subtitleDecoders_;
     SubtitleCues subtitleCues_;
 
-    PacketQueue videoQueue_;
-    PacketQueue audioQueue_;
+    Wakeup wake_;
+    PacketQueue videoQueue_{wake_};
+    PacketQueue audioQueue_{wake_};
     SeekController seekController_;
     Clock clock_;
 
