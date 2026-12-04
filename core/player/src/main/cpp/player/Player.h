@@ -88,10 +88,12 @@ private:
     void closeVideoDecoder();
     void renderHwFrame(AVPacket *packet, uint64_t generation);
     void feedAndDrainHw(AVPacket *packet, uint64_t generation);
+    bool queueHwInput(AVPacket *packet);
     ssize_t dequeueHwInput(int64_t timeoutUs);
     ssize_t dequeueHwOutput(AMediaCodecBufferInfo *info, int64_t timeoutUs);
     void releaseHwOutput(ssize_t index, bool render);
-    void drainHwOutput(uint64_t generation);
+    bool drainHwOutput(uint64_t generation, int64_t timeoutUs);
+    bool drainReadyHwOutputs(uint64_t generation);
     void endHwStream(uint64_t generation);
     void releaseHeldHwOutput();
     bool hwDecoderStalled();

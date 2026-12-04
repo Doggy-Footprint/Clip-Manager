@@ -489,7 +489,7 @@ ssize_t Player::dequeueHwInput(int64_t timeoutUs) {
     auto start = std::chrono::steady_clock::now();
     ssize_t index = AMediaCodec_dequeueInputBuffer(videoCodec_, timeoutUs);
     landingWork_.inputWait += std::chrono::steady_clock::now() - start;
-    if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER) ++landingWork_.inputTimeouts;
+    if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER && timeoutUs > 0) ++landingWork_.inputTimeouts;
     return index;
 }
 
@@ -497,7 +497,7 @@ ssize_t Player::dequeueHwOutput(AMediaCodecBufferInfo *info, int64_t timeoutUs) 
     auto start = std::chrono::steady_clock::now();
     ssize_t index = AMediaCodec_dequeueOutputBuffer(videoCodec_, info, timeoutUs);
     landingWork_.outputWait += std::chrono::steady_clock::now() - start;
-    if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER) ++landingWork_.outputTimeouts;
+    if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER && timeoutUs > 0) ++landingWork_.outputTimeouts;
     if (index >= 0) ++landingWork_.outputsDequeued;
     return index;
 }
@@ -507,17 +507,20 @@ void Player::releaseHwOutput(ssize_t index, bool render) {
     AMediaCodec_releaseOutputBuffer(videoCodec_, index, render);
 }
 
-void Player::drainHwOutput(uint64_t generation) {
+bool Player::drainHwOutput(uint64_t generation, int64_t timeoutUs) {
     AMediaCodecBufferInfo info;
-    ssize_t outputIndex = dequeueHwOutput(&info, kHwWaitUs);
+    ssize_t outputIndex = dequeueHwOutput(&info, timeoutUs);
     if (outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) hwOutputSeen_ = true;
-    if (outputIndex < 0) return;
+    if (outputIndex < 0) {
+        return outputIndex == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED ||
+               outputIndex == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED;
+    }
     hwOutputSeen_ = true;
     if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
         hwStreamEnded_ = true;
         if (info.size == 0) {
             releaseHwOutput(outputIndex, false);
-            return;
+            return true;
         }
     }
     double pts = timeline_.positionSeconds(decodeTimestamps_.output(info.presentationTimeUs) / 1000000.0);
@@ -527,7 +530,7 @@ void Player::drainHwOutput(uint64_t generation) {
             releaseHeldHwOutput();
             heldHwOutput_ = outputIndex;
             seekController_.markLandingProgress(generation);
-            return;
+            return true;
         }
         releaseHeldHwOutput();
         land(pts, generation);
@@ -539,6 +542,16 @@ void Player::drainHwOutput(uint64_t generation) {
         }
     }
     releaseHwOutput(outputIndex, render);
+    return true;
+}
+
+bool Player::drainReadyHwOutputs(uint64_t generation) {
+    bool drained = false;
+    while (drainHwOutput(generation, 0)) {
+        drained = true;
+        if (!pendingImmediateFrame_) break;
+    }
+    return drained;
 }
 
 void Player::releaseHeldHwOutput() {
@@ -549,7 +562,7 @@ void Player::releaseHeldHwOutput() {
 
 void Player::endHwStream(uint64_t generation) {
     feedAndDrainHw(nullptr, generation);
-    while (!hwStreamEnded_ && awaitFrameDemand(generation)) drainHwOutput(generation);
+    while (!hwStreamEnded_ && awaitFrameDemand(generation)) drainHwOutput(generation, kHwWaitUs);
     std::optional<double> heldPts = hwStreamEnded_ ? landing_.endOfStream() : std::nullopt;
     if (heldPts && !seekController_.isStale(generation)) {
         releaseHwOutput(heldHwOutput_, true);
@@ -557,6 +570,26 @@ void Player::endHwStream(uint64_t generation) {
         land(*heldPts, generation);
     }
     releaseHeldHwOutput();
+}
+
+bool Player::queueHwInput(AVPacket *packet) {
+    ssize_t inputIndex = dequeueHwInput(0);
+    if (inputIndex < 0) return false;
+    if (packet == nullptr) {
+        AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+    } else {
+        size_t bufferSize = 0;
+        uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
+        size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
+        std::memcpy(buffer, packet->data, copySize);
+        int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
+                                                microsOf(packet->dts, videoTimeBase_));
+        AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
+    }
+    ++landingWork_.inputsQueued;
+    landingWork_.maxInFlight =
+            std::max(landingWork_.maxInFlight, landingWork_.inputsQueued - landingWork_.outputsDequeued);
+    return true;
 }
 
 void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
@@ -568,36 +601,24 @@ void Player::feedAndDrainHw(AVPacket *packet, uint64_t generation) {
             feedStart = now;
         }
     };
+    bool queued = false;
     while (true) {
         if (!running_ || surfaceChanged_ || seekController_.isStale(generation)) return;
         accountWait();
         if (hwDecoderStalled()) return;
-        ssize_t inputIndex = dequeueHwInput(kHwWaitUs);
-        if (inputIndex >= 0) {
-            if (packet == nullptr) {
-                AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
-            } else {
-                size_t bufferSize = 0;
-                uint8_t *buffer = AMediaCodec_getInputBuffer(videoCodec_, inputIndex, &bufferSize);
-                size_t copySize = std::min(static_cast<size_t>(packet->size), bufferSize);
-                std::memcpy(buffer, packet->data, copySize);
-                int64_t ptsUs = decodeTimestamps_.input(microsOf(packet->pts, videoTimeBase_),
-                                                        microsOf(packet->dts, videoTimeBase_));
-                AMediaCodec_queueInputBuffer(videoCodec_, inputIndex, 0, copySize, ptsUs, 0);
-            }
-            ++landingWork_.inputsQueued;
-            landingWork_.maxInFlight =
-                    std::max(landingWork_.maxInFlight, landingWork_.inputsQueued - landingWork_.outputsDequeued);
+        bool moved = !queued && queueHwInput(packet);
+        if (moved) {
+            queued = true;
             if (!hwInputQueued_) {
                 hwInputQueued_ = true;
                 feedStart = std::chrono::steady_clock::now();
             }
-            break;
         }
         if (!awaitFrameDemand(generation)) return;
-        drainHwOutput(generation);
+        moved = drainReadyHwOutputs(generation) || moved;
+        if (!moved || !hwOutputSeen_) drainHwOutput(generation, kHwWaitUs);
+        if (queued) break;
     }
-    if (awaitFrameDemand(generation)) drainHwOutput(generation);
     accountWait();
     hwDecoderStalled();
 }
