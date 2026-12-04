@@ -275,7 +275,7 @@ internal fun BrowserScreen(
             }
             val canPasteHere = success?.archive?.readOnly != true
             if (staged.isNotEmpty() && canPasteHere && success != null) {
-                PasteBar(onPaste = { operations.paste(success.currentDestination()) })
+                PasteBar(onPaste = { operations.paste(success.currentDestination()) }, onCancel = operations::cancelStage)
             }
         }
     }
