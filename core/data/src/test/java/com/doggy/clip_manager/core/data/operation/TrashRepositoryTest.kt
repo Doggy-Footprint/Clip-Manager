@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val SEVEN_DAYS_MS = 604_800_000L
+private const val DAY_MS = 86_400_000L
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -81,6 +82,26 @@ class TrashRepositoryTest {
 
         assertEquals(emptyList<TrashEntry>(), repository.list())
         assertEquals(listOf("metadata.json"), internalTrash.list().orEmpty().toList())
+    }
+
+    @Test
+    fun list_afterAnUpgrade_keepsAMonthOldEntryForAWeekBeforeExpiringIt() = runTest {
+        val payload = File(internalTrash.apply { mkdirs() }, "month-old-id").apply { writeText("kept") }
+        File(internalTrash, "metadata.json").writeText(
+            """[{"id":"month-old-id","name":"old.txt","originalParent":"","archiveOrigin":"","deletedAtMillis":0}]""",
+        )
+        val firstExpiryRun = 30 * DAY_MS
+
+        currentTime = firstExpiryRun
+        assertEquals(listOf("old.txt"), newRepository().list().map { it.name })
+
+        currentTime = firstExpiryRun + SEVEN_DAYS_MS - 1
+        assertEquals(listOf("old.txt"), newRepository().list().map { it.name })
+        assertTrue(payload.exists())
+
+        currentTime = firstExpiryRun + SEVEN_DAYS_MS
+        assertEquals(emptyList<TrashEntry>(), newRepository().list())
+        assertFalse(payload.exists())
     }
 
     @Test
