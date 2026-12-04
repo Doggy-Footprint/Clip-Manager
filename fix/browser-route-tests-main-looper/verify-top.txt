@@ -1,0 +1,16 @@
+# :feature:browser:testDebugUnitTest at ef8942d (top of the browser stack), Roborazzi verify mode
+> Task :feature:browser:compileDebugUnitTestKotlin
+> Task :feature:browser:testDebugUnitTest
+BUILD SUCCESSFUL
+JUnit XML: 144 tests, 0 failed, 0 skipped
+
+# On the way there
+MainDispatcherRule removed, waits still polling with Thread.sleep: 13 route tests timed out.
+Waits switched to plain composeTestRule.waitUntil: 12 still timed out. Their conditions read view-model or file state, which does not idle the main looper.
+Waits switched to idleUntil (waitForIdle between checks): all pass.
+
+# Stress, scenario of breadcrumbs_continueIntoTheArchivePath, 150 rounds each
+with MainDispatcherRule:    150 tests, 0 failures (15.4 s)
+without MainDispatcherRule: 150 tests, 0 failures (24.2 s)
+Probe recording compositions off the main looper, with MainDispatcherRule: 30 rounds, 0 failures
+The CI flake did not reproduce locally. The fix rests on the CI stack trace in ci-stack.txt.

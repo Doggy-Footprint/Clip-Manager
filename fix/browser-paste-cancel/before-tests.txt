@@ -1,0 +1,5 @@
+BrowserScreenSelectionTest > pasteBarCancel_dropsTheStagedCopyAndTheBar FAILED
+    java.lang.AssertionError at BrowserScreenSelectionTest.kt:218
+12 tests completed, 1 failed
+> Task :feature:browser:testDebugUnitTest FAILED
+BUILD FAILED in 14s

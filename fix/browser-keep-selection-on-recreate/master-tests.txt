@@ -1,0 +1,15 @@
+# master a95ac36 plus the test commits for #30, #36, #27 and #28
+BrowserScreenPlayingRowTest > playingRow_isMarkedPlayingWhileOnlyTheChosenRowReadsAsSelected FAILED
+BrowserScreenRouteBookmarkTest > bookmark_tappingAFolderThatVanishedStaysPutAndSaysSo FAILED
+BrowserScreenRouteBookmarkTest > bookmark_aFolderOnAnUnpluggedVolumeShowsAsMissing FAILED
+BrowserScreenRouteSearchTest > search_staysOpenOnTheCompactSideAndBackThereClosesItInPlace FAILED
+BrowserViewModelTest > navigateUp_endsTheSearchOfTheFolderItLeaves FAILED
+FolderSearchTest > search_aFileOperationRefreshesTheResultsWithoutClearingThem FAILED
+28 tests completed, 6 failed
+> Task :feature:browser:testDebugUnitTest FAILED
+# master a95ac36 plus the test commits for #38 and #32
+BrowserScreenRouteRecreateTest > recreate_keepsTheSelection FAILED
+BrowserScreenRouteRecreateTest > recreate_keepsTheRenameDialogAndWhatWasTyped FAILED
+BrowserViewModelArchiveOpeningTest > openArchive_movingOnBeforeItListsLeavesTheUserWhereTheyWent FAILED
+4 tests completed, 3 failed
+> Task :feature:browser:testDebugUnitTest FAILED
