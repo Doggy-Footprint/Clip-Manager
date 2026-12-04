@@ -39,7 +39,7 @@ sealed interface TrashOutcome {
 }
 
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
-private const val TRASH_DIR_NAME = ".clip_trash"
+internal const val TRASH_DIR_NAME = ".clip_trash"
 private const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."
 private const val DELETE_FAILED = "삭제하지 못했습니다"
 private const val RESTORE_FAILED = "복원하지 못했습니다"
