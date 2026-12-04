@@ -1,0 +1,12 @@
+picture box (208, 1420, 1076, 2288), after double tap the left edge shows content x 309 (fit shows 0), 2.13 screen px per picture px
+fling  1 left  finger 200px, picture moved  -654px glided
+fling  2 right finger 200px, picture moved  +734px glided
+fling  3 left  finger 200px, picture moved  -691px glided
+fling  4 right finger 200px, picture moved  +726px glided
+fling  5 left  finger 200px, picture moved  -701px glided
+fling  6 right finger 200px, picture moved  +709px glided
+fling  7 left  finger 200px, picture moved  -712px glided
+fling  8 right finger 200px, picture moved  +715px glided
+fling  9 left  finger 200px, picture moved  -707px glided
+fling 10 right finger 200px, picture moved  +690px glided
+RESULT 0/10 flings stopped dead
