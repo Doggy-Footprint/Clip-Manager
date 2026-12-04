@@ -57,10 +57,7 @@ class PlayerViewModel @Inject internal constructor(
 
     fun open(newPath: String) {
         if (newPath == path) return
-        saveProgress()
-        startJob?.cancel()
-        subtitleJob?.cancel()
-        player.release()
+        close()
         val next = NativePlayer()
         val ok = next.open(newPath)
         path = newPath
@@ -84,6 +81,14 @@ class PlayerViewModel @Inject internal constructor(
             externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } ?: return@launch
             subtitleChoice = SubtitleChoice.External
         }
+    }
+
+    fun close() {
+        saveProgress()
+        startJob?.cancel()
+        subtitleJob?.cancel()
+        player.release()
+        path = null
     }
 
     internal fun selectAudioTrack(streamIndex: Int) {
