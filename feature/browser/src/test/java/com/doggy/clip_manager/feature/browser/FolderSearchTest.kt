@@ -20,12 +20,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 class FolderSearchTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private val root = File("/storage")
     private val movies = File(root, "Movies")
@@ -137,5 +142,26 @@ class FolderSearchTest {
         viewModel.setSearch(null)
         cancelled.receive()
         assertEquals(null, viewModel.search.first { it == null })
+    }
+
+    @Test
+    fun search_aFileOperationRefreshesTheResultsWithoutClearingThem() = runTest {
+        val home = tempFolder.newFolder("search-home")
+        File(home, "Movies/Trip2025").mkdirs()
+        File(home, "trip.mp4").writeText("v")
+        val deleted = File(home, "Movies/Trip2025/TRIP.txt").apply { writeText("t") }
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val shown = CopyOnWriteArrayList<FolderSearch?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect { shown.add(it) } }
+        viewModel.setSearch("trip")
+        viewModel.search.first { it != null && it.complete && it.results.size == 3 }
+        deleted.delete()
+        shown.clear()
+
+        viewModel.reload()
+        val refreshed = viewModel.search.first { it != null && it.complete && it.results.size == 2 }
+
+        assertEquals(listOf("trip.mp4", "Trip2025"), refreshed?.results?.map { it.file.name })
+        assertEquals(emptyList<FolderSearch?>(), shown.filter { it == null || it.results.size < 2 })
     }
 }
