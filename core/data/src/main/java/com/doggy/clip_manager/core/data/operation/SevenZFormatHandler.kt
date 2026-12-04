@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.data.operation
 
+import org.apache.commons.compress.MemoryLimitException
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
@@ -8,11 +9,15 @@ import java.io.InputStream
 import java.io.OutputStream
 
 internal object SevenZFormatHandler : ArchiveFormatHandler {
+    private val memoryLimitKb: Int get() = (Runtime.getRuntime().maxMemory() / 2 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
     private fun openRaw(archive: File, password: CharArray?): SevenZFile {
-        val builder = SevenZFile.builder().setFile(archive)
+        val builder = SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(memoryLimitKb)
         if (password != null) builder.setPassword(password)
         return try {
             builder.get()
+        } catch (e: MemoryLimitException) {
+            throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
         } catch (e: Exception) {
             val message = e.message.orEmpty().lowercase()
             when {
@@ -28,24 +33,32 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
     private fun verifyContentPassword(archive: File, password: CharArray?) {
         val probe = openRaw(archive, password)
         try {
-            var entry = probe.nextEntry
-            while (entry != null) {
-                if (entry.hasStream()) {
-                    try {
-                        probe.read(ByteArray(1))
-                    } catch (e: Exception) {
-                        throw if (password == null) {
-                            ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-                        } else {
-                            ArchiveException(ArchiveFailure.WRONG_PASSWORD)
-                        }
-                    }
-                    return
-                }
-                entry = probe.nextEntry
-            }
+            readFirstByte(probe, password)
+        } catch (e: MemoryLimitException) {
+            return
         } finally {
             probe.close()
+        }
+    }
+
+    private fun readFirstByte(probe: SevenZFile, password: CharArray?) {
+        var entry = probe.nextEntry
+        while (entry != null) {
+            if (entry.hasStream()) {
+                try {
+                    probe.read(ByteArray(1))
+                } catch (e: MemoryLimitException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw if (password == null) {
+                        ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
+                    } else {
+                        ArchiveException(ArchiveFailure.WRONG_PASSWORD)
+                    }
+                }
+                return
+            }
+            entry = probe.nextEntry
         }
     }
 
@@ -88,8 +101,11 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
         val file = open(archive, password)
         val entries = file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry }
         return object : ArchiveEntryReader {
-            override fun open(path: String): InputStream =
+            override fun open(path: String): InputStream = try {
                 file.getInputStream(entries[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
+            } catch (e: MemoryLimitException) {
+                throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
+            }
 
             override fun storedCrc(path: String): Long? = entries[ArchivePaths.normalize(path)]?.takeIf { it.hasCrc }?.crcValue
 
