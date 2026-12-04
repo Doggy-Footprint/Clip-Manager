@@ -1,0 +1,5 @@
+gone.png deleted, then tapped: viewer shows '/storage/emulated/0/test/fix-55-viewer-open-errors/gone.png: open failed: ENOENT (No such file or directory)' 
+gone.txt deleted, then tapped: viewer shows '/storage/emulated/0/test/fix-55-viewer-open-errors/gone.txt: open failed: ENOENT (No such file or directory)' 
+crash buffer empty
+no new anr
+RESULT 2 of 2 viewers showed the raw exception text
