@@ -1,0 +1,8 @@
+API 35
+photo.png: opened in the image viewer
+photo.heic: handed to com.android.intentresolver/.ChooserActivityLauncher
+photo.heif: handed to com.android.intentresolver/.ChooserActivityLauncher
+photo.avif: handed to com.android.intentresolver/.ChooserActivityLauncher
+crash buffer empty
+no new anr
+RESULT 3 of 4 photos did not open in the app on API 35
