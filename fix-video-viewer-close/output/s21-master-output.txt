@@ -1,0 +1,20 @@
+S21+ (SM-G996N, Android 15, HW decoder), build 3 APK eb510f2 = origin/master app code
+$ check.sh master f4
+F4 master back with a video open: in app yes, video closed no
+F4 master back after a tab switch: in app yes, video closed no
+$ check.sh master p11long p11paused
+P11 master 8s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on yes, top bright=0 bottom bright=0 -> controls hidden
+P11 master 30s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on yes, top bright=0 bottom bright=0 -> controls hidden
+P11 master 65s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on yes, top bright=0 bottom bright=0 -> controls hidden
+P11 master paused 10s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on no(81810100), top bright=6968 bottom bright=4498 -> controls shown
+P11 master paused 30s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on no(81810100), top bright=6968 bottom bright=4498 -> controls shown
+top 100 rows luma in fullscreen (4 rows of 25 px): 255 255 236 6  -> 75 px light band; dumpsys: DisplayCutout insets=Rect(0, 75 - 0, 0)
+$ CROP=874:1142:206:1216 check.sh master p9
+I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=90
+P9-master-rot_phone_cw90.png: red bar vertical (116, 180, 222, 1140), yellow (116, 0, 292, 176) -> upright
+I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=270
+P9-master-rot_ccw90_like_fixture.png: red bar vertical (116, 180, 222, 1140), yellow (116, 0, 292, 176) -> upright
+I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=270
+P9-master-fixture_rot90.png: red bar horizontal (116, 704, 756, 1140), yellow (116, 512, 756, 758) -> NOT upright (testsrc2 landscape content, same as ffmpeg's own autorotate)
+no "hw decoder produced no output" line: HW path
+crash buffer: 0 clip_manager lines

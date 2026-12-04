@@ -1,0 +1,8 @@
+at test/video
+opened long_60s_1080p.mp4
+tap '전체화면' at 1248,732
+$HARNESS/shots/P11f-base-idle.png
+after 12s untouched in fullscreen: statusBars visible=false, navigationBars visible=false, keep screen on yes, player controls shown no
+crash buffer empty
+no new anr
+PASS P11f

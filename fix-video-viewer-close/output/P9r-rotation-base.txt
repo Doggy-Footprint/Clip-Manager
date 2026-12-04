@@ -1,0 +1,21 @@
+$SCRATCH/p9/out/rot_phone_cw90.mp4: 1 file pushed, 0 skipped. 94.3 MB/s (51959 bytes in 0.001s)
+$SCRATCH/p9/out/rot_ccw90_like_fixture.mp4: 1 file pushed, 0 skipped. 167.4 MB/s (52389 bytes in 0.000s)
+$SCRATCH/p9/out/fixture_rot90.mp4: 1 file pushed, 0 skipped. 331.5 MB/s (2964873 bytes in 0.009s)
+at test/rot
+opened rot_phone_cw90.mp4
+12-05 02:38:18.297 20112 20112 I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=90
+12-05 02:38:19.461 20112 20334 I ClipPlayer: hw decoder produced no output, falling back to software decoding
+$HARNESS/shots/P9r-base-rot_phone_cw90.png: red bar vertical (170, 30, 238, 656), yellow (170, 0, 284, 28) -> upright
+at test/rot
+opened rot_ccw90_like_fixture.mp4
+12-05 02:38:53.214 20381 20381 I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=270
+12-05 02:38:54.401 20381 20602 I ClipPlayer: hw decoder produced no output, falling back to software decoding
+$HARNESS/shots/P9r-base-rot_ccw90_like_fixture.png: red bar vertical (170, 30, 238, 656), yellow (170, 0, 284, 28) -> upright
+at test/rot
+opened fixture_rot90.mp4
+12-05 02:39:28.003 20647 20647 I ClipPlayer: video geometry coded=1280x720 display=720x1280 rotation=270
+12-05 02:39:29.166 20647 20868 I ClipPlayer: hw decoder produced no output, falling back to software decoding
+$HARNESS/shots/P9r-base-fixture_rot90.png (testsrc2 content, landscape before rotation: correct display shows horizontal bars)
+crash buffer empty
+no new anr
+PASS P9r

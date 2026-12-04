@@ -1,0 +1,4 @@
+at test/video
+opened long_60s_1080p.mp4
+$HARNESS/shots/F4v-base-after-back.png
+FAIL F4v: back did not close the video viewer
