@@ -20,7 +20,12 @@ open class ArchiveRepository @Inject constructor() {
                 ?: return@withContext ArchiveListing(emptyList(), readOnly = true, failureReason = ArchiveFailure.UNSUPPORTED_METHOD)
             val handler = ArchiveFormats.handlerFor(format)
             untrustedResult {
-                val raw = handler.readEntries(archive, password)
+                val read = if (password == null) {
+                    ArchiveListingCache.read(archive, handler)
+                } else {
+                    ReadArchive(handler.readEntries(archive, password), handler.isEncrypted(archive))
+                }
+                val raw = read.entries
                 val safe = raw.filter { it.isSafe() }
                 val hasUnsafe = safe.size != raw.size
                 val dirPrefix = ArchivePaths.normalize(path)
@@ -43,8 +48,7 @@ open class ArchiveRepository @Inject constructor() {
                         ArchiveEntry(childPath, true, 0)
                     }
                 }
-                val encrypted = handler.isEncrypted(archive)
-                ArchiveListing(direct.values.toList(), readOnly = encrypted || hasUnsafe, failureReason = if (hasUnsafe) ArchiveFailure.UNSAFE_ENTRY else null)
+                ArchiveListing(direct.values.toList(), readOnly = read.encrypted || hasUnsafe, failureReason = if (hasUnsafe) ArchiveFailure.UNSAFE_ENTRY else null)
             }.getOrElse { e -> ArchiveListing(emptyList(), readOnly = true, failureReason = (e as? ArchiveException)?.failure ?: ArchiveFailure.CORRUPT) }
         }
 
@@ -146,6 +150,7 @@ open class ArchiveRepository @Inject constructor() {
             }
             beforeReplace(rewritten, archive)
             if (!rewritten.renameTo(archive)) Files.move(rewritten.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            ArchiveListingCache.forget(archive)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ArchiveException) {
