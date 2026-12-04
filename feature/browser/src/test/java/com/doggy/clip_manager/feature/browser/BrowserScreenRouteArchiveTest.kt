@@ -25,7 +25,6 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.ArchivePasswordHost
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -44,23 +43,12 @@ import org.robolectric.annotation.Config
 class BrowserScreenRouteArchiveTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createComposeRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
-    }
 
     private fun showRoute(dir: File): OperationViewModel {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -109,7 +97,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("holiday")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        awaitUntil { File(dir, "holiday.zip").isFile }
+        composeTestRule.idleUntil { File(dir, "holiday.zip").isFile }
         composeTestRule.waitUntil(5_000) { shows("holiday.zip") }
         assertEquals(setOf("clip.mp4"), entriesOf(File(dir, "holiday.zip")))
         composeTestRule.onNodeWithTag("nameField").assertDoesNotExist()
@@ -161,7 +149,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithTag("nameField").assertTextEquals("trip.zip")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        awaitUntil { File(dir, "trip.zip").isFile }
+        composeTestRule.idleUntil { File(dir, "trip.zip").isFile }
         assertEquals(setOf("a.mp4", "b.mp4"), entriesOf(File(dir, "trip.zip")))
         composeTestRule.waitUntil(5_000) { shows("trip.zip") }
     }
@@ -199,7 +187,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithText("취소").performClick()
         openRowMenu("bundle.zip", "압축 풀기")
 
-        awaitUntil { File(dir, "bundle/pages/b.txt").isFile }
+        composeTestRule.idleUntil { File(dir, "bundle/pages/b.txt").isFile }
         assertEquals("a", File(dir, "bundle/a.txt").readText())
         composeTestRule.waitUntil(5_000) { shows("bundle") }
     }
@@ -213,7 +201,7 @@ class BrowserScreenRouteArchiveTest {
 
         openRowMenu("bundle.zip", "압축 풀기")
 
-        awaitUntil { File(dir, "bundle (2)/a.txt").isFile }
+        composeTestRule.idleUntil { File(dir, "bundle (2)/a.txt").isFile }
         assertEquals(emptyList<String>(), File(dir, "bundle").list().orEmpty().toList())
         composeTestRule.waitUntil(5_000) { shows("bundle (2)") }
     }
@@ -234,7 +222,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNode(hasSetTextAction()).performTextReplacement("route-secret")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        awaitUntil { File(dir, "secret/inside.txt").isFile && !operations.busy.value }
+        composeTestRule.idleUntil { File(dir, "secret/inside.txt").isFile && !operations.busy.value }
         composeTestRule.waitUntil(5_000) { !shows("암호") && shows("secret") }
         assertEquals(setOf("secret.zip", "secret"), dir.list().orEmpty().toSet())
     }
@@ -250,7 +238,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(folders.size)
 
         openRowMenu("a.zip", "압축 풀기")
-        awaitUntil { File(dir, "a/a.txt").isFile }
+        composeTestRule.idleUntil { File(dir, "a/a.txt").isFile }
 
         composeTestRule.waitUntil(5_000) { shows("a") && composeTestRule.onNodeWithText("a").isDisplayed() }
     }
