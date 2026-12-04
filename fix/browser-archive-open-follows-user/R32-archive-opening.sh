@@ -55,7 +55,7 @@ check "not pulled into the archive" "=inside-the-archive.txt" no
 $U goto test/r32
 start=$(date +%s)
 $U tap =big.tar.gz; sleep 1.2
-if [ "$($U has =열기 취소)" = yes ]; then $U tap =열기 취소; else echo "no cancel action to tap"; fi
+if $U wait =열기\ 취소 5 >/dev/null 2>&1; then $U tap =열기\ 취소; else echo "no cancel action to tap"; fi
 sleep 1
 shot "R32-$TAG-4-cancelled"
 until [ "$($U has =inside-the-archive.txt)" = yes ] || [ $(( $(date +%s) - start )) -ge 90 ]; do sleep 1; done

@@ -1,0 +1,299 @@
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 57.0 MB/s (41419170 bytes in 0.693s)
+pushed 207 files
+=== install before.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (before)
+at 
+tap 'Virtual SD card' at 315,204
+not found: =R30Movies 메뉴
+exit=1
+--- R36-playing-vs-selected (before)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 375.8 MB/s (272249 bytes in 0.001s)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 345.0 MB/s (272249 bytes in 0.001s)
+at test/r36
+tap 'r36_playing.mp4' at 133,337
+longtap 'r36_chosen.mp4' at 133,264
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R36-before-selection-while-playing.png
+TextView           [363, 42, 441, 62] '선택 해제 (1)'
+View               [113, 244, 153, 284] 'r36_chosen.mp4'
+View               [405, 252, 429, 276] 'r36_chosen.mp4 메뉴'
+TextView           [169, 242, 294, 266] 'r36_chosen.mp4'
+View               [113, 317, 153, 357] 'r36_playing.mp4'
+View               [405, 325, 429, 349] 'r36_playing.mp4 메뉴'
+TextView           [169, 315, 295, 339] 'r36_playing.mp4'
+selection count shows 1: yes; playing mark: no
+FAIL R36: the playing row has no mark of its own
+exit=1
+--- R27-search-after-delete (before)
+at test/r27
+tap '검색' at 121,52
+visible before delete: hit_06_1.txt hit_06_2.txt hit_06_3.txt hit_06_4.txt hit_06_5.txt hit_06_6.txt hit_06_7.txt hit_06_8.txt hit_07_1.txt 
+deleting hit_06_3.txt
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-before-1-scrolled.png
+tap 'hit_06_3.txt 메뉴' at 417,340
+tap '삭제' at 419,436
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-before-2-just-after-delete.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-before-3-settled.png
+visible right after delete: hit_03_8.txt hit_04_1.txt hit_04_2.txt hit_04_3.txt hit_04_4.txt hit_04_5.txt hit_04_6.txt hit_04_7.txt 
+visible once settled: hit_03_8.txt hit_04_1.txt hit_04_2.txt hit_04_3.txt hit_04_4.txt hit_04_5.txt hit_04_6.txt hit_04_7.txt 
+FAIL R27: the rows that were on screen (hit_06_1.txt ...) are gone
+exit=1
+--- R28-compact-search (before)
+density=160 physical=1280x800 thin height=400px
+at test/r28
+tap '검색' at 121,52
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-before-1-wide-search.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-before-2-thin.png
+thin: search field shown=no, nested result shown=no
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-before-3-thin-after-back.png
+thin after Back: still in r28=no
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-before-4-wide-again.png
+wide again: search revived=yes, still in r28=no
+FAIL R28: the search field vanished on the thin side
+exit=1
+--- R38-recreate-keeps-selection (before)
+at test/r38
+longtap 'a.txt' at 170,254
+tap 'b.txt' at 170,327
+found 선택 해제 (2)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-before-1-two-selected.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-before-2-after-dark-mode.png
+FAIL selection of two survives the dark mode switch
+tap 'c.txt 메뉴' at 417,410
+tap '이름 바꾸기' at 440,314
+set text 'typed-name.txt'
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-before-3-typing.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-before-4-after-dark-mode.png
+FAIL rename dialog still open
+FAIL typed name still in the field
+FAIL R38: state lost across the recreation
+exit=1
+--- R31-process-death (before)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/pack.zip: 1 file pushed, 0 skipped. 4.1 MB/s (422 bytes in 0.000s)
+at test/r31/Movies
+tap '검색' at 121,52
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-before-1-search-before-death.png
+process killed in the background
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-before-2-search-after-death.png
+FAIL search result clip-one.txt is back
+FAIL search field still holds clip
+at test/r31/Movies
+tap 'pack.zip' at 185,400
+tap 'docs' at 171,260
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-before-3-archive-before-death.png
+process killed in the background
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-before-4-archive-after-death.png
+FAIL archive inner folder inner is back
+FAIL archive file readme.txt is back
+FAIL R31: place lost across process death
+exit=1
+--- R32-archive-opening (before)
+-rw-r--r--@ 1 hwansu  wheel  93709087 Dec  5 01:44 /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz: 1 file pushed, 0 skipped. 1117.9 MB/s (93709087 bytes in 0.080s)
+at test/r32
+tap 'big.tar.gz' at 188,327
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-before-1-opening.png
+FAIL says the archive is opening
+FAIL offers to cancel the opening
+tap 'Music' at 176,254
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-before-2-moved-to-music.png
+waited 43s after tapping the archive
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-before-3-after-the-listing-would-finish.png
+FAIL still in Music
+FAIL not pulled into the archive
+at test/r32
+tap 'big.tar.gz' at 188,327
+Traceback (most recent call last):
+  File "/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/bin/ui.py", line 283, in <module>
+    COMMANDS[sys.argv[1]](*sys.argv[2:])
+TypeError: cmd_has() takes 1 positional argument but 2 were given
+no cancel action to tap
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-before-4-cancelled.png
+waited 40s after tapping the archive again
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-before-5-after-cancel-settled.png
+FAIL cancel keeps the folder
+FAIL cancel keeps out of the archive
+FAIL R32: archive opening ignored the user
+exit=1
+--- R33-paste-cancel (before)
+at test/r33
+tap 'report.txt 메뉴' at 417,337
+tap '복사' at 419,289
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-before-1-staged.png
+ok   paste bar is up
+FAIL paste bar offers to cancel
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-before-2-after-cancel.png
+FAIL cancel takes the paste bar away
+tap 'inbox' at 174,254
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-before-3-in-another-folder.png
+FAIL no paste bar in the next folder
+FAIL R33: a staged paste could not be cancelled
+exit=1
+=== install after.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (after)
+at 
+tap 'Virtual SD card' at 315,204
+not found: =R30Movies 메뉴
+exit=1
+--- R36-playing-vs-selected (after)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 168.6 MB/s (272249 bytes in 0.002s)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 362.9 MB/s (272249 bytes in 0.001s)
+at test/r36
+tap 'r36_playing.mp4' at 133,337
+longtap 'r36_chosen.mp4' at 133,264
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R36-after-selection-while-playing.png
+TextView           [363, 42, 441, 62] '선택 해제 (1)'
+View               [113, 244, 153, 284] 'r36_chosen.mp4'
+View               [405, 252, 429, 276] 'r36_chosen.mp4 메뉴'
+TextView           [169, 242, 294, 266] 'r36_chosen.mp4'
+View               [113, 317, 153, 357] 'r36_playing.mp4'
+View               [369, 325, 393, 349] '재생 중'
+View               [405, 325, 429, 349] 'r36_playing.mp4 메뉴'
+TextView           [169, 315, 295, 339] 'r36_playing.mp4'
+selection count shows 1: yes; playing mark: yes
+crash buffer empty
+no new anr
+PASS R36
+exit=0
+--- R27-search-after-delete (after)
+at test/r27
+tap '검색' at 121,52
+visible before delete: hit_06_1.txt hit_06_2.txt hit_06_3.txt hit_06_4.txt hit_06_5.txt hit_06_6.txt hit_06_7.txt hit_06_8.txt hit_07_1.txt 
+deleting hit_06_3.txt
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-after-1-scrolled.png
+tap 'hit_06_3.txt 메뉴' at 417,288
+tap '삭제' at 419,384
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-after-2-just-after-delete.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R27-after-3-settled.png
+visible right after delete: hit_06_1.txt hit_06_2.txt hit_06_4.txt hit_06_5.txt hit_06_6.txt hit_06_7.txt hit_06_8.txt hit_07_1.txt 
+visible once settled: hit_06_1.txt hit_06_2.txt hit_06_4.txt hit_06_5.txt hit_06_6.txt hit_06_7.txt hit_06_8.txt hit_07_1.txt 
+crash buffer empty
+no new anr
+PASS R27
+exit=0
+--- R28-compact-search (after)
+density=160 physical=1280x800 thin height=400px
+at test/r28
+tap '검색' at 121,52
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-after-1-wide-search.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-after-2-thin.png
+thin: search field shown=yes, nested result shown=yes
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-after-3-thin-after-back.png
+thin after Back: still in r28=yes
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R28-after-4-wide-again.png
+wide again: search revived=no, still in r28=yes
+crash buffer empty
+no new anr
+PASS R28
+exit=0
+--- R38-recreate-keeps-selection (after)
+at test/r38
+longtap 'a.txt' at 170,254
+tap 'b.txt' at 170,327
+found 선택 해제 (2)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-after-1-two-selected.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-after-2-after-dark-mode.png
+ok   selection of two survives the dark mode switch
+tap 'c.txt 메뉴' at 417,410
+tap '이름 바꾸기' at 440,314
+set text 'typed-name.txt'
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-after-3-typing.png
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R38-after-4-after-dark-mode.png
+ok   rename dialog still open
+ok   typed name still in the field
+crash buffer empty
+no new anr
+PASS R38
+exit=0
+--- R31-process-death (after)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/pack.zip: 1 file pushed, 0 skipped. 4.8 MB/s (422 bytes in 0.000s)
+at test/r31/Movies
+tap '검색' at 121,52
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-after-1-search-before-death.png
+process killed in the background
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-after-2-search-after-death.png
+ok   search result clip-one.txt is back
+ok   search field still holds clip
+at test/r31/Movies
+tap 'pack.zip' at 185,400
+tap 'docs' at 171,260
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-after-3-archive-before-death.png
+process killed in the background
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R31-after-4-archive-after-death.png
+ok   archive inner folder inner is back
+ok   archive file readme.txt is back
+crash buffer empty
+no new anr
+PASS R31
+exit=0
+--- R32-archive-opening (after)
+-rw-r--r--@ 1 hwansu  wheel  93709087 Dec  5 01:44 /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz: 1 file pushed, 0 skipped. 3028.2 MB/s (93709087 bytes in 0.030s)
+at test/r32
+tap 'big.tar.gz' at 188,327
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-1-opening.png
+ok   says the archive is opening
+ok   offers to cancel the opening
+tap 'Music' at 176,254
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-2-moved-to-music.png
+waited 90s after tapping the archive
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-3-after-the-listing-would-finish.png
+ok   still in Music
+ok   not pulled into the archive
+at test/r32
+tap 'big.tar.gz' at 188,327
+Traceback (most recent call last):
+  File "/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/bin/ui.py", line 283, in <module>
+    COMMANDS[sys.argv[1]](*sys.argv[2:])
+TypeError: cmd_has() takes 1 positional argument but 2 were given
+no cancel action to tap
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-4-cancelled.png
+waited 40s after tapping the archive again
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-5-after-cancel-settled.png
+FAIL cancel keeps the folder
+FAIL cancel keeps out of the archive
+FAIL R32: archive opening ignored the user
+exit=1
+=== related harness flows on after.apk
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 74.9 MB/s (41419170 bytes in 0.528s)
+pushed 207 files
+PASS X1
+PASS X2
+PASS X8
+PASS X9
+PASS X10
+PASS X13
+PASS X14
+PASS X16
+PASS X17
+PASS B2b
+PASS B2d
+PASS G5
+PASS R1
+PASS V11
+flows: 14 pass, 0 fail
+=== crash buffer lines:        0
+=== install after33.apk
+Performing Streamed Install
+Success
+--- R33-paste-cancel (after)
+at test/r33
+tap 'report.txt 메뉴' at 417,289
+tap '복사' at 419,241
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-after-1-staged.png
+ok   paste bar is up
+ok   paste bar offers to cancel
+tap '취소' at 222,740
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-after-2-after-cancel.png
+ok   cancel takes the paste bar away
+tap 'inbox' at 174,206
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R33-after-3-in-another-folder.png
+ok   no paste bar in the next folder
+crash buffer empty
+no new anr
+PASS R33
+exit=0
+session done
