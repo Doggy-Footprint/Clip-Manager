@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
@@ -12,6 +13,11 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,6 +85,19 @@ class OperationViewModelWorkTest {
     }
 
     private fun List<File>.sources() = map { FileOperationSource.Local(it) }
+
+    private fun assertSaysDoneOnlyAfterItsEffects(start: () -> Unit) {
+        val before = viewModel.refreshTick.value
+        val seenWhenDone = mutableListOf<Pair<Int, List<FileOperationSource>>>()
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch {
+            viewModel.busy.drop(1).filter { !it }.collect { seenWhenDone += viewModel.refreshTick.value to viewModel.selected.value }
+        }
+        start()
+        awaitUntil { seenWhenDone.isNotEmpty() && !viewModel.busy.value }
+        watcher.cancel()
+        assertTrue(viewModel.refreshTick.value > before)
+        assertEquals(listOf(viewModel.refreshTick.value to viewModel.selected.value), seenWhenDone)
+    }
 
     @Test
     fun delete_reportsEachItemThenStopsAfterTheOneInHandWhenCancelled() {
@@ -186,6 +205,50 @@ class OperationViewModelWorkTest {
         assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
         awaitUntil { photo.exists() && !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
+    }
+
+    @Test
+    fun delete_hasAskedForTheReloadAndDeselectedWhenItSaysItIsDone() {
+        val (gone) = files("gone.jpg")
+        viewModel.beginSelection(FileOperationSource.Local(gone))
+
+        assertSaysDoneOnlyAfterItsEffects { viewModel.delete(listOf(gone).sources()) }
+    }
+
+    @Test
+    fun zip_hasAskedForTheReloadAndDeselectedWhenItSaysItIsDone() {
+        val (zipped) = files("zipped.jpg")
+        viewModel.beginSelection(FileOperationSource.Local(zipped))
+
+        assertSaysDoneOnlyAfterItsEffects { viewModel.zip(listOf(zipped).sources(), File(tempFolder.root, "done.zip")) }
+    }
+
+    @Test
+    fun paste_hasAskedForTheReloadWhenItSaysItIsDone() {
+        val (copied) = files("copied.jpg")
+        viewModel.stage(move = false, sources = listOf(copied).sources())
+
+        assertSaysDoneOnlyAfterItsEffects { viewModel.paste(OperationDestination.Directory(tempFolder.newFolder())) }
+    }
+
+    @Test
+    fun restore_hasAskedForTheReloadWhenItSaysItIsDone() {
+        val (photo) = files("photo.jpg")
+        viewModel.delete(listOf(photo).sources())
+        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        viewModel.openTrash()
+        awaitUntil { viewModel.trashEntries.value.isNotEmpty() }
+
+        assertSaysDoneOnlyAfterItsEffects { viewModel.restore(viewModel.trashEntries.value.single().id) }
+    }
+
+    @Test
+    fun undoTrash_hasAskedForTheReloadWhenItSaysItIsDone() {
+        val (photo) = files("photo.jpg")
+        viewModel.delete(listOf(photo).sources(), offerUndo = true)
+        awaitUntil { !photo.exists() && !viewModel.busy.value }
+
+        assertSaysDoneOnlyAfterItsEffects { viewModel.undoTrash(viewModel.undoableTrash.value) }
     }
 
     private companion object {
