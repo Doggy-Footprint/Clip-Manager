@@ -35,7 +35,7 @@ internal fun EntryCell(
     val (icon, tint) = entryIcon(entry)
     Column(
         Modifier
-            .background(selectionColor(actions.selected))
+            .background(rowColor(actions))
             .combinedClickable(
                 onClick = actions.onClick,
                 onLongClick = actions.onLongClick,

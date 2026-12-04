@@ -78,8 +78,11 @@ private fun entryDetails(entry: FileEntry, showHidden: Boolean): String {
 }
 
 @Composable
-internal fun selectionColor(selected: Boolean): Color =
-    if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+internal fun rowColor(actions: EntryActions): Color = when {
+    actions.selected -> MaterialTheme.colorScheme.secondaryContainer
+    actions.playing -> MaterialTheme.colorScheme.surfaceVariant
+    else -> Color.Transparent
+}
 
 @Composable
 internal fun nameColor(playing: Boolean): Color =
@@ -138,7 +141,7 @@ internal fun FileRow(
         } else {
             null
         },
-        colors = ListItemDefaults.colors(containerColor = selectionColor(actions.selected)),
+        colors = ListItemDefaults.colors(containerColor = rowColor(actions)),
         modifier = Modifier
             .combinedClickable(
                 onClick = actions.onClick,
@@ -162,7 +165,7 @@ internal fun CompactFileCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(selectionColor(actions.selected))
+                .background(rowColor(actions))
                 .combinedClickable(
                     onClick = actions.onClick,
                     onLongClick = { if (operations != null) menuExpanded = true },
