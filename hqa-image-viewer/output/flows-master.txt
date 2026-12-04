@@ -1,0 +1,8 @@
+master a95ac36, AVD clip_tablet_1280x800, harness flows with TAG hqa-master
+psnr fit-vs-zoom 6.9 zoom-vs-pan 7.6 fit-vs-reset inf
+PASS I1
+PASS I2
+PASS I3
+PASS I4
+PASS I6
+PASS I7

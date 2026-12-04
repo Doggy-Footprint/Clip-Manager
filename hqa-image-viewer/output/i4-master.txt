@@ -1,0 +1,9 @@
+master a95ac36, AVD clip_tablet_1280x800, i4.sh output verbatim
+rotate pressed 0 times: view content_box=392x668 portrait, info 방향 '90°'
+rotate pressed 1 times: view content_box=820x464 landscape, info 방향 '90°'
+rotate pressed 2 times: view content_box=392x668 portrait, info 방향 '90°'
+rotate pressed 3 times: view content_box=820x464 landscape, info 방향 '90°'
+rotate pressed 4 times: view content_box=392x668 portrait, info 방향 '90°'
+file md5 before fe40ca2f9767071d96729090b6f0695c after fe40ca2f9767071d96729090b6f0695c unchanged
+crash buffer empty
+no new anr

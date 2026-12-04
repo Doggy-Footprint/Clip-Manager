@@ -1,0 +1,19 @@
+master a95ac36, AVD clip_tablet_1280x800, light mode
+1200x1200 RGBA8 alpha histogram: [(0, 1440000)]
+1200x1200 RGBA8 alpha histogram: [(0, 720000), (153, 480000), (255, 240000)]
+crash buffer empty
+no new anr
+gif         background=rgb(0, 0, 0) content=0.889 yellow=0.110 content_box=820x668 landscape
+webp        background=rgb(250, 248, 255) content=0.649 yellow=0.007 content_box=820x464 landscape
+png_device  background=rgb(250, 248, 255) content=0.000 yellow=0.000 content_box=none
+png_alpha   background=rgb(250, 248, 255) content=0.436 yellow=0.141 content_box=464x668 portrait
+gif frames differ in 0.124 of the pane
+투명배경.png shows only the background color
+RESULT app renders GIF, WebP and alpha PNG
+
+same two PNGs in dark mode
+png_device-a background=rgb(18, 19, 24) content=0.000 yellow=0.000 content_box=none
+png_alpha-a background=rgb(18, 19, 24) content=0.436 yellow=0.141 content_box=464x668 portrait
+
+device-fixtures.sh command with drawbox replace=1
+1200x1200 RGBA8 alpha histogram: [(0, 720000), (153, 480000), (255, 240000)]
