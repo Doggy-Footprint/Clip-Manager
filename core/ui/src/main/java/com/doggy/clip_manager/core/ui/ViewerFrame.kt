@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.doggy.clip_manager.core.data.operation.userMessageOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,7 +30,7 @@ sealed interface ViewerState<out T> {
 
 suspend fun <T> loadViewerState(load: suspend () -> T): ViewerState<T> = withContext(Dispatchers.IO) {
     runCatching<ViewerState<T>> { ViewerState.Ready(load()) }
-        .getOrElse { ViewerState.Failed(it.message ?: "열 수 없습니다") }
+        .getOrElse { ViewerState.Failed(userMessageOf(it, fallback = "파일을 열 수 없습니다")) }
 }
 
 @Composable
