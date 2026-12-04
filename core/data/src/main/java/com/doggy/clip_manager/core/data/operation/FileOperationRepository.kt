@@ -140,12 +140,19 @@ open class FileOperationRepository @Inject constructor(
     }
 
     private suspend fun copyLocal(file: File, target: File, meter: TransferMeter) {
-        if (!file.isDirectory) return transferFile(target, meter) { file.inputStream() }
+        if (!file.isDirectory) return transferFile(target, meter, file.lastModified()) { file.inputStream() }
         val root = file.canonicalFile
+        val folders = mutableListOf<Pair<File, Long>>()
         root.walkTopDown().forEach { item ->
             val out = File(target, item.relativeTo(root).path)
-            if (item.isDirectory) out.mkdirs() else transferFile(out, meter) { item.inputStream() }
+            if (item.isDirectory) {
+                out.mkdirs()
+                folders += out to item.lastModified()
+            } else {
+                transferFile(out, meter, item.lastModified()) { item.inputStream() }
+            }
         }
+        folders.forEach { (out, millis) -> out.keepModified(millis) }
     }
 
     private fun pasteEdits(payload: File, targetDir: String, name: String): List<ArchiveEdit> {

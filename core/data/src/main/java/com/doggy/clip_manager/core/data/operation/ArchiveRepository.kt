@@ -96,18 +96,21 @@ open class ArchiveRepository @Inject constructor() {
         if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
         val meter = meterFor(selected)
         val disk = DiskPaths()
+        val folders = mutableListOf<Pair<File, Long?>>()
         handler.reader(archive, password).use { reader ->
             for (entry in selected) {
                 val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')
                 val out = if (relative.isEmpty()) target else File(target, disk.of(relative))
                 if (entry.isDirectory) {
                     out.mkdirs()
+                    folders += out to entry.modifiedMillis
                 } else {
                     out.absoluteFile.parentFile?.mkdirs()
-                    transferFile(out, meter) { reader.open(entry.path) }
+                    transferFile(out, meter, entry.modifiedMillis) { reader.open(entry.path) }
                 }
             }
         }
+        folders.forEach { (out, millis) -> millis?.let(out::keepModified) }
     }
 
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =

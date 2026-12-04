@@ -17,6 +17,7 @@ internal data class RawArchiveEntry(
     val isDirectory: Boolean,
     val size: Long,
     val symlinkTarget: String? = null,
+    val modifiedMillis: Long? = null,
 )
 
 internal sealed interface WritableArchiveEntry {
@@ -185,7 +186,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
                 }
             }
         }
-        return headers.map { RawArchiveEntry(it.fileName.trimEnd('/'), it.isDirectory, it.uncompressedSize) }
+        return headers.map { RawArchiveEntry(it.fileName.trimEnd('/'), it.isDirectory, it.uncompressedSize, modifiedMillis = it.lastModifiedTimeEpoch) }
     }
 
     override fun isEncrypted(archive: File): Boolean = try {
