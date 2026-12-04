@@ -1,0 +1,2 @@
+auto-advance order: 01 04 07 06 02
+PASS auto-advance shuffled: 01 04 07 06 02

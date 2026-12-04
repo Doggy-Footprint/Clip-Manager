@@ -1,0 +1,282 @@
+heavy.sh: waiting for gradle in /Users/hwansu/toy-projects/clip-manager/.claude/worktrees/agent-a5c3ac4bb3505036a: :core:operation:testDebugUnitTest --tests *SelectionControlsTest* -Proborazzi.test.record=true -Pclip.goldens.record=true
+heavy.sh: waiting for gradle in /Users/hwansu/toy-projects/clip-manager/.claude/worktrees/agent-a5c3ac4bb3505036a: :core:operation:testDebugUnitTest :feature:browser:testDebugUnitTest :feature:media-grid:testDebugUnitTest --continue
+heavy.sh: waiting for gradle in /Users/hwansu/toy-projects/clip-manager/.claude/worktrees/agent-a5c3ac4bb3505036a: :core:operation:testDebugUnitTest :feature:browser:testDebugUnitTest :feature:media-grid:testDebugUnitTest --continue
+heavy.sh: waiting for gradle in /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/wt-before: --continue :app:assembleDebug :feature:browser:testDebugUnitTest --tests *BrowserScreenRouteBookmarkTest* --tests *BrowserScreenPlayingRowTest* --tests *FolderSearchTest* --tests *BrowserScreenRouteSearchTest* --tests *BrowserViewModelTest*
+heavy.sh: waiting for gradle in /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/wt-before: --continue :app:assembleDebug :feature:browser:testDebugUnitTest --tests *BrowserScreenRouteBookmarkTest* --tests *BrowserScreenPlayingRowTest* --tests *FolderSearchTest* --tests *BrowserScreenRouteSearchTest* --tests *BrowserViewModelTest*
+heavy.sh: waiting for gradle in /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/wt-before: --continue :app:assembleDebug :feature:browser:testDebugUnitTest --tests *BrowserScreenRouteBookmarkTest* --tests *BrowserScreenPlayingRowTest* --tests *FolderSearchTest* --tests *BrowserScreenRouteSearchTest* --tests *BrowserViewModelTest*
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+heavy.sh: waiting for avd session
+Calculating task graph as no cached configuration is available for tasks: :feature:audio-player:testDebugUnitTest --tests *AudioQueueNavigationTest*
+Type-safe project accessors is an incubating feature.
+> Task :build-logic:convention:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:convention:compileKotlin UP-TO-DATE
+> Task :build-logic:convention:compileJava NO-SOURCE
+> Task :build-logic:convention:pluginDescriptors UP-TO-DATE
+> Task :build-logic:convention:processResources UP-TO-DATE
+> Task :build-logic:convention:classes UP-TO-DATE
+> Task :build-logic:convention:jar UP-TO-DATE
+> Task :core:ui:preBuild UP-TO-DATE
+> Task :core:database:preBuild UP-TO-DATE
+> Task :core:ui:preDebugBuild UP-TO-DATE
+> Task :core:designsystem:preBuild UP-TO-DATE
+> Task :core:data:preBuild UP-TO-DATE
+> Task :feature:audio-player:preBuild UP-TO-DATE
+> Task :core:extension-api:preBuild UP-TO-DATE
+> Task :core:data:generateDebugAssets UP-TO-DATE
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:testing:preBuild UP-TO-DATE
+> Task :core:database:preDebugBuild UP-TO-DATE
+> Task :core:extension-api:preDebugBuild UP-TO-DATE
+> Task :core:testing:preDebugBuild UP-TO-DATE
+> Task :core:designsystem:preDebugBuild UP-TO-DATE
+> Task :core:data:preDebugBuild UP-TO-DATE
+> Task :core:extension-api:javaPreCompileDebug UP-TO-DATE
+> Task :core:database:javaPreCompileDebug UP-TO-DATE
+> Task :core:model:processResources NO-SOURCE
+> Task :core:data:javaPreCompileDebug UP-TO-DATE
+> Task :core:designsystem:javaPreCompileDebug UP-TO-DATE
+> Task :core:database:generateDebugResources UP-TO-DATE
+> Task :core:data:generateDebugResources UP-TO-DATE
+> Task :core:extension-api:generateDebugResources UP-TO-DATE
+> Task :core:extension-api:processDebugNavigationResources UP-TO-DATE
+> Task :core:database:processDebugNavigationResources UP-TO-DATE
+> Task :core:data:processDebugNavigationResources UP-TO-DATE
+> Task :core:designsystem:processDebugNavigationResources UP-TO-DATE
+> Task :core:designsystem:generateDebugResources UP-TO-DATE
+> Task :core:ui:generateDebugResources UP-TO-DATE
+> Task :core:ui:processDebugNavigationResources UP-TO-DATE
+> Task :core:ui:javaPreCompileDebug UP-TO-DATE
+> Task :feature:audio-player:preDebugBuild UP-TO-DATE
+> Task :core:database:packageDebugResources UP-TO-DATE
+> Task :core:testing:processDebugNavigationResources FROM-CACHE
+> Task :core:testing:javaPreCompileDebug FROM-CACHE
+> Task :core:testing:generateDebugResources FROM-CACHE
+> Task :core:data:packageDebugResources UP-TO-DATE
+> Task :core:extension-api:packageDebugResources UP-TO-DATE
+> Task :core:database:parseDebugLocalResources UP-TO-DATE
+> Task :core:data:parseDebugLocalResources UP-TO-DATE
+> Task :feature:audio-player:javaPreCompileDebug UP-TO-DATE
+> Task :core:designsystem:packageDebugResources UP-TO-DATE
+> Task :feature:audio-player:generateDebugResources UP-TO-DATE
+> Task :core:extension-api:parseDebugLocalResources UP-TO-DATE
+> Task :core:database:generateDebugRFile UP-TO-DATE
+> Task :core:database:generateDebugAssets UP-TO-DATE
+> Task :core:ui:packageDebugResources UP-TO-DATE
+> Task :core:designsystem:parseDebugLocalResources UP-TO-DATE
+> Task :core:data:mergeDebugAssets UP-TO-DATE
+> Task :core:designsystem:generateDebugAssets UP-TO-DATE
+> Task :core:ui:parseDebugLocalResources UP-TO-DATE
+> Task :core:database:mergeDebugAssets UP-TO-DATE
+> Task :core:extension-api:generateDebugAssets UP-TO-DATE
+> Task :core:extension-api:generateDebugRFile UP-TO-DATE
+> Task :core:testing:generateDebugAssets UP-TO-DATE
+> Task :core:data:generateDebugRFile UP-TO-DATE
+> Task :core:ui:generateDebugAssets UP-TO-DATE
+> Task :core:extension-api:mergeDebugAssets UP-TO-DATE
+> Task :feature:audio-player:generateDebugUnitTestAssets UP-TO-DATE
+> Task :feature:audio-player:generateDebugAssets UP-TO-DATE
+> Task :core:designsystem:mergeDebugAssets UP-TO-DATE
+> Task :feature:audio-player:preDebugUnitTestBuild UP-TO-DATE
+> Task :feature:audio-player:mergeDebugAssets UP-TO-DATE
+> Task :core:ui:mergeDebugAssets UP-TO-DATE
+> Task :core:ui:generateDebugRFile UP-TO-DATE
+> Task :core:data:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:designsystem:generateDebugRFile UP-TO-DATE
+> Task :feature:audio-player:packageDebugResources UP-TO-DATE
+> Task :core:database:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:extension-api:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:data:compileDebugLibraryResources UP-TO-DATE
+> Task :core:database:compileDebugLibraryResources UP-TO-DATE
+> Task :feature:audio-player:processDebugNavigationResources UP-TO-DATE
+> Task :core:extension-api:compileDebugLibraryResources UP-TO-DATE
+> Task :core:designsystem:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:ui:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:testing:mapDebugSourceSetPaths
+> Task :feature:audio-player:parseDebugLocalResources UP-TO-DATE
+> Task :core:ui:compileDebugLibraryResources UP-TO-DATE
+> Task :core:data:writeDebugAarMetadata UP-TO-DATE
+> Task :core:designsystem:compileDebugLibraryResources UP-TO-DATE
+> Task :core:database:writeDebugAarMetadata UP-TO-DATE
+> Task :core:testing:mergeDebugAssets
+> Task :core:designsystem:writeDebugAarMetadata UP-TO-DATE
+> Task :core:extension-api:writeDebugAarMetadata UP-TO-DATE
+> Task :core:ui:writeDebugAarMetadata UP-TO-DATE
+> Task :feature:audio-player:writeDebugAarMetadata UP-TO-DATE
+> Task :feature:audio-player:mapDebugSourceSetPaths UP-TO-DATE
+> Task :feature:audio-player:compileDebugLibraryResources UP-TO-DATE
+> Task :core:data:extractDeepLinksDebug UP-TO-DATE
+> Task :feature:audio-player:generateDebugRFile UP-TO-DATE
+> Task :core:testing:writeDebugAarMetadata
+> Task :feature:audio-player:generateDebugUnitTestResources FROM-CACHE
+> Task :feature:audio-player:mapDebugUnitTestSourceSetPaths
+> Task :core:database:extractDeepLinksDebug UP-TO-DATE
+> Task :core:designsystem:extractDeepLinksDebug UP-TO-DATE
+> Task :core:extension-api:extractDeepLinksDebug UP-TO-DATE
+> Task :core:testing:extractDeepLinksDebug FROM-CACHE
+> Task :core:data:processDebugManifest UP-TO-DATE
+> Task :core:database:processDebugManifest UP-TO-DATE
+> Task :core:designsystem:processDebugManifest UP-TO-DATE
+> Task :core:ui:extractDeepLinksDebug UP-TO-DATE
+> Task :core:extension-api:processDebugManifest UP-TO-DATE
+> Task :feature:audio-player:extractDeepLinksDebug UP-TO-DATE
+> Task :feature:audio-player:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :feature:audio-player:mergeDebugUnitTestAssets
+> Task :core:ui:processDebugManifest UP-TO-DATE
+> Task :feature:audio-player:processDebugManifest UP-TO-DATE
+> Task :core:model:compileKotlin UP-TO-DATE
+> Task :core:model:compileJava NO-SOURCE
+> Task :core:model:classes UP-TO-DATE
+> Task :core:model:jar UP-TO-DATE
+> Task :core:testing:processDebugManifest FROM-CACHE
+> Task :core:testing:packageDebugResources FROM-CACHE
+> Task :core:designsystem:compileDebugKotlin UP-TO-DATE
+> Task :core:testing:parseDebugLocalResources FROM-CACHE
+> Task :core:testing:compileDebugLibraryResources FROM-CACHE
+> Task :core:designsystem:processDebugJavaRes UP-TO-DATE
+> Task :core:designsystem:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:designsystem:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:designsystem:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:testing:generateDebugRFile FROM-CACHE
+> Task :core:extension-api:kspDebugKotlin UP-TO-DATE
+> Task :core:database:kspDebugKotlin UP-TO-DATE
+> Task :feature:audio-player:checkDebugUnitTestAarMetadata
+> Task :core:extension-api:compileDebugKotlin UP-TO-DATE
+> Task :feature:audio-player:processDebugUnitTestManifest
+> Task :core:extension-api:processDebugJavaRes UP-TO-DATE
+> Task :core:extension-api:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:ui:compileDebugKotlin UP-TO-DATE
+> Task :core:database:compileDebugKotlin UP-TO-DATE
+> Task :core:ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:ui:processDebugJavaRes UP-TO-DATE
+> Task :core:ui:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:database:processDebugJavaRes UP-TO-DATE
+> Task :core:ui:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:database:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:database:copyRoomSchemas NO-SOURCE
+> Task :core:extension-api:transformDebugClassesWithAsm UP-TO-DATE
+> Task :core:extension-api:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:extension-api:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:database:transformDebugClassesWithAsm UP-TO-DATE
+> Task :core:database:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:database:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:data:kspDebugKotlin UP-TO-DATE
+> Task :feature:audio-player:mergeDebugUnitTestResources FROM-CACHE
+> Task :feature:audio-player:processDebugUnitTestResources FROM-CACHE
+> Task :feature:audio-player:packageDebugUnitTestForUnitTest
+> Task :feature:audio-player:generateDebugUnitTestConfig
+> Task :core:data:compileDebugKotlin UP-TO-DATE
+> Task :core:data:processDebugJavaRes UP-TO-DATE
+> Task :core:data:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:data:transformDebugClassesWithAsm UP-TO-DATE
+> Task :core:data:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:data:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :feature:audio-player:kspDebugKotlin UP-TO-DATE
+> Task :core:testing:compileDebugKotlin FROM-CACHE
+> Task :core:testing:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:testing:processDebugJavaRes
+> Task :core:testing:bundleLibRuntimeToJarDebug
+> Task :core:testing:bundleLibCompileToJarDebug
+> Task :feature:audio-player:compileDebugKotlin UP-TO-DATE
+> Task :feature:audio-player:processDebugJavaRes UP-TO-DATE
+> Task :feature:audio-player:compileDebugJavaWithJavac UP-TO-DATE
+> Task :feature:audio-player:transformDebugClassesWithAsm UP-TO-DATE
+> Task :feature:audio-player:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :feature:audio-player:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :feature:audio-player:kspDebugUnitTestKotlin
+> Task :feature:audio-player:compileDebugUnitTestKotlin
+> Task :feature:audio-player:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:audio-player:hiltCollectClassesDebugUnitTest
+> Task :feature:audio-player:processDebugUnitTestJavaRes
+> Task :feature:audio-player:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :feature:audio-player:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:audio-player:transformDebugUnitTestClassesWithAsm
+
+> Task :feature:audio-player:testDebugUnitTest
+
+AudioQueueNavigationTest > pickingTheFileShuffleWouldPlayLast_stillPlaysEveryOtherFileAfterIt FAILED
+    java.lang.AssertionError at AudioQueueNavigationTest.kt:202
+
+14 tests completed, 1 failed
+
+> Task :feature:audio-player:testDebugUnitTest FAILED
+> Task :feature:audio-player:finalizeTestRoborazziDebug
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':feature:audio-player:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///Users/hwansu/toy-projects/clip-manager/.claude/worktrees/agent-ab3ff8c716a7726e7/feature/audio-player/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 12s
+147 actionable tasks: 18 executed, 15 from cache, 114 up-to-date
+Configuration cache entry stored.

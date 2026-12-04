@@ -1,0 +1,6 @@
+after shuffle tap: [721, '셔플' [785, 파일' [929, 파일' 
+PASS plain: shuffled order 01 05 07 04 06 02 03 08
+after qa-order shuffle tap: [721, '셔플' [785, 파일' [929, 파일' 
+PASS qa-order: shuffled order 01 03 08 07 06 05 04 02
+crash buffer empty
+no new anr
