@@ -198,7 +198,11 @@ class TrashRepository @Inject constructor(
 
     private suspend fun <T> editLedger(edit: suspend () -> T): T = withContext(Dispatchers.IO) { ledgerLock.withLock { edit() } }
 
-    private fun payloadOf(trashDir: File, entry: TrashEntry): File = File(trashDir, "${entry.id}_${onDiskName(entry.name)}")
+    private fun payloadOf(trashDir: File, entry: TrashEntry): File {
+        val payload = File(trashDir, entry.id)
+        val legacy = File(trashDir, "${entry.id}_${onDiskName(entry.name)}")
+        return if (!payload.exists() && legacy.exists()) legacy else payload
+    }
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
 
