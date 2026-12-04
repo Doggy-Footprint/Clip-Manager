@@ -133,8 +133,9 @@ bool Player::open(const std::string &path) {
 
     tracks_ = TrackTable(videoStreamIndex_, probeStreams(fmt_));
     for (const StreamInfo &track : tracks_.tracks()) {
-        LOGI("track stream=%d kind=%s playable=%d language=%s title=%s", track.index, kindName(track.kind),
-             track.playable ? 1 : 0, track.language.c_str(), track.title.c_str());
+        LOGI("track stream=%d kind=%s playable=%d default=%d forced=%d language=%s title=%s", track.index,
+             kindName(track.kind), track.playable ? 1 : 0, track.isDefault ? 1 : 0, track.forced ? 1 : 0,
+             track.language.c_str(), track.title.c_str());
     }
     int audioStream = tracks_.initialAudio(av_find_best_stream(fmt_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0));
     audioTrack_.select(audioStream);
