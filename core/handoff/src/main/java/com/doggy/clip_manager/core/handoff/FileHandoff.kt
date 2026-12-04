@@ -26,7 +26,8 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
     suspend fun share(sources: List<FileOperationSource>) {
         if (sources.isEmpty()) return
         val files = resolve(sources) ?: return
-        start(shareIntent(files, context.getString(R.string.core_handoff_share)))
+        val intent = shareIntent(files, context.getString(R.string.core_handoff_share))
+        if (intent.parcelledBytes() > MAX_SHARE_INTENT_BYTES) toast(R.string.core_handoff_too_many) else start(intent)
     }
 
     suspend fun openWith(source: FileOperationSource) {
@@ -74,6 +75,7 @@ class FileHandoff(private val context: Context, private val archives: ArchiveRep
 
     private companion object {
         val COPY_LIFETIME_MS = TimeUnit.HOURS.toMillis(1)
+        const val MAX_SHARE_INTENT_BYTES = 256 * 1024
     }
 }
 

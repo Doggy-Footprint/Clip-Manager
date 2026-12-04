@@ -3,4 +3,5 @@
     <string name="core_handoff_open_with">다른 앱으로 열기</string>
     <string name="core_handoff_no_app">이 파일을 열 수 있는 앱이 없습니다</string>
     <string name="core_handoff_failed">파일을 다른 앱에 넘길 수 없습니다</string>
+    <string name="core_handoff_too_many">파일이 너무 많아 한 번에 공유할 수 없습니다</string>
 </resources>
