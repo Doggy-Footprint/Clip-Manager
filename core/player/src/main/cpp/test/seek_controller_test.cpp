@@ -159,7 +159,21 @@ void test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition() {
     std::optional<SeekRequest> req = controller.take();
     assert(req.has_value());
     assert(req->positionMs == 0);
-    assert(req->mode == SeekMode::Keyframe);
+    assert(req->mode == SeekMode::Exact);
+}
+
+void restoreOfADrawnFrameSeeksExactlyBackToIt() {
+    SeekController controller;
+    uint64_t generation = controller.request(8'000, SeekMode::Exact);
+    controller.take();
+    controller.markRendered(generation);
+
+    controller.requestRestore(8'033);
+    std::optional<SeekRequest> req = controller.take();
+
+    assert(req.has_value());
+    assert(req->positionMs == 8'033);
+    assert(req->mode == SeekMode::Exact);
 }
 
 void test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition() {
@@ -310,6 +324,7 @@ int main() {
     test_C18_normal_restoreAfterRestoredFrameRenderedUsesRenderedPosition();
     test_C19_edge_staleRenderDoesNotSettleNewerTarget();
     test_C20_boundary_restoreWithoutAnyRequestUsesRenderedPosition();
+    restoreOfADrawnFrameSeeksExactlyBackToIt();
     test_PL4_normal_seekNotYetOnScreenReportsItsTargetAsThePosition();
     test_PL4_normal_seekOnScreenReportsTheFrameItLandedOn();
     test_PL4_edge_frameOfAnOlderSeekStillReportsTheNewestTarget();
