@@ -1,0 +1,12 @@
+c21022d, test only, before the ordering fix
+OperationViewModelWorkTest > paste_hasAskedForTheReloadWhenItSaysItIsDone FAILED
+    java.lang.AssertionError at OperationViewModelWorkTest.kt:99
+OperationViewModelWorkTest > undoTrash_hasAskedForTheReloadWhenItSaysItIsDone FAILED
+    java.lang.AssertionError at OperationViewModelWorkTest.kt:99
+OperationViewModelWorkTest > restore_hasAskedForTheReloadWhenItSaysItIsDone FAILED
+    java.lang.AssertionError at OperationViewModelWorkTest.kt:99
+OperationViewModelWorkTest > zip_hasAskedForTheReloadAndDeselectedWhenItSaysItIsDone FAILED
+    java.lang.AssertionError at OperationViewModelWorkTest.kt:99
+5 tests completed, 4 failed
+> Task :core:operation:testDebugUnitTest FAILED
+BUILD FAILED in 16s
