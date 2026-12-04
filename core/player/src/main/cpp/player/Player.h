@@ -22,6 +22,7 @@ extern "C" {
 #include "AudioOutput.h"
 #include "Clock.h"
 #include "DecodeTimestamps.h"
+#include "DisposablePictures.h"
 #include "FramePacer.h"
 #include "MediaStreams.h"
 #include "MediaTimeline.h"
@@ -71,6 +72,7 @@ private:
         std::chrono::steady_clock::duration flush{};
         int framesDecoded = 0;
         int framesHeld = 0;
+        int disposableSkipped = 0;
     };
 
     void demuxLoop();
@@ -81,6 +83,7 @@ private:
     void beginLanding(uint64_t generation);
     void land(double pts, uint64_t generation);
     bool awaitFrameDemand(uint64_t generation);
+    bool skipsDisposable(const AVPacket *packet) const;
     struct KeyframeEntry { int64_t pts; int64_t pos; };
     std::optional<KeyframeEntry> findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation);
     void recordVideoPacket(const AVPacket *packet);
@@ -120,7 +123,9 @@ private:
     std::atomic<bool> pendingImmediateFrame_{false};
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
-    SeekLanding landing_{SeekMode::Exact, 0};
+    SeekLanding landing_{SeekMode::Exact, 0, 0};
+    DisposablePictures disposablePictures_;
+    int64_t videoEndMs_ = 0;
     uint64_t landingGeneration_ = 0;
     LandingWork landingWork_;
     FramePacer pacer_{clock_, seekController_, running_, playing_};
