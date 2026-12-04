@@ -1,0 +1,62 @@
+avd ready
+avd: started 06:46:32
+=== master F4v
+Success
+FAIL F4v: back did not close the video viewer
+FAIL F4r: back did not close the video
+flows: 0 pass, 0 fail
+=== combo3 (video-viewer stack + cutout band)
+Success
+PASS F4v
+position 14s when closed, 25s four seconds after reopening the same file
+PASS F4r
+PASS P6
+PASS G1
+PASS G5
+PASS P3
+PASS P14
+PASS R4
+PASS R5
+PASS P0a
+PASS P1
+PASS P2
+PASS B2d
+PASS G4s
+PASS G4v
+FAIL X10
+    <harness>/shots/X10-combo3-deep.png
+    tap 'nested' at 287,159
+    tap '내장 저장소' at 146,159
+    not visible after scrolling: test
+flows: 13 pass, 1 fail
+crash buffer:
+anr traces:
+anr_2026-12-05-04-01-29-690
+trace_00
+trace_01
+trace_02
+trace_03
+=== r1 after (play near end)
+Success
+PASS P1
+PASS P2
+PASS P3
+PASS P4
+PASS P14
+PASS P8
+flows: 6 pass, 0 fail
+crash buffer:
+anr traces:
+anr_2026-12-05-04-01-29-690
+trace_00
+trace_01
+trace_02
+trace_03
+avd: done 07:08:08
+=== combo3 X10 rerun
+Success
+PASS X10
+PASS X10
+flows: 2 pass, 0 fail
+avd: x10 done 07:09:56
+avd stopped
