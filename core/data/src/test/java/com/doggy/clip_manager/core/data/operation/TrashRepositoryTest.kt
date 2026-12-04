@@ -69,6 +69,33 @@ class TrashRepositoryTest {
         assertEquals(underId, remaining.single().id)
     }
 
+    private val internalTrash: File get() = File(Environment.getExternalStorageDirectory(), ".clip_trash")
+
+    @Test
+    fun list_aWeekAfterADelete_noLongerShowsTheEntryAndFreesItsSpace() = runTest {
+        val repository = newRepository()
+        currentTime = 1_000L
+        repository.delete(listOf(FileOperationSource.Local(File(tempFolder.newFolder("week"), "old.txt").apply { writeText("old") })))
+
+        currentTime = 1_000L + SEVEN_DAYS_MS
+
+        assertEquals(emptyList<TrashEntry>(), repository.list())
+        assertEquals(listOf("metadata.json"), internalTrash.list().orEmpty().toList())
+    }
+
+    @Test
+    fun delete_aWeekAfterAnEarlierDelete_clearsTheExpiredEntryFirst() = runTest {
+        val repository = newRepository()
+        currentTime = 1_000L
+        repository.delete(listOf(FileOperationSource.Local(File(tempFolder.newFolder("first"), "old.txt").apply { writeText("old") })))
+
+        currentTime = 1_000L + SEVEN_DAYS_MS
+        repository.delete(listOf(FileOperationSource.Local(File(tempFolder.newFolder("second"), "new.txt").apply { writeText("new") })))
+
+        val payloads = internalTrash.listFiles().orEmpty().filter { it.name != "metadata.json" }
+        assertEquals(listOf("new"), payloads.map { it.readText() })
+    }
+
     @Test
     fun restore_regularEntry_restoresToOriginalParentAndRemovesFromTrash() = runTest {
         val repository = newRepository()
