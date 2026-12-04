@@ -185,9 +185,9 @@ class OperationViewModel @Inject constructor(
     private fun finishPaste(summary: String) {
         paste = null
         pasteJob = null
-        work.end()
         _message.value = summary
         bumpRefresh()
+        work.end()
     }
 
     fun cancelTransfer() {
@@ -266,8 +266,8 @@ class OperationViewModel @Inject constructor(
             work.hold()
             val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
             failure?.let { _message.value = it.message ?: "복원 실패" }
-            work.end()
             bumpRefresh()
+            work.end()
         }
     }
 
@@ -304,12 +304,12 @@ class OperationViewModel @Inject constructor(
         viewModelScope.launch {
             val result = fileOperationRepository.zip(sources, target)
             result.exceptionOrNull()?.let { _message.value = it.message ?: "ZIP 생성 실패" }
-            work.end()
             result.onSuccess {
                 deselect(sources)
                 _created.value = it
                 bumpRefresh()
             }
+            work.end()
         }
     }
 
@@ -363,8 +363,8 @@ class OperationViewModel @Inject constructor(
             val result = trashRepository.restore(id)
             result.exceptionOrNull()?.let { _message.value = it.message ?: "복원 실패" }
             _trashEntries.value = trashRepository.list()
-            work.end()
             if (result.isSuccess) bumpRefresh()
+            work.end()
         }
     }
 
