@@ -1,0 +1,9 @@
+window 30s threads=50 total_wakeups=656 (21.9/s) total_cpu_ticks=83
+  tid= 15457 gy.clip_manager  wakeups=   334 (  11.1/s) cpu_ticks=48
+  tid= 15564 DefaultExecutor  wakeups=   316 (  10.5/s) cpu_ticks=32
+  tid= 15462 Jit thread pool  wakeups=     4 (   0.1/s) cpu_ticks=1
+  tid= 15481 Profile Saver    wakeups=     1 (   0.0/s) cpu_ticks=1
+  tid= 15463 HeapTaskDaemon   wakeups=     1 (   0.0/s) cpu_ticks=1
+  tid= 15584 arch_disk_io_3   wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 15574 HwBinder:15457_  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 15573 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0

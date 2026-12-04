@@ -1,0 +1,47 @@
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/ch_switch.ts: 1 file pushed, 0 skipped. 121.5 MB/s (2185688 bytes in 0.017s)
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/short4.mp4: 1 file pushed, 0 skipped. 176.1 MB/s (1617900 bytes in 0.009s)
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/av_tail.mp4: 1 file pushed, 0 skipped. 85.2 MB/s (4020353 bytes in 0.045s)
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/zz_next.mp4: 1 file pushed, 0 skipped. 373.0 MB/s (2322027 bytes in 0.006s)
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/idle60.mp4: 1 file pushed, 0 skipped. 120.8 MB/s (24060027 bytes in 0.190s)
+/private/tmp/claude-501/s/711121420236/scratchpad/lane/repro/../dev/subs.mkv: 1 file pushed, 0 skipped. 141.2 MB/s (44279 bytes in 0.000s)
+idle baseline, no video opened:
+window 30s threads=28 total_wakeups=1 (0.0/s) total_cpu_ticks=8
+  tid= 18300 Profile Saver    wakeups=     1 (   0.0/s) cpu_ticks=8
+  tid= 18337 binder:18286_3   wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18336 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18335 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18334 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18333 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18332 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18331 DefaultDispatch  wakeups=     0 (   0.0/s) cpu_ticks=0
+idle paused:
+window 30s threads=36 total_wakeups=606 (20.2/s) total_cpu_ticks=14
+  tid= 18691 DefaultExecutor  wakeups=   304 (  10.1/s) cpu_ticks=5
+  tid= 18286 gy.clip_manager  wakeups=   301 (  10.0/s) cpu_ticks=6
+  tid= 18300 Profile Saver    wakeups=     1 (   0.0/s) cpu_ticks=3
+  tid= 18709 binder:18286_5   wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18706 HwBinder:18286_  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18705 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18704 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 18703 CCodecWatchdog   wakeups=     0 (   0.0/s) cpu_ticks=0
+idle ended:
+window 30s threads=37 total_wakeups=602 (20.1/s) total_cpu_ticks=15
+  tid= 19299 DefaultExecutor  wakeups=   301 (  10.0/s) cpu_ticks=4
+  tid= 19051 gy.clip_manager  wakeups=   299 (  10.0/s) cpu_ticks=11
+  tid= 19057 Jit thread pool  wakeups=     2 (   0.1/s) cpu_ticks=0
+  tid= 19317 binder:19051_6   wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19314 HwBinder:19051_  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19313 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19312 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19311 CCodecWatchdog   wakeups=     0 (   0.0/s) cpu_ticks=0
+idle after closing the viewer:
+window 30s threads=37 total_wakeups=605 (20.2/s) total_cpu_ticks=9
+  tid= 19051 gy.clip_manager  wakeups=   302 (  10.1/s) cpu_ticks=6
+  tid= 19299 DefaultExecutor  wakeups=   301 (  10.0/s) cpu_ticks=3
+  tid= 19098 DefaultDispatch  wakeups=     1 (   0.0/s) cpu_ticks=0
+  tid= 19087 DefaultDispatch  wakeups=     1 (   0.0/s) cpu_ticks=0
+  tid= 19317 binder:19051_6   wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19314 HwBinder:19051_  wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19313 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+  tid= 19312 CodecLooper      wakeups=     0 (   0.0/s) cpu_ticks=0
+PASS LANE

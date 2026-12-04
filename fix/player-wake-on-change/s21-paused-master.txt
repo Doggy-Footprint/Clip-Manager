@@ -1,0 +1,9 @@
+window 30s threads=49 total_wakeups=12542 (418.1/s) total_cpu_ticks=151
+  tid= 14864 gy.clip_manager  wakeups=  5801 ( 193.4/s) cpu_ticks=46
+  tid= 14866 Thread-14        wakeups=  3043 ( 101.4/s) cpu_ticks=25
+  tid= 14865 gy.clip_manager  wakeups=  3043 ( 101.4/s) cpu_ticks=24
+  tid= 14548 gy.clip_manager  wakeups=   333 (  11.1/s) cpu_ticks=35
+  tid= 14868 DefaultExecutor  wakeups=   314 (  10.5/s) cpu_ticks=19
+  tid= 14552 Jit thread pool  wakeups=     2 (   0.1/s) cpu_ticks=1
+  tid= 14560 Profile Saver    wakeups=     1 (   0.0/s) cpu_ticks=1
+  tid= 14589 DefaultDispatch  wakeups=     1 (   0.0/s) cpu_ticks=0
