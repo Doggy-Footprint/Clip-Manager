@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -115,11 +117,22 @@ class BrowserViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options, reloadCount) { query, dir, options, _ ->
+    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options) { query, dir, options ->
         query?.let { Triple(it, dir, options) }
     }.flatMapLatest { request ->
-        request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
+        request?.let { (query, dir, options) -> searchKeepingResults(dir, query, options) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private fun searchKeepingResults(dir: File, query: String, options: ListingOptions): Flow<FolderSearch> = channelFlow {
+        var shown: FolderSearch? = null
+        reloadCount.collectLatest {
+            val walk = shown?.let { refreshSearch(it, dir, options, fileRepository::list) } ?: searchFolder(dir, query, options, fileRepository::list)
+            walk.collect {
+                shown = it
+                send(it)
+            }
+        }
+    }
 
     val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, volumes, _ ->
         dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }

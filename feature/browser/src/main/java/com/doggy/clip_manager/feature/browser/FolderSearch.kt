@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.last
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -37,6 +38,16 @@ internal fun searchFolder(
         children.filter { it.isDirectory }.forEach { pending.addLast(it.file) }
     }
     emit(FolderSearch(query, results.snapshot(), complete = true))
+}.flowOn(Dispatchers.IO)
+
+internal fun refreshSearch(
+    shown: FolderSearch,
+    root: File,
+    options: ListingOptions,
+    list: suspend (File) -> List<FileEntry>,
+): Flow<FolderSearch> = flow {
+    emit(shown.copy(results = shown.results.filter { it.file.exists() }))
+    emit(searchFolder(root, shown.query, options, list).last())
 }.flowOn(Dispatchers.IO)
 
 private class Matches {
