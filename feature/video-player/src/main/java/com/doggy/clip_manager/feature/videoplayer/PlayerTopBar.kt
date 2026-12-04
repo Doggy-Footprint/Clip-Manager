@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import com.doggy.clip_manager.core.ui.R as CoreUiR
 @Composable
 internal fun PlayerTopBar(
     uiState: PlayerUiState,
+    onBack: (() -> Unit)?,
     onAddBookmark: (positionMs: Long) -> Unit,
     onOpenBookmarks: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -43,41 +45,8 @@ internal fun PlayerTopBar(
     val favoriteColor = colorResource(R.color.feature_video_player_favorite)
     val scrimColor = colorResource(R.color.feature_video_player_scrim)
     val iconColors = playerIconColors()
-    ViewerTopBar(
-        title = uiState.title,
-        contentColor = contentColor,
-        badges = {
-            uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
-            if (uiState.speed != NORMAL_SPEED) SpeedBadge(uiState.speed, contentColor)
-        },
-        actions = {
-            BookmarkButton(
-                enabled = uiState.metadataEnabled,
-                color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
-                onClick = { onAddBookmark(uiState.positionMs) },
-                onLongClick = onOpenBookmarks,
-            )
-            IconButton(
-                onClick = onToggleFavorite,
-                enabled = uiState.metadataEnabled,
-                colors = iconColors,
-                modifier = Modifier.semantics { selected = uiState.isFavorite },
-            ) {
-                Icon(
-                    imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
-                    contentDescription = stringResource(R.string.feature_video_player_favorite),
-                    tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
-                )
-            }
-            if (onStartEdit != null) {
-                IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
-                    Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
-                }
-            }
-            IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
-                Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
-            }
-        },
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(scrimColor, Color.Transparent)))
@@ -85,7 +54,50 @@ internal fun PlayerTopBar(
                 horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
                 vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
             ),
-    )
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, colors = iconColors) {
+                Icon(ClipIcons.ArrowBack, stringResource(CoreUiR.string.core_ui_viewer_close))
+            }
+        }
+        ViewerTopBar(
+            title = uiState.title,
+            contentColor = contentColor,
+            badges = {
+                uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
+                if (uiState.speed != NORMAL_SPEED) SpeedBadge(uiState.speed, contentColor)
+            },
+            actions = {
+                BookmarkButton(
+                    enabled = uiState.metadataEnabled,
+                    color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
+                    onClick = { onAddBookmark(uiState.positionMs) },
+                    onLongClick = onOpenBookmarks,
+                )
+                IconButton(
+                    onClick = onToggleFavorite,
+                    enabled = uiState.metadataEnabled,
+                    colors = iconColors,
+                    modifier = Modifier.semantics { selected = uiState.isFavorite },
+                ) {
+                    Icon(
+                        imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
+                        contentDescription = stringResource(R.string.feature_video_player_favorite),
+                        tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
+                    )
+                }
+                if (onStartEdit != null) {
+                    IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
+                        Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
+                    }
+                }
+                IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
+                    Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
+                }
+            },
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 @Composable
