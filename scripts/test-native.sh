@@ -27,6 +27,27 @@ run_test() {
     "$TMP_DIR/$name"
 }
 
+run_media_test() {
+    local name="$1" fixture="$2"
+    shift 2
+    local sources=("$TEST_DIR/$name.cpp")
+    for impl in "$@"; do
+        sources+=("$PLAYER_DIR/$impl")
+    done
+    local ffmpeg_flags
+    ffmpeg_flags="$(pkg-config --cflags --libs libavformat libavcodec libswresample libavutil)"
+    c++ -std=c++17 -O2 -pthread -I "$PLAYER_DIR" "${sources[@]}" $ffmpeg_flags -o "$TMP_DIR/$name"
+    "$TMP_DIR/$name" "$fixture"
+}
+
+channel_switch_fixture() {
+    local out="$TMP_DIR/channel_switch.ts"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=5" -ac 6 -c:a ac3 -f mpegts "$TMP_DIR/surround.ts"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=5" -ac 2 -c:a ac3 -output_ts_offset 5 -f mpegts "$TMP_DIR/stereo.ts"
+    cat "$TMP_DIR/surround.ts" "$TMP_DIR/stereo.ts" > "$out"
+    echo "$out"
+}
+
 run_test seek_controller_test
 run_test seek_landing_test
 run_test disposable_pictures_test
@@ -40,3 +61,4 @@ run_test audio_writer_test
 run_test frame_pacer_test
 run_test media_timeline_test
 run_test decode_timestamps_test
+run_media_test audio_decoder_test "$(channel_switch_fixture)" AudioDecoder.cpp
