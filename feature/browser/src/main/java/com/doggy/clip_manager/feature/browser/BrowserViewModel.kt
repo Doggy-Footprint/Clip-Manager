@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -91,6 +92,10 @@ class BrowserViewModel @Inject constructor(
 
     private val _missingFolder = MutableStateFlow<File?>(null)
     val missingFolder: StateFlow<File?> = _missingFolder.asStateFlow()
+
+    private val _openingArchive = MutableStateFlow<File?>(null)
+    val openingArchive: StateFlow<File?> = _openingArchive.asStateFlow()
+    private var archiveOpening: Job? = null
 
     init {
         val savedArchive = savedState.get<String>(KEY_ARCHIVE)?.let(::File)
@@ -185,8 +190,12 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun openArchive(file: File, password: CharArray? = null) {
-        viewModelScope.launch {
+        archiveOpening?.cancel()
+        _openingArchive.value = file
+        archiveOpening = viewModelScope.launch {
             val listing = archiveRepository.list(file, "", password)
+            archiveOpening = null
+            _openingArchive.value = null
             val reason = listing.failureReason
             when (reason) {
                 ArchiveFailure.WRONG_PASSWORD -> {
@@ -205,6 +214,12 @@ class BrowserViewModel @Inject constructor(
                 else -> _archiveError.value = reason.message
             }
         }
+    }
+
+    fun cancelArchiveOpening() {
+        archiveOpening?.cancel()
+        archiveOpening = null
+        _openingArchive.value = null
     }
 
     private fun reopenArchive(file: File, path: String) {
@@ -239,6 +254,7 @@ class BrowserViewModel @Inject constructor(
         val dir = currentDir.value
         val root = fileRepository.removableVolumes.value.holding(dir)?.root ?: fileRepository.rootDir
         if (dir.absolutePath == root.absolutePath) return false
+        cancelArchiveOpening()
         searchQuery.value = null
         currentDir.value = dir.parentFile ?: root
         return true
@@ -270,6 +286,7 @@ class BrowserViewModel @Inject constructor(
     }
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
+        cancelArchiveOpening()
         searchQuery.value = null
         scrollMemory.enter(from = archiveState.value?.location ?: currentDir.value, to = archive?.location ?: dir)
         currentDir.value = dir

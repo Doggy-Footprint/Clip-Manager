@@ -66,4 +66,25 @@ class BrowserViewModelArchiveOpeningTest {
         assertNull(viewModel.enteredArchiveWithin(2_000))
         assertEquals(music, (viewModel.uiState.value as BrowserUiState.Success).currentDir)
     }
+
+    @Test
+    fun openArchive_cancellingItStaysInTheFolder() = runTest {
+        val viewModel = browse()
+
+        viewModel.openArchive(pack)
+        viewModel.cancelArchiveOpening()
+
+        assertNull(viewModel.enteredArchiveWithin(2_000))
+        assertNull(viewModel.openingArchive.value)
+    }
+
+    @Test
+    fun openArchive_dropsTheOpeningNoticeOnceInside() = runTest {
+        val viewModel = browse()
+
+        viewModel.openArchive(pack)
+
+        assertEquals(pack, viewModel.enteredArchiveWithin(5_000)?.archive?.archive)
+        assertNull(viewModel.openingArchive.value)
+    }
 }
