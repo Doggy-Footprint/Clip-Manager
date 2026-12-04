@@ -1,0 +1,8 @@
+--- stack: e7b-cancel-renamed-copy.sh
+source files: 155
+PASS the progress dialog showed and took the cancel
+PASS cancelled copy leaves no half-copied folder (left: none)
+PASS the folder that was already there is untouched
+PASS no crash or new ANR
+fails=0
+exit 0
