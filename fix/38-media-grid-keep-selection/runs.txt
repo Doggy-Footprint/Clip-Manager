@@ -1,0 +1,19 @@
+S21+ (SM-G996N, Android 15), portrait. Same red test videos as fix/35 (deleted afterwards).
+./repro/r38-s21.sh <tag>
+  1. 동영상 tab, 선택, select two videos.  2. cmd uimode night yes (activity is recreated).
+  3. Relaunch, select two, more > ZIP, type hqa_typed_name.  4. font_scale 0.9 -> 1.1 (activity is recreated).
+  Night mode and font scale are put back at the end. Screens: r38-s21-before-after.png (top origin/master, bottom fix).
+
+origin/master app:
+  after dark mode: top bar reads 선택, both cells unselected, bottom bar gone (selection lost)
+  after font size: the ZIP dialog and the typed name are gone
+
+fix/38-media-grid-keep-selection app:
+  after dark mode: 선택 해제 (2), both cells still selected, bottom bar still shown
+  after font size: the ZIP dialog is still open with hqa_typed_name
+
+logcat -b crash: empty in both runs.
+
+Unit test, origin/master plus the new test:
+MediaGridScreenRecreationTest > recreatingTheActivity_keepsTheSelectionAndTheZipNameBeingTyped FAILED (MediaGridScreenRecreationTest.kt:97)
+With the fix: :feature:media-grid:testDebugUnitTest passes (with Roborazzi verify).

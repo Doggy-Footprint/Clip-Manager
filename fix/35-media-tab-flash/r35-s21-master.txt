@@ -1,0 +1,4 @@
+run 1: runs: R.R.G STALE
+run 2: runs: R.R.G STALE
+run 3: runs: R.R.G STALE
+FAIL r35: the Videos list showed under the Images tab in 3 of 3 switches

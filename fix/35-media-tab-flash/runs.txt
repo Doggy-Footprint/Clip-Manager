@@ -1,0 +1,21 @@
+S21+ (SM-G996N, Android 15), portrait. 12 red test videos and 12 green test images under /sdcard/test/fix-35-media-tab-flash/ (deleted afterwards).
+HQA_RUNS=3 HQA_TAP_VIDEO="100 333" HQA_TAP_IMAGE="100 670" HQA_CROP=860:2000:215:250 ./repro/r35.sh <tag>
+  launches the app, opens 동영상, records the screen, taps 이미지, and labels each recorded frame of the grid
+  R (red video thumbnails), G (green image thumbnails) or . (neither). "R.R" or "RG" means the video list
+  was on screen after the switch.
+
+origin/master app:
+run 1: runs: R.R.G STALE
+run 2: runs: R.R.G STALE
+run 3: runs: R.R.G STALE
+FAIL r35: the Videos list showed under the Images tab in 3 of 3 switches
+
+fix/35-media-tab-flash app:
+run 1: runs: R.G CLEAN
+run 2: runs: R.G CLEAN
+run 3: runs: R.G CLEAN
+PASS r35: no switch showed the previous tab's list (3 runs)
+
+Unit test, origin/master plus the new test:
+MediaGridRouteTabSwitchTest > switchingTabs_showsTheNewTabsListWithoutTheOldTabsInBetween FAILED (MediaGridRouteTabSwitchTest.kt:79)
+With the fix: :feature:media-grid:testDebugUnitTest passes (with Roborazzi verify).

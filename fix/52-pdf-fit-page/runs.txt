@@ -1,0 +1,24 @@
+S21+ (SM-G996N, Android 15), landscape (cmd window user-rotation lock 1), PDF pane 1845x835 px.
+HQA_UINPUT=1 ./repro/r52-coords.sh <tag> 1475 560 500
+  opens a 3-page A4 PDF with a blue page border, pinches from 1000 px apart to 40 px apart
+  through a uinput touchscreen, then looks for the top and bottom border of one page.
+
+origin/master app:
+opened: CUT
+blue page edges (y, x, length): [(226, 577, 1800)]
+CUT
+FAIL r52: after pinching out the page is still cut off
+
+fix/52-pdf-fit-page app:
+opened: CUT
+blue page edges (y, x, length): [(211, 1187, 580), (1023, 1187, 580)]
+WHOLE
+PASS r52: after pinching out a whole page is on screen
+
+logcat -b crash: empty in both runs.
+
+Unit tests, origin/master plus the new tests (PdfViewerTest):
+PdfViewerTest > doubleTap_afterPinchingOut_fitsThePageWidthAgain FAILED  (PdfViewerTest.kt:235)
+PdfViewerTest > onAWideLowScreen_pinchingOut_showsAWholePageInTheMiddle FAILED  (PdfViewerTest.kt:220)
+15 tests completed, 2 failed
+With the fix: :feature:document-viewer:testDebugUnitTest passes (with Roborazzi verify).
