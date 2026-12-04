@@ -30,8 +30,11 @@ sealed interface ViewerState<out T> {
 
 suspend fun <T> loadViewerState(load: suspend () -> T): ViewerState<T> = withContext(Dispatchers.IO) {
     runCatching<ViewerState<T>> { ViewerState.Ready(load()) }
-        .getOrElse { ViewerState.Failed(userMessageOf(it, fallback = "파일을 열 수 없습니다")) }
+        .getOrElse { ViewerState.Failed(viewerMessageOf(it)) }
 }
+
+private fun viewerMessageOf(error: Throwable): String =
+    (error as? IllegalStateException)?.message ?: userMessageOf(error, fallback = "파일을 열 수 없습니다")
 
 @Composable
 fun <T> rememberViewerState(key: Any, load: suspend () -> T): ViewerState<T> {

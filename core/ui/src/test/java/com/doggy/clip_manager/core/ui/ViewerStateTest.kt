@@ -35,6 +35,13 @@ class ViewerStateTest {
     }
 
     @Test
+    fun aViewersOwnSentence_isShownAsWritten() {
+        val shown = failedWith(IllegalStateException("지원하지 않는 형식입니다"))
+
+        assertEquals(ViewerState.Failed("지원하지 않는 형식입니다"), shown)
+    }
+
+    @Test
     fun openingContentThatCannotBeRead_saysItCannotOpen_notTheLibraryText() {
         val shown = failedWith(IOException("file not in PDF format or corrupted"))
 
