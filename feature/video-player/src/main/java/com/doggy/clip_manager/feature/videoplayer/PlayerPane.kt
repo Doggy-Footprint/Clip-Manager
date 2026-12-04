@@ -196,14 +196,14 @@ private fun PlayerContent(
         },
         onTogglePlayback = {
             val isSeeking = player.isSeeking()
-            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs, isSeeking)) player.seekTo(0, SeekMode.KEYFRAME)
+            if (!player.isPlaying() && isAtEnd(player.positionMs(), durationMs, isSeeking)) player.seekTo(0, SeekMode.EXACT)
             if (player.isPlaying()) player.pause() else player.play()
             isPlaying = player.isPlaying()
             interactionCount++
         },
         onSkip = { deltaMs ->
             val target = skipTargetMs(player.positionMs(), deltaMs, durationMs)
-            player.seekTo(target, SeekMode.KEYFRAME)
+            player.seekTo(target, SeekMode.EXACT)
             sliderPositionMs = target.toFloat()
             interactionCount++
         },
@@ -226,6 +226,7 @@ private fun PlayerContent(
         onToggleFullscreen = onToggleFullscreen,
         onStartEdit = onStartEdit?.let { start -> { start(durationMs * 1_000L) } },
         onSeekFinished = {
+            player.seekTo(sliderPositionMs.toLong(), SeekMode.EXACT)
             scrubThrottle.onDragEnd()
             isDragging = false
             gestureRecorder.onFinished()
@@ -239,13 +240,13 @@ private fun PlayerContent(
         onRemoveBookmark = metadataViewModel::removeBookmark,
         onSeekTo = { positionMs ->
             val target = positionMs.coerceIn(0L, maxOf(durationMs, 0L))
-            player.seekTo(target, SeekMode.KEYFRAME)
+            player.seekTo(target, SeekMode.EXACT)
             sliderPositionMs = target.toFloat()
             interactionCount++
         },
         onSeekBack = {
             seekHistory.back(player.positionMs())?.let { target ->
-                player.seekTo(target, SeekMode.KEYFRAME)
+                player.seekTo(target, SeekMode.EXACT)
                 sliderPositionMs = target.toFloat()
             }
             canSeekBack = seekHistory.canBack
@@ -254,7 +255,7 @@ private fun PlayerContent(
         },
         onSeekForward = {
             seekHistory.forward(player.positionMs())?.let { target ->
-                player.seekTo(target, SeekMode.KEYFRAME)
+                player.seekTo(target, SeekMode.EXACT)
                 sliderPositionMs = target.toFloat()
             }
             canSeekBack = seekHistory.canBack
