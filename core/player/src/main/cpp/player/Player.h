@@ -27,6 +27,7 @@ extern "C" {
 #include "MediaStreams.h"
 #include "MediaTimeline.h"
 #include "PacketQueue.h"
+#include "PlaybackEnd.h"
 #include "SeekController.h"
 #include "SeekLanding.h"
 #include "SubtitleCues.h"
@@ -46,6 +47,7 @@ public:
     void pause();
     bool isPlaying() const;
     bool isSeeking() const;
+    bool isEnded() const;
     void seekTo(int64_t positionMs, SeekMode mode);
     void setSpeed(double speed);
     int64_t positionMs() const;
@@ -127,6 +129,7 @@ private:
     std::atomic<bool> surfaceChanged_{false};
     std::atomic<int64_t> positionMs_{0};
     SeekLanding landing_{SeekMode::Exact, 0, 0};
+    std::optional<PlaybackEnd> playbackEnd_;
     DisposablePictures disposablePictures_;
     int64_t videoEndMs_ = 0;
     uint64_t landingGeneration_ = 0;

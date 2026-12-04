@@ -64,6 +64,11 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeIsSeeking(JNIEnv *, 
     return reinterpret_cast<clip::Player *>(handle)->isSeeking();
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeIsEnded(JNIEnv *, jobject, jlong handle) {
+    return playerOf(handle)->isEnded();
+}
+
 JNIEXPORT void JNICALL
 Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeSeekTo(JNIEnv *, jobject, jlong handle, jlong positionMs, jint mode) {
     reinterpret_cast<clip::Player *>(handle)->seekTo(positionMs, static_cast<clip::SeekMode>(mode));

@@ -154,6 +154,7 @@ bool Player::open(const std::string &path) {
          static_cast<long long>(timeline_.streamMicros(0)), static_cast<long long>(durationMs_),
          static_cast<long long>(videoEndMs_));
     clock_.set(0.0);
+    playbackEnd_.emplace(hasAudio_);
     opened_ = true;
     running_ = true;
     demuxThread_ = std::thread(&Player::demuxLoop, this);
@@ -263,6 +264,8 @@ bool Player::isPlaying() const { return playing_; }
 
 bool Player::isSeeking() const { return opened_ && seekController_.isSeeking(); }
 
+bool Player::isEnded() const { return opened_ && playbackEnd_->ended(seekController_.generation(), clock_.get()); }
+
 void Player::seekTo(int64_t positionMs, SeekMode mode) {
     if (!opened_) return;
     uint64_t generation = seekController_.request(positionMs, mode);
@@ -278,7 +281,11 @@ void Player::setSpeed(double speed) {
     LOGI("playback speed set speed=%.2f", clamped);
 }
 
-int64_t Player::positionMs() const { return opened_ ? seekController_.positionMs(positionMs_.load()) : 0; }
+int64_t Player::positionMs() const {
+    if (!opened_) return 0;
+    if (isEnded()) return std::max(durationMs_, positionMs_.load());
+    return seekController_.positionMs(positionMs_.load());
+}
 
 int64_t Player::durationMs() const { return opened_ ? durationMs_ : 0; }
 
@@ -457,6 +464,7 @@ void Player::demuxLoop() {
             av_packet_free(&packet);
             if (ret != AVERROR_EOF) LOGW("demux read failed rc=%d, ending the stream", ret);
             videoQueue_.push(nullptr, currentGeneration);
+            if (hasAudio_) audioQueue_.push(nullptr, currentGeneration);
             endOfStreamQueued = true;
             continue;
         }
@@ -606,6 +614,7 @@ void Player::endHwStream(uint64_t generation) {
         land(*heldPts, generation);
     }
     releaseHeldHwOutput();
+    if (hwStreamEnded_ && !seekController_.isStale(generation)) playbackEnd_->videoEnded(generation);
 }
 
 bool Player::queueHwInput(AVPacket *packet) {
@@ -783,6 +792,7 @@ void Player::videoLoop() {
                 land(*heldPts, tagged.generation);
             }
             av_frame_unref(held);
+            if (!seekController_.isStale(tagged.generation)) playbackEnd_->videoEnded(tagged.generation);
         }
     }
     av_frame_free(&held);
@@ -828,6 +838,8 @@ void Player::audioLoop() {
     int64_t loggedIn = 0;
     int64_t loggedOut = 0;
     int switchedStream = -1;
+    std::optional<uint64_t> writtenGeneration;
+    double writtenEndSeconds = PlaybackEnd::kNoSamples;
     while (running_) {
         if (!playing_) {
             wake_.wait([this] { return !running_ || playing_; });
@@ -844,7 +856,8 @@ void Player::audioLoop() {
             av_packet_free(&packet);
             continue;
         }
-        AudioAdmission admission = audioTrack_.admit(packet->stream_index);
+        bool endOfStream = packet == nullptr;
+        AudioAdmission admission = endOfStream ? AudioAdmission::Decode : audioTrack_.admit(packet->stream_index);
         if (admission == AudioAdmission::Drop) {
             av_packet_free(&packet);
             continue;
@@ -882,6 +895,10 @@ void Player::audioLoop() {
                 }
                 AudioHost host{*this, tagged.generation};
                 writer.write(host, stretched.data(), outFrames, mediaStart, speed);
+                if (!seekController_.isStale(tagged.generation)) {
+                    writtenGeneration = tagged.generation;
+                    writtenEndSeconds = mediaStart + outFrames * speed / outSampleRate;
+                }
             }
             loggedIn += frames;
             loggedOut += outFrames;
@@ -894,6 +911,10 @@ void Player::audioLoop() {
             }
         });
         av_packet_free(&packet);
+        if (endOfStream && !seekController_.isStale(tagged.generation)) {
+            playbackEnd_->audioEnded(tagged.generation, writtenGeneration == tagged.generation ? writtenEndSeconds
+                                                                                               : PlaybackEnd::kNoSamples);
+        }
     }
     if (attached) vm_->DetachCurrentThread();
 }
