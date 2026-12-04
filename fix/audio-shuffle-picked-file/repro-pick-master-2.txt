@@ -1,0 +1,3 @@
+picked s05.mp3 with shuffle on, then next until it stops: 05 08 06 07
+previous button right after the pick: View               [785, 600, 809, 624] '이전 파일'
+FAIL shuffle after picking a file played 4 of 8 files: 05 08 06 07

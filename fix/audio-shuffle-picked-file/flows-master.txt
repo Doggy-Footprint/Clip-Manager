@@ -1,0 +1,16 @@
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/run-audio-flows.sh master
+[A1-tags-artwork] PASS A1
+[A2-time-labels] labels: '0:02' '0:14'  -> '0:07' '0:14' 
+[A2-time-labels] PASS A2
+[A3-audio-next] PASS A3
+[A5-background] after Home: PLAYING description=02_second_tone.mp3
+[A5-background] after next: description=03_low.m4a
+[A5-background] after pause: PAUSED
+[A5-background] after screen off/on + play: PLAYING
+[A5-background] PASS A5
+[A6-speed-repeat] PASS A6
+[R2-audio-survives-layout] before rotate: elapsed=7s playing=yes
+[R2-audio-survives-layout] after rotate: elapsed=13s playing=yes
+[R2-audio-survives-layout] after Settings and back: elapsed=27s playing=yes
+[R2-audio-survives-layout] PASS R2
+exit=0

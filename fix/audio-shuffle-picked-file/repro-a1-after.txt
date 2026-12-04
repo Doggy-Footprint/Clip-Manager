@@ -1,0 +1,22 @@
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/repro-shuffle-pick.sh s05.mp3
+picked s05.mp3 with shuffle on, then next until it stops: 05 06 03 04 02 01 08 07
+previous button right after the pick: View               [785, 600, 809, 624] '이전 파일'
+PASS shuffle after picking a file played all 8: 05 06 03 04 02 01 08 07
+exit=0
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/repro-shuffle-pick.sh s08.mp3
+picked s08.mp3 with shuffle on, then next until it stops: 08 03 07 04 05 01 02 06
+previous button right after the pick: View               [785, 600, 809, 624] '이전 파일'
+PASS shuffle after picking a file played all 8: 08 03 07 04 05 01 02 06
+exit=0
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/repro-shuffle.sh a1
+after shuffle tap: [721, '셔플' [785, 파일' [929, 파일' 
+PASS plain: shuffled order 01 05 07 02 06 08 03 04
+after qa-order shuffle tap: [721, '셔플' [785, 파일' [929, 파일' 
+PASS qa-order: shuffled order 01 02 07 05 04 03 06 08
+crash buffer empty
+no new anr
+exit=0
+== /private/tmp/claude-501/s/711121420236/scratchpad/audio/repro-shuffle-autoadvance.sh
+auto-advance order: 01 08 04 05 06
+PASS auto-advance shuffled: 01 08 04 05 06
+exit=0
