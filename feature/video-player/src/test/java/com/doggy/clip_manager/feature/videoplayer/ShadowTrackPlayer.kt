@@ -34,7 +34,7 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
-    fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 2, 0, 1, 3, 1, 1)
+    fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 1, 1, 0, 0)
 
     @Implementation
     fun nativeTrackLabels(handle: Long): Array<String> = arrayOf("eng", "", "kor", "", "", "")

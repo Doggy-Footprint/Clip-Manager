@@ -47,6 +47,18 @@ channel_switch_fixture() {
     echo "$out"
 }
 
+subtitle_dispositions_fixture() {
+    local out="$TMP_DIR/subtitle_dispositions.mkv"
+    printf '1\n00:00:01,000 --> 00:00:02,000\nENGLISH\n' > "$TMP_DIR/plain.srt"
+    printf '1\n00:00:01,000 --> 00:00:02,000\nKOREAN\n' > "$TMP_DIR/preferred.srt"
+    printf '1\n00:00:01,000 --> 00:00:02,000\nSIGNS\n' > "$TMP_DIR/signs.srt"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=160x120:rate=10:duration=2" \
+        -i "$TMP_DIR/plain.srt" -i "$TMP_DIR/preferred.srt" -i "$TMP_DIR/signs.srt" -map 0 -map 1 -map 2 -map 3 \
+        -c:v mpeg4 -c:s srt -metadata:s:s:0 language=eng -metadata:s:s:1 language=kor -metadata:s:s:2 language=eng \
+        -disposition:s:0 0 -disposition:s:1 default -disposition:s:2 forced "$out"
+    echo "$out"
+}
+
 run_test seek_controller_test
 run_test seek_landing_test
 run_test disposable_pictures_test
@@ -65,3 +77,5 @@ build_ffmpeg_test audio_decoder_test AudioDecoder.cpp
 "$TMP_DIR/audio_decoder_test" "$(channel_switch_fixture)"
 build_ffmpeg_test packet_queue_test
 "$TMP_DIR/packet_queue_test"
+build_ffmpeg_test media_streams_test MediaStreams.cpp SubtitleCues.cpp
+"$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)"
