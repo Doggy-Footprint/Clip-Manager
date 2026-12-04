@@ -40,7 +40,7 @@ internal fun parseEntryName(raw: String): ParsedName {
     val reason = when {
         name.isEmpty() -> InvalidNameReason.EMPTY
         name == "." || name == ".." -> InvalidNameReason.RESERVED
-        '/' in name || '\u0000' in name -> InvalidNameReason.ILLEGAL_CHARACTER
+        refusedOnSharedStorage.containsMatchIn(name) -> InvalidNameReason.ILLEGAL_CHARACTER
         name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> InvalidNameReason.TOO_LONG
         else -> return ParsedName.Valid(name)
     }
