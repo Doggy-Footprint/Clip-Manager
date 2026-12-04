@@ -1,0 +1,12 @@
+S21+ in portrait. Script: s21-p11.sh (open a video, enter fullscreen, measure the top 100 px of the screenshot).
+
+before: master a95ac36
+P11 master fullscreen, mean luma of the top 100 px in 25 px rows: 249 249 249 0
+  status bar visible=false, DisplayCutout{insets=Rect(0, 75 - 0, 0)
+
+after: fix/fullscreen-cutout-band, built together with the video-viewer stack (#126 and the two PRs on it)
+P11 combo1 fullscreen, mean luma of the top 100 px in 25 px rows: 0 0 0 0
+  status bar visible=false, DisplayCutout{insets=Rect(0, 75 - 0, 0)
+
+p11-before-after.png: whole screen, before left, after right.
+p11-top-before-after.png: top 300 px, before above, after below.
