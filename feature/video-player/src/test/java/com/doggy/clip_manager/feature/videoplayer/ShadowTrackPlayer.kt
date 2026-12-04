@@ -28,6 +28,11 @@ class ShadowTrackPlayer {
     fun nativeIsPlaying(handle: Long): Boolean = playing
 
     @Implementation
+    fun nativeSeekTo(handle: Long, positionMs: Long, mode: Int) {
+        seeks += positionMs to mode
+    }
+
+    @Implementation
     fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 2, 0, 1, 3, 1, 1)
 
     @Implementation
@@ -52,11 +57,13 @@ class ShadowTrackPlayer {
         var playing = false
         var audioTrack = 1
         val selectedAudio = mutableListOf<Int>()
+        val seeks = mutableListOf<Pair<Long, Int>>()
 
         fun reset() {
             playing = false
             audioTrack = 1
             selectedAudio.clear()
+            seeks.clear()
         }
 
         @JvmStatic
