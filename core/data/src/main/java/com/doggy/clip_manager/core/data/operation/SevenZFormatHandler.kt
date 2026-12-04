@@ -8,8 +8,10 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
+internal fun sevenZMemoryLimitKb(maxHeapBytes: Long): Int = (maxHeapBytes / 2 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
 internal object SevenZFormatHandler : ArchiveFormatHandler {
-    private val memoryLimitKb: Int get() = (Runtime.getRuntime().maxMemory() / 2 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    private val memoryLimitKb: Int get() = sevenZMemoryLimitKb(Runtime.getRuntime().maxMemory())
 
     private fun openRaw(archive: File, password: CharArray?): SevenZFile {
         val builder = SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(memoryLimitKb)
