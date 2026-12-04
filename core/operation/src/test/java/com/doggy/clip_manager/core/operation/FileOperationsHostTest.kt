@@ -8,7 +8,9 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +22,9 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,23 +51,38 @@ class FileOperationsHostTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val registry = RecordingRegistry()
     private lateinit var operations: OperationViewModel
+    private val holdNextTrash = AtomicBoolean(false)
+    private val trashHeld = CountDownLatch(1)
+    private val trashGoesOn = CountDownLatch(1)
 
     @Before
     fun setUp() {
         Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
         val archives = ArchiveRepository()
-        operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() })
-        compose.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry.owner) {
-                FileOperationsContent(operations)
+        val trash = TrashRepository(context, archives) {
+            if (holdNextTrash.getAndSet(false)) {
+                trashHeld.countDown()
+                trashGoesOn.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             }
+            System.currentTimeMillis()
         }
+        operations = OperationViewModel(FileOperationRepository(context, archives), trash)
     }
 
     @After
     fun tearDown() {
+        trashGoesOn.countDown()
         TestConsentContentProvider.reset()
     }
+
+    @Composable
+    private fun Host() {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry.owner) {
+            FileOperationsContent(operations)
+        }
+    }
+
+    private fun showHost() = compose.setContent { Host() }
 
     private fun waitRunningMain(condition: () -> Boolean) = compose.waitUntil(TIMEOUT_MS) {
         shadowOf(Looper.getMainLooper()).idle()
@@ -70,6 +90,7 @@ class FileOperationsHostTest {
     }
 
     private fun deleteThatAsksForConsent(id: String): Int {
+        showHost()
         val uri = TestConsentContentProvider.register(id, "payload".toByteArray())
         operations.delete(listOf(FileOperationSource.Content(uri.toString(), "$id.bin")))
         waitRunningMain { registry.launches.isNotEmpty() }
@@ -102,6 +123,7 @@ class FileOperationsHostTest {
 
     @Test
     fun deleteOfferingShellUndo_showsTheUndoOverTheApp_andUndoPutsTheFileBack() {
+        showHost()
         val file = File(tempFolder.newFolder("viewer"), "clip.mp4").apply { writeText("clip") }
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
@@ -112,16 +134,52 @@ class FileOperationsHostTest {
         waitRunningMain { file.exists() && !operations.busy.value }
 
         assertEquals("clip", file.readText())
+        assertTrue(operations.shellUndoableTrash.value.isEmpty())
     }
 
     @Test
-    fun shellUndo_isTakenWhenItShows_soNoScreenOffersItAgainLater() {
+    fun shellUndo_isTakenOnceItsSnackbarCloses_soNoScreenOffersItAgainLater() {
+        showHost()
         val file = tempFolder.newFile("photo.jpg")
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
         waitRunningMain { showsTrashedSnackbar() }
+        compose.mainClock.advanceTimeBy(UNDO_WINDOW_MS + 1_000)
+        waitRunningMain { !showsTrashedSnackbar() }
 
         assertTrue(operations.shellUndoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun shellUndo_showsAgain_whenTheActivityIsRecreatedWhileItShows() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Host() }
+        val file = File(tempFolder.newFolder("viewer"), "clip.mp4").apply { writeText("clip") }
+
+        operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
+        waitRunningMain { showsTrashedSnackbar() }
+        restoration.emulateSavedInstanceStateRestore()
+        waitRunningMain { showsTrashedSnackbar() }
+
+        compose.onNodeWithText("실행 취소").performClick()
+        waitRunningMain { file.exists() && !operations.busy.value }
+        assertEquals("clip", file.readText())
+    }
+
+    @Test
+    fun shellMessage_showsOverTheApp() {
+        showHost()
+        val (held, viewed) = listOf("held.jpg", "viewed.mp4").map { tempFolder.newFile(it) }
+        holdNextTrash.set(true)
+        operations.delete(listOf(FileOperationSource.Local(held)))
+        waitRunningMain { trashHeld.count == 0L }
+
+        operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(viewed)))
+
+        waitRunningMain { compose.onAllNodesWithText("다른 작업이 끝난 뒤에 다시 하세요").fetchSemanticsNodes().isNotEmpty() }
+        trashGoesOn.countDown()
+        waitRunningMain { !operations.busy.value }
+        assertTrue(viewed.exists())
     }
 
     private companion object {

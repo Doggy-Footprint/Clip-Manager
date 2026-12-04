@@ -248,6 +248,78 @@ class OperationViewModelWorkTest {
         assertSaysDoneOnlyAfterItsEffects { viewModel.undoTrash(viewModel.undoableTrash.value) }
     }
 
+    @Test
+    fun undoTrash_whileAnotherJobRuns_leavesThatJobItsProgressAndItsCancelInPlace() {
+        val (photo, first, second) = files("photo.jpg", "first.jpg", "second.jpg")
+        viewModel.delete(listOf(photo).sources(), offerUndo = true)
+        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        val undoable = viewModel.undoableTrash.value
+        holdTrashCall = 2
+        viewModel.delete(listOf(first, second).sources())
+        awaitTrashHeld()
+        val held = viewModel.transfer.value
+
+        viewModel.undoTrash(undoable)
+        awaitUntil { viewModel.message.value != null || !viewModel.busy.value }
+
+        assertTrue(viewModel.busy.value)
+        assertEquals(TransferKind.DELETE, viewModel.transferKind.value)
+        assertEquals(held, viewModel.transfer.value)
+        assertEquals("다른 작업 중이라 되돌리지 못했습니다. 휴지통에서 복원하세요", viewModel.message.value)
+        viewModel.cancelTransfer()
+        trashGoesOn.countDown()
+        awaitUntil { !viewModel.busy.value }
+        assertFalse(first.exists())
+        assertTrue(second.exists())
+        assertFalse(photo.exists())
+    }
+
+    @Test
+    fun undoTrash_showsItsOwnProgressUntilItEnds() {
+        val (photo) = files("photo.jpg")
+        viewModel.delete(listOf(photo).sources(), offerUndo = true)
+        awaitUntil { !photo.exists() && !viewModel.busy.value }
+
+        viewModel.undoTrash(viewModel.undoableTrash.value)
+
+        assertEquals(TransferKind.RESTORE, viewModel.transferKind.value)
+        assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
+        awaitUntil { photo.exists() && !viewModel.busy.value }
+        assertNull(viewModel.transfer.value)
+    }
+
+    @Test
+    fun paste_whileAnotherJobRuns_saysWhyAndKeepsWhatIsStaged() {
+        val (held, copied) = files("held.jpg", "copied.jpg")
+        holdTrashCall = 1
+        viewModel.delete(listOf(held).sources())
+        awaitTrashHeld()
+
+        viewModel.stage(move = false, sources = listOf(copied).sources())
+        viewModel.paste(OperationDestination.Directory(tempFolder.newFolder()))
+
+        assertEquals("다른 작업이 끝난 뒤에 다시 하세요", viewModel.message.value)
+        assertEquals(listOf(copied).sources(), viewModel.staged.value)
+        assertEquals(TransferKind.DELETE, viewModel.transferKind.value)
+    }
+
+    @Test
+    fun deleteOfferingShellUndo_whileAnotherJobRuns_saysWhyOverTheAppAndReportsItDidNotStart() {
+        val (held, viewed) = files("held.jpg", "viewed.mp4")
+        holdTrashCall = 1
+        viewModel.delete(listOf(held).sources())
+        awaitTrashHeld()
+
+        val started = viewModel.deleteOfferingShellUndo(listOf(viewed).sources())
+
+        assertFalse(started)
+        assertEquals("다른 작업이 끝난 뒤에 다시 하세요", viewModel.shellMessage.value)
+        assertNull(viewModel.message.value)
+        trashGoesOn.countDown()
+        awaitUntil { !viewModel.busy.value }
+        assertTrue(viewed.exists())
+    }
+
     private companion object {
         const val TIMEOUT_MS = 5_000L
     }

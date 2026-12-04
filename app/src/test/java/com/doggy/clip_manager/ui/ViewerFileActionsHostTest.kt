@@ -30,6 +30,7 @@ import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -174,6 +175,29 @@ class ViewerFileActionsHostTest {
         awaitDeleted(b.file)
 
         assertEquals(listOf("b.jpg"), operations.shellUndoableTrash.value.map { it.name })
+    }
+
+    @Test
+    fun delete_whileAnotherJobRuns_keepsTheFileOpenAndSaysWhyOverTheViewer() {
+        val otherJobGoesOn = CountDownLatch(1)
+        trashClock = { otherJobGoesOn.await(); System.currentTimeMillis() }
+        val held = tempFolder.newFile("held.jpg")
+        val a = photo("a.jpg", 1)
+        val b = photo("b.jpg", 2)
+        navigator.open(b, listOf(a, b))
+        showOpenViewer()
+        operations.delete(listOf(FileOperationSource.Local(held)))
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.busy.value }
+
+        choose("삭제")
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.shellMessage.value != null }
+
+        assertEquals("다른 작업이 끝난 뒤에 다시 하세요", operations.shellMessage.value)
+        assertEquals(b, navigator.openState.overlay)
+        assertEquals(listOf(a, b), navigator.openState.overlaySlot?.queue)
+        otherJobGoesOn.countDown()
+        awaitDeleted(held)
+        assertTrue(b.file.exists())
     }
 
     @Test
