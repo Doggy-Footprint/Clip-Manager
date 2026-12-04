@@ -1,0 +1,9 @@
+== DL32 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+first run, timing only: open archive 7.9 s, into sub 7.5 s, back out 6.2 s
+seconds until shown: open archive 4.1, into sub 2.1, back out 2.1
+MB the app read: into sub 400, back out 400
+FAIL DL32: entering a folder inside the archive read 400 MB
+== DL32 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+seconds until shown: open archive 2.1, into sub 2.1, back out 2.0
+MB the app read: into sub 0, back out 0
+PASS DL32

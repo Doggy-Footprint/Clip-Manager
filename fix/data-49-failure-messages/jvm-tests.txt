@@ -1,0 +1,14 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+FailureMessageTest: 5 tests, 5 failures, 0 errors
+  copy_ofContentTheAppMayNotRead_saysPermissionIsMissing: FAIL  org.junit.ComparisonFailure: expected:<[권한이 없어 파일에 접근할 수 없습니다]> but was:<[permission denied for denied-copy]>
+  copy_failingForAReasonWithNoKoreanSentence_showsTheGenericSentenceInsteadOfTheRawText: FAIL  org.junit.ComparisonFailure: expected:<[알 수 없는 오류가 발생했습니다]> but was:<[unexpected native failure]>
+  zip_thatCannotBeWritten_failsWithAKoreanSentence: FAIL  org.junit.ComparisonFailure: expected:<[ZIP 파일을 만들지 못했습니다]> but was:<[/private/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit12119162181664633334/plain.txt/.828b2d99-4d61-4a70-960c-7c7094919456.clip-partial (Not a
+  copy_thatTheVolumeRefuses_namesTheReasonInKorean: FAIL  java.lang.AssertionError: expected:<{28=저장 공간이 부족합니다, 30=읽기 전용 저장소에는 쓸 수 없습니다, 13=권한이 없어 파일에 접근할 수 없습니다, 36=이름이 너무 깁니다}> but was:<{28=write failed: errno 28, 30=write failed: errno 30, 13=write failed: errno 13, 36=write
+  trash_ofContentTheAppMayNotRead_saysPermissionIsMissing: FAIL  org.junit.ComparisonFailure: expected:<[권한이 없어 파일에 접근할 수 없습니다]> but was:<[permission denied for denied-trash]>
+== after: stack top 457b6b1
+FailureMessageTest: 5 tests, 0 failures, 0 errors
+  copy_ofContentTheAppMayNotRead_saysPermissionIsMissing: PASS
+  copy_failingForAReasonWithNoKoreanSentence_showsTheGenericSentenceInsteadOfTheRawText: PASS
+  zip_thatCannotBeWritten_failsWithAKoreanSentence: PASS
+  copy_thatTheVolumeRefuses_namesTheReasonInKorean: PASS
+  trash_ofContentTheAppMayNotRead_saysPermissionIsMissing: PASS

@@ -1,0 +1,6 @@
+== DL48 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+source modified 2020-01-01 12:00:00.000000000 +0900, copy modified 2026-12-05 04:06:40.854000438 +0900
+FAIL DL48: the copy has a new modified time
+== DL48 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+source modified 2020-01-01 12:00:00.000000000 +0900, copy modified 2020-01-01 12:00:00.000000000 +0900
+PASS DL48

@@ -1,0 +1,6 @@
+== DL46 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+cached copies: 2 after opening a.jpg twice, 3 after a restart and one more open
+FAIL DL46: opening the same entry twice left 2 copies
+== DL46 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+cached copies: 1 after opening a.jpg twice, 1 after a restart and one more open
+PASS DL46

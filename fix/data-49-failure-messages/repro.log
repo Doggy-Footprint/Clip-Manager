@@ -1,0 +1,6 @@
+== DL49 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+message: '완료 0건, 실패 1건: /storage/emulated/0/Android/data/.f3224cc8-2dd6-402e-b2ca-4a3e31fec63d.clip-partial/src.txt: open failed: ENOENT (No such file or directory)'
+FAIL DL49: the failure shows raw text: '완료 0건, 실패 1건: /storage/emulated/0/Android/data/.f3224cc8-2dd6-402e-b2ca-4a3e31fec63d.clip-partial/src.txt: open failed: ENOENT (No such file or directory)'
+== DL49 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+message: '완료 0건, 실패 1건: 파일을 찾을 수 없습니다'
+PASS DL49

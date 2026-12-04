@@ -1,0 +1,12 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+ZipNameCharsetTest: 4 tests, 4 failures, 0 errors
+  extract_ofAZipNamedInCp949_writesTheKoreanNames: FAIL  java.io.FileNotFoundException: /var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit5097907948498980175/windows/사진/한글.txt (No such file or directory)
+  list_ofAZipNamedInUtf8WithoutTheUtf8Flag_showsTheKoreanNames: FAIL  java.lang.AssertionError: expected:<[사진/한글.txt]> but was:<[]>
+  list_ofAZipNamedInCp949_showsTheKoreanNames: FAIL  java.lang.AssertionError: expected:<[사진]> but was:<[╗τ┴°]>
+  open_ofAnEntryNamedInCp949_readsItsBytes: FAIL  com.doggy.clip_manager.core.data.operation.ArchiveException: 압축 파일이 손상되었거나 형식이 올바르지 않습니다
+== after: stack top 457b6b1
+ZipNameCharsetTest: 4 tests, 0 failures, 0 errors
+  extract_ofAZipNamedInCp949_writesTheKoreanNames: PASS
+  list_ofAZipNamedInUtf8WithoutTheUtf8Flag_showsTheKoreanNames: PASS
+  list_ofAZipNamedInCp949_showsTheKoreanNames: PASS
+  open_ofAnEntryNamedInCp949_readsItsBytes: PASS

@@ -1,0 +1,10 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+ArchiveListingCacheTest: 3 tests, 1 failures, 0 errors
+  list_afterTheArchiveWasReplaced_showsTheNewEntries: PASS
+  list_ofAFolderInAnArchiveAlreadyListed_doesNotReadTheArchiveAgain: FAIL  java.lang.AssertionError: expected:<[sub/a.txt]> but was:<[]>
+  list_afterAnEditThatKeepsTheSizeAndTime_showsTheEdit: PASS
+== after: stack top 457b6b1
+ArchiveListingCacheTest: 3 tests, 0 failures, 0 errors
+  list_afterTheArchiveWasReplaced_showsTheNewEntries: PASS
+  list_ofAFolderInAnArchiveAlreadyListed_doesNotReadTheArchiveAgain: PASS
+  list_afterAnEditThatKeepsTheSizeAndTime_showsTheEdit: PASS

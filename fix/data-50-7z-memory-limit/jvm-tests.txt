@@ -1,0 +1,10 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+SevenZMemoryTest: 3 tests, 3 failures, 0 errors
+  extract_ofA7zWhoseDictionaryOutgrowsTheHeap_failsWithTheMemoryReason: FAIL  java.lang.OutOfMemoryError: Java heap space
+  open_ofAnEntryWhoseDictionaryOutgrowsTheHeap_failsWithTheMemoryReason: FAIL  java.lang.OutOfMemoryError: Java heap space
+  list_ofA7zWhoseDictionaryOutgrowsTheHeap_stillShowsItsEntries: FAIL  java.lang.OutOfMemoryError: Java heap space
+== after: stack top 457b6b1
+SevenZMemoryTest: 3 tests, 0 failures, 0 errors
+  extract_ofA7zWhoseDictionaryOutgrowsTheHeap_failsWithTheMemoryReason: PASS
+  open_ofAnEntryWhoseDictionaryOutgrowsTheHeap_failsWithTheMemoryReason: PASS
+  list_ofA7zWhoseDictionaryOutgrowsTheHeap_stillShowsItsEntries: PASS

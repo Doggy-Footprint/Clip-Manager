@@ -1,0 +1,12 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+SourceReaderCacheTest: 4 tests, 3 failures, 0 errors
+  localFile_afterTheArchiveChanged_copiesTheNewBytes: PASS
+  localFile_ofTheSameContentTwice_keepsOneCopy: FAIL  org.junit.ComparisonFailure: expected:<[]big.pdf> but was:<[c4bea3e4-e9d2-4401-aa2d-79565c864f7d_]big.pdf>
+  localFile_inANewProcess_clearsCopiesAnEarlierOneLeft: FAIL  java.lang.AssertionError
+  localFile_ofTheSameArchivedEntryTwice_keepsOneCopy: FAIL  java.lang.AssertionError: expected:</var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/robolectric-SourceReaderCacheTest_localFile_ofTheSameArchivedEntryTwice_keepsOneCopy12773093457977368127/com.doggy.clip_manager.core.da
+== after: stack top 457b6b1
+SourceReaderCacheTest: 4 tests, 0 failures, 0 errors
+  localFile_afterTheArchiveChanged_copiesTheNewBytes: PASS
+  localFile_ofTheSameContentTwice_keepsOneCopy: PASS
+  localFile_inANewProcess_clearsCopiesAnEarlierOneLeft: PASS
+  localFile_ofTheSameArchivedEntryTwice_keepsOneCopy: PASS

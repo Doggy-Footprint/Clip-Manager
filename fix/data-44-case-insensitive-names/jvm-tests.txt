@@ -1,0 +1,10 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+CaseOnlyNameClashTest: 3 tests, 3 failures, 0 errors
+  paste_autoRenamingACaseOnlyClash_keepsBothFiles: FAIL  org.junit.ComparisonFailure: expected:<IMG_1[ (2)].JPG> but was:<IMG_1[].JPG>
+  paste_ofANameThatDiffersOnlyInCase_asksInsteadOfOverwriting: FAIL  java.lang.AssertionError: a case-only clash must ask: OperationOutcome(source=Local(file=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit13121797083875913330/a/IMG_1.JPG), destinationName=IMG_1.JPG, error=null, con
+  extract_besideAFolderThatDiffersOnlyInCase_picksTheNextFreeName: FAIL  org.junit.ComparisonFailure: expected:<Photos[ (2)]> but was:<Photos[]>
+== after: stack top 457b6b1
+CaseOnlyNameClashTest: 3 tests, 0 failures, 0 errors
+  paste_autoRenamingACaseOnlyClash_keepsBothFiles: PASS
+  paste_ofANameThatDiffersOnlyInCase_asksInsteadOfOverwriting: PASS
+  extract_besideAFolderThatDiffersOnlyInCase_picksTheNextFreeName: PASS

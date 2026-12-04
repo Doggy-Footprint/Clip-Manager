@@ -1,0 +1,10 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+ZipSameNamesTest: 3 tests, 3 failures, 0 errors
+  zip_ofTwoFoldersWithTheSameName_keepsBothTrees: FAIL  java.util.zip.ZipException: duplicate entry: album/
+  zip_ofFilesWithTheSameNameFromTwoFolders_keepsBothUnderDistinctNames: FAIL  java.util.zip.ZipException: duplicate entry: clip.mp4
+  zip_ofMediaItemsWithTheSameName_keepsEachOnesBytes: FAIL  java.util.zip.ZipException: duplicate entry: IMG_0001.jpg
+== after: stack top 457b6b1
+ZipSameNamesTest: 3 tests, 0 failures, 0 errors
+  zip_ofTwoFoldersWithTheSameName_keepsBothTrees: PASS
+  zip_ofFilesWithTheSameNameFromTwoFolders_keepsBothUnderDistinctNames: PASS
+  zip_ofMediaItemsWithTheSameName_keepsEachOnesBytes: PASS

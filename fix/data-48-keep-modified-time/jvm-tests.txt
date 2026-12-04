@@ -1,0 +1,14 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+ModifiedTimeTest: 5 tests, 5 failures, 0 errors
+  extract_ofATar_givesEachEntryTheTimeTheArchiveRecorded: FAIL  java.lang.AssertionError: expected:<1577836800000> but was:<1796404285447>
+  move_toAnotherVolume_keepsTheModifiedTime: FAIL  java.lang.AssertionError: expected:<1577836800000> but was:<1796404285455>
+  copy_ofAFile_keepsItsModifiedTime: FAIL  java.lang.AssertionError: expected:<1577836800000> but was:<1796404285463>
+  extract_ofAZip_givesEachEntryTheTimeTheArchiveRecorded: FAIL  java.lang.AssertionError: expected:<{a.txt=1577836800000, sub=1578009600000, sub/b.txt=1577923200000}> but was:<{sub=1796404285473, sub/b.txt=1796404285473, a.txt=1796404285473}>
+  copy_ofAFolder_keepsTheTimeOfEverythingInside: FAIL  java.lang.AssertionError: expected:<{=1577836800000, sub=1578096000000, sub/2.jpg=1578009600000, 1.jpg=1577923200000}> but was:<{=1796404285484, sub=1796404285484, sub/2.jpg=1796404285484, 1.jpg=1796404285484}>
+== after: stack top 457b6b1
+ModifiedTimeTest: 5 tests, 0 failures, 0 errors
+  extract_ofATar_givesEachEntryTheTimeTheArchiveRecorded: PASS
+  move_toAnotherVolume_keepsTheModifiedTime: PASS
+  copy_ofAFile_keepsItsModifiedTime: PASS
+  extract_ofAZip_givesEachEntryTheTimeTheArchiveRecorded: PASS
+  copy_ofAFolder_keepsTheTimeOfEverythingInside: PASS

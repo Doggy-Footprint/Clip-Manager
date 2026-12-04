@@ -1,0 +1,22 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+FileListingTest: 9 tests, 1 failures, 0 errors
+  list_hidesDotEntriesUnlessShowHidden: PASS
+  list_ordersDirectoriesFirstThenCaseInsensitiveName: PASS
+  list_regularFileReturnsEmptyListWithoutThrowing: PASS
+  list_nonexistentPathReturnsEmptyListWithoutThrowing: PASS
+  list_neverShowsTheTrashFolderEvenWithHiddenEntriesShown: FAIL  java.lang.AssertionError: expected:<[.hidden, visible.mp4]> but was:<[.clip_trash, .hidden, visible.mp4]>
+  isVideo_rejectsNonVideoNames: PASS
+  list_unreadableDirectoryReturnsEmptyListWithoutThrowing: PASS
+  isVideo_recognizesVideoExtensionsCaseInsensitively: PASS
+  list_carriesSizeModifiedTimeAndChildCounts: PASS
+== after: stack top 457b6b1
+FileListingTest: 9 tests, 0 failures, 0 errors
+  list_hidesDotEntriesUnlessShowHidden: PASS
+  list_ordersDirectoriesFirstThenCaseInsensitiveName: PASS
+  list_regularFileReturnsEmptyListWithoutThrowing: PASS
+  list_nonexistentPathReturnsEmptyListWithoutThrowing: PASS
+  list_neverShowsTheTrashFolderEvenWithHiddenEntriesShown: PASS
+  isVideo_rejectsNonVideoNames: PASS
+  list_unreadableDirectoryReturnsEmptyListWithoutThrowing: PASS
+  isVideo_recognizesVideoExtensionsCaseInsensitively: PASS
+  list_carriesSizeModifiedTimeAndChildCounts: PASS

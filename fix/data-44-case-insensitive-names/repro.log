@@ -1,0 +1,4 @@
+== DL44 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+FAIL DL44: no conflict dialog; b holds: IMG_1.JPG from-a
+== DL44 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+PASS DL44

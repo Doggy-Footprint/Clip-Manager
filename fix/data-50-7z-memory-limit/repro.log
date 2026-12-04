@@ -1,0 +1,8 @@
+== DL50 before (origin/master a95ac36, AVD clip_tablet_1280x800)
+12-05 04:15:29.081 22070 22070 E AndroidRuntime: FATAL EXCEPTION: main
+12-05 04:15:29.081 22070 22070 E AndroidRuntime: java.lang.OutOfMemoryError: Failed to allocate a 1610612752 byte allocation with 7256925 free bytes and 185MB until OOM, target footprint 14513853, growth limit 201326592
+12-05 04:15:29.081 22070 22070 E AndroidRuntime: 	at org.tukaani.xz.ArrayCache.getByteArray(ArrayCache.java:155)
+FAIL DL50: the app crashed opening the archive
+== DL50 after (stack top 457b6b1, AVD clip_tablet_1280x800)
+memory message shown: yes
+PASS DL50

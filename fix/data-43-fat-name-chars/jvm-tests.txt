@@ -1,0 +1,28 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+FileOperationRepositoryNamingTest: 12 tests, 2 failures, 0 errors
+  rename_trimsSurroundingWhitespace: PASS
+  rename_file_movesItsMediaIdentity: PASS
+  createFolder_makesAnEmptyFolderInTheParent: PASS
+  rename_file_movesItInPlaceKeepingTheSameInode: PASS
+  createFolder_overAnExistingFileOrFolder_isRefused: PASS
+  rename_atTheLengthLimit_isAccepted: PASS
+  rename_folder_keepsItsContents: PASS
+  createFolder_withAnInvalidName_reportsTheReasonAndCreatesNothing: FAIL  java.lang.AssertionError: expected:<InvalidName(reason=ILLEGAL_CHARACTER)> but was:<Done(file=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit3938134086979281846/create-invalid/a:b)>
+  rename_withAnInvalidName_reportsTheReasonAndKeepsTheFile: FAIL  java.lang.AssertionError: expected:<{=InvalidName(reason=EMPTY),    =InvalidName(reason=EMPTY), .=InvalidName(reason=RESERVED), ..=InvalidName(reason=RESERVED), a/b=InvalidName(reason=ILLEGAL_CHARACTER), a?b=InvalidName(
+  rename_changingOnlyCase_isAllowed: PASS
+  rename_toAnExistingName_isRefusedAndTouchesNeither: PASS
+  rename_toTheSameName_isANoOp: PASS
+== after: stack top 457b6b1
+FileOperationRepositoryNamingTest: 12 tests, 0 failures, 0 errors
+  rename_trimsSurroundingWhitespace: PASS
+  rename_file_movesItsMediaIdentity: PASS
+  createFolder_makesAnEmptyFolderInTheParent: PASS
+  rename_file_movesItInPlaceKeepingTheSameInode: PASS
+  createFolder_overAnExistingFileOrFolder_isRefused: PASS
+  rename_atTheLengthLimit_isAccepted: PASS
+  rename_folder_keepsItsContents: PASS
+  createFolder_withAnInvalidName_reportsTheReasonAndCreatesNothing: PASS
+  rename_withAnInvalidName_reportsTheReasonAndKeepsTheFile: PASS
+  rename_changingOnlyCase_isAllowed: PASS
+  rename_toAnExistingName_isRefusedAndTouchesNeither: PASS
+  rename_toTheSameName_isANoOp: PASS

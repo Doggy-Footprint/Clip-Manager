@@ -1,0 +1,47 @@
+== before: origin/master a95ac36 with this lane's tests cherry-picked
+TrashRepositoryTest: 14 tests, 3 failures, 0 errors
+  restore_ofAnEntryALedgerKeptWithoutItsFolder_putsItInDownload: PASS
+  restore_nameCollisionAtDestination_usesRestoreSuffix: PASS
+  expire_boundaryAges_retainsUnderSevenDaysAndExpiresAtAndOverSevenDays: PASS
+  restore_archiveOriginEntry_restoresIntoArchiveParentAsOrdinaryFile: PASS
+  restore_unavailableDestination_keepsTrashEntryAndReportsFailure: PASS
+  delete_aWeekAfterAnEarlierDelete_clearsTheExpiredEntryFirst: FAIL  java.lang.AssertionError: expected:<[new]> but was:<[new, old]>
+  delete_twoDeletesAtOnce_keepBothInTheTrash: PASS
+  list_aWeekAfterADelete_noLongerShowsTheEntryAndFreesItsSpace: FAIL  java.lang.AssertionError: expected:<[]> but was:<[TrashEntry(id=735d28a0-a1f0-45ec-821a-cb9b5a6e4566, name=old.txt, originalParent=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit12217470372902488617/week, archiveO
+  restore_ofATrashedContentFile_putsItBackInDownload: PASS
+  delete_anArchiveEntryNamedLikeTheLedger_keepsEveryEarlierEntryListedAndRestorable: PASS
+  delete_aFileWhoseNameIsNearTheNameLimit_isTrashedAndRestoredUnderItsName: FAIL  java.lang.AssertionError: long name was not trashed: Failed(source=Local(file=/var/folders/bw/zkbgtfrs3bg0c2p1d2fdx4qm0000gn/T/junit15097334490680405686/long-name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  restore_regularEntry_restoresToOriginalParentAndRemovesFromTrash: PASS
+  restore_duringADelete_keepsTheDeletedFileAndDropsTheRestoredOne: PASS
+  expire_anEntryTrashedUnderTheOldPayloadName_removesItsFile: PASS
+TrashRepositoryVolumeTest: 6 tests, 0 failures, 0 errors
+  delete_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack: PASS
+  delete_internalAndCardFilesEachGoToTheirOwnVolumesTrash: PASS
+  delete_aTrashWhoseLedgerCannotBeWrittenLeavesTheFileWhereItWas: PASS
+  delete_aFileThatIsAlreadyGone_isNotBlamedOnTheTrash: PASS
+  delete_toATrashOnAReadOnlyCard_saysSoInAPlainSentence: PASS
+  delete_aCardThatCannotHoldATrashFailsItsFileAndStillTrashesTheRest: PASS
+== after: stack top 457b6b1
+TrashRepositoryTest: 14 tests, 0 failures, 0 errors
+  restore_ofAnEntryALedgerKeptWithoutItsFolder_putsItInDownload: PASS
+  restore_nameCollisionAtDestination_usesRestoreSuffix: PASS
+  expire_boundaryAges_retainsUnderSevenDaysAndExpiresAtAndOverSevenDays: PASS
+  restore_archiveOriginEntry_restoresIntoArchiveParentAsOrdinaryFile: PASS
+  restore_unavailableDestination_keepsTrashEntryAndReportsFailure: PASS
+  delete_aWeekAfterAnEarlierDelete_clearsTheExpiredEntryFirst: PASS
+  delete_twoDeletesAtOnce_keepBothInTheTrash: PASS
+  list_aWeekAfterADelete_noLongerShowsTheEntryAndFreesItsSpace: PASS
+  restore_ofATrashedContentFile_putsItBackInDownload: PASS
+  delete_anArchiveEntryNamedLikeTheLedger_keepsEveryEarlierEntryListedAndRestorable: PASS
+  delete_aFileWhoseNameIsNearTheNameLimit_isTrashedAndRestoredUnderItsName: PASS
+  restore_regularEntry_restoresToOriginalParentAndRemovesFromTrash: PASS
+  restore_duringADelete_keepsTheDeletedFileAndDropsTheRestoredOne: PASS
+  expire_anEntryTrashedUnderTheOldPayloadName_removesItsFile: PASS
+TrashRepositoryVolumeTest: 7 tests, 0 failures, 0 errors
+  delete_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack: PASS
+  delete_internalAndCardFilesEachGoToTheirOwnVolumesTrash: PASS
+  delete_aTrashWhoseLedgerCannotBeWrittenLeavesTheFileWhereItWas: PASS
+  delete_aFileThatIsAlreadyGone_isNotBlamedOnTheTrash: PASS
+  list_ofAnExpiredEntryOnAReadOnlyCard_stillListsIt: PASS
+  delete_toATrashOnAReadOnlyCard_saysSoInAPlainSentence: PASS
+  delete_aCardThatCannotHoldATrashFailsItsFileAndStillTrashesTheRest: PASS
