@@ -282,10 +282,11 @@ open class FileOperationRepository @Inject constructor(
         sweepStalePartials(parent)
         val staging = Files.createTempDirectory("clip_zip").toFile()
         try {
-            val entries = sources.flatMap { source ->
+            val taken = caseInsensitiveNames(emptyList())
+            val entries = sources.flatMapIndexed { index, source ->
                 val payload = (source as? FileOperationSource.Local)?.file
-                    ?: File(staging, source.name).also { materialize(source, it, TransferMeter()) }
-                zipEntries(source.name, payload)
+                    ?: File(File(staging, "$index").apply { mkdir() }, source.name).also { materialize(source, it, TransferMeter()) }
+                zipEntries(nextFreeName(source.name, taken, folder = payload.isDirectory).also { taken += it }, payload)
             }
             withPartial(parent) { partial ->
                 ZipFormatHandler.write(partial, entries)
