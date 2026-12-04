@@ -1,0 +1,5 @@
+gone.png deleted, then tapped: viewer shows '파일을 찾을 수 없습니다' 
+gone.txt deleted, then tapped: viewer shows '파일을 찾을 수 없습니다' 
+crash buffer empty
+no new anr
+RESULT 0 of 2 viewers showed the raw exception text
