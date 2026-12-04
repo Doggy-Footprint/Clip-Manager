@@ -11,10 +11,11 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -43,16 +44,19 @@ class OperationViewModelTransferTest {
     private val viewModel by lazy {
         OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() })
     }
-    private val watcher = CoroutineScope(Dispatchers.Unconfined)
+    private val watcherThread = Executors.newSingleThreadExecutor()
+    private val watcherLags = CountDownLatch(1)
     private val seen = CopyOnWriteArrayList<TransferProgress?>()
 
     @After
     fun stopWatching() {
-        watcher.cancel()
+        watcherLags.countDown()
+        watcherThread.shutdownNow()
     }
 
     private fun watchTransfer() {
-        watcher.launch { viewModel.transfer.collect { seen += it } }
+        watcherThread.execute { watcherLags.await() }
+        CoroutineScope(watcherThread.asCoroutineDispatcher()).launch { viewModel.transfer.collect { seen += it } }
     }
 
     private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
@@ -80,6 +84,8 @@ class OperationViewModelTransferTest {
 
         viewModel.paste(OperationDestination.Directory(destination))
         awaitUntil { !viewModel.busy.value }
+        watcherLags.countDown()
+        awaitUntil { seen.isNotEmpty() }
 
         val measured = seen.filterNotNull().filter { it.bytesTotal == total }
         assertTrue("progress must carry the measured totals, seen=$seen", measured.isNotEmpty() && measured.all { it.filesTotal == 2 })
