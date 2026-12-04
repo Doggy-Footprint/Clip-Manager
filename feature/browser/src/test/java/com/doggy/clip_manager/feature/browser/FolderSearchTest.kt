@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
@@ -7,15 +8,19 @@ import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -48,6 +53,16 @@ class FolderSearchTest {
     private fun file(file: File) = FileEntry(file, isDirectory = false, isVideo = false)
 
     private fun FolderSearch.paths(): List<String> = results.map { it.file.path }
+
+    private val viewModels = mutableListOf<BrowserViewModel>()
+
+    private fun browse(repository: FileRepository): BrowserViewModel =
+        BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore()).also { viewModels += it }
+
+    @After
+    fun finishViewModelsWhileMainIsStillTheTestDispatcher() = runBlocking {
+        viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+    }
 
     @Test
     fun search_matchesNamesInSubfoldersIgnoringCase_shallowFirst() = runTest {
@@ -96,7 +111,7 @@ class FolderSearchTest {
                 return tree[dir].orEmpty()
             }
         }
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val viewModel = browse(repository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
         val keystrokeGapMs = 20L
 
@@ -128,7 +143,7 @@ class FolderSearchTest {
                 }
             }
         }
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val viewModel = browse(repository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
 
         viewModel.setSearch("trip")
@@ -150,7 +165,7 @@ class FolderSearchTest {
         File(home, "Movies/Trip2025").mkdirs()
         File(home, "trip.mp4").writeText("v")
         val deleted = File(home, "Movies/Trip2025/TRIP.txt").apply { writeText("t") }
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val viewModel = browse(TestDirFileRepository(home))
         val shown = CopyOnWriteArrayList<FolderSearch?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect { shown.add(it) } }
         viewModel.setSearch("trip")
