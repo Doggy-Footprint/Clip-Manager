@@ -12,7 +12,10 @@ class ShadowTrackPlayer {
     fun nativeDurationMs(handle: Long): Long = durationMs
 
     @Implementation
-    fun nativePositionMs(handle: Long): Long = positionMs
+    fun nativePositionMs(handle: Long): Long {
+        positionReads++
+        return positionMs
+    }
 
     @Implementation
     fun nativePlay(handle: Long) {
@@ -54,6 +57,12 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
+    fun nativeRelease(handle: Long) {
+        released = true
+        playing = false
+    }
+
+    @Implementation
     fun nativeSubtitleText(handle: Long, streamIndex: Int, positionMs: Long): String? =
         "내장 자막 $streamIndex".takeIf { positionMs == POSITION_MS }
 
@@ -62,6 +71,8 @@ class ShadowTrackPlayer {
         const val DURATION_MS = 7_000L
         var playing = false
         var ended = false
+        var released = false
+        var positionReads = 0
         var durationMs = DURATION_MS
         var positionMs = POSITION_MS
         var audioTrack = 1
@@ -71,6 +82,8 @@ class ShadowTrackPlayer {
         fun reset() {
             playing = false
             ended = false
+            released = false
+            positionReads = 0
             durationMs = DURATION_MS
             positionMs = POSITION_MS
             audioTrack = 1
