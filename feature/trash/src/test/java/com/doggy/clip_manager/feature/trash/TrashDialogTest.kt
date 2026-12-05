@@ -1,5 +1,9 @@
 package com.doggy.clip_manager.feature.trash
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,6 +40,18 @@ class TrashDialogTest {
         composeTestRule.onNodeWithText("복원").performClick()
 
         assertEquals("id-1", restoredId)
+    }
+
+    @Test
+    fun saysHowLongTrashIsKept_withAndWithoutEntries() {
+        var shown by mutableStateOf(entries)
+        composeTestRule.setContent {
+            TrashDialog(entries = shown, onRestore = {}, onEmpty = {}, onDismiss = {})
+        }
+
+        composeTestRule.onNodeWithText("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
+        shown = emptyList()
+        composeTestRule.onNodeWithText("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
     }
 
     @Test
