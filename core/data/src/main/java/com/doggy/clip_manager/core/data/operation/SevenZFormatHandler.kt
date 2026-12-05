@@ -8,7 +8,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
-internal fun sevenZMemoryLimitKb(maxHeapBytes: Long): Int = (maxHeapBytes / 2 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+internal fun sevenZMemoryLimitKb(maxHeapBytes: Long): Int = (maxHeapBytes / 4 * 3 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 internal object SevenZFormatHandler : ArchiveFormatHandler {
     private val memoryLimitKb: Int get() = sevenZMemoryLimitKb(Runtime.getRuntime().maxMemory())
