@@ -17,33 +17,42 @@ if [ -z "$(vol_line)" ]; then
 fi
 line="$(vol_line)"; VID="$(echo "$line" | awk '{print $1}')"; UUID="$(echo "$line" | awk '{print $3}')"
 [ -n "$UUID" ] || fail "no mounted public volume"
-cleanup() { sm mount "$VID" >/dev/null 2>&1 || true; "$A" shell rm -rf /sdcard/test/r30 >/dev/null 2>&1 || true; }
+cleanup() { sm mount "$VID" >/dev/null 2>&1 || true; sleep 2; "$A" shell rm -rf "/storage/$UUID/0R30Movies" /sdcard/test/r30 >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-"$A" shell mkdir -p "/storage/$UUID/R30Movies" /sdcard/test/r30/R30Gone
+"$A" shell mkdir -p "/storage/$UUID/0R30Movies" /sdcard/test/r30/R30Gone
 $U clearlogs
 $U goto ""
 label="$($U dump | awk -F"'" '{print $2}' | grep -iE "SD card|SD 카드|USB|가상" | head -1)"
 [ -n "$label" ] || fail "no storage chip for the volume"
 $U tap "=$label"; sleep 1.5
-$U tap "=R30Movies 메뉴"; sleep 0.8
+if ! $U wait "=0R30Movies 메뉴" 8 >/dev/null 2>&1; then
+  shot "R30-$TAG-0-volume-listing"
+  "$A" shell ls -la "/storage/$UUID" || true
+  $U dump | awk -F"'" '{print $2}' | grep -v '^$' | head -30
+  fail "0R30Movies not listed on the volume"
+fi
+$U tap "=0R30Movies 메뉴"; sleep 0.8
 $U tap "=즐겨찾기에 추가"; sleep 1
 $U tap "=내장 저장소"; sleep 1.2
 $U open test; sleep 0.8
 $U open r30; sleep 0.8
 $U tap "=R30Gone 메뉴"; sleep 0.8
 $U tap "=즐겨찾기에 추가"; sleep 1
-$U tap "=내장 저장소"; sleep 1.2
-expect "=R30Movies"
+$U goto ""; sleep 1.2
+chips_left() { $U swipe 440 204 110 204 400; sleep 0.8; }
+expect "=0R30Movies"
+chips_left
 expect "=R30Gone"
-sm unmount "$VID" >/dev/null; sleep 3
+sm unmount "$VID" >/dev/null
+if $U wait "0R30Movies 폴더가 없습니다" 10 >/dev/null 2>&1; then unplugged_marked=yes; else unplugged_marked=no; fi
 shot "R30-$TAG-1-unplugged"
-unplugged_marked="$($U has "R30Movies 폴더가 없습니다")"
 echo "after unplug, chip marked missing: $unplugged_marked"
 "$A" shell rmdir /sdcard/test/r30/R30Gone
-$U tap "=R30Gone"; sleep 1.2
+chips_left
+$U tap "=R30Gone"
+if $U wait "=R30Gone 폴더가 없습니다" 4 >/dev/null 2>&1; then told=yes; else told=no; fi
 shot "R30-$TAG-2-tapped-vanished"
 stayed="$($U has "=Alarms")"
-told="$($U has "=R30Gone 폴더가 없습니다")"
 echo "after tapping the vanished folder's chip: stayed at root=$stayed, told=$told"
 [ "$unplugged_marked" = yes ] || fail "chip of a folder on the unplugged volume is not marked missing"
 [ "$stayed" = yes ] || fail "tapping a vanished bookmark left the current folder"

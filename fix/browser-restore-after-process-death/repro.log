@@ -1,3 +1,4 @@
+##### repro.log
 /Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 57.0 MB/s (41419170 bytes in 0.693s)
 pushed 207 files
 === install before.apk
@@ -297,3 +298,332 @@ no new anr
 PASS R33
 exit=0
 session done
+
+##### repro2.log
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 48.8 MB/s (41419170 bytes in 0.809s)
+pushed 207 files
+=== install before.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (before)
+at 
+tap 'Virtual SD card' at 315,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-before-0-volume-listing.png
+total 224
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Alarms
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Audiobooks
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 DCIM
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Documents
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Download
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 LOST.DIR
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Movies
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Music
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Notifications
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Pictures
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Podcasts
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 R30Movies
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Recordings
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Ringtones
+android:id/content
+파일
+동영상
+음성
+이미지
+휴지통
+설정
+검색
+격자로 보기
+이름 ↑
+더보기
+선택
+파일
+Virtual SD card
+내장 저장소
+Virtual SD card
+Alarms 메뉴
+Alarms
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Audiobooks 메뉴
+Audiobooks
+항목 0개 · 12/5/2026, 10:15\u202fAM
+DCIM 메뉴
+DCIM
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Documents 메뉴
+Documents
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Download 메뉴
+Download
+FAIL R30: R30Movies not listed on the volume
+exit=1
+=== install after.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (after)
+at 
+tap 'Virtual SD card' at 315,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-after-0-volume-listing.png
+total 224
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Alarms
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Audiobooks
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 DCIM
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Documents
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Download
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 LOST.DIR
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Movies
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Music
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Notifications
+drwxrwx--- 3 root media_rw 16384 2026-12-05 10:15 Pictures
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Podcasts
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 R30Movies
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Recordings
+drwxrwx--- 2 root media_rw 16384 2026-12-05 10:15 Ringtones
+android:id/content
+파일
+동영상
+음성
+이미지
+휴지통
+설정
+검색
+격자로 보기
+이름 ↑
+더보기
+선택
+파일
+Virtual SD card
+내장 저장소
+Virtual SD card
+Alarms 메뉴
+Alarms
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Audiobooks 메뉴
+Audiobooks
+항목 0개 · 12/5/2026, 10:15\u202fAM
+DCIM 메뉴
+DCIM
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Documents 메뉴
+Documents
+항목 0개 · 12/5/2026, 10:15\u202fAM
+Download 메뉴
+Download
+FAIL R30: R30Movies not listed on the volume
+exit=1
+--- R36-playing-vs-selected (after)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 198.6 MB/s (272249 bytes in 0.001s)
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/r36_clip.mp4: 1 file pushed, 0 skipped. 293.7 MB/s (272249 bytes in 0.001s)
+at test/r36
+tap 'r36_playing.mp4' at 133,337
+longtap 'r36_chosen.mp4' at 133,264
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R36-after-selection-while-playing.png
+TextView           [363, 42, 441, 62] '선택 해제 (1)'
+View               [113, 244, 153, 284] 'r36_chosen.mp4'
+View               [405, 252, 429, 276] 'r36_chosen.mp4 메뉴'
+TextView           [169, 242, 294, 266] 'r36_chosen.mp4'
+View               [113, 317, 153, 357] 'r36_playing.mp4'
+View               [369, 325, 393, 349] '재생 중'
+View               [405, 325, 429, 349] 'r36_playing.mp4 메뉴'
+TextView           [169, 315, 295, 339] 'r36_playing.mp4'
+selection count shows 1: yes; playing mark: yes
+crash buffer empty
+no new anr
+PASS R36
+exit=0
+--- R32-archive-opening (after)
+-rw-r--r--@ 1 hwansu  wheel  93709087 Dec  5 01:44 /private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/fixtures/big.tar.gz: 1 file pushed, 0 skipped. 1661.1 MB/s (93709087 bytes in 0.054s)
+at test/r32
+tap 'big.tar.gz' at 188,327
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-1-opening.png
+ok   says the archive is opening
+ok   offers to cancel the opening
+tap 'Music' at 176,254
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-2-moved-to-music.png
+waited 90s after tapping the archive
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-3-after-the-listing-would-finish.png
+ok   still in Music
+ok   not pulled into the archive
+at test/r32
+tap 'big.tar.gz' at 188,327
+tap '열기 취소' at 396,732
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-4-cancelled.png
+waited 91s after tapping the archive again
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R32-after-5-after-cancel-settled.png
+ok   cancel keeps the folder
+ok   cancel keeps out of the archive
+crash buffer empty
+no new anr
+PASS R32
+exit=0
+=== related harness flows on after.apk
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 46.1 MB/s (41419170 bytes in 0.856s)
+pushed 207 files
+PASS X1
+PASS X2
+PASS X8
+PASS X9
+PASS X10
+PASS X13
+PASS X14
+FAIL X16
+    opened DCIM
+    tap 'card_photo.jpg 메뉴' at 417,264
+    tap '삭제' at 419,608
+    FAIL X16: card file not in the card's trash
+PASS X17
+PASS B2b
+FAIL B2d
+    at test/nested
+    longtap '내장 저장소' at 146,159
+    FAIL B2d: expected '선택 해제' on screen
+PASS G5
+FAIL R1
+    at test/many
+    many first row: 내장 저장소
+    FAIL R1: folder did not open at its top (내장 저장소)
+PASS V11
+flows: 11 pass, 3 fail
+=== crash buffer lines:        0
+session done
+
+##### repro3.log
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 33.4 MB/s (41419170 bytes in 1.181s)
+pushed 207 files
+=== install before.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (before)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 146,159
+FAIL R30: expected '=R30Gone' on screen
+exit=1
+=== install after.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (after)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 146,159
+FAIL R30: expected '=R30Gone' on screen
+exit=1
+=== virtual disk off, then B2d and R1 on after.apk
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 56.9 MB/s (41419170 bytes in 0.694s)
+pushed 207 files
+PASS B2d
+PASS R1
+flows: 2 pass, 0 fail
+=== crash buffer lines:        0
+session done
+
+##### repro4.log
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 43.3 MB/s (41419170 bytes in 0.913s)
+pushed 207 files
+=== install before.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (before)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+at 
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-before-1-unplugged.png
+after unplug, chip marked missing: no
+tap 'R30Gone' at 308,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-before-2-tapped-vanished.png
+after tapping the vanished folder's chip: stayed at root=no, told=no
+FAIL R30: chip of a folder on the unplugged volume is not marked missing
+exit=1
+=== install after.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (after)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+at 
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-after-1-unplugged.png
+after unplug, chip marked missing: no
+tap 'R30Gone' at 308,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-after-2-tapped-vanished.png
+after tapping the vanished folder's chip: stayed at root=yes, told=no
+FAIL R30: chip of a folder on the unplugged volume is not marked missing
+exit=1
+session done
+
+##### repro5.log
+/Users/hwansu/orca/workspaces/clip-manager/self-iter/.wt/viewer-explorer/fixtures/test/: 207 files pushed, 0 skipped. 48.6 MB/s (41419170 bytes in 0.813s)
+pushed 207 files
+=== install before.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (before)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+at 
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-before-1-unplugged.png
+after unplug, chip marked missing: no
+tap 'R30Gone' at 308,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-before-2-tapped-vanished.png
+after tapping the vanished folder's chip: stayed at root=no, told=no
+FAIL R30: chip of a folder on the unplugged volume is not marked missing
+exit=1
+=== install after.apk
+Performing Streamed Install
+Success
+--- R30-unplugged-bookmark (after)
+at 
+tap 'Virtual SD card' at 315,204
+tap '0R30Movies 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+tap '내장 저장소' at 174,204
+opened test
+opened r30
+tap 'R30Gone 메뉴' at 417,264
+tap '즐겨찾기에 추가' at 453,368
+at 
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-after-1-unplugged.png
+after unplug, chip marked missing: yes
+tap 'R30Gone' at 328,204
+/private/tmp/claude-501/s/711121420236/scratchpad/browser-lane/shots/R30-after-2-tapped-vanished.png
+after tapping the vanished folder's chip: stayed at root=yes, told=yes
+crash buffer empty
+no new anr
+PASS R30
+exit=0
+session done
+
