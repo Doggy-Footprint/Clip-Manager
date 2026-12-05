@@ -127,6 +127,24 @@ class OperationViewModelArchiveTest {
     }
 
     @Test
+    fun zip_showsItsBytesAndCancelLeavesNoZip() {
+        val dir = tempFolder.newFolder("zip-cancel")
+        val huge = File(dir, "huge.bin").apply { writeBytes(Random(3).nextBytes(32 * 1024 * 1024)) }
+
+        viewModel.zip(listOf(FileOperationSource.Local(huge)), File(dir, "huge.zip"))
+        awaitUntil { (viewModel.transfer.value?.bytesDone ?: 0L) > 0L }
+        assertEquals(TransferKind.ZIP, viewModel.transferKind.value)
+        assertEquals(huge.length(), viewModel.transfer.value?.bytesTotal)
+        viewModel.cancelTransfer()
+        awaitUntil { !viewModel.busy.value && viewModel.message.value != null }
+
+        assertEquals(listOf("huge.bin"), dir.list().orEmpty().toList())
+        assertNull(viewModel.transfer.value)
+        assertNull(viewModel.created.value)
+        assertTrue("message=${viewModel.message.value}", viewModel.message.value.orEmpty().contains("취소"))
+    }
+
+    @Test
     fun extract_runsAsAnExtractionTransferThatCancelRemovesCompletely() {
         val dir = tempFolder.newFolder("extract-cancel")
         val archive = zipOf(File(dir, "huge.zip"), mapOf("huge.bin" to Random(2).nextBytes(32 * 1024 * 1024)))
