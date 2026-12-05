@@ -5,6 +5,7 @@ import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -41,5 +42,18 @@ class ShellNavigatorTest {
 
         assertEquals(photo1, navigator.openState.current)
         assertNull(navigator.adjacent(photo1, 1))
+    }
+
+    @Test
+    fun closeVideo_clearsTheVideo_keepsTheOverlay_andLeavesFullscreen() {
+        navigator.open(clip)
+        navigator.open(photo1)
+        navigator.setFullscreen(true)
+
+        navigator.closeVideo()
+
+        assertNull(navigator.openState.video)
+        assertEquals(photo1, navigator.openState.current)
+        assertFalse(navigator.isFullscreen)
     }
 }

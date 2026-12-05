@@ -103,7 +103,8 @@ internal interface AudioControls {
 @Composable
 internal fun AudioPlayerScreen(request: OpenRequest.File, player: Player, modifier: Modifier = Modifier) {
     val navigator = LocalExtensionNavigator.current
-    LaunchedEffect(player, request) { player.show(navigator.audioQueue(request), request) }
+    val saved = rememberSavedResumePoint(player)
+    LaunchedEffect(player, request) { player.show(navigator.audioQueue(request), request, saved) }
     DisposableEffect(player, navigator) {
         val follower = NavigatorFollowsPlayer(navigator)
         player.addListener(follower)

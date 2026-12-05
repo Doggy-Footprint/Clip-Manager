@@ -60,6 +60,7 @@ struct FakeHost {
     std::deque<WriterGate> script;
     std::vector<double> clock;
     double slept = 0.0;
+    int gateWaits = 0;
 
     WriterGate gate() {
         if (script.empty()) return WriterGate::Write;
@@ -71,6 +72,8 @@ struct FakeHost {
     void setClock(double mediaSeconds) { clock.push_back(mediaSeconds); }
 
     void sleepSeconds(double seconds) { slept += seconds; }
+
+    void awaitGate() { ++gateWaits; }
 };
 
 std::vector<int16_t> pcm(int frames) {
@@ -190,7 +193,8 @@ void test_PL7_normal_pausingInTheMiddleOfAChunkKeepsItsTailForResume() {
     write(sink, host, chunk, 10.0, 1.0);
 
     assert(sink.played == chunk);
-    assert(host.slept > 0.0);
+    assert(host.gateWaits == 2);
+    assert(host.slept == 0.0);
 }
 
 void test_PL7_boundary_seekInTheMiddleOfAChunkDropsItsStaleTail() {

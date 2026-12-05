@@ -4,9 +4,20 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.RootContent
@@ -16,6 +27,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 
 internal class FileOperationsHost @Inject constructor() : RootContent {
     @Composable
@@ -31,8 +44,27 @@ internal fun FileOperationsContent(operations: OperationViewModel) {
     LaunchedEffect(consentRequest) {
         consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
     }
+    ShellUndoHost(operations)
     TransferProgressHost(operations)
     ArchivePasswordHost(operations)
+}
+
+@Composable
+private fun ShellUndoHost(operations: OperationViewModel) {
+    val resources = LocalContext.current.resources
+    val snackbars = remember { SnackbarHostState() }
+    LaunchedEffect(operations) {
+        operations.shellUndoableTrash.filter { it.isNotEmpty() }.collectLatest { entries ->
+            operations.takeShellUndo()
+            val result = snackbars.showSnackbar(
+                resources.getString(R.string.core_operation_trashed, entries.size),
+                actionLabel = resources.getString(R.string.core_operation_undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) operations.undoTrash(entries)
+        }
+    }
+    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) { SnackbarHost(snackbars) }
 }
 
 @Module

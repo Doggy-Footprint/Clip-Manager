@@ -40,7 +40,7 @@ internal fun ViewerFileActionsHost(
                 onOpenWith = { withSource { handoff.openWith(it) } },
                 onDelete = {
                     navigator.closeDeleted(open)
-                    withSource { operations.delete(listOf(it), offerUndo = true) }
+                    withSource { operations.deleteOfferingShellUndo(listOf(it)) }
                 },
             )
         }

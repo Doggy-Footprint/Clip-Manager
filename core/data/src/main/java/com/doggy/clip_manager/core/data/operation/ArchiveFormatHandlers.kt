@@ -107,11 +107,16 @@ private const val CEN_FIXED_SIZE = 46
 private const val MAX_COMMENT_SIZE = 65535
 private const val UTF8_NAME_FLAG = 0x0800
 
-private val legacyNameCharset: Charset by lazy {
+private val cp949: Charset by lazy {
     Charset.forName(listOf("x-windows-949", "MS949", "windows-949", "EUC-KR").first(Charset::isSupported))
 }
 
-private class CentralDirectoryEntry(val method: Int, val namedInUtf8: Boolean, val name: ByteArray)
+private val cp437: Charset by lazy { Charset.forName("Cp437") }
+
+private class CentralDirectoryEntry(val method: Int, val namedInUtf8: Boolean, val name: ByteArray) {
+    val decodedName: String
+        get() = if (namedInUtf8) String(name, Charsets.UTF_8) else name.strictlyIn(Charsets.UTF_8) ?: name.strictlyIn(cp949) ?: String(name, cp437)
+}
 
 private fun readLeShort(buffer: ByteArray, offset: Int): Int =
     (buffer[offset].toInt() and 0xFF) or ((buffer[offset + 1].toInt() and 0xFF) shl 8)
@@ -156,15 +161,11 @@ private fun readCentralDirectory(archive: File): List<CentralDirectoryEntry>? =
         entries
     }
 
-private fun ByteArray.isUtf8(): Boolean = try {
-    Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(this))
-    true
+private fun ByteArray.strictlyIn(charset: Charset): String? = try {
+    charset.newDecoder().decode(ByteBuffer.wrap(this)).toString()
 } catch (e: CharacterCodingException) {
-    false
+    null
 }
-
-private fun nameCharsetOf(entries: List<CentralDirectoryEntry>): Charset =
-    if (entries.all { it.namedInUtf8 || it.name.isUtf8() }) Charsets.UTF_8 else legacyNameCharset
 
 private fun openZip(archive: File): ZipFile {
     val central = try {
@@ -178,20 +179,21 @@ private fun openZip(archive: File): ZipFile {
     } catch (e: Exception) {
         throw ArchiveException(ArchiveFailure.CORRUPT)
     }
-    if (central != null) zipFile.charset = nameCharsetOf(central)
+    val headers = try {
+        zipFile.fileHeaders
+    } catch (e: Zip4jException) {
+        throw zip4jFailure(e)
+    } catch (e: Exception) {
+        throw ArchiveException(ArchiveFailure.CORRUPT)
+    }
+    if (central != null && central.size == headers.size) headers.zip(central).forEach { (header, entry) -> header.fileName = entry.decodedName }
     return zipFile
 }
 
 internal object ZipFormatHandler : ArchiveFormatHandler {
     override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> {
         val zipFile = openZip(archive)
-        val headers: List<FileHeader> = try {
-            zipFile.fileHeaders
-        } catch (e: Zip4jException) {
-            throw zip4jFailure(e)
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
+        val headers: List<FileHeader> = zipFile.fileHeaders
         val encrypted = headers.any { it.isEncrypted }
         if (encrypted) {
             if (password == null) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
