@@ -24,7 +24,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -165,7 +164,7 @@ class ClipAppTest {
 
         click(listItem(URI_ONLY_VIDEO))
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithContentDescription(BACK).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
@@ -317,7 +316,7 @@ class ClipAppTest {
         click(listItem(GRID_VIDEO))
 
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithContentDescription(BACK).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
