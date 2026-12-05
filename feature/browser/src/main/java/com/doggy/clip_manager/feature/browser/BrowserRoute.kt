@@ -31,7 +31,11 @@ import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
+
+private val ARCHIVE_OPENING_NOTICE_DELAY = 400.milliseconds
 
 @Composable
 fun BrowserScreenRoute(
@@ -57,6 +61,9 @@ fun BrowserScreenRoute(
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
     val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
     val missingFolderText = missingFolder?.let { stringResource(R.string.feature_browser_folder_missing, it.name) }
+    val openingArchive by viewModel.openingArchive.collectAsStateWithLifecycle()
+    val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.name) }
+    val cancelOpeningLabel = stringResource(R.string.feature_browser_archive_opening_cancel)
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
     val undoLabel = stringResource(R.string.feature_browser_undo)
@@ -79,6 +86,12 @@ fun BrowserScreenRoute(
         val text = lostVolumeText ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         viewModel.consumeLostVolume()
+    }
+    LaunchedEffect(openingArchiveText) {
+        val text = openingArchiveText ?: return@LaunchedEffect
+        delay(ARCHIVE_OPENING_NOTICE_DELAY)
+        val result = snackbarHostState.showSnackbar(text, actionLabel = cancelOpeningLabel, duration = SnackbarDuration.Indefinite)
+        if (result == SnackbarResult.ActionPerformed) viewModel.cancelArchiveOpening()
     }
     LaunchedEffect(missingFolderText) {
         val text = missingFolderText ?: return@LaunchedEffect

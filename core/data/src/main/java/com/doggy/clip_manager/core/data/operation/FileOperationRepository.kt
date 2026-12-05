@@ -281,20 +281,23 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    suspend fun zip(sources: List<FileOperationSource>, target: File): Result<File> =
-        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target) }.withUserMessage(ZIP_FAILED) }
+    suspend fun zip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
+        withContext(Dispatchers.IO) { untrustedResult { writeZip(sources, target, onProgress) }.withUserMessage(ZIP_FAILED) }
 
-    private suspend fun writeZip(sources: List<FileOperationSource>, target: File): File {
+    private suspend fun writeZip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit): File {
         val parent = target.absoluteFile.parentFile ?: throw UserFacingException("상위 폴더가 없습니다")
         sweepStalePartials(parent)
         val staging = Files.createTempDirectory("clip_zip").toFile()
         try {
             val taken = caseInsensitiveNames(emptyList())
-            val entries = sources.flatMapIndexed { index, source ->
+            val payloads = sources.mapIndexed { index, source ->
                 val payload = (source as? FileOperationSource.Local)?.file
                     ?: File(File(staging, "$index").apply { mkdir() }, source.name).also { materialize(source, it, TransferMeter()) }
-                zipEntries(nextFreeName(source.name, taken, folder = payload.isDirectory).also { taken += it }, payload)
+                nextFreeName(source.name, taken, folder = payload.isDirectory).also { taken += it } to payload
             }
+            val files = payloads.flatMap { (_, payload) -> payload.walkTopDown().filter { it.isFile }.toList() }
+            val meter = TransferMeter(files.sumOf { it.length() }, files.size, onProgress)
+            val entries = payloads.flatMap { (name, payload) -> zipEntries(name, payload, meter) }
             withPartial(parent) { partial ->
                 ZipFormatHandler.write(partial, entries)
                 moveIntoPlace(partial, target)
@@ -305,12 +308,12 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    private fun zipEntries(name: String, payload: File): List<WritableArchiveEntry> = payload.walkTopDown().map { file ->
+    private fun zipEntries(name: String, payload: File, meter: TransferMeter): List<WritableArchiveEntry> = payload.walkTopDown().map { file ->
         val path = if (file == payload) name else "$name/${file.relativeTo(payload).invariantSeparatorsPath}"
         if (file.isDirectory) {
             WritableArchiveEntry.Folder(path)
         } else {
-            WritableArchiveEntry.Data(path, file.length(), TransferMeter()) { file.inputStream() }
+            WritableArchiveEntry.Data(path, file.length(), meter) { file.inputStream() }
         }
     }.toList()
 
