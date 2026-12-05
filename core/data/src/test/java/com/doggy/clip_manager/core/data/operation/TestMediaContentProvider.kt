@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
@@ -15,10 +16,12 @@ class TestMediaContentProvider : ContentProvider() {
     companion object {
         const val AUTHORITY = "com.doggy.clip_manager.test.media"
         private val storage = mutableMapOf<String, Pair<String, ByteArray>>()
+        private val modifiedMillis = mutableMapOf<String, Long>()
         private val deniedIds = mutableSetOf<String>()
 
-        fun register(id: String, displayName: String, bytes: ByteArray): Uri {
+        fun register(id: String, displayName: String, bytes: ByteArray, modifiedMillis: Long = 0L): Uri {
             storage[id] = displayName to bytes
+            this.modifiedMillis[id] = modifiedMillis
             return Uri.parse("content://$AUTHORITY/media/$id")
         }
 
@@ -32,6 +35,7 @@ class TestMediaContentProvider : ContentProvider() {
 
         fun reset() {
             storage.clear()
+            modifiedMillis.clear()
             deniedIds.clear()
         }
     }
@@ -48,8 +52,8 @@ class TestMediaContentProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor? {
         val entry = storage[idOf(uri)] ?: return null
-        return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).apply {
-            addRow(arrayOf(entry.first, entry.second.size))
+        return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)).apply {
+            addRow(arrayOf<Any>(entry.first, entry.second.size, modifiedMillis[idOf(uri)] ?: 0L))
         }
     }
 
