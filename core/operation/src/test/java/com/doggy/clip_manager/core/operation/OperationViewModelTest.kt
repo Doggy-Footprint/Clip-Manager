@@ -232,7 +232,7 @@ class OperationViewModelTest {
         consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "photo.jpg")), offerUndo = true)
         awaitUntil { consentViewModel.consentRequest.value != null }
         consentViewModel.onConsentResult(granted = true)
-        awaitUntil { consentViewModel.undoableTrash.value.isNotEmpty() }
+        awaitUntil { consentViewModel.undoableTrash.value.isNotEmpty() && !consentViewModel.busy.value }
 
         assertEquals(listOf("photo.jpg"), consentViewModel.undoableTrash.value.map { it.name })
         consentViewModel.undoTrash(consentViewModel.undoableTrash.value)

@@ -82,17 +82,18 @@ class TrashRepository @Inject constructor(
     }
 
     suspend fun list(): List<TrashEntry> = editLedger {
-        expireLocked()
+        expireLocked(clock())
         trashDirs().flatMap(::readMetadata)
     }
 
     suspend fun delete(sources: List<FileOperationSource>): List<TrashOutcome> = withContext(Dispatchers.IO) {
-        expire()
+        val now = clock()
+        editLedger { expireLocked(now) }
         val volumes = readRemovableVolumes(context)
-        sources.map { source -> editLedger { deleteOne(source, trashDirOf(source, volumes)) } }
+        sources.map { source -> editLedger { deleteOne(source, trashDirOf(source, volumes), now) } }
     }
 
-    private suspend fun deleteOne(source: FileOperationSource, trashDir: File): TrashOutcome {
+    private suspend fun deleteOne(source: FileOperationSource, trashDir: File, now: Long): TrashOutcome {
         val ledger = readMetadata(trashDir)
         val entry = TrashEntry(
             id = UUID.randomUUID().toString(),
@@ -103,16 +104,16 @@ class TrashRepository @Inject constructor(
                 is FileOperationSource.Archived -> source.archive.absolutePath
             },
             archiveOrigin = (source as? FileOperationSource.Archived)?.archive?.absolutePath,
-            deletedAtMillis = clock(),
+            deletedAtMillis = now,
         )
         val payload = payloadOf(trashDir, entry)
         return try {
-            writingTrash { writeMetadata(trashDir, ledger + entry) }
+            writingTrash { writeMetadata(trashDir, ledger + entry) { entry.deletedAtMillis } }
             try {
                 moveToTrash(source, payload)
             } catch (e: Exception) {
                 payload.deleteRecursively()
-                writingTrash { writeMetadata(trashDir, ledger) }
+                writingTrash { writeMetadata(trashDir, ledger) { entry.deletedAtMillis } }
                 throw e
             }
             TrashOutcome.Trashed(source, entry)
@@ -189,10 +190,9 @@ class TrashRepository @Inject constructor(
         }.withUserMessage(EMPTY_FAILED)
     }
 
-    suspend fun expire(): Int = editLedger { expireLocked() }
+    suspend fun expire(): Int = editLedger { expireLocked(clock()) }
 
-    private fun expireLocked(): Int {
-        val now = clock()
+    private fun expireLocked(now: Long): Int {
         return trashDirs().sumOf { trashDir ->
             try {
                 expireIn(trashDir, now)
@@ -205,7 +205,7 @@ class TrashRepository @Inject constructor(
     private fun expireIn(trashDir: File, now: Long): Int {
         val metadata = readMetadata(trashDir).toMutableList()
         if (metadata.isEmpty()) return 0
-        val expiryStart = expiryStartOf(trashDir)
+        val expiryStart = expiryStartOf(trashDir) { now }
         val expired = metadata.filter { now - maxOf(it.deletedAtMillis, expiryStart) >= TRASH_MAX_AGE_MILLIS }
         if (expired.isEmpty()) return 0
         writeMetadata(trashDir, metadata - expired.toSet())
@@ -223,10 +223,10 @@ class TrashRepository @Inject constructor(
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
 
-    private fun expiryStartOf(trashDir: File): Long {
+    private fun expiryStartOf(trashDir: File, now: () -> Long): Long {
         val marker = File(trashDir, EXPIRY_START_NAME)
         marker.takeIf { it.isFile }?.readText()?.toLongOrNull()?.let { return it }
-        return clock().also { replaceAtomically(marker, it.toString()) }
+        return now().also { replaceAtomically(marker, it.toString()) }
     }
 
     private fun replaceAtomically(target: File, text: String) {
@@ -259,7 +259,7 @@ class TrashRepository @Inject constructor(
         }
     }
 
-    private fun writeMetadata(trashDir: File, entries: List<TrashEntry>) {
+    private fun writeMetadata(trashDir: File, entries: List<TrashEntry>, now: () -> Long = clock) {
         trashDir.mkdirs()
         val array = JSONArray()
         for (entry in entries) {
@@ -272,7 +272,7 @@ class TrashRepository @Inject constructor(
                     .put("deletedAtMillis", entry.deletedAtMillis),
             )
         }
-        expiryStartOf(trashDir)
+        expiryStartOf(trashDir, now)
         replaceAtomically(metadataFileOf(trashDir), array.toString())
     }
 }
