@@ -44,14 +44,14 @@ class PlayerViewModel @Inject internal constructor(
     internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
     private var tracks: List<MediaTrack> by mutableStateOf(emptyList())
     private var audioTrack: Int? by mutableStateOf(null)
-    private var externalSubtitles: ExternalSubtitles? by mutableStateOf(null)
+    private var externalSubtitles: List<ExternalSubtitles> by mutableStateOf(emptyList())
     internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
     internal val trackChoices: TrackChoices
         get() = TrackChoices(
             audio = tracks.filter { it.kind == TrackKind.AUDIO },
             selectedAudio = audioTrack,
             subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
-            externalSubtitle = externalSubtitles?.fileName,
+            externalSubtitles = externalSubtitles.map { it.fileName },
             subtitle = subtitleChoice,
         )
     internal val speed: Float get() = speedSession.speed
@@ -76,14 +76,15 @@ class PlayerViewModel @Inject internal constructor(
         resumedAtMs = null
         tracks = if (ok) next.tracks() else emptyList()
         audioTrack = if (ok) next.audioTrack() else null
-        externalSubtitles = null
+        externalSubtitles = emptyList()
         subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
         subtitleJob = viewModelScope.launch {
-            externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } ?: return@launch
-            subtitleChoice = SubtitleChoice.External
+            externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath, Locale.getDefault().language) }
+            val preferred = externalSubtitles.firstOrNull() ?: return@launch
+            subtitleChoice = SubtitleChoice.External(preferred.fileName)
         }
     }
 
@@ -127,7 +128,7 @@ class PlayerViewModel @Inject internal constructor(
 
     internal fun subtitleAt(positionMs: Long): String? = when (val choice = subtitleChoice) {
         SubtitleChoice.Off -> null
-        SubtitleChoice.External -> externalSubtitles?.track?.textAt(positionMs)
+        is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.fileName == choice.fileName }?.track?.textAt(positionMs)
         is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, positionMs)
     }
 
