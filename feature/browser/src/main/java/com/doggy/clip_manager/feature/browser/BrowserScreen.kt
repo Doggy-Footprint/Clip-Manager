@@ -183,14 +183,14 @@ internal fun BrowserScreen(
                 )
             }
         }
-        if (compact) {
+        if (search != null && onSearchChange != null) {
+            SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) }, compact = compact)
+        } else if (compact) {
             if (permissionGranted && success != null && !success.isAtRoot) {
                 IconButton(onClick = onNavigateUp, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Icon(ClipIcons.ArrowBack, contentDescription = null)
                 }
             }
-        } else if (search != null && onSearchChange != null) {
-            SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) })
         } else {
             ClipTopAppBar(
                 title = success?.archive?.let { archive ->

@@ -2,6 +2,8 @@ package com.doggy.clip_manager.feature.browser
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -47,6 +49,7 @@ class BrowserScreenRouteSearchTest {
     val tempFolder = TemporaryFolder()
 
     private val navigator = RecordingNavigator()
+    private val compact = mutableStateOf(false)
     private lateinit var root: File
     private lateinit var operations: OperationViewModel
 
@@ -65,7 +68,7 @@ class BrowserScreenRouteSearchTest {
         val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
-            BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
+            BrowserScreenRoute(compact = compact.value, navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
         composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") }
     }
@@ -166,5 +169,27 @@ class BrowserScreenRouteSearchTest {
 
         assertEquals(emptyList<FileOperationSource>(), selectedHidden())
         assertFalse(shows("선택 해제 (1)"))
+    }
+
+    @Test
+    fun search_staysOpenOnTheCompactSideAndBackThereClosesItInPlace() {
+        tap("photos")
+        composeTestRule.waitUntil(5_000) { shows("other.txt") }
+        search("trip")
+        composeTestRule.waitUntil(5_000) { shows("trip.pdf") && !shows("other.txt") }
+
+        composeTestRule.runOnIdle { compact.value = true }
+
+        composeTestRule.waitUntil(5_000) { shows("trip.pdf") && searchOpen() }
+        composeTestRule.onNode(hasSetTextAction() and hasText("trip")).assertExists()
+
+        pressBack()
+
+        composeTestRule.waitUntil(5_000) { !searchOpen() && shows("other.txt") }
+
+        composeTestRule.runOnIdle { compact.value = false }
+
+        composeTestRule.waitUntil(5_000) { shows("other.txt") && !searchOpen() }
+        assertFalse(shows("trip-notes.txt"))
     }
 }

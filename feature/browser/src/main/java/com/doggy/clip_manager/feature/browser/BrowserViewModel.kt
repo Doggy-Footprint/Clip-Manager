@@ -165,7 +165,6 @@ class BrowserViewModel @Inject constructor(
         if (archive != null) {
             moveTo(currentDir.value, archive.copy(path = internalPath(entry.file, archive.archive)))
         } else {
-            searchQuery.value = null
             moveTo(entry.file, null)
         }
     }
@@ -186,7 +185,6 @@ class BrowserViewModel @Inject constructor(
                 null -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
-                    searchQuery.value = null
                     moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, "", password, listing.readOnly))
                 }
                 else -> _archiveError.value = reason.message
@@ -217,6 +215,7 @@ class BrowserViewModel @Inject constructor(
         val dir = currentDir.value
         val root = fileRepository.removableVolumes.value.holding(dir)?.root ?: fileRepository.rootDir
         if (dir.absolutePath == root.absolutePath) return false
+        searchQuery.value = null
         currentDir.value = dir.parentFile ?: root
         return true
     }
@@ -230,7 +229,6 @@ class BrowserViewModel @Inject constructor(
     }
 
     private fun returnHome(lost: StorageVolume) {
-        searchQuery.value = null
         _lostVolume.value = lost
         moveTo(fileRepository.rootDir, null)
     }
@@ -248,6 +246,7 @@ class BrowserViewModel @Inject constructor(
     }
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
+        searchQuery.value = null
         scrollMemory.enter(from = archiveState.value?.location ?: currentDir.value, to = archive?.location ?: dir)
         currentDir.value = dir
         archiveState.value = archive
