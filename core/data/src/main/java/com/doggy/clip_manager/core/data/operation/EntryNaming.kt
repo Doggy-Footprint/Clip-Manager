@@ -14,9 +14,11 @@ sealed interface NameChange {
 
 private const val MAX_NAME_BYTES = 255
 
-private val refusedOnSharedStorage = Regex("""[\x00-\x1F\x7F"*/:<>?\\|]""")
+const val REFUSED_NAME_SYMBOLS = "\"*/:<>?\\|"
 
-internal fun onDiskName(name: String): String = name.replace(refusedOnSharedStorage, "_")
+private fun Char.refusedOnSharedStorage(): Boolean = this < ' ' || this == '\u007F' || this in REFUSED_NAME_SYMBOLS
+
+internal fun onDiskName(name: String): String = String(CharArray(name.length) { if (name[it].refusedOnSharedStorage()) '_' else name[it] })
 
 internal fun caseInsensitiveNames(names: Iterable<String>): MutableSet<String> = names.toCollection(TreeSet(String.CASE_INSENSITIVE_ORDER))
 
@@ -43,7 +45,7 @@ internal fun parseEntryName(raw: String): ParsedName {
     val reason = when {
         name.isEmpty() -> InvalidNameReason.EMPTY
         name == "." || name == ".." -> InvalidNameReason.RESERVED
-        refusedOnSharedStorage.containsMatchIn(name) -> InvalidNameReason.ILLEGAL_CHARACTER
+        name.any { it.refusedOnSharedStorage() } -> InvalidNameReason.ILLEGAL_CHARACTER
         name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> InvalidNameReason.TOO_LONG
         else -> return ParsedName.Valid(name)
     }
