@@ -18,7 +18,6 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -34,9 +33,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BrowserScreenRouteBookmarkTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
