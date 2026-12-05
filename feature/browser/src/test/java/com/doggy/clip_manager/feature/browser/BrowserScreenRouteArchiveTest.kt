@@ -168,7 +168,7 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.waitUntil(5_000) { shows("같은 이름의 항목이 이미 있습니다") }
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("a/b.zip")
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.waitUntil(5_000) { shows("이름에 / 를 쓸 수 없습니다") }
+        composeTestRule.waitUntil(5_000) { shows("이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다") }
 
         assertEquals("keep", File(dir, "clip.zip").readText())
         assertEquals(setOf("clip.mp4", "clip.zip"), dir.list().orEmpty().toSet())

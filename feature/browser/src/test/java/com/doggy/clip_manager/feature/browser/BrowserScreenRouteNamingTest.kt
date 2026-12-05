@@ -108,7 +108,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithText("확인").performClick()
 
         composeTestRule.waitUntil(5_000) {
-            shows("이름에 / 를 쓸 수 없습니다")
+            shows("이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다")
         }
         assertTrue(File(dir, "a.mp4").exists())
     }
