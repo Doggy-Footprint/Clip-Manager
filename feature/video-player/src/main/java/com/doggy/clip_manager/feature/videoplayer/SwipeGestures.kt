@@ -81,9 +81,8 @@ internal class SwipeSession(private val levels: DeviceLevels, private val startP
         }
         is SwipeIntent.Volume -> {
             val max = levels.maxVolume
-            val value = (startVolume + (intent.delta * max).roundToInt()).coerceIn(0, max)
-            levels.volume = value
-            SwipeFeedback.Volume(if (max > 0) value * 100 / max else 0)
+            levels.volume = (startVolume + (intent.delta * max).roundToInt()).coerceIn(0, max)
+            SwipeFeedback.Volume(if (max > 0) levels.volume * 100 / max else 0)
         }
         is SwipeIntent.Scrub -> {
             val target = skipTargetMs(startPositionMs, intent.deltaMs, durationMs)
