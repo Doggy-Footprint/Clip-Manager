@@ -1,25 +1,37 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.SortKey
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
 
 class BrowserViewModelTest {
+    private val viewModels = mutableListOf<BrowserViewModel>()
+
+    @After
+    fun finishViewModelsWhileMainIsStillTheTestDispatcher() = runBlocking {
+        viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+    }
+
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
@@ -44,7 +56,7 @@ class BrowserViewModelTest {
 
     @Test
     fun open_directory_listsChildrenAndLeavesRoot() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
@@ -57,7 +69,7 @@ class BrowserViewModelTest {
 
     @Test
     fun navigateUp_atRoot_returnsFalse() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         assertFalse(viewModel.navigateUp())
@@ -66,7 +78,7 @@ class BrowserViewModelTest {
 
     @Test
     fun navigateUp_fromChild_returnsToRoot() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
 
@@ -77,7 +89,7 @@ class BrowserViewModelTest {
     @Test
     fun listing_usesStoredOptionsAndKeepsFoldersFirst() = runTest {
         store.stored = ListingOptions(sort = SortKey.SIZE, descending = true)
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         assertEquals(listOf("Movies", "big.bin", "small.bin"), viewModel.names())
@@ -86,7 +98,7 @@ class BrowserViewModelTest {
 
     @Test
     fun setOptions_resortsTheListingAndSavesTheChoice() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         assertEquals(listOf("Movies", "big.bin", "small.bin"), viewModel.names())
 
@@ -98,7 +110,7 @@ class BrowserViewModelTest {
 
     @Test
     fun setLayout_reachesTheUiStateAndIsSaved() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.setLayout(EntryLayout.GRID)
@@ -109,7 +121,7 @@ class BrowserViewModelTest {
 
     @Test
     fun setOptions_showHidden_revealsDotEntriesAndSavesTheChoice() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         assertFalse(".secret" in viewModel.names())
 
@@ -121,7 +133,7 @@ class BrowserViewModelTest {
 
     @Test
     fun navigateUp_endsTheSearchOfTheFolderItLeaves() = runTest {
-        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
         viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
