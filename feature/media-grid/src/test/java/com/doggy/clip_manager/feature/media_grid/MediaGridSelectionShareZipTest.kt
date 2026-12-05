@@ -146,7 +146,7 @@ class MediaGridSelectionShareZipTest {
 
         submitShows("  ", "이름을 입력하세요")
         submitShows(".zip", "이름을 입력하세요")
-        submitShows("a/b", "이름에 / 를 쓸 수 없습니다")
+        submitShows("a/b", "이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다")
         submitShows("가".repeat(84), "이름이 너무 깁니다")
         submitShows("taken", "같은 이름의 항목이 이미 있습니다")
 

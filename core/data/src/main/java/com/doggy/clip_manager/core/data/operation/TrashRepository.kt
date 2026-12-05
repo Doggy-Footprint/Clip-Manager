@@ -19,6 +19,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,7 +39,8 @@ sealed interface TrashOutcome {
     data class Failed(override val source: FileOperationSource, val error: String) : TrashOutcome
 }
 
-private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
+const val TRASH_RETENTION_DAYS = 7
+private val TRASH_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(TRASH_RETENTION_DAYS.toLong())
 internal const val TRASH_DIR_NAME = ".clip_trash"
 private const val EXPIRY_START_NAME = "expiry-start"
 private const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."

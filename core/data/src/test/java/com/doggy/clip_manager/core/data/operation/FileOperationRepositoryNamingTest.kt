@@ -106,6 +106,16 @@ class FileOperationRepositoryNamingTest {
     }
 
     @Test
+    fun createFolder_refusesExactlyThePublishedSymbols() = runTest {
+        val dir = tempFolder.newFolder("published-symbols")
+        val symbols = (' '..'~').filterNot { it.isLetterOrDigit() }
+
+        val refused = symbols.filter { repository.createFolder(dir, "a${it}b") == NameChange.InvalidName(InvalidNameReason.ILLEGAL_CHARACTER) }
+
+        assertEquals(REFUSED_NAME_SYMBOLS.toSet(), refused.toSet())
+    }
+
+    @Test
     fun rename_withAnInvalidName_reportsTheReasonAndKeepsTheFile() = runTest {
         val dir = tempFolder.newFolder("rename-invalid")
         val source = File(dir, "a.txt").apply { writeText("a") }
