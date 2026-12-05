@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iterator>
 #include <vector>
 
 #include "AudioDecoder.h"
@@ -310,67 +309,15 @@ std::string Player::subtitleText(int streamIndex, int64_t positionMs) const {
     return opened_ ? subtitleCues_.textAt(streamIndex, timeline_.streamMs(positionMs)) : "";
 }
 
-void Player::recordVideoPacket(const AVPacket *packet) {
-    if (!(packet->flags & AV_PKT_FLAG_KEY) || packet->pos < 0) return;
-    int64_t pts = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
-    if (pts == AV_NOPTS_VALUE) return;
-    keyframeIndex_[pts] = packet->pos;
-    if (lastKeyframePts_ != AV_NOPTS_VALUE && pts > lastKeyframePts_) {
-        maxKeyframeInterval_ = std::max(maxKeyframeInterval_, pts - lastKeyframePts_);
-    }
-    lastKeyframePts_ = pts;
-}
-
-std::optional<Player::KeyframeEntry> Player::findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation) {
-    auto it = keyframeIndex_.upper_bound(targetPts);
-    if (it != keyframeIndex_.begin()) {
-        auto prev = std::prev(it);
-        bool nextKnown = it != keyframeIndex_.end() && it->first - prev->first <= maxKeyframeInterval_;
-        if (maxKeyframeInterval_ > 0 && (nextKnown || targetPts - prev->first <= maxKeyframeInterval_)) {
-            return KeyframeEntry{prev->first, prev->second};
-        }
-    }
-
-    AVStream *stream = fmt_->streams[videoStreamIndex_];
-    int64_t startPts = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
-    int64_t window = maxKeyframeInterval_ > 0
-                             ? maxKeyframeInterval_
-                             : av_rescale_q(2, AVRational{1, 1}, videoTimeBase_);
-    AVPacket *packet = av_packet_alloc();
-    std::optional<KeyframeEntry> best;
-    while (running_ && !seekController_.isStale(generation)) {
-        int64_t probeFrom = std::max(startPts, targetPts - window);
-        av_seek_frame(fmt_, videoStreamIndex_, probeFrom, AVSEEK_FLAG_BACKWARD);
-        lastKeyframePts_ = AV_NOPTS_VALUE;
-        while (av_read_frame(fmt_, packet) >= 0) {
-            bool isVideo = packet->stream_index == videoStreamIndex_;
-            int64_t pts = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
-            if (isVideo) recordVideoPacket(packet);
-            av_packet_unref(packet);
-            if (!isVideo || pts == AV_NOPTS_VALUE) continue;
-            if (pts > targetPts) break;
-            if (seekController_.isStale(generation)) break;
-        }
-        auto found = keyframeIndex_.upper_bound(targetPts);
-        if (found != keyframeIndex_.begin() && std::prev(found)->first >= probeFrom) {
-            best = KeyframeEntry{std::prev(found)->first, std::prev(found)->second};
-            break;
-        }
-        if (probeFrom == startPts) break;
-        window *= 2;
-    }
-    av_packet_free(&packet);
-    lastKeyframePts_ = AV_NOPTS_VALUE;
-    return best;
-}
-
 void Player::executeSeek(const SeekRequest &request) {
     seekStart_ = std::chrono::steady_clock::now();
     bool seeked = false;
     if (isMpegTs_) {
         int64_t targetPts =
                 av_rescale_q(timeline_.streamMicros(request.positionMs), AVRational{1, AV_TIME_BASE}, videoTimeBase_);
-        auto keyframe = findKeyframeAtOrBefore(targetPts, request.generation);
+        auto keyframe = keyframes_.findAtOrBefore(fmt_, videoStreamIndex_, targetPts, [&] {
+            return !running_ || seekController_.isStale(request.generation);
+        });
         if (seekController_.isStale(request.generation)) return;
         if (keyframe) {
             seeked = av_seek_frame(fmt_, videoStreamIndex_, keyframe->pos, AVSEEK_FLAG_BYTE) >= 0;
@@ -379,7 +326,7 @@ void Player::executeSeek(const SeekRequest &request) {
     if (!seeked) {
         av_seek_frame(fmt_, -1, timeline_.streamMicros(request.positionMs), AVSEEK_FLAG_BACKWARD);
     }
-    lastKeyframePts_ = AV_NOPTS_VALUE;
+    keyframes_.breakRun();
     awaitingVideoKeyframe_ = true;
     firstKeyframePts_ = AV_NOPTS_VALUE;
     exactAudioStartMicros_ =
@@ -472,7 +419,7 @@ void Player::demuxLoop() {
         }
         PacketRoute route = tracks_.route(packet->stream_index);
         if (route == PacketRoute::Video) {
-            if (isMpegTs_) recordVideoPacket(packet);
+            if (isMpegTs_) keyframes_.record(packet);
             if (awaitingVideoKeyframe_) {
                 if (!(packet->flags & AV_PKT_FLAG_KEY)) {
                     av_packet_free(&packet);

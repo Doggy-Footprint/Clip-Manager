@@ -59,6 +59,13 @@ subtitle_dispositions_fixture() {
     echo "$out"
 }
 
+keyframe_index_fixture() {
+    local out="$TMP_DIR/keyframe_index.ts"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=160x120:rate=10:duration=4" \
+        -f lavfi -i "sine=frequency=440:duration=4" -c:v mpeg2video -g 10 -c:a aac -f mpegts "$out"
+    echo "$out"
+}
+
 run_test seek_controller_test
 run_test seek_landing_test
 run_test disposable_pictures_test
@@ -78,5 +85,7 @@ build_ffmpeg_test audio_decoder_test AudioDecoder.cpp
 "$TMP_DIR/audio_decoder_test" "$(channel_switch_fixture)"
 build_ffmpeg_test packet_queue_test
 "$TMP_DIR/packet_queue_test"
+build_ffmpeg_test keyframe_index_test KeyframeIndex.cpp
+"$TMP_DIR/keyframe_index_test" "$(keyframe_index_fixture)"
 build_ffmpeg_test media_streams_test MediaStreams.cpp SubtitleCues.cpp
 "$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)"
