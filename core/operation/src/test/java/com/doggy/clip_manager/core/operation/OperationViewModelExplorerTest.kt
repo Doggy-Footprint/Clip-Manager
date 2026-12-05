@@ -75,7 +75,7 @@ class OperationViewModelExplorerTest {
         val file = File(dir, "keep.txt").apply { writeText("data") }
 
         viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
-        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
+        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() && !viewModel.busy.value }
         assertFalse(file.exists())
 
         viewModel.undoTrash(viewModel.undoableTrash.value)
