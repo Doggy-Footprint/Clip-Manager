@@ -5,7 +5,6 @@
 #include <media/NdkMediaCodec.h>
 
 #include <atomic>
-#include <map>
 #include <optional>
 #include <chrono>
 #include <string>
@@ -24,6 +23,7 @@ extern "C" {
 #include "DecodeTimestamps.h"
 #include "DisposablePictures.h"
 #include "FramePacer.h"
+#include "KeyframeIndex.h"
 #include "MediaStreams.h"
 #include "MediaTimeline.h"
 #include "PacketQueue.h"
@@ -88,9 +88,6 @@ private:
     bool awaitFrameDemand(uint64_t generation);
     bool queuesFull() const;
     bool skipsDisposable(const AVPacket *packet) const;
-    struct KeyframeEntry { int64_t pts; int64_t pos; };
-    std::optional<KeyframeEntry> findKeyframeAtOrBefore(int64_t targetPts, uint64_t generation);
-    void recordVideoPacket(const AVPacket *packet);
     bool initVideoDecoder(AVCodecParameters *params);
     void closeVideoDecoder();
     void renderHwFrame(AVPacket *packet, uint64_t generation);
@@ -152,9 +149,7 @@ private:
     AVCodecParameters *videoParams_ = nullptr;
 
     bool isMpegTs_ = false;
-    std::map<int64_t, int64_t> keyframeIndex_;
-    int64_t maxKeyframeInterval_ = 0;
-    int64_t lastKeyframePts_ = AV_NOPTS_VALUE;
+    KeyframeIndex keyframes_;
     bool awaitingVideoKeyframe_ = false;
     int64_t firstKeyframePts_ = AV_NOPTS_VALUE;
     int64_t exactAudioStartMicros_ = AV_NOPTS_VALUE;

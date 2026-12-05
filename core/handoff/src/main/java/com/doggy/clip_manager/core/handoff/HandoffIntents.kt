@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.handoff
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.os.Parcel
 import android.webkit.MimeTypeMap
 import com.doggy.clip_manager.core.model.ViewerKind
 
@@ -49,4 +50,14 @@ internal fun openWithIntent(file: HandoffFile, title: CharSequence): Intent {
         .setDataAndType(file.uri, file.mimeType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return Intent.createChooser(target, title)
+}
+
+internal fun Intent.parcelledBytes(): Int {
+    val parcel = Parcel.obtain()
+    return try {
+        writeToParcel(parcel, 0)
+        parcel.dataSize()
+    } finally {
+        parcel.recycle()
+    }
 }

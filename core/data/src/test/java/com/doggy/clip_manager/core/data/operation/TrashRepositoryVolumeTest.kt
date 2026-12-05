@@ -44,7 +44,7 @@ class TrashRepositoryVolumeTest {
     }
 
     private fun payloadsIn(root: File): List<String> =
-        File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it != "metadata.json" }
+        File(root, ".clip_trash").listFiles().orEmpty().map { it.name }.filter { it !in setOf("metadata.json", "expiry-start") }
 
     @Test
     fun delete_aFileOnTheCardStaysOnTheCardAndUndoPutsItBack() = runTest {
@@ -78,7 +78,7 @@ class TrashRepositoryVolumeTest {
 
         assertEquals(1, payloadsIn(Environment.getExternalStorageDirectory()).size)
         assertEquals(1, payloadsIn(card).size)
-        assertEquals("card", File(card, ".clip_trash").listFiles().orEmpty().single { it.name != "metadata.json" }.readText())
+        assertEquals("card", File(File(card, ".clip_trash"), payloadsIn(card).single()).readText())
         assertEquals(setOf("note.txt", "song.mp3"), repository.list().map { it.name }.toSet())
 
         assertTrue(repository.empty().isSuccess)
@@ -133,6 +133,25 @@ class TrashRepositoryVolumeTest {
 
         assertEquals(TrashOutcome.Failed(FileOperationSource.Local(clip), TRASH_UNWRITABLE), outcome)
         assertEquals("card bytes", clip.readText())
+    }
+
+    @Test
+    fun list_ofAnExpiredEntryOnAReadOnlyCard_stillListsIt() = runTest {
+        val trash = File(card, ".clip_trash").apply { mkdirs() }
+        File(trash, "old-id").writeText("old")
+        File(trash, "metadata.json").writeText(
+            """[{"id":"old-id","name":"old.txt","originalParent":"${card.absolutePath}","archiveOrigin":"","deletedAtMillis":0}]""",
+        )
+        trash.setWritable(false)
+        val aWeekLater = TrashRepository(context, ArchiveRepository()) { 604_800_000L }
+
+        val listed = try {
+            aWeekLater.list()
+        } finally {
+            trash.setWritable(true)
+        }
+
+        assertEquals(listOf("old.txt"), listed.map { it.name })
     }
 
     @Test

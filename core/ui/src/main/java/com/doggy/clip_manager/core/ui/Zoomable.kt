@@ -15,7 +15,6 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -30,6 +29,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.lerp
@@ -90,10 +92,13 @@ class ZoomState(
     }
 
     internal suspend fun fling(velocity: Offset) = mutex.mutate {
-        AnimationState(Offset.VectorConverter, transform.offset, AnimationVector2D(velocity.x, velocity.y))
+        var travelled = Offset.Zero
+        AnimationState(Offset.VectorConverter, Offset.Zero, AnimationVector2D(velocity.x, velocity.y))
             .animateDecay(exponentialDecay()) {
-                val next = frame.clamp(transform.copy(offset = value))
-                if (next == transform) cancelAnimation()
+                val step = value - travelled
+                travelled = value
+                val next = frame.clamp(transform.copy(offset = transform.offset + step))
+                if (step != Offset.Zero && next == transform) cancelAnimation()
                 transform = next
             }
     }
@@ -110,7 +115,7 @@ fun Modifier.zoomable(state: ZoomState): Modifier = this
     .clipToBounds()
     .onSizeChanged { state.resize(it.toSize()) }
     .pointerInput(state) {
-        coroutineScope { detectTapGestures(onDoubleTap = { tap -> launch { state.toggle(tap) } }) }
+        coroutineScope { detectDoubleTap { tap -> launch { state.toggle(tap) } } }
     }
     .pointerInput(state) { coroutineScope { detectZoomAndPan(state, this) } }
     .graphicsLayer {
@@ -120,6 +125,20 @@ fun Modifier.zoomable(state: ZoomState): Modifier = this
         translationX = transform.offset.x
         translationY = transform.offset.y
     }
+
+private suspend fun PointerInputScope.detectDoubleTap(onDoubleTap: (Offset) -> Unit) = awaitEachGesture {
+    if (!awaitTap(awaitFirstDown())) return@awaitEachGesture
+    val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: return@awaitEachGesture
+    if (awaitTap(second)) onDoubleTap(second.position)
+}
+
+private suspend fun AwaitPointerEventScope.awaitTap(down: PointerInputChange): Boolean {
+    while (true) {
+        val changes = awaitPointerEvent().changes
+        if (changes.fastAny { it.isConsumed || (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) return false
+        if (changes.fastAll { !it.pressed }) return true
+    }
+}
 
 private suspend fun PointerInputScope.detectZoomAndPan(state: ZoomState, scope: CoroutineScope) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)

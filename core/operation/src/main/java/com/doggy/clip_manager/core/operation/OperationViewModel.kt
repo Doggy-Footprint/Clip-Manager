@@ -17,11 +17,15 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.io.File
 import javax.inject.Inject
 
@@ -45,11 +49,14 @@ class OperationViewModel @Inject constructor(
     private val _conflict = MutableStateFlow<FileOperationSource?>(null)
     val conflict: StateFlow<FileOperationSource?> = _conflict.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    internal val messages = Messages()
+    val message: StateFlow<String?> = messages.onScreen
+    val shellMessage: StateFlow<String?> = messages.inShell
 
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val work = Work()
+    val busy: StateFlow<Boolean> = work.busy
+    val transfer: StateFlow<TransferProgress?> = work.progress
+    val transferKind: StateFlow<TransferKind> = work.kind
 
     private val _trashEntries = MutableStateFlow<List<TrashEntry>>(emptyList())
     val trashEntries: StateFlow<List<TrashEntry>> = _trashEntries.asStateFlow()
@@ -68,12 +75,6 @@ class OperationViewModel @Inject constructor(
     val properties: StateFlow<PropertiesState?> = _properties.asStateFlow()
     private var propertiesJob: Job? = null
 
-    private val _transfer = MutableStateFlow<TransferProgress?>(null)
-    val transfer: StateFlow<TransferProgress?> = _transfer.asStateFlow()
-
-    private val _transferKind = MutableStateFlow(TransferKind.COPY)
-    val transferKind: StateFlow<TransferKind> = _transferKind.asStateFlow()
-
     private val _passwordRequest = MutableStateFlow<ArchivePasswordRequest?>(null)
     val passwordRequest: StateFlow<ArchivePasswordRequest?> = _passwordRequest.asStateFlow()
 
@@ -82,13 +83,12 @@ class OperationViewModel @Inject constructor(
 
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
-    private fun bumpRefresh() {
-        _refreshTick.value++
-    }
+    private fun bumpRefresh() = _refreshTick.update { it + 1 }
 
     private var paste: PasteSession? = null
     private var pasteJob: Job? = null
     private var extraction: Job? = null
+    private var deletion: Job? = null
     private var pendingConsent: PendingConsent? = null
 
     fun enterSelection() {
@@ -108,6 +108,14 @@ class OperationViewModel @Inject constructor(
     fun clearSelection() {
         _selectionMode.value = false
         _selected.value = Selection()
+    }
+
+    private fun refusedWhileBusy(inShell: Boolean = false, why: String = "다른 작업이 끝난 뒤에 다시 하세요"): Boolean =
+        work.running.also { if (it) messages.say(why, inShell) }
+
+    private fun deselect(sources: List<FileOperationSource>) {
+        _selected.value = _selected.value.without(sources)
+        if (_selected.value.isEmpty()) _selectionMode.value = false
     }
 
     fun toggle(source: FileOperationSource) {
@@ -131,14 +139,12 @@ class OperationViewModel @Inject constructor(
 
     fun paste(destination: OperationDestination) {
         val sources = staging.sources.value
-        if (sources.isEmpty() || _busy.value) return
+        if (sources.isEmpty() || refusedWhileBusy()) return
         val move = staging.move.value
-        val session = PasteSession(fileOperationRepository, sources, destination, move) { _transfer.value = it }
+        val session = PasteSession(fileOperationRepository, sources, destination, move) { work.report(it) }
         staging.clear()
         paste = session
-        _busy.value = true
-        _transferKind.value = if (move) TransferKind.MOVE else TransferKind.COPY
-        _transfer.value = session.progress
+        work.begin(if (move) TransferKind.MOVE else TransferKind.COPY, session.progress)
         launchPaste {
             session.measure()
             runPasteQueue(session, ConflictPolicy.ASK)
@@ -150,8 +156,7 @@ class OperationViewModel @Inject constructor(
     }
 
     private suspend fun runPasteQueue(session: PasteSession, firstPolicy: ConflictPolicy?) {
-        _busy.value = true
-        _transfer.value = session.progress
+        work.resume(session.progress)
         var policy = firstPolicy
         while (true) {
             val source = session.next ?: break
@@ -175,21 +180,19 @@ class OperationViewModel @Inject constructor(
 
     private fun pausePaste() {
         pasteJob = null
-        _transfer.value = null
-        _busy.value = false
+        work.end()
     }
 
     private fun finishPaste(summary: String) {
         paste = null
         pasteJob = null
-        _transfer.value = null
-        _busy.value = false
-        _message.value = summary
+        messages.say(summary)
         bumpRefresh()
+        work.end()
     }
 
     fun cancelTransfer() {
-        extraction?.let { it.cancel(); return }
+        listOfNotNull(extraction, deletion).firstOrNull { it.isActive }?.let { it.cancel(); return }
         val job = pasteJob ?: return
         val session = paste ?: return
         pasteJob = null
@@ -215,49 +218,58 @@ class OperationViewModel @Inject constructor(
     }
 
     fun delete(sources: List<FileOperationSource>, offerUndo: Boolean = false) {
-        if (sources.isEmpty()) return
-        viewModelScope.launch { runDeleteQueue(sources, if (offerUndo) emptyList() else null, undoInShell = false) }
+        if (sources.isNotEmpty()) startDelete(sources, if (offerUndo) emptyList() else null, undoInShell = false)
     }
 
-    fun deleteOfferingShellUndo(sources: List<FileOperationSource>) {
-        if (sources.isEmpty()) return
-        viewModelScope.launch { runDeleteQueue(sources, emptyList(), undoInShell = true) }
+    fun deleteOfferingShellUndo(sources: List<FileOperationSource>): Boolean =
+        sources.isNotEmpty() && startDelete(sources, emptyList(), undoInShell = true)
+
+    private fun startDelete(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean): Boolean {
+        if (refusedWhileBusy(inShell = undoInShell)) return false
+        work.begin(TransferKind.DELETE)
+        deletion = viewModelScope.launch { runDeleteQueue(sources, restorable, undoInShell) }
+        return true
     }
 
     private suspend fun runDeleteQueue(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean) {
-        _busy.value = true
-        var remaining = sources
+        var done = 0
         var trashed = restorable
-        while (remaining.isNotEmpty()) {
-            val source = remaining.first()
-            val outcome = try {
-                trashRepository.delete(listOf(source)).first()
-            } catch (e: ConsentRequiredException) {
-                pendingConsent = PendingConsent.DeleteRetry(source, remaining.drop(1), trashed, undoInShell)
-                _consentRequest.value = e.intentSender
-                _busy.value = false
-                return
+        try {
+            for (source in sources) {
+                yield()
+                work.report(TransferProgress(filesDone = done, filesTotal = sources.size, currentName = source.name))
+                val outcome = try {
+                    withContext(NonCancellable) { trashRepository.delete(listOf(source)).first() }
+                } catch (e: ConsentRequiredException) {
+                    pendingConsent = PendingConsent.DeleteRetry(sources.drop(done), trashed, undoInShell)
+                    _consentRequest.value = e.intentSender
+                    return
+                }
+                when (outcome) {
+                    is TrashOutcome.Failed -> messages.say(outcome.error)
+                    is TrashOutcome.Trashed -> if (outcome.source !is FileOperationSource.Archived) trashed = trashed?.plus(outcome.entry)
+                }
+                done++
             }
-            when (outcome) {
-                is TrashOutcome.Failed -> _message.value = outcome.error
-                is TrashOutcome.Trashed -> if (outcome.source !is FileOperationSource.Archived) trashed = trashed?.plus(outcome.entry)
-            }
-            remaining = remaining.drop(1)
+        } finally {
+            val paused = pendingConsent is PendingConsent.DeleteRetry
+            if (!paused && done < sources.size) messages.say("취소됨, 완료 ${done}건")
+            if (!paused && !trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
+            deselect(sources.take(done))
+            bumpRefresh()
+            work.end()
         }
-        _busy.value = false
-        clearSelection()
-        if (!trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
-        bumpRefresh()
     }
 
-    fun undoTrash(entries: List<TrashEntry>) {
+    fun undoTrash(entries: List<TrashEntry>, inShell: Boolean = false) {
         if (entries == trashUndo.onScreen.value) trashUndo.dropFromScreen()
+        if (refusedWhileBusy(inShell, why = "다른 작업 중이라 되돌리지 못했습니다. 휴지통에서 복원하세요")) return
+        work.begin(TransferKind.RESTORE, TransferProgress(currentName = entries.firstOrNull()?.name))
         viewModelScope.launch {
-            _busy.value = true
             val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
-            failure?.let { _message.value = it.message ?: "복원 실패" }
-            _busy.value = false
+            failure?.let { messages.say(it.message ?: "복원 실패") }
             bumpRefresh()
+            work.end()
         }
     }
 
@@ -289,45 +301,42 @@ class OperationViewModel @Inject constructor(
         fileOperationRepository.claimZipName(parent, name).also { if (it is NameChange.Done) zip(sources, it.file) }
 
     fun zip(sources: List<FileOperationSource>, target: File) {
-        if (sources.isEmpty()) return
+        if (sources.isEmpty() || refusedWhileBusy()) return
+        work.begin(TransferKind.ZIP, TransferProgress(currentName = target.name))
         viewModelScope.launch {
-            _busy.value = true
             val result = fileOperationRepository.zip(sources, target)
-            result.exceptionOrNull()?.let { _message.value = it.message ?: "ZIP 생성 실패" }
-            _busy.value = false
+            result.exceptionOrNull()?.let { messages.say(it.message ?: "ZIP 생성 실패") }
             result.onSuccess {
-                clearSelection()
+                deselect(sources)
                 _created.value = it
                 bumpRefresh()
             }
+            work.end()
         }
     }
 
     fun extract(archive: File, password: CharArray? = null) {
-        if (_busy.value) return
-        _busy.value = true
-        _transferKind.value = TransferKind.EXTRACT
-        _transfer.value = TransferProgress()
+        if (refusedWhileBusy()) return
+        work.begin(TransferKind.EXTRACT)
         extraction = viewModelScope.launch {
             try {
                 fileOperationRepository.extract(archive, password) {
                     _passwordRequest.value = null
-                    _transfer.value = it
+                    work.report(it)
                 }.onSuccess {
                     _created.value = it
                     bumpRefresh()
                 }.onFailure { error ->
                     val ask = passwordRequestFor(archive, error)
                     _passwordRequest.value = ask
-                    if (ask == null) _message.value = "압축을 풀 수 없습니다: ${error.message}"
+                    if (ask == null) messages.say("압축을 풀 수 없습니다: ${error.message}")
                 }
             } catch (e: CancellationException) {
-                _message.value = "취소됨"
+                messages.say("취소됨")
                 throw e
             } finally {
                 extraction = null
-                _transfer.value = null
-                _busy.value = false
+                work.end()
             }
         }
     }
@@ -350,27 +359,27 @@ class OperationViewModel @Inject constructor(
     }
 
     fun restore(id: String) {
+        if (refusedWhileBusy()) return
+        work.begin(TransferKind.RESTORE, TransferProgress(currentName = _trashEntries.value.firstOrNull { it.id == id }?.name))
         viewModelScope.launch {
-            _busy.value = true
             val result = trashRepository.restore(id)
-            result.exceptionOrNull()?.let { _message.value = it.message ?: "복원 실패" }
+            result.exceptionOrNull()?.let { messages.say(it.message ?: "복원 실패") }
             _trashEntries.value = trashRepository.list()
-            _busy.value = false
             if (result.isSuccess) bumpRefresh()
+            work.end()
         }
     }
 
-    fun consumeMessage() {
-        _message.value = null
-    }
+    fun consumeMessage() = messages.consume()
 
     fun emptyTrash() {
+        if (refusedWhileBusy()) return
+        work.begin(TransferKind.EMPTY_TRASH)
         viewModelScope.launch {
-            _busy.value = true
             val result = trashRepository.empty()
-            result.exceptionOrNull()?.let { _message.value = it.message ?: "휴지통 비우기 실패" }
+            result.exceptionOrNull()?.let { messages.say(it.message ?: "휴지통 비우기 실패") }
             _trashEntries.value = trashRepository.list()
-            _busy.value = false
+            work.end()
         }
     }
 
@@ -378,16 +387,14 @@ class OperationViewModel @Inject constructor(
         _consentRequest.value = null
         val pending = pendingConsent ?: return
         pendingConsent = null
-        if (!granted) _message.value = "권한 동의가 거부되었습니다"
+        if (!granted) messages.say("권한 동의가 거부되었습니다")
         when (pending) {
             is PendingConsent.PasteRetry -> {
                 val session = paste ?: return
                 if (!granted) session.dropNext()
                 launchPaste { runPasteQueue(session, null) }
             }
-            is PendingConsent.DeleteRetry -> viewModelScope.launch {
-                runDeleteQueue(if (granted) listOf(pending.source) + pending.remaining else pending.remaining, pending.restorable, pending.undoInShell)
-            }
+            is PendingConsent.DeleteRetry -> startDelete(if (granted) pending.sources else pending.sources.drop(1), pending.restorable, pending.undoInShell)
         }
     }
 }

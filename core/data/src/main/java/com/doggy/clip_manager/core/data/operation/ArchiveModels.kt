@@ -17,6 +17,7 @@ enum class ArchiveFailure(val message: String) {
     UNSUPPORTED_METHOD("지원하지 않는 압축 방식입니다"),
     UNSAFE_ENTRY("저장소 밖을 가리키는 위험한 항목이 들어 있습니다"),
     TOO_LARGE("항목이 너무 커서 열 수 없습니다"),
+    NOT_ENOUGH_MEMORY("메모리가 부족해 열 수 없습니다"),
 }
 
 class ArchiveException(val failure: ArchiveFailure) : Exception(failure.message)

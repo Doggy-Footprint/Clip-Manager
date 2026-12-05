@@ -7,8 +7,13 @@ import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -100,6 +105,18 @@ private const val CEN_SIGNATURE = 0x02014b50
 private const val EOCD_FIXED_SIZE = 22
 private const val CEN_FIXED_SIZE = 46
 private const val MAX_COMMENT_SIZE = 65535
+private const val UTF8_NAME_FLAG = 0x0800
+
+private val cp949: Charset by lazy {
+    Charset.forName(listOf("x-windows-949", "MS949", "windows-949", "EUC-KR").first(Charset::isSupported))
+}
+
+private val cp437: Charset by lazy { Charset.forName("Cp437") }
+
+private class CentralDirectoryEntry(val method: Int, val namedInUtf8: Boolean, val name: ByteArray) {
+    val decodedName: String
+        get() = if (namedInUtf8) String(name, Charsets.UTF_8) else name.strictlyIn(Charsets.UTF_8) ?: name.strictlyIn(cp949) ?: String(name, cp437)
+}
 
 private fun readLeShort(buffer: ByteArray, offset: Int): Int =
     (buffer[offset].toInt() and 0xFF) or ((buffer[offset + 1].toInt() and 0xFF) shl 8)
@@ -112,8 +129,8 @@ private fun readLeInt(buffer: ByteArray, offset: Int): Int =
 
 private fun readLeUInt(buffer: ByteArray, offset: Int): Long = readLeInt(buffer, offset).toLong() and 0xFFFFFFFFL
 
-private fun readCentralDirectoryMethods(archive: File): List<Int>? =
-    java.io.RandomAccessFile(archive, "r").use { raf ->
+private fun readCentralDirectory(archive: File): List<CentralDirectoryEntry>? =
+    RandomAccessFile(archive, "r").use { raf ->
         val fileLength = raf.length()
         if (fileLength < EOCD_FIXED_SIZE) return null
         val scanSize = minOf(fileLength, (EOCD_FIXED_SIZE + MAX_COMMENT_SIZE).toLong()).toInt()
@@ -131,46 +148,52 @@ private fun readCentralDirectoryMethods(archive: File): List<Int>? =
         val totalEntries = readLeShort(tail, eocdOffset + 10)
         val centralDirOffset = readLeUInt(tail, eocdOffset + 16)
         if (centralDirOffset < 0 || centralDirOffset >= fileLength) return null
-        val methods = mutableListOf<Int>()
+        val entries = mutableListOf<CentralDirectoryEntry>()
         raf.seek(centralDirOffset)
         val header = ByteArray(CEN_FIXED_SIZE)
         repeat(totalEntries) {
             raf.readFully(header)
             if (readLeInt(header, 0) != CEN_SIGNATURE) return null
-            methods += readLeShort(header, 10)
-            val nameLen = readLeShort(header, 28)
-            val extraLen = readLeShort(header, 30)
-            val commentLen = readLeShort(header, 32)
-            raf.skipBytes(nameLen + extraLen + commentLen)
+            val name = ByteArray(readLeShort(header, 28)).also { raf.readFully(it) }
+            entries += CentralDirectoryEntry(readLeShort(header, 10), readLeShort(header, 8) and UTF8_NAME_FLAG != 0, name)
+            raf.skipBytes(readLeShort(header, 30) + readLeShort(header, 32))
         }
-        methods
+        entries
     }
 
-private fun rejectUnsupportedZipMethod(archive: File) {
-    try {
-        val methods = readCentralDirectoryMethods(archive) ?: return
-        if (methods.any { it !in SUPPORTED_ZIP_METHODS }) {
-            throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
-        }
-    } catch (_: java.io.IOException) {
+private fun ByteArray.strictlyIn(charset: Charset): String? = try {
+    charset.newDecoder().decode(ByteBuffer.wrap(this)).toString()
+} catch (e: CharacterCodingException) {
+    null
+}
+
+private fun openZip(archive: File): ZipFile {
+    val central = try {
+        readCentralDirectory(archive)
+    } catch (_: IOException) {
+        null
     }
+    if (central != null && central.any { it.method !in SUPPORTED_ZIP_METHODS }) throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
+    val zipFile = try {
+        ZipFile(archive)
+    } catch (e: Exception) {
+        throw ArchiveException(ArchiveFailure.CORRUPT)
+    }
+    val headers = try {
+        zipFile.fileHeaders
+    } catch (e: Zip4jException) {
+        throw zip4jFailure(e)
+    } catch (e: Exception) {
+        throw ArchiveException(ArchiveFailure.CORRUPT)
+    }
+    if (central != null && central.size == headers.size) headers.zip(central).forEach { (header, entry) -> header.fileName = entry.decodedName }
+    return zipFile
 }
 
 internal object ZipFormatHandler : ArchiveFormatHandler {
     override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> {
-        rejectUnsupportedZipMethod(archive)
-        val zipFile = try {
-            ZipFile(archive)
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
-        val headers: List<FileHeader> = try {
-            zipFile.fileHeaders
-        } catch (e: Zip4jException) {
-            throw zip4jFailure(e)
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
+        val zipFile = openZip(archive)
+        val headers: List<FileHeader> = zipFile.fileHeaders
         val encrypted = headers.any { it.isEncrypted }
         if (encrypted) {
             if (password == null) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
@@ -196,12 +219,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
     }
 
     override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
-        rejectUnsupportedZipMethod(archive)
-        val zipFile = try {
-            ZipFile(archive)
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.CORRUPT)
-        }
+        val zipFile = openZip(archive)
         if (password != null) zipFile.setPassword(password)
         return ZipEntryReader(zipFile, password != null)
     }

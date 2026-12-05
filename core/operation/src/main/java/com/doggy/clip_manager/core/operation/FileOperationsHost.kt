@@ -29,6 +29,7 @@ import dagger.multibindings.IntoSet
 import javax.inject.Inject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 
 internal class FileOperationsHost @Inject constructor() : RootContent {
     @Composable
@@ -44,24 +45,30 @@ internal fun FileOperationsContent(operations: OperationViewModel) {
     LaunchedEffect(consentRequest) {
         consentRequest?.let { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
     }
-    ShellUndoHost(operations)
+    ShellSnackbars(operations)
     TransferProgressHost(operations)
     ArchivePasswordHost(operations)
 }
 
 @Composable
-private fun ShellUndoHost(operations: OperationViewModel) {
+private fun ShellSnackbars(operations: OperationViewModel) {
     val resources = LocalContext.current.resources
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(operations) {
         operations.shellUndoableTrash.filter { it.isNotEmpty() }.collectLatest { entries ->
-            operations.takeShellUndo()
             val result = snackbars.showSnackbar(
                 resources.getString(R.string.core_operation_trashed, entries.size),
                 actionLabel = resources.getString(R.string.core_operation_undo),
                 duration = SnackbarDuration.Long,
             )
-            if (result == SnackbarResult.ActionPerformed) operations.undoTrash(entries)
+            operations.takeShellUndo()
+            if (result == SnackbarResult.ActionPerformed) operations.undoTrash(entries, inShell = true)
+        }
+    }
+    LaunchedEffect(operations) {
+        operations.shellMessage.filterNotNull().collectLatest { text ->
+            snackbars.showSnackbar(text)
+            operations.messages.consume(inShell = true)
         }
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) { SnackbarHost(snackbars) }
