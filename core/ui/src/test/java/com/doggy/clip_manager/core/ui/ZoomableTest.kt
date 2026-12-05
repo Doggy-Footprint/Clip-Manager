@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import kotlin.math.min
@@ -62,6 +63,21 @@ class ZoomableTest {
     }
 
     @Test
+    fun twoQuickSwipes_atFit_doNotZoom() {
+        val zoom = ZoomState(landscape)
+        composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
+
+        composeTestRule.onNodeWithTag("zoom").performTouchInput {
+            swipeDown(startY = height * 0.25f, endY = height * 0.75f, durationMillis = 80)
+            advanceEventTime(50)
+            swipeDown(startY = height * 0.25f, endY = height * 0.75f, durationMillis = 80)
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(ZoomTransform.Identity, zoom.transform)
+    }
+
+    @Test
     fun pinch_zoomsAroundTheFingers_upToTheMaximum() {
         val zoom = ZoomState(landscape)
         composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
@@ -91,6 +107,26 @@ class ZoomableTest {
         val fit = min(viewport.width / screenshot.width, viewport.height / screenshot.height)
         val shownWidth = screenshot.width * fit * zoom.transform.scale
         assertTrue("shown $shownWidth px wide", shownWidth >= screenshot.width)
+    }
+
+    @Test
+    fun flick_whileZoomed_keepsGlidingAfterTheFingerLifts() {
+        val zoom = ZoomState(landscape)
+        composeTestRule.setContent { Box(Modifier.fillMaxSize().zoomable(zoom).testTag("zoom")) }
+        composeTestRule.onNodeWithTag("zoom").performTouchInput { doubleClick(center) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("zoom").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(-5f, 0f)) }
+            repeat(9) { moveBy(Offset(5f, 0f)) }
+            up()
+        }
+        val released = zoom.transform.offset.x
+        composeTestRule.mainClock.advanceTimeBy(2_000)
+
+        assertTrue("let go at $released, came to rest at ${zoom.transform.offset.x}", zoom.transform.offset.x > released)
     }
 
     @Test

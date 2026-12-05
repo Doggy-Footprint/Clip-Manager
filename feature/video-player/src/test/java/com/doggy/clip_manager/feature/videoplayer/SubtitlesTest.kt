@@ -106,20 +106,88 @@ class SubtitlesTest {
     }
 
     @Test
+    fun decode_utf16LittleEndianWithBom_theNotepadUnicodeFile() {
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + oneCue("안녕하세요").toByteArray(Charsets.UTF_16LE)
+
+        assertEquals("안녕하세요", parseSrt(decodeSubtitle(bytes)).single().text)
+    }
+
+    @Test
+    fun decode_utf16BigEndianWithBom() {
+        val bytes = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + oneCue("안녕하세요").toByteArray(Charsets.UTF_16BE)
+
+        assertEquals("안녕하세요", parseSrt(decodeSubtitle(bytes)).single().text)
+    }
+
+    @Test
+    fun decode_utf16WithoutBom_isRecognisedByItsZeroBytes() {
+        val text = oneCue("가나다라마바사아자차카타파하 가나다라마바사아자차카타파하")
+
+        assertEquals(parseSrt(text), parseSrt(decodeSubtitle(text.toByteArray(Charsets.UTF_16LE))))
+        assertEquals(parseSrt(text), parseSrt(decodeSubtitle(text.toByteArray(Charsets.UTF_16BE))))
+    }
+
+    @Test
     fun sidecar_loadsSrtWithTheVideoBaseName() {
         val video = temp.newFile("movie.mp4")
         temp.newFile("movie.srt").writeText(twoCues)
         temp.newFile("other.srt").writeText(twoCues.replace("Second", "Other"))
 
-        assertEquals("Second line", loadSidecarSubtitles(video.path)?.track?.textAt(3_500))
+        assertEquals("Second line", loadSidecarSubtitles(video.path, "ko").single().track.textAt(3_500))
     }
 
     @Test
     fun sidecar_missingOrEmptyGivesNoTrack() {
         val video = temp.newFile("lonely.mp4")
-        assertNull(loadSidecarSubtitles(video.path))
+        assertEquals(emptyList<ExternalSubtitles>(), loadSidecarSubtitles(video.path, "ko"))
 
         temp.newFile("lonely.srt").writeText("not a subtitle")
-        assertNull(loadSidecarSubtitles(video.path))
+        assertEquals(emptyList<ExternalSubtitles>(), loadSidecarSubtitles(video.path, "ko"))
     }
+
+    @Test
+    fun sidecar_utf16FileWithBom_loads() {
+        val video = temp.newFile("movie.mp4")
+        temp.newFile("movie.srt").writeBytes(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + oneCue("안녕하세요").toByteArray(Charsets.UTF_16LE))
+
+        assertEquals("안녕하세요", loadSidecarSubtitles(video.path, "ko").single().track.textAt(1_000))
+    }
+
+    @Test
+    fun sidecar_withALanguageCode_isFound() {
+        val video = temp.newFile("movie.mp4")
+        temp.newFile("movie.ko.srt").writeText(oneCue("한국어"))
+
+        assertEquals(listOf("movie.ko.srt"), loadSidecarSubtitles(video.path, "en").map { it.fileName })
+    }
+
+    @Test
+    fun sidecars_putTheDeviceLanguageFirst_thenThePlainName_thenTheRestByName() {
+        val video = temp.newFile("movie.mp4")
+        listOf("movie.srt", "movie.en.srt", "movie.ko.srt", "movie.jpn.srt").forEach { temp.newFile(it).writeText(oneCue(it)) }
+
+        assertEquals(
+            listOf("movie.ko.srt", "movie.srt", "movie.en.srt", "movie.jpn.srt"),
+            loadSidecarSubtitles(video.path, "ko").map { it.fileName },
+        )
+        assertEquals(
+            listOf("movie.jpn.srt", "movie.srt", "movie.en.srt", "movie.ko.srt"),
+            loadSidecarSubtitles(video.path, "ja").map { it.fileName },
+        )
+        assertEquals(
+            listOf("movie.srt", "movie.en.srt", "movie.jpn.srt", "movie.ko.srt"),
+            loadSidecarSubtitles(video.path, "fr").map { it.fileName },
+        )
+    }
+
+    @Test
+    fun sidecars_threeLetterAndRegionalCodesCount_otherSuffixesDoNot() {
+        val video = temp.newFile("movie.mp4")
+        listOf("movie.kor.srt", "movie.en-US.srt", "movie.part2.srt", "movie.forced.srt", "moviex.ko.srt", "other.ko.srt")
+            .forEach { temp.newFile(it).writeText(oneCue(it)) }
+
+        assertEquals(listOf("movie.kor.srt", "movie.en-US.srt"), loadSidecarSubtitles(video.path, "ko").map { it.fileName })
+    }
+
+    private fun oneCue(text: String) = "1\r\n00:00:01,000 --> 00:00:04,000\r\n$text\r\n"
 }

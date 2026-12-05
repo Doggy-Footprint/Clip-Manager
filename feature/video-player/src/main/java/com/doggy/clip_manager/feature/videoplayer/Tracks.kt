@@ -8,7 +8,7 @@ import java.util.MissingResourceException
 
 internal sealed interface SubtitleChoice {
     data object Off : SubtitleChoice
-    data object External : SubtitleChoice
+    data class External(val fileName: String) : SubtitleChoice
     data class Embedded(val streamIndex: Int) : SubtitleChoice
 }
 
@@ -16,12 +16,18 @@ internal data class TrackChoices(
     val audio: List<MediaTrack> = emptyList(),
     val selectedAudio: Int? = null,
     val subtitles: List<MediaTrack> = emptyList(),
-    val externalSubtitle: String? = null,
+    val externalSubtitles: List<String> = emptyList(),
     val subtitle: SubtitleChoice = SubtitleChoice.Off,
 )
 
-internal fun firstEmbeddedSubtitle(subtitles: List<MediaTrack>): SubtitleChoice =
-    subtitles.firstOrNull { it.playable }?.let { SubtitleChoice.Embedded(it.streamIndex) } ?: SubtitleChoice.Off
+internal fun preferredSubtitle(subtitles: List<MediaTrack>, deviceLanguage: String): SubtitleChoice {
+    val playable = subtitles.filter { it.playable }
+    val device = languageCode(deviceLanguage)
+    val pick = playable.firstOrNull { it.forced }
+        ?: playable.firstOrNull { device != null && languageCode(it.language) == device }
+        ?: playable.firstOrNull { it.isDefault }
+    return pick?.let { SubtitleChoice.Embedded(it.streamIndex) } ?: SubtitleChoice.Off
+}
 
 private val BIBLIOGRAPHIC_CODES = mapOf(
     "alb" to "sqi", "arm" to "hye", "baq" to "eus", "bur" to "mya", "chi" to "zho", "cze" to "ces",
@@ -40,9 +46,17 @@ private fun iso3(code: String): String? = try {
     null
 }
 
+private fun languageKey(code: String?): String? =
+    code?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')?.takeUnless { it.isEmpty() || it == "und" }
+
+internal fun languageCode(code: String?): String? {
+    val key = languageKey(code) ?: return null
+    return if (key.length == 2) key else LANGUAGES_BY_ISO3[BIBLIOGRAPHIC_CODES[key] ?: key]
+}
+
 internal fun languageName(code: String?, display: Locale = Locale.KOREAN): String? {
-    val key = code?.trim()?.lowercase(Locale.ROOT)?.takeUnless { it.isEmpty() || it == "und" } ?: return null
-    val language = if (key.length == 2) key else LANGUAGES_BY_ISO3[BIBLIOGRAPHIC_CODES[key] ?: key]
+    languageKey(code) ?: return null
+    val language = languageCode(code)
     val name = language?.let { Locale.forLanguageTag(it).getDisplayLanguage(display) }
     return name?.takeUnless { it.isEmpty() || it.equals(language, ignoreCase = true) } ?: code
 }

@@ -51,6 +51,30 @@ class BrowserScreenSideSelectionScreenshotTest {
     @Test
     fun selectionBars_onTheFoldInnerScreenSide_fitTheWidth() = capture("fold_inner", WIDE_SIDE_WIDTH, FOLD_INNER_HEIGHT, compact = false)
 
+    @Test
+    fun search_inThePhoneLandscapeStrip_keepsTheFieldAndResults() {
+        composeTestRule.setContent {
+            ClipTheme(darkTheme = false, dynamicColor = false) {
+                Surface(Modifier.size(THIN_SIDE_WIDTH, PHONE_LANDSCAPE_HEIGHT).testTag(SIDE)) {
+                    Box {
+                        BrowserScreen(
+                            uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
+                            permissionGranted = true,
+                            onRequestPermission = {},
+                            onEntryClick = {},
+                            onNavigateUp = {},
+                            compact = true,
+                            search = FolderSearch("trip", results = listOf(entries[2]), complete = true),
+                            onSearchChange = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(SIDE).captureRoboImage("src/test/screenshots/BrowserScreen_search_phone_landscape.png")
+    }
+
     private fun capture(name: String, width: Dp, height: Dp, compact: Boolean) {
         val context = composeTestRule.activity
         val archives = ArchiveRepository()

@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import javax.inject.Inject
 
 private const val RESUME_LOOKUP_LIMIT = 500
@@ -38,17 +39,19 @@ class PlayerViewModel @Inject internal constructor(
         private set
     var resumedAtMs: Long? by mutableStateOf(null)
         private set
+    var isPlaying: Boolean by mutableStateOf(false)
+        private set
     internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
     private var tracks: List<MediaTrack> by mutableStateOf(emptyList())
     private var audioTrack: Int? by mutableStateOf(null)
-    private var externalSubtitles: ExternalSubtitles? by mutableStateOf(null)
+    private var externalSubtitles: List<ExternalSubtitles> by mutableStateOf(emptyList())
     internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
     internal val trackChoices: TrackChoices
         get() = TrackChoices(
             audio = tracks.filter { it.kind == TrackKind.AUDIO },
             selectedAudio = audioTrack,
             subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
-            externalSubtitle = externalSubtitles?.fileName,
+            externalSubtitles = externalSubtitles.map { it.fileName },
             subtitle = subtitleChoice,
         )
     internal val speed: Float get() = speedSession.speed
@@ -62,6 +65,7 @@ class PlayerViewModel @Inject internal constructor(
         val ok = next.open(newPath)
         path = newPath
         player = next
+        isPlaying = false
         opened = ok
         durationMs = if (ok) next.durationMs() else 0L
         videoAspectRatio = if (ok && next.videoWidth() > 0 && next.videoHeight() > 0) {
@@ -72,14 +76,15 @@ class PlayerViewModel @Inject internal constructor(
         resumedAtMs = null
         tracks = if (ok) next.tracks() else emptyList()
         audioTrack = if (ok) next.audioTrack() else null
-        externalSubtitles = null
-        subtitleChoice = firstEmbeddedSubtitle(trackChoices.subtitles)
+        externalSubtitles = emptyList()
+        subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
         subtitleJob = viewModelScope.launch {
-            externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath) } ?: return@launch
-            subtitleChoice = SubtitleChoice.External
+            externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath, Locale.getDefault().language) }
+            val preferred = externalSubtitles.firstOrNull() ?: return@launch
+            subtitleChoice = SubtitleChoice.External(preferred.fileName)
         }
     }
 
@@ -88,7 +93,33 @@ class PlayerViewModel @Inject internal constructor(
         startJob?.cancel()
         subtitleJob?.cancel()
         player.release()
+        isPlaying = false
         path = null
+    }
+
+    internal fun play() {
+        player.play()
+        isPlaying = player.isPlaying()
+    }
+
+    internal fun pause() {
+        player.pause()
+        isPlaying = player.isPlaying()
+    }
+
+    internal fun togglePlayback() {
+        if (isPlaying) return pause()
+        if (player.isEnded()) player.seekTo(0, SeekMode.EXACT)
+        play()
+    }
+
+    internal fun finish(queue: PlayQueue?) {
+        when (endAction(repeatMode, queue?.has(1) == true)) {
+            EndAction.STOP -> pause()
+            EndAction.REPLAY -> player.seekTo(0, SeekMode.EXACT)
+            EndAction.NEXT -> queue?.move(1)
+            EndAction.FIRST -> if (queue?.moveToFirst() != true) player.seekTo(0, SeekMode.EXACT)
+        }
     }
 
     internal fun selectAudioTrack(streamIndex: Int) {
@@ -97,7 +128,7 @@ class PlayerViewModel @Inject internal constructor(
 
     internal fun subtitleAt(positionMs: Long): String? = when (val choice = subtitleChoice) {
         SubtitleChoice.Off -> null
-        SubtitleChoice.External -> externalSubtitles?.track?.textAt(positionMs)
+        is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.fileName == choice.fileName }?.track?.textAt(positionMs)
         is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, positionMs)
     }
 
@@ -120,7 +151,7 @@ class PlayerViewModel @Inject internal constructor(
             next.seekTo(resumeMs, SeekMode.EXACT)
             resumedAtMs = resumeMs
         }
-        next.play()
+        play()
     }
 
     override fun onCleared() {

@@ -36,6 +36,7 @@ import java.io.File
 
 private const val CONTROLS_AUTO_HIDE_MS = 5_000L
 private const val SUBTITLE_POLL_MS = 50L
+private const val POSITION_POLL_MS = 200L
 
 @Composable
 internal fun PlayerPane(
@@ -67,9 +68,14 @@ internal fun PlayerPane(
         viewModel.open(path)
         metadataViewModel.bind(path, MediaKind.VIDEO)
     }
-    DisposableEffect(viewModel) { onDispose { viewModel.saveProgress() } }
+    DisposableEffect(viewModel) {
+        onDispose {
+            viewModel.pause()
+            viewModel.saveProgress()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        viewModel.player.pause()
+        viewModel.pause()
         viewModel.saveProgress()
     }
     val currentPath = viewModel.path ?: return
@@ -106,8 +112,6 @@ private fun PlayerContent(
     val aspectPreference = remember(context) { AspectModePreference(context) }
     var aspectMode by remember { mutableStateOf(aspectPreference.mode) }
 
-    DisposableEffect(player) { onDispose { player.pause() } }
-
     LaunchedEffect(viewModel.resumedAtMs) {
         if (viewModel.resumedAtMs == null) return@LaunchedEffect
         seekHistory.record(0)
@@ -117,37 +121,33 @@ private fun PlayerContent(
 
     var sliderPositionMs by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var isPlaying by remember { mutableStateOf(player.isPlaying()) }
     var wasPlayingBeforeDrag by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionCount by remember { mutableIntStateOf(0) }
-    var endedAtMs by remember { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(isDragging) {
-        var previousPositionMs = -1L
-        while (!isDragging) {
-            val isSeeking = player.isSeeking()
-            val positionMs = player.positionMs()
-            sliderPositionMs = positionMs.toFloat()
-            isPlaying = player.isPlaying()
-            if (reachedEnd(previousPositionMs, positionMs, durationMs, isPlaying, isSeeking)) {
-                endedAtMs = positionMs
-                player.finish(viewModel.repeatMode, queue)
-                isPlaying = player.isPlaying()
-            }
-            previousPositionMs = positionMs
-            delay(200)
+    val isPlaying = viewModel.isPlaying
+    LaunchedEffect(isDragging, isPlaying) {
+        if (isDragging) return@LaunchedEffect
+        sliderPositionMs = player.positionMs().toFloat()
+        while (isPlaying) {
+            if (player.isEnded()) viewModel.finish(queue)
+            delay(POSITION_POLL_MS)
+            sliderPositionMs = player.positionMs().toFloat()
         }
     }
 
     val trackChoices = viewModel.trackChoices
     var subtitleText by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitle) {
-        subtitleText = null
-        if (trackChoices.subtitle == SubtitleChoice.Off) return@LaunchedEffect
-        while (true) {
-            subtitleText = viewModel.subtitleAt(player.positionMs())
+    val pausedAtMs = if (isPlaying) null else sliderPositionMs.toLong()
+    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
+        if (trackChoices.subtitle == SubtitleChoice.Off) {
+            subtitleText = null
+            return@LaunchedEffect
+        }
+        subtitleText = viewModel.subtitleAt(player.positionMs())
+        while (isPlaying) {
             delay(SUBTITLE_POLL_MS)
+            subtitleText = viewModel.subtitleAt(player.positionMs())
         }
     }
 
@@ -193,7 +193,7 @@ private fun PlayerContent(
         fileActions = fileActions?.let { actions ->
             actions.copy(
                 onDelete = {
-                    player.pause()
+                    viewModel.pause()
                     actions.onDelete()
                 },
             )
@@ -204,9 +204,7 @@ private fun PlayerContent(
             aspectPreference.mode = mode
         },
         onTogglePlayback = {
-            if (!player.isPlaying() && player.positionMs() == endedAtMs) player.seekTo(0, SeekMode.EXACT)
-            if (player.isPlaying()) player.pause() else player.play()
-            isPlaying = player.isPlaying()
+            viewModel.togglePlayback()
             interactionCount++
         },
         onSkip = { deltaMs ->
@@ -219,8 +217,8 @@ private fun PlayerContent(
             if (!isDragging) {
                 isDragging = true
                 gestureRecorder.onGestureStart(player.positionMs())
-                wasPlayingBeforeDrag = player.isPlaying()
-                player.pause()
+                wasPlayingBeforeDrag = viewModel.isPlaying
+                viewModel.pause()
                 scrubThrottle.onDragStart()
             }
             gestureRecorder.onChange()
@@ -241,7 +239,7 @@ private fun PlayerContent(
             gestureRecorder.onFinished()
             canSeekBack = seekHistory.canBack
             canSeekForward = seekHistory.canForward
-            if (wasPlayingBeforeDrag) player.play()
+            if (wasPlayingBeforeDrag) viewModel.play()
             interactionCount++
         },
         onToggleFavorite = metadataViewModel::toggleFavorite,

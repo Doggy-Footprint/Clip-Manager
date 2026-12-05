@@ -9,10 +9,13 @@ class ShadowTrackPlayer {
     fun nativeOpen(path: String): Long = 1L
 
     @Implementation
-    fun nativeDurationMs(handle: Long): Long = 7_000L
+    fun nativeDurationMs(handle: Long): Long = durationMs
 
     @Implementation
-    fun nativePositionMs(handle: Long): Long = positionMs
+    fun nativePositionMs(handle: Long): Long {
+        positionReads++
+        return positionMs
+    }
 
     @Implementation
     fun nativePlay(handle: Long) {
@@ -28,13 +31,17 @@ class ShadowTrackPlayer {
     fun nativeIsPlaying(handle: Long): Boolean = playing
 
     @Implementation
+    fun nativeIsEnded(handle: Long): Boolean = ended
+
+    @Implementation
     fun nativeSeekTo(handle: Long, positionMs: Long, mode: Int) {
         seeks += positionMs to mode
         Companion.positionMs = positionMs
+        ended = false
     }
 
     @Implementation
-    fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 1, 1, 0, 0)
+    fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 1, 1, 1, 0)
 
     @Implementation
     fun nativeTrackLabels(handle: Long): Array<String> = arrayOf("eng", "", "kor", "", "", "")
@@ -50,12 +57,23 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
+    fun nativeRelease(handle: Long) {
+        released = true
+        playing = false
+    }
+
+    @Implementation
     fun nativeSubtitleText(handle: Long, streamIndex: Int, positionMs: Long): String? =
         "내장 자막 $streamIndex".takeIf { positionMs == POSITION_MS }
 
     companion object {
         const val POSITION_MS = 1_000L
+        const val DURATION_MS = 7_000L
         var playing = false
+        var ended = false
+        var released = false
+        var positionReads = 0
+        var durationMs = DURATION_MS
         var positionMs = POSITION_MS
         var audioTrack = 1
         val selectedAudio = mutableListOf<Int>()
@@ -63,6 +81,10 @@ class ShadowTrackPlayer {
 
         fun reset() {
             playing = false
+            ended = false
+            released = false
+            positionReads = 0
+            durationMs = DURATION_MS
             positionMs = POSITION_MS
             audioTrack = 1
             selectedAudio.clear()

@@ -55,7 +55,8 @@ fun BrowserScreenRoute(
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
-    val activeSearch = search.takeIf { !compact }
+    val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
+    val missingFolderText = missingFolder?.let { stringResource(R.string.feature_browser_folder_missing, it.name) }
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
     val undoLabel = stringResource(R.string.feature_browser_undo)
@@ -79,6 +80,11 @@ fun BrowserScreenRoute(
         snackbarHostState.showSnackbar(text)
         viewModel.consumeLostVolume()
     }
+    LaunchedEffect(missingFolderText) {
+        val text = missingFolderText ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.consumeMissingFolder()
+    }
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(trashedText, actionLabel = undoLabel, duration = SnackbarDuration.Long)
@@ -96,10 +102,10 @@ fun BrowserScreenRoute(
     }
     val isAtRoot = (uiState as? BrowserUiState.Success)?.isAtRoot ?: true
     val viewerOpen = navigator.openState.current != null
-    BackHandler(enabled = permission.granted && !viewerOpen && (selectionMode || activeSearch != null || !isAtRoot)) {
+    BackHandler(enabled = permission.granted && !viewerOpen && (selectionMode || search != null || !isAtRoot)) {
         when {
             selectionMode -> operations.clearSelection()
-            activeSearch != null -> viewModel.setSearch(null)
+            search != null -> viewModel.setSearch(null)
             else -> viewModel.navigateUp()
         }
     }
@@ -108,13 +114,13 @@ fun BrowserScreenRoute(
         BrowserScreen(
             uiState = uiState,
             modifier = Modifier.fillMaxSize(),
-            selectedPath = navigator.openState.video,
+            playingPath = navigator.openState.video,
             compact = compact,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,
             onEntryClick = { entry ->
                 val success = uiState as? BrowserUiState.Success
-                val requests = openRequests(activeSearch?.results ?: success?.entries.orEmpty(), success?.archive)
+                val requests = openRequests(search?.results ?: success?.entries.orEmpty(), success?.archive)
                 val request = requests[entry]
                 val archive = success?.archive
                 when {
@@ -131,10 +137,11 @@ fun BrowserScreenRoute(
             onLayoutChange = viewModel::setLayout,
             reveal = reveal,
             onRevealed = { reveal = emptySet() },
-            search = activeSearch,
+            search = search,
             onSearchChange = viewModel::setSearch,
             onPlaceClick = viewModel::goTo,
             scrollMemory = viewModel.scrollMemory,
+            nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
         )

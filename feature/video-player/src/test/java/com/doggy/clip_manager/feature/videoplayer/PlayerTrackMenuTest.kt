@@ -84,7 +84,7 @@ class PlayerTrackMenuTest {
         pick("Test Video.srt")
         pick("트랙 1")
 
-        assertEquals(listOf(SubtitleChoice.Off, SubtitleChoice.External, SubtitleChoice.Embedded(3)), calls.subtitleChoices)
+        assertEquals(listOf(SubtitleChoice.Off, SubtitleChoice.External("Test Video.srt"), SubtitleChoice.Embedded(3)), calls.subtitleChoices)
     }
 
     @Test

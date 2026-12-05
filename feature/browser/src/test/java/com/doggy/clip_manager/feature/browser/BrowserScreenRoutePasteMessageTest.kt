@@ -16,7 +16,6 @@ import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,23 +32,12 @@ import org.robolectric.annotation.Config
 class BrowserScreenRoutePasteMessageTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createComposeRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
-    }
 
     private fun setUpRoute(dir: File): Pair<BrowserViewModel, OperationViewModel> {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -85,7 +73,7 @@ class BrowserScreenRoutePasteMessageTest {
 
         composeTestRule.runOnUiThread { operations.paste(OperationDestination.Directory(destination)) }
 
-        awaitUntil { operations.message.value != null }
+        composeTestRule.idleUntil { operations.message.value != null }
         val capturedMessage = operations.message.value
         assertTrue("a non-empty failure message must be produced for a missing content URI", !capturedMessage.isNullOrBlank())
         composeTestRule.waitUntilAtLeastOneExists(hasText(capturedMessage!!, substring = true), 5_000)
@@ -109,13 +97,13 @@ class BrowserScreenRoutePasteMessageTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.runOnUiThread { operations.paste(OperationDestination.Directory(destination)) }
-        awaitUntil { operations.conflict.value != null }
+        composeTestRule.idleUntil { operations.conflict.value != null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("건너뛰기").performClick()
         composeTestRule.waitForIdle()
 
-        awaitUntil { operations.message.value != null }
+        composeTestRule.idleUntil { operations.message.value != null }
         composeTestRule.waitUntilAtLeastOneExists(hasText("건너뜀", substring = true), 5_000)
 
         composeTestRule.onNode(hasText("건너뜀", substring = true)).assertExists()

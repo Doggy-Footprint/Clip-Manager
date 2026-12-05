@@ -12,7 +12,6 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,9 +23,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BrowserScreenCompactTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
     val composeTestRule = createComposeRule()

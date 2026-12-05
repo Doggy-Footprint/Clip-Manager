@@ -162,9 +162,10 @@ class ClipAppTest {
     fun gridVideoWithoutPath_opensInViewerScreen() {
         clickRail("동영상")
 
+        compose.onNode(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(URI_ONLY_VIDEO))
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithText("_$URI_ONLY_VIDEO", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
@@ -313,10 +314,11 @@ class ClipAppTest {
         compose.onNode(isToggleable()).performClick()
         clickRail("동영상")
 
+        compose.onNode(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(GRID_VIDEO))
 
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithText("_$GRID_VIDEO", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()

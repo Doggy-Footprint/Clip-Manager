@@ -19,6 +19,13 @@ class ViewerKindTest {
     }
 
     @Test
+    fun heifAndAvifPhotos_openAsImages() {
+        val names = listOf("IMG_0001.HEIC", "burst.heif", "sticker.avif")
+
+        assertEquals(names.associateWith { ViewerKind.IMAGE }, names.associateWith(ViewerKind::of))
+    }
+
+    @Test
     fun transportStream_staysVideo() {
         assertEquals(ViewerKind.VIDEO, ViewerKind.of("clip.ts"))
         assertEquals(ViewerKind.VIDEO, ViewerKind.of("CLIP.TS"))

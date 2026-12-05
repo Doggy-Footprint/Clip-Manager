@@ -13,7 +13,6 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -26,9 +25,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BrowserScreenRoutePasswordTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -45,14 +41,6 @@ class BrowserScreenRoutePasswordTest {
             target.outputStream().use { output -> input.copyTo(output) }
         }
         return target
-    }
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
     }
 
     private fun setUpRoute(dir: File): BrowserViewModel {
@@ -80,7 +68,7 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        awaitUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("암호").assertExists()
@@ -93,11 +81,11 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        awaitUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("totally-wrong")
         composeTestRule.onNodeWithText("확인").performClick()
-        awaitUntil { browserViewModel.passwordError.value }
+        composeTestRule.idleUntil { browserViewModel.passwordError.value }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("암호가 올바르지 않습니다").assertExists()
@@ -110,11 +98,11 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        awaitUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput(correctPassword)
         composeTestRule.onNodeWithText("확인").performClick()
-        awaitUntil { browserViewModel.passwordRequest.value == null }
+        composeTestRule.idleUntil { browserViewModel.passwordRequest.value == null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("inside.txt").assertExists()
@@ -128,7 +116,7 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        awaitUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("취소").performClick()
         composeTestRule.waitForIdle()

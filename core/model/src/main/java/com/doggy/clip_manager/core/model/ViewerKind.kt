@@ -3,7 +3,7 @@ package com.doggy.clip_manager.core.model
 enum class ViewerKind(val extensions: Set<String>) {
     VIDEO(setOf("ts", "m2ts", "mts", "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "3gp")),
     AUDIO(setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "opus")),
-    IMAGE(setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")),
+    IMAGE(setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif")),
     PDF(setOf("pdf")),
     TEXT(
         setOf(

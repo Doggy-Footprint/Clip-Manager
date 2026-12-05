@@ -1,9 +1,11 @@
 package com.doggy.clip_manager.core.handoff
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -178,6 +181,45 @@ class FileHandoffTest {
         handoff.openWith(FileOperationSource.Local(script))
 
         assertEquals("text/plain", startedChooser().target().type)
+    }
+
+    @Test
+    fun theApp_declaresThatItMayAskForInstalls_soAPackageInstallerAcceptsAnApkItOpens() {
+        val requested = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+
+        assertTrue(Manifest.permission.REQUEST_INSTALL_PACKAGES in requested)
+    }
+
+    @Test
+    fun openWith_anApk_offersItToInstallersAsAPackageArchive() = runTest {
+        val apk = tempFolder.newFile("probe.apk")
+
+        handoff.openWith(FileOperationSource.Local(apk))
+
+        assertEquals("application/vnd.android.package-archive", startedChooser().target().type)
+    }
+
+    @Test
+    fun share_moreFilesThanOneHandoffCanCarry_showsAToastAndStartsNothing() = runTest {
+        val folder = tempFolder.newFolder("a folder whose name is long enough to make every shared path a realistic length")
+        val many = (1..1500).map { FileOperationSource.Local(File(folder, "VID_20240101_120000_$it.mp4")) }
+
+        handoff.share(many)
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("파일이 너무 많아 한 번에 공유할 수 없습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun share_aHundredFiles_stillOpensTheShareSheet() = runTest {
+        val folder = tempFolder.newFolder("Camera")
+        val some = (1..100).map { FileOperationSource.Local(File(folder, "VID_20240101_120000_$it.mp4")) }
+
+        handoff.share(some)
+
+        val streams = IntentCompat.getParcelableArrayListExtra(startedChooser().target(), Intent.EXTRA_STREAM, Uri::class.java)
+        assertEquals(100, streams?.size)
+        assertFalse(ShadowToast.shownToastCount() > 0)
     }
 
     @Test

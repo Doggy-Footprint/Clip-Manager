@@ -40,6 +40,7 @@ sealed interface TrashOutcome {
 
 private const val TRASH_MAX_AGE_MILLIS = 604_800_000L
 internal const val TRASH_DIR_NAME = ".clip_trash"
+private const val EXPIRY_START_NAME = "expiry-start"
 private const val TRASH_UNWRITABLE = "휴지통으로 옮길 수 없습니다. 저장소가 읽기 전용이거나 가득 찼습니다."
 private const val DELETE_FAILED = "삭제하지 못했습니다"
 private const val RESTORE_FAILED = "복원하지 못했습니다"
@@ -78,9 +79,13 @@ class TrashRepository @Inject constructor(
         return volumes.holding(file)?.let { File(it.root, TRASH_DIR_NAME) } ?: internalTrash
     }
 
-    suspend fun list(): List<TrashEntry> = withContext(Dispatchers.IO) { trashDirs().flatMap(::readMetadata) }
+    suspend fun list(): List<TrashEntry> = editLedger {
+        expireLocked()
+        trashDirs().flatMap(::readMetadata)
+    }
 
     suspend fun delete(sources: List<FileOperationSource>): List<TrashOutcome> = withContext(Dispatchers.IO) {
+        expire()
         val volumes = readRemovableVolumes(context)
         sources.map { source -> editLedger { deleteOne(source, trashDirOf(source, volumes)) } }
     }
@@ -182,18 +187,28 @@ class TrashRepository @Inject constructor(
         }.withUserMessage(EMPTY_FAILED)
     }
 
-    suspend fun expire(): Int = editLedger {
+    suspend fun expire(): Int = editLedger { expireLocked() }
+
+    private fun expireLocked(): Int {
         val now = clock()
-        trashDirs().sumOf { trashDir ->
-            val metadata = readMetadata(trashDir).toMutableList()
-            val expired = metadata.filter { now - it.deletedAtMillis >= TRASH_MAX_AGE_MILLIS }
-            for (entry in expired) {
-                payloadOf(trashDir, entry).deleteRecursively()
-                metadata.remove(entry)
+        return trashDirs().sumOf { trashDir ->
+            try {
+                expireIn(trashDir, now)
+            } catch (e: IOException) {
+                0
             }
-            if (expired.isNotEmpty()) writeMetadata(trashDir, metadata)
-            expired.size
         }
+    }
+
+    private fun expireIn(trashDir: File, now: Long): Int {
+        val metadata = readMetadata(trashDir).toMutableList()
+        if (metadata.isEmpty()) return 0
+        val expiryStart = expiryStartOf(trashDir)
+        val expired = metadata.filter { now - maxOf(it.deletedAtMillis, expiryStart) >= TRASH_MAX_AGE_MILLIS }
+        if (expired.isEmpty()) return 0
+        writeMetadata(trashDir, metadata - expired.toSet())
+        expired.forEach { payloadOf(trashDir, it).deleteRecursively() }
+        return expired.size
     }
 
     private suspend fun <T> editLedger(edit: suspend () -> T): T = withContext(Dispatchers.IO) { ledgerLock.withLock { edit() } }
@@ -205,6 +220,22 @@ class TrashRepository @Inject constructor(
     }
 
     private fun metadataFileOf(trashDir: File): File = File(trashDir, "metadata.json")
+
+    private fun expiryStartOf(trashDir: File): Long {
+        val marker = File(trashDir, EXPIRY_START_NAME)
+        marker.takeIf { it.isFile }?.readText()?.toLongOrNull()?.let { return it }
+        return clock().also { replaceAtomically(marker, it.toString()) }
+    }
+
+    private fun replaceAtomically(target: File, text: String) {
+        val tempFile = Files.createTempFile(target.toPath().parent, target.name, ".tmp").toFile()
+        try {
+            tempFile.writeText(text)
+            if (!tempFile.renameTo(target)) tempFile.copyTo(target, overwrite = true)
+        } finally {
+            tempFile.delete()
+        }
+    }
 
     private fun readMetadata(trashDir: File): List<TrashEntry> {
         val metadataFile = metadataFileOf(trashDir)
@@ -239,13 +270,7 @@ class TrashRepository @Inject constructor(
                     .put("deletedAtMillis", entry.deletedAtMillis),
             )
         }
-        val tempFile = Files.createTempFile(trashDir.toPath(), "metadata", ".tmp").toFile()
-        try {
-            tempFile.writeText(array.toString())
-            val metadataFile = metadataFileOf(trashDir)
-            if (!tempFile.renameTo(metadataFile)) tempFile.copyTo(metadataFile, overwrite = true)
-        } finally {
-            tempFile.delete()
-        }
+        expiryStartOf(trashDir)
+        replaceAtomically(metadataFileOf(trashDir), array.toString())
     }
 }

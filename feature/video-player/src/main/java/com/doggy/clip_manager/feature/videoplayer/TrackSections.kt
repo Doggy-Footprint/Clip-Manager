@@ -20,7 +20,7 @@ internal fun AudioTrackSection(choices: TrackChoices, onSelect: (streamIndex: In
 
 @Composable
 internal fun SubtitleSection(choices: TrackChoices, onSelect: (SubtitleChoice) -> Unit) {
-    val nothingToShow = choices.externalSubtitle == null && choices.subtitles.isEmpty()
+    val nothingToShow = choices.externalSubtitles.isEmpty() && choices.subtitles.isEmpty()
     SectionTitle(R.string.feature_video_player_subtitles_title)
     Column(Modifier.selectableGroup()) {
         ChoiceRow(
@@ -28,12 +28,13 @@ internal fun SubtitleSection(choices: TrackChoices, onSelect: (SubtitleChoice) -
             summary = if (nothingToShow) stringResource(R.string.feature_video_player_subtitles_none) else null,
             selected = choices.subtitle == SubtitleChoice.Off,
         ) { onSelect(SubtitleChoice.Off) }
-        choices.externalSubtitle?.let { fileName ->
+        choices.externalSubtitles.forEach { fileName ->
+            val choice = SubtitleChoice.External(fileName)
             ChoiceRow(
                 title = fileName,
                 summary = stringResource(R.string.feature_video_player_subtitles_external),
-                selected = choices.subtitle == SubtitleChoice.External,
-            ) { onSelect(SubtitleChoice.External) }
+                selected = choices.subtitle == choice,
+            ) { onSelect(choice) }
         }
         choices.subtitles.forEachIndexed { i, track ->
             val choice = SubtitleChoice.Embedded(track.streamIndex)

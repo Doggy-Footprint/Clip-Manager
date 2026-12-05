@@ -35,11 +35,12 @@ internal fun EntryCell(
     val (icon, tint) = entryIcon(entry)
     Column(
         Modifier
-            .background(selectionColor(actions.selected))
+            .background(rowColor(actions))
             .combinedClickable(
                 onClick = actions.onClick,
                 onLongClick = actions.onLongClick,
             )
+            .selectedState(actions)
             .padding(dimensionResource(R.dimen.feature_browser_grid_cell_padding)),
     ) {
         Box(
@@ -74,12 +75,20 @@ internal fun EntryCell(
             Text(
                 entry.file.name,
                 style = MaterialTheme.typography.bodySmall,
+                color = nameColor(actions.playing),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
                     .padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding)),
             )
+            if (actions.playing) {
+                PlayingMark(
+                    Modifier
+                        .padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding))
+                        .size(dimensionResource(R.dimen.feature_browser_playing_mark_size)),
+                )
+            }
             if (operations != null) EntryMenuButton(entry, actions, operations)
         }
     }

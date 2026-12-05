@@ -98,6 +98,19 @@ class PlayerSwipeGesturesTest {
     }
 
     @Test
+    @Config(shadows = [ShadowSafeVolumeAudioManager::class])
+    fun volumeTheSystemRefuses_showsTheVolumeItKept() {
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 7, 0)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        rule.setPlayer(harnessBaseState, Calls())
+
+        verticalSwipe(xFraction = 0.8f, fromYFraction = 0.95f, toYFraction = 0.05f)
+
+        assertEquals(ShadowSafeVolumeAudioManager.SAFE_VOLUME, musicVolume())
+        overlay("볼륨 ${ShadowSafeVolumeAudioManager.SAFE_VOLUME * 100 / max}%").assertExists()
+    }
+
+    @Test
     fun verticalDragOnUnopenedFile_leavesVolumeAlone() {
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, 7, 0)
         rule.setPlayer(harnessBaseState.copy(opened = false), Calls())

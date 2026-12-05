@@ -111,6 +111,20 @@ class PlayerTracksTest {
     }
 
     @Test
+    fun languageSidecars_showTheDeviceLanguageFirst_andTheOthersCanBePicked() {
+        val video = video()
+        File(temp.root, "two_audio_subs.ko.srt").writeText("1\n00:00:00,500 --> 00:00:03,000\n한국어 줄\n")
+        File(temp.root, "two_audio_subs.en.srt").writeText("1\n00:00:00,500 --> 00:00:03,000\nEnglish line\n")
+        show(video)
+
+        awaitText("English line")
+        pick("two_audio_subs.ko.srt")
+
+        awaitText("한국어 줄")
+        rule.onNodeWithText("English line", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun delete_pausesPlaybackAndHandsTheFileToTheHost() {
         var deletes = 0
         show(video(), ViewerFileActions(onShare = {}, onOpenWith = {}, onDelete = { deletes++ }))
