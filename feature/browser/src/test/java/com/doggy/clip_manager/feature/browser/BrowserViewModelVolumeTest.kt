@@ -1,17 +1,23 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,9 +26,15 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class BrowserViewModelVolumeTest {
+    private val viewModels = mutableListOf<BrowserViewModel>()
+
+    @After
+    fun finishViewModelsWhileMainIsStillTheTestDispatcher() = runBlocking {
+        viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+    }
+
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
@@ -55,7 +67,7 @@ class BrowserViewModelVolumeTest {
     }
 
     private fun TestScope.browse(): BrowserViewModel {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore()).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
@@ -116,7 +128,7 @@ class BrowserViewModelVolumeTest {
 
     @Test
     fun volume_unpluggingMarksItsBookmarksMissingWhileTheirPathStillLingers() = runTest {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim)))
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim))).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bookmarks.collect() }
         viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = false)) }
 
