@@ -45,7 +45,7 @@ internal fun parseSrt(text: String): List<SubtitleCue> {
         timing = null
         body.clear()
     }
-    for (raw in text.removePrefix("﻿").lines()) {
+    for (raw in text.lines()) {
         val line = raw.trim()
         val match = TIMING.find(line)
         when {
