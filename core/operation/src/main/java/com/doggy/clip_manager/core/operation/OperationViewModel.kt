@@ -87,8 +87,7 @@ class OperationViewModel @Inject constructor(
 
     private var paste: PasteSession? = null
     private var pasteJob: Job? = null
-    private var extraction: Job? = null
-    private var deletion: Job? = null
+    private var stoppable: Job? = null
     private var pendingConsent: PendingConsent? = null
 
     fun enterSelection() {
@@ -192,7 +191,7 @@ class OperationViewModel @Inject constructor(
     }
 
     fun cancelTransfer() {
-        listOfNotNull(extraction, deletion).firstOrNull { it.isActive }?.let { it.cancel(); return }
+        stoppable?.takeIf { it.isActive }?.let { it.cancel(); return }
         val job = pasteJob ?: return
         val session = paste ?: return
         pasteJob = null
@@ -227,7 +226,7 @@ class OperationViewModel @Inject constructor(
     private fun startDelete(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean): Boolean {
         if (refusedWhileBusy(inShell = undoInShell)) return false
         work.begin(TransferKind.DELETE)
-        deletion = viewModelScope.launch { runDeleteQueue(sources, restorable, undoInShell) }
+        stoppable = viewModelScope.launch { runDeleteQueue(sources, restorable, undoInShell) }
         return true
     }
 
@@ -302,40 +301,41 @@ class OperationViewModel @Inject constructor(
 
     fun zip(sources: List<FileOperationSource>, target: File) {
         if (sources.isEmpty() || refusedWhileBusy()) return
-        work.begin(TransferKind.ZIP, TransferProgress(currentName = target.name))
-        viewModelScope.launch {
-            val result = fileOperationRepository.zip(sources, target)
-            result.exceptionOrNull()?.let { messages.say(it.message ?: "ZIP 생성 실패") }
-            result.onSuccess {
+        launchStoppable(TransferKind.ZIP, TransferProgress(currentName = target.name)) {
+            fileOperationRepository.zip(sources, target, work::report).onSuccess {
                 deselect(sources)
                 _created.value = it
                 bumpRefresh()
-            }
-            work.end()
+            }.onFailure { messages.say(it.message ?: "ZIP 생성 실패") }
         }
     }
 
     fun extract(archive: File, password: CharArray? = null) {
         if (refusedWhileBusy()) return
-        work.begin(TransferKind.EXTRACT)
-        extraction = viewModelScope.launch {
+        launchStoppable(TransferKind.EXTRACT) {
+            fileOperationRepository.extract(archive, password) {
+                _passwordRequest.value = null
+                work.report(it)
+            }.onSuccess {
+                _created.value = it
+                bumpRefresh()
+            }.onFailure { error ->
+                val ask = passwordRequestFor(archive, error)
+                _passwordRequest.value = ask
+                if (ask == null) messages.say("압축을 풀 수 없습니다: ${error.message}")
+            }
+        }
+    }
+
+    private fun launchStoppable(kind: TransferKind, progress: TransferProgress = TransferProgress(), block: suspend () -> Unit) {
+        work.begin(kind, progress)
+        stoppable = viewModelScope.launch {
             try {
-                fileOperationRepository.extract(archive, password) {
-                    _passwordRequest.value = null
-                    work.report(it)
-                }.onSuccess {
-                    _created.value = it
-                    bumpRefresh()
-                }.onFailure { error ->
-                    val ask = passwordRequestFor(archive, error)
-                    _passwordRequest.value = ask
-                    if (ask == null) messages.say("압축을 풀 수 없습니다: ${error.message}")
-                }
+                block()
             } catch (e: CancellationException) {
                 messages.say("취소됨")
                 throw e
             } finally {
-                extraction = null
                 work.end()
             }
         }

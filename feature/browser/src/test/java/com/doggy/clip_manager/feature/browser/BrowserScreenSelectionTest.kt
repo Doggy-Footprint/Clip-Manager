@@ -206,6 +206,19 @@ class BrowserScreenSelectionTest {
     }
 
     @Test
+    fun pasteBarCancel_dropsTheStagedCopyAndTheBar() {
+        composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+        chooseFromRowMenu(entryA, "복사")
+
+        composeTestRule.onNodeWithText("취소").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(emptyList<FileOperationSource>(), operations.staged.value)
+        composeTestRule.onNodeWithText("붙여넣기").assertDoesNotExist()
+    }
+
+    @Test
     fun rowMenuMove_whileOtherRowsAreSelected_stagesOnlyThatRowAsAMove() {
         composeTestRule.onNodeWithText(entryA.name).performTouchInput { longClick() }
         composeTestRule.onNodeWithText(entryB.name).performClick()
