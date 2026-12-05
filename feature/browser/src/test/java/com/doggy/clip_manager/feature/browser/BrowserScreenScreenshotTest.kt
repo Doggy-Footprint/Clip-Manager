@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.ChildCount
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
@@ -98,6 +99,31 @@ class BrowserScreenScreenshotTest {
                 onSearchChange = {},
             )
         }
+    }
+
+    @Test
+    fun playingAndSelected() {
+        val archives = ArchiveRepository()
+        val context = composeTestRule.activity
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        composeTestRule.setContent {
+            ClipTheme(dynamicColor = false) {
+                Surface {
+                    BrowserScreen(
+                        uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
+                        permissionGranted = true,
+                        onRequestPermission = {},
+                        onEntryClick = {},
+                        onNavigateUp = {},
+                        playingPath = File(movies, "clip.ts").absolutePath,
+                        operations = operations,
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread { operations.beginSelection(FileOperationSource.Local(File(movies, "notes.txt"))) }
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/BrowserScreen_playing_and_selected.png")
     }
 
     @Test

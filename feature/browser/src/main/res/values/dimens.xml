@@ -15,4 +15,5 @@
     <dimen name="feature_browser_grid_name_padding">4dp</dimen>
     <dimen name="feature_browser_bookmarks_padding">8dp</dimen>
     <dimen name="feature_browser_bookmarks_spacing">8dp</dimen>
+    <dimen name="feature_browser_playing_mark_size">16dp</dimen>
 </resources>

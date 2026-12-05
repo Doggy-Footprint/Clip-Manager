@@ -68,7 +68,7 @@ internal fun BrowserScreen(
     onEntryClick: (FileEntry) -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
-    selectedPath: String? = null,
+    playingPath: String? = null,
     compact: Boolean = false,
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
@@ -117,7 +117,8 @@ internal fun BrowserScreen(
         val zipFolder = if (local) entry.file.parentFile else success?.currentDir
         return EntryActions(
             source = source,
-            selected = entry.file.absolutePath == selectedPath || (operations != null && selected.contains(source)),
+            selected = operations != null && selected.contains(source),
+            playing = entry.file.absolutePath == playingPath,
             onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
             onLongClick = { operations?.beginSelection(source) },
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,

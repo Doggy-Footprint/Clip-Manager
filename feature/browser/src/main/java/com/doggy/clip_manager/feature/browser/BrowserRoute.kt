@@ -115,7 +115,7 @@ fun BrowserScreenRoute(
         BrowserScreen(
             uiState = uiState,
             modifier = Modifier.fillMaxSize(),
-            selectedPath = navigator.openState.video,
+            playingPath = navigator.openState.video,
             compact = compact,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,
