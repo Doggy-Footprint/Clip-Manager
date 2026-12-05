@@ -1,8 +1,10 @@
 package com.doggy.clip_manager.feature.browser
 
+import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -45,8 +47,19 @@ class BrowserViewModelArchiveOpeningTest {
         }
     }
 
+    private class HeldArchives : ArchiveRepository() {
+        val listingMayFinish = CompletableDeferred<Unit>()
+
+        override suspend fun list(archive: File, path: String, password: CharArray?): ArchiveListing {
+            listingMayFinish.await()
+            return super.list(archive, path, password)
+        }
+    }
+
+    private val archives = HeldArchives()
+
     private fun TestScope.browse(): BrowserViewModel {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
@@ -62,6 +75,7 @@ class BrowserViewModelArchiveOpeningTest {
 
         viewModel.openArchive(pack)
         viewModel.open(FileEntry(music, isDirectory = true, isVideo = false))
+        archives.listingMayFinish.complete(Unit)
 
         assertNull(viewModel.enteredArchiveWithin(2_000))
         assertEquals(music, (viewModel.uiState.value as BrowserUiState.Success).currentDir)
@@ -73,6 +87,7 @@ class BrowserViewModelArchiveOpeningTest {
 
         viewModel.openArchive(pack)
         viewModel.cancelArchiveOpening()
+        archives.listingMayFinish.complete(Unit)
 
         assertNull(viewModel.enteredArchiveWithin(2_000))
         assertNull(viewModel.openingArchive.value)
@@ -83,6 +98,7 @@ class BrowserViewModelArchiveOpeningTest {
         val viewModel = browse()
 
         viewModel.openArchive(pack)
+        archives.listingMayFinish.complete(Unit)
 
         assertEquals(pack, viewModel.enteredArchiveWithin(5_000)?.archive?.archive)
         assertNull(viewModel.openingArchive.value)
