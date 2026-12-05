@@ -1,3 +1,4 @@
 <resources>
     <string name="feature_trash_trash">휴지통</string>
+    <string name="feature_trash_retention">휴지통의 항목은 %1$d일 후 자동으로 지워집니다</string>
 </resources>

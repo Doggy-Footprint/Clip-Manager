@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doggy.clip_manager.core.data.operation.TRASH_RETENTION_DAYS
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.RailAction
@@ -85,6 +87,10 @@ fun TrashDialog(
         title = { Text("휴지통") },
         text = {
             Column {
+                Text(
+                    stringResource(R.string.feature_trash_retention, TRASH_RETENTION_DAYS),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (entries.isEmpty()) {
                     Text("휴지통이 비어 있습니다")
                 } else {
