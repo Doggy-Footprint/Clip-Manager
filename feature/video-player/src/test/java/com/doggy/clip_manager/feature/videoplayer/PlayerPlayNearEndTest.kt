@@ -73,10 +73,48 @@ class PlayerPlayNearEndTest {
         showPlaying()
 
         ShadowTrackPlayer.positionMs = 6_967
+        ShadowTrackPlayer.ended = true
         rule.waitUntil(5_000) { !ShadowTrackPlayer.playing }
         rule.onNode(desc(Desc.PLAY)).performClick()
 
         assertEquals(0L to SeekMode.EXACT.nativeValue, ShadowTrackPlayer.seeks.last())
+        assertTrue(ShadowTrackPlayer.playing)
+    }
+
+    @Test
+    fun aVideoWhoseLastFrameIsFarFromTheEndOfItsSound_stopsWhenThePlayerSaysItEnded() {
+        showPlaying()
+
+        ShadowTrackPlayer.positionMs = 5_000
+        ShadowTrackPlayer.ended = true
+
+        rule.waitUntil(5_000) { !ShadowTrackPlayer.playing }
+    }
+
+    @Test
+    fun aClipOfOneSecondOrLess_keepsPlayingAtZeroUntilThePlayerSaysItEnded() {
+        ShadowTrackPlayer.durationMs = 800
+        ShadowTrackPlayer.positionMs = 0
+        showPlaying()
+
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+
+        assertTrue("an 800 ms clip stopped at 0 before it ended", ShadowTrackPlayer.playing)
+        assertTrue(ShadowTrackPlayer.seeks.isEmpty())
+    }
+
+    @Test
+    fun playAfterPausingAShortClipAtZero_resumesWithoutStartingOver() {
+        ShadowTrackPlayer.durationMs = 800
+        ShadowTrackPlayer.positionMs = 0
+        showPlaying()
+        rule.onNode(desc(Desc.PAUSE)).performClick()
+
+        ShadowTrackPlayer.positionMs = 400
+        rule.onNode(desc(Desc.PLAY)).performClick()
+
+        assertTrue(ShadowTrackPlayer.seeks.isEmpty())
         assertTrue(ShadowTrackPlayer.playing)
     }
 }

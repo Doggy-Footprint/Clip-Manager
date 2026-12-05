@@ -9,7 +9,7 @@ class ShadowTrackPlayer {
     fun nativeOpen(path: String): Long = 1L
 
     @Implementation
-    fun nativeDurationMs(handle: Long): Long = 7_000L
+    fun nativeDurationMs(handle: Long): Long = durationMs
 
     @Implementation
     fun nativePositionMs(handle: Long): Long = positionMs
@@ -28,9 +28,13 @@ class ShadowTrackPlayer {
     fun nativeIsPlaying(handle: Long): Boolean = playing
 
     @Implementation
+    fun nativeIsEnded(handle: Long): Boolean = ended
+
+    @Implementation
     fun nativeSeekTo(handle: Long, positionMs: Long, mode: Int) {
         seeks += positionMs to mode
         Companion.positionMs = positionMs
+        ended = false
     }
 
     @Implementation
@@ -55,7 +59,10 @@ class ShadowTrackPlayer {
 
     companion object {
         const val POSITION_MS = 1_000L
+        const val DURATION_MS = 7_000L
         var playing = false
+        var ended = false
+        var durationMs = DURATION_MS
         var positionMs = POSITION_MS
         var audioTrack = 1
         val selectedAudio = mutableListOf<Int>()
@@ -63,6 +70,8 @@ class ShadowTrackPlayer {
 
         fun reset() {
             playing = false
+            ended = false
+            durationMs = DURATION_MS
             positionMs = POSITION_MS
             audioTrack = 1
             selectedAudio.clear()
