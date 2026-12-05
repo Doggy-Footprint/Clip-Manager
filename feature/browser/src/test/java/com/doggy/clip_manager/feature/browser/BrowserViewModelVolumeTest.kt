@@ -113,4 +113,16 @@ class BrowserViewModelVolumeTest {
         assertEquals(dcim, viewModel.state.currentDir)
         assertNull(viewModel.lostVolume.value)
     }
+
+    @Test
+    fun volume_unpluggingMarksItsBookmarksMissingWhileTheirPathStillLingers() = runTest {
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bookmarks.collect() }
+        viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = false)) }
+
+        volumes.value = listOf(usb)
+
+        assertTrue(dcim.isDirectory)
+        viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = true)) }
+    }
 }
