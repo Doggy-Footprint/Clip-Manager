@@ -1,5 +1,7 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.FileListing
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -60,14 +64,17 @@ class BrowserViewModel @Inject constructor(
     private val archiveRepository: ArchiveRepository,
     private val optionsStore: ListingOptionsStore,
     private val bookmarkStore: BookmarkStore,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val currentDir = MutableStateFlow(fileRepository.rootDir)
+    private val restoredDir = savedState.get<String>(KEY_DIR)?.let(::File)?.takeIf { it.isDirectory }
+    private val currentDir = MutableStateFlow(restoredDir ?: fileRepository.rootDir)
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
     private val layout = MutableStateFlow(optionsStore.loadLayout())
-    private val searchQuery = MutableStateFlow<String?>(null)
+    private val searchQuery = MutableStateFlow(restoredDir?.let { savedState.get<String>(KEY_QUERY) })
     internal val scrollMemory = ScrollMemory()
+    internal val nameRequests = mutableStateOf<NameRequest?>(null)
     private val bookmarkDirs = MutableStateFlow(bookmarkStore.load())
 
     private val _passwordRequest = MutableStateFlow<File?>(null)
@@ -82,7 +89,20 @@ class BrowserViewModel @Inject constructor(
     private val _lostVolume = MutableStateFlow<StorageVolume?>(null)
     val lostVolume: StateFlow<StorageVolume?> = _lostVolume.asStateFlow()
 
+    private val _missingFolder = MutableStateFlow<File?>(null)
+    val missingFolder: StateFlow<File?> = _missingFolder.asStateFlow()
+
     init {
+        val savedArchive = savedState.get<String>(KEY_ARCHIVE)?.let(::File)
+        if (restoredDir != null && savedArchive != null) reopenArchive(savedArchive, savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
+        viewModelScope.launch {
+            combine(currentDir, archiveState, searchQuery) { dir, archive, query -> Triple(dir, archive, query) }.collect { (dir, archive, query) ->
+                savedState[KEY_DIR] = dir.path
+                savedState[KEY_ARCHIVE] = archive?.archive?.path
+                savedState[KEY_ARCHIVE_PATH] = archive?.path
+                savedState[KEY_QUERY] = query
+            }
+        }
         viewModelScope.launch {
             var mounted = fileRepository.removableVolumes.value
             fileRepository.removableVolumes.collect { now ->
@@ -112,15 +132,29 @@ class BrowserViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options, reloadCount) { query, dir, options, _ ->
+    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options) { query, dir, options ->
         query?.let { Triple(it, dir, options) }
     }.flatMapLatest { request ->
-        request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
+        request?.let { (query, dir, options) -> searchKeepingResults(dir, query, options) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, reloadCount) { dirs, _ ->
-        dirs.map { Bookmark(it, missing = !it.isDirectory) }
+    private fun searchKeepingResults(dir: File, query: String, options: ListingOptions): Flow<FolderSearch> = channelFlow {
+        var shown: FolderSearch? = null
+        reloadCount.collectLatest {
+            val walk = shown?.let { refreshSearch(it, dir, options, fileRepository::list) } ?: searchFolder(dir, query, options, fileRepository::list)
+            walk.collect {
+                shown = it
+                send(it)
+            }
+        }
+    }
+
+    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, volumes, _ ->
+        dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun reachable(dir: File, volumes: List<StorageVolume>): Boolean =
+        (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
 
     fun toggleBookmark(dir: File) {
         bookmarkStore.save(bookmarkDirs.updateAndGet { dirs -> if (dir in dirs) dirs - dir else dirs + dir })
@@ -146,7 +180,6 @@ class BrowserViewModel @Inject constructor(
         if (archive != null) {
             moveTo(currentDir.value, archive.copy(path = internalPath(entry.file, archive.archive)))
         } else {
-            searchQuery.value = null
             moveTo(entry.file, null)
         }
     }
@@ -167,10 +200,18 @@ class BrowserViewModel @Inject constructor(
                 null -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
-                    searchQuery.value = null
                     moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, "", password, listing.readOnly))
                 }
                 else -> _archiveError.value = reason.message
+            }
+        }
+    }
+
+    private fun reopenArchive(file: File, path: String) {
+        viewModelScope.launch {
+            val listing = archiveRepository.list(file, path)
+            if (listing.failureReason == null && archiveState.value == null && currentDir.value == file.parentFile) {
+                archiveState.value = ArchiveLocation(file, path, null, listing.readOnly)
             }
         }
     }
@@ -198,6 +239,7 @@ class BrowserViewModel @Inject constructor(
         val dir = currentDir.value
         val root = fileRepository.removableVolumes.value.holding(dir)?.root ?: fileRepository.rootDir
         if (dir.absolutePath == root.absolutePath) return false
+        searchQuery.value = null
         currentDir.value = dir.parentFile ?: root
         return true
     }
@@ -206,20 +248,29 @@ class BrowserViewModel @Inject constructor(
         _lostVolume.value = null
     }
 
+    fun consumeMissingFolder() {
+        _missingFolder.value = null
+    }
+
     private fun returnHome(lost: StorageVolume) {
-        searchQuery.value = null
         _lostVolume.value = lost
         moveTo(fileRepository.rootDir, null)
     }
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> moveTo(place.dir, null)
+            is Place.Folder -> if (place.dir.isDirectory) {
+                moveTo(place.dir, null)
+            } else {
+                _missingFolder.value = place.dir
+                reload()
+            }
             is Place.InArchive -> archiveState.value?.let { moveTo(currentDir.value, it.copy(path = place.path)) }
         }
     }
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
+        searchQuery.value = null
         scrollMemory.enter(from = archiveState.value?.location ?: currentDir.value, to = archive?.location ?: dir)
         currentDir.value = dir
         archiveState.value = archive
@@ -232,6 +283,11 @@ class BrowserViewModel @Inject constructor(
     private fun internalPath(entryFile: File, archive: File): String =
         entryFile.path.removePrefix(archive.path).trim('/')
 }
+
+private const val KEY_DIR = "browser.dir"
+private const val KEY_ARCHIVE = "browser.archive"
+private const val KEY_ARCHIVE_PATH = "browser.archivePath"
+private const val KEY_QUERY = "browser.query"
 
 internal fun BrowserUiState.Success.currentDestination(): OperationDestination =
     archive?.let { OperationDestination.ArchiveDirectory(it.archive, it.path) } ?: OperationDestination.Directory(currentDir)

@@ -7,11 +7,13 @@ import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,5 +117,20 @@ class BrowserViewModelTest {
 
         assertEquals(listOf("Movies", ".secret", "big.bin", "small.bin"), viewModel.names())
         assertTrue(store.stored.showHidden)
+    }
+
+    @Test
+    fun navigateUp_endsTheSearchOfTheFolderItLeaves() = runTest {
+        val viewModel = BrowserViewModel(repository, archiveRepository, store, InMemoryBookmarkStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+        viewModel.open(FileEntry(movies, isDirectory = true, isVideo = false))
+        viewModel.setSearch("")
+        viewModel.search.first { it != null }
+
+        assertTrue(viewModel.navigateUp())
+
+        assertEquals(root, (viewModel.uiState.value as BrowserUiState.Success).currentDir)
+        assertNull(viewModel.search.first { it == null })
     }
 }

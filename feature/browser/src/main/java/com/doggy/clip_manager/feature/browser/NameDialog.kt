@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -75,8 +76,8 @@ internal fun NameDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var input by remember(request) { mutableStateOf(initialValue(request)) }
-    var error by remember(request) { mutableStateOf<Int?>(null) }
+    var input by rememberSaveable(request, stateSaver = TextFieldValue.Saver) { mutableStateOf(initialValue(request)) }
+    var error by rememberSaveable(request) { mutableStateOf<Int?>(null) }
     var busy by remember(request) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val submit: () -> Unit = {

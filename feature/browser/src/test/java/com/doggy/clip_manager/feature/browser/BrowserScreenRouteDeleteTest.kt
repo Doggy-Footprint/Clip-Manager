@@ -19,7 +19,6 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,23 +35,12 @@ import org.robolectric.annotation.Config
 class BrowserScreenRouteDeleteTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createComposeRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
-    }
 
     @Test
     fun deleteSelected_removesTheRowsWithoutAManualReloadAndEndsTheSelection() {
@@ -86,7 +74,7 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.onNodeWithText("삭제").performClick()
         composeTestRule.waitForIdle()
 
-        awaitUntil { !operations.busy.value && !fileA.exists() && !fileB.exists() }
+        composeTestRule.idleUntil { !operations.busy.value && !fileA.exists() && !fileB.exists() }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("a.mp4").assertDoesNotExist()
@@ -111,14 +99,14 @@ class BrowserScreenRouteDeleteTest {
 
         composeTestRule.onNodeWithContentDescription("keep.mp4 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        awaitUntil { !file.exists() }
+        composeTestRule.idleUntil { !file.exists() }
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule.onNodeWithText("실행 취소").performClick()
 
-        awaitUntil { file.exists() && !operations.busy.value }
+        composeTestRule.idleUntil { file.exists() && !operations.busy.value }
         assertEquals("clip", file.readText())
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText("keep.mp4").fetchSemanticsNodes().isNotEmpty()
@@ -143,12 +131,12 @@ class BrowserScreenRouteDeleteTest {
 
         composeTestRule.onNodeWithContentDescription("${restored.name} 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        awaitUntil { !restored.exists() }
+        composeTestRule.idleUntil { !restored.exists() }
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithText("실행 취소").performClick()
-        awaitUntil { restored.exists() && !operations.busy.value }
+        composeTestRule.idleUntil { restored.exists() && !operations.busy.value }
 
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText(restored.name).fetchSemanticsNodes().isNotEmpty() &&
@@ -175,12 +163,12 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.onNodeWithText(restored[0].name).performTouchInput { longClick() }
         composeTestRule.onNodeWithText(restored[1].name).performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        awaitUntil { restored.none { it.exists() } }
+        composeTestRule.idleUntil { restored.none { it.exists() } }
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText("2개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithText("실행 취소").performClick()
-        awaitUntil { restored.all { it.exists() } && !operations.busy.value }
+        composeTestRule.idleUntil { restored.all { it.exists() } && !operations.busy.value }
 
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText(restored[0].name).fetchSemanticsNodes().isNotEmpty() &&

@@ -15,7 +15,6 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,23 +32,12 @@ import org.robolectric.annotation.Config
 class BrowserScreenRouteNamingTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createComposeRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
-    }
 
     private fun showRoute(dir: File) {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -81,7 +69,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("renamed.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        awaitUntil { File(dir, "renamed.mp4").exists() }
+        composeTestRule.idleUntil { File(dir, "renamed.mp4").exists() }
         composeTestRule.waitForIdle()
         assertFalse(original.exists())
         assertEquals("clip", File(dir, "renamed.mp4").readText())
@@ -136,7 +124,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("Trips")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        awaitUntil { File(dir, "Trips").isDirectory }
+        composeTestRule.idleUntil { File(dir, "Trips").isDirectory }
         composeTestRule.waitUntil(5_000) { shows("Trips") }
         composeTestRule.onNodeWithTag("nameField").assertDoesNotExist()
     }

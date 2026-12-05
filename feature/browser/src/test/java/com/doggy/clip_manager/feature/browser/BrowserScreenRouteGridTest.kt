@@ -19,7 +19,6 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -35,9 +34,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BrowserScreenRouteGridTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
@@ -126,7 +122,7 @@ class BrowserScreenRouteGridTest {
         composeTestRule.onNodeWithContentDescription("a.txt 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
 
-        composeTestRule.waitUntil(5_000) { !File(root, "a.txt").exists() && !shows("a.txt") }
+        composeTestRule.idleUntil { !File(root, "a.txt").exists() && !shows("a.txt") }
     }
 
     @Test
