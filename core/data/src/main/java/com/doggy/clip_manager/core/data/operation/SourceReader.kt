@@ -2,6 +2,9 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -18,7 +21,7 @@ class SourceReader @Inject constructor(
 
     suspend fun localFile(source: FileOperationSource): File = when (source) {
         is FileOperationSource.Local -> source.file
-        is FileOperationSource.Content -> cached(source.uri, source.name) { target ->
+        is FileOperationSource.Content -> cached("${source.uri}\n${contentVersionOf(Uri.parse(source.uri)).orEmpty()}", source.name) { target ->
             context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.copyTo(it) } }
                 ?: throw UserFacingException("URI를 열 수 없습니다")
         }
@@ -43,6 +46,19 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)
     }
 
+    private fun contentVersionOf(uri: Uri): String? = try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            CONTENT_VERSION_COLUMNS.joinToString("\n") { column ->
+                cursor.getColumnIndex(column).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString).orEmpty()
+            }
+        }
+    } catch (e: SecurityException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
     private suspend fun cached(key: String, name: String, write: suspend (File) -> Unit): File {
         val folder = File(cacheDir, digestOf(key)).apply { mkdirs() }
         val target = File(folder, onDiskName(name))
@@ -59,5 +75,10 @@ class SourceReader @Inject constructor(
 
     private companion object {
         const val DIGEST_BYTES = 16
+        val CONTENT_VERSION_COLUMNS = listOf(
+            OpenableColumns.SIZE,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
     }
 }
