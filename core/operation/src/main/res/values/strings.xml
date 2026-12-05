@@ -2,7 +2,7 @@
     <string name="core_operation_name_taken">같은 이름의 항목이 이미 있습니다</string>
     <string name="core_operation_name_empty">이름을 입력하세요</string>
     <string name="core_operation_name_reserved">이 이름은 쓸 수 없습니다</string>
-    <string name="core_operation_name_illegal_character">이름에 / 를 쓸 수 없습니다</string>
+    <string name="core_operation_name_illegal_character">이름에 \" * / : &lt; &gt; ? \\ | 기호와 제어 문자를 쓸 수 없습니다</string>
     <string name="core_operation_name_too_long">이름이 너무 깁니다</string>
     <string name="core_operation_trashed">%1$d개 항목을 휴지통으로 옮겼습니다</string>
     <string name="core_operation_undo">실행 취소</string>
