@@ -15,4 +15,9 @@ internal class Selection(sources: Collection<FileOperationSource> = emptyList())
     operator fun plus(source: FileOperationSource): Selection = if (source in members) this else Selection(order + source)
 
     operator fun minus(source: FileOperationSource): Selection = if (source in members) Selection(order - source) else this
+
+    fun without(sources: Collection<FileOperationSource>): Selection {
+        val gone = sources.toHashSet()
+        return if (order.none { it in gone }) this else Selection(order.filterNot { it in gone })
+    }
 }
