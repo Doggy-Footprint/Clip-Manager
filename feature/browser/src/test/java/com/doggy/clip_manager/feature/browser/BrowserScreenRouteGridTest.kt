@@ -122,7 +122,7 @@ class BrowserScreenRouteGridTest {
         composeTestRule.onNodeWithContentDescription("a.txt 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
 
-        composeTestRule.waitUntil(5_000) { !File(root, "a.txt").exists() && !shows("a.txt") }
+        composeTestRule.idleUntil { !File(root, "a.txt").exists() && !shows("a.txt") }
     }
 
     @Test
