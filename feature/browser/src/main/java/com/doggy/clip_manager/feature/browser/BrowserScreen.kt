@@ -19,12 +19,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -81,6 +82,7 @@ internal fun BrowserScreen(
     onSearchChange: ((String?) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
+    nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
 ) {
@@ -88,15 +90,19 @@ internal fun BrowserScreen(
     val shown = search?.results ?: success?.entries.orEmpty()
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
-    DisposableEffect(Unit) { onDispose { operations?.leaveScreen() } }
-    LaunchedEffect(success?.currentDir, success?.archive?.path, search?.query) { operations?.leaveScreen() }
+    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query).toString()
+    var selectionPlace by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(place) {
+        if (selectionPlace != place) operations?.leaveScreen()
+        selectionPlace = place
+    }
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
-    var nameRequest by remember { mutableStateOf<NameRequest?>(null) }
+    var nameRequest by nameRequests
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
