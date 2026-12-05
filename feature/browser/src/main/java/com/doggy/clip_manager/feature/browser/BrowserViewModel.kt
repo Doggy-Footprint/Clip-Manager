@@ -121,9 +121,12 @@ class BrowserViewModel @Inject constructor(
         request?.let { (query, dir, options) -> searchFolder(dir, query, options, fileRepository::list) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, _, _ ->
-        dirs.map { Bookmark(it, missing = !it.isDirectory) }
+    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, volumes, _ ->
+        dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun reachable(dir: File, volumes: List<StorageVolume>): Boolean =
+        (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
 
     fun toggleBookmark(dir: File) {
         bookmarkStore.save(bookmarkDirs.updateAndGet { dirs -> if (dir in dirs) dirs - dir else dirs + dir })
