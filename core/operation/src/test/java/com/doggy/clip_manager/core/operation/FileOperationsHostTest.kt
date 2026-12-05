@@ -10,18 +10,23 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -34,6 +39,9 @@ class FileOperationsHostTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val registry = RecordingRegistry()
@@ -88,6 +96,32 @@ class FileOperationsHostTest {
         compose.runOnIdle { registry.dispatchResult(requestCode, Activity.RESULT_OK, null) }
 
         waitRunningMain { !TestConsentContentProvider.stillPresent("granted") && !operations.busy.value }
+    }
+
+    private fun showsTrashedSnackbar() = compose.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun deleteOfferingShellUndo_showsTheUndoOverTheApp_andUndoPutsTheFileBack() {
+        val file = File(tempFolder.newFolder("viewer"), "clip.mp4").apply { writeText("clip") }
+
+        operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
+        waitRunningMain { showsTrashedSnackbar() }
+        assertTrue(operations.undoableTrash.value.isEmpty())
+
+        compose.onNodeWithText("실행 취소").performClick()
+        waitRunningMain { file.exists() && !operations.busy.value }
+
+        assertEquals("clip", file.readText())
+    }
+
+    @Test
+    fun shellUndo_isTakenWhenItShows_soNoScreenOffersItAgainLater() {
+        val file = tempFolder.newFile("photo.jpg")
+
+        operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
+        waitRunningMain { showsTrashedSnackbar() }
+
+        assertTrue(operations.shellUndoableTrash.value.isEmpty())
     }
 
     private companion object {

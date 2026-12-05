@@ -48,47 +48,40 @@ class MediaGridViewModelTest {
     }
 
     @Test
-    fun setKindThenReload_updatesStateToRepositoryVideoResults() = runTest {
+    fun uiState_holdsTheRepositoryListForThatKind() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
 
-        viewModel.setKind(MediaKind.VIDEO)
-        viewModel.reload()
-
-        val state = viewModel.uiState.value as MediaGridUiState.Success
+        val state = viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success
         assertEquals(videoEntries, state.entries)
         assertEquals(setOf(MediaKind.VIDEO), repository.queries.last().kinds)
     }
 
     @Test
-    fun setKind_reQueriesWithNewKindAndUpdatesState() = runTest {
+    fun eachKind_keepsItsOwnList() = runTest {
         val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
-        viewModel.setKind(MediaKind.VIDEO)
-        viewModel.reload()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.AUDIO).collect() }
 
-        viewModel.setKind(MediaKind.AUDIO)
-
-        val state = viewModel.uiState.value as MediaGridUiState.Success
-        assertEquals(audioEntries, state.entries)
-        assertEquals(setOf(MediaKind.AUDIO), repository.queries.last().kinds)
+        assertEquals(videoEntries, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
+        assertEquals(audioEntries, (viewModel.uiState(MediaKind.AUDIO).value as MediaGridUiState.Success).entries)
+        assertEquals(MediaGridUiState.Loading, viewModel.uiState(MediaKind.IMAGE).value)
     }
 
     @Test
-    fun reload_reQueriesCurrentKindAndPicksUpChangedRepositoryResult() = runTest {
+    fun reload_reQueriesAndPicksUpChangedRepositoryResult() = runTest {
         val repository = MutableMediaRepository(videoEntries)
         val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
-        viewModel.setKind(MediaKind.VIDEO)
-        assertEquals(videoEntries, (viewModel.uiState.value as MediaGridUiState.Success).entries)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
+        assertEquals(videoEntries, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
 
         val updated = videoEntries + entry(uri = "v3", displayName = "clip3.mp4", kind = MediaKind.VIDEO)
         repository.entries = updated
         viewModel.reload()
 
-        assertEquals(updated, (viewModel.uiState.value as MediaGridUiState.Success).entries)
+        assertEquals(updated, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
     }
 
     private class MutableMediaRepository(var entries: List<MediaEntry>) : MediaRepository {

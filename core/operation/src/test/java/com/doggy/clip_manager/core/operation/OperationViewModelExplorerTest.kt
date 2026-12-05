@@ -9,6 +9,8 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,8 +26,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class OperationViewModelExplorerTest {
 
+    private val main = UnconfinedTestDispatcher()
+
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val mainDispatcherRule = MainDispatcherRule(main)
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -78,6 +82,31 @@ class OperationViewModelExplorerTest {
         awaitUntil { file.exists() && !viewModel.busy.value }
 
         assertEquals("data", file.readText())
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun delete_offeringUndo_withdrawsTheOfferOnceTheUndoWindowPasses() {
+        val file = tempFolder.newFile("late.txt")
+
+        viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
+        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
+        main.scheduler.advanceTimeBy(UNDO_WINDOW_MS - 1)
+        assertFalse(viewModel.undoableTrash.value.isEmpty())
+        main.scheduler.advanceTimeBy(2)
+
+        assertTrue(viewModel.undoableTrash.value.isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun deleteOfferingShellUndo_offersTheUndoToTheShellAndNotToTheScreen() {
+        val file = tempFolder.newFile("viewer.mp4")
+
+        viewModel.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
+        awaitUntil { viewModel.shellUndoableTrash.value.isNotEmpty() }
+
+        assertEquals(listOf("viewer.mp4"), viewModel.shellUndoableTrash.value.map { it.name })
         assertTrue(viewModel.undoableTrash.value.isEmpty())
     }
 
@@ -145,4 +174,40 @@ class OperationViewModelExplorerTest {
         assertTrue(viewModel.selectionMode.value)
         assertEquals(listOf(a, b), viewModel.selected.value)
     }
+
+    @Test
+    fun selected_answersMembershipWithoutComparingAgainstEverySelectedSource() {
+        val comparisons = AtomicInteger()
+        val sources = (1..3000).map { FileOperationSource.Local(CountingFile("/storage/many/f$it.txt", comparisons)) }
+        viewModel.selectAll(sources)
+        val lastTen = sources.takeLast(10).map { FileOperationSource.Local(CountingFile(it.file.path, comparisons)) }
+        comparisons.set(0)
+
+        val found = lastTen.count { it in viewModel.selected.value }
+
+        assertEquals(10, found)
+        assertTrue("compared ${comparisons.get()} times for 10 lookups", comparisons.get() <= 20)
+    }
+
+    @Test
+    fun toggle_onAHugeSelection_removesAndAddsBackOnlyThatSource() {
+        val sources = (1..3000).map { FileOperationSource.Local(File("/storage/many/f$it.txt")) }
+        viewModel.selectAll(sources)
+
+        viewModel.toggle(sources[1500])
+        assertEquals(2999, viewModel.selected.value.size)
+        assertFalse(sources[1500] in viewModel.selected.value)
+
+        viewModel.toggle(sources[1500])
+        assertEquals(sources - sources[1500] + sources[1500], viewModel.selected.value)
+    }
+}
+
+private class CountingFile(path: String, private val comparisons: AtomicInteger) : File(path) {
+    override fun equals(other: Any?): Boolean {
+        comparisons.incrementAndGet()
+        return super.equals(other)
+    }
+
+    override fun hashCode(): Int = super.hashCode()
 }

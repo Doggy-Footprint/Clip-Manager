@@ -72,6 +72,28 @@ class SourceReaderCacheTest {
     }
 
     @Test
+    fun localFile_ofContentResavedInPlace_copiesTheNewBytes() = runTest {
+        val reader = SourceReader(context, archives)
+        val source = FileOperationSource.Content(TestMediaContentProvider.register("note", "note.txt", "v1".toByteArray(), 1_000L).toString(), "note.txt")
+        reader.localFile(source)
+
+        TestMediaContentProvider.register("note", "note.txt", "v2".toByteArray(), 2_000L)
+
+        assertEquals("v2", reader.localFile(source).readText())
+    }
+
+    @Test
+    fun localFile_ofContentThatChangedSize_copiesTheNewBytes() = runTest {
+        val reader = SourceReader(context, archives)
+        val source = FileOperationSource.Content(TestMediaContentProvider.register("note", "note.txt", "v1".toByteArray(), 1_000L).toString(), "note.txt")
+        reader.localFile(source)
+
+        TestMediaContentProvider.register("note", "note.txt", "longer v2".toByteArray(), 1_000L)
+
+        assertEquals("longer v2", reader.localFile(source).readText())
+    }
+
+    @Test
     fun localFile_afterTheArchiveChanged_copiesTheNewBytes() = runTest {
         val reader = SourceReader(context, archives)
         val zip = photoZip()

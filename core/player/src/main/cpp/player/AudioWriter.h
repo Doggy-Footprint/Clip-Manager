@@ -18,7 +18,6 @@ enum class WriterGate { Write, Wait, Abandon };
 template <typename Sink>
 class AudioWriter {
 public:
-    static constexpr double kWaitSeconds = 0.01;
     static constexpr double kSilentSliceSeconds = 0.02;
 
     AudioWriter(Sink &sink, int sampleRate, int channels) : sink_(sink), sampleRate_(sampleRate), channels_(channels) {}
@@ -30,7 +29,7 @@ public:
             WriterGate gate = host.gate();
             if (gate == WriterGate::Abandon) return;
             if (gate == WriterGate::Wait) {
-                host.sleepSeconds(kWaitSeconds);
+                host.awaitGate();
                 continue;
             }
             std::optional<int64_t> held = sink_.queuedFrames();

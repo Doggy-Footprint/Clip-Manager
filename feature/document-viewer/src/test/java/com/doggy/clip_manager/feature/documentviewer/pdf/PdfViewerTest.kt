@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeUp
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.IOException
@@ -194,6 +195,45 @@ class PdfViewerTest {
         val restored = page.fetchSemanticsNode().positionInRoot
         assertEquals(before.x, restored.x, 1f)
         assertEquals(before.y, restored.y, 1f)
+    }
+
+    private fun pinchOut() {
+        composeTestRule.onRoot().performTouchInput {
+            pinch(
+                start0 = center - Offset(300f, 0f),
+                end0 = center - Offset(30f, 0f),
+                start1 = center + Offset(300f, 0f),
+                end1 = center + Offset(30f, 0f),
+            )
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun onAWideLowScreen_pinchingOut_showsAWholePageInTheMiddle() {
+        show(fivePages)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
+        val screen = composeTestRule.onRoot().fetchSemanticsNode().boundsInRoot
+        pinchOut()
+        val page = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().boundsInRoot
+        assertEquals("the visible part of page 1 is the whole page", 792f / 612f, page.height / page.width, 0.01f)
+        assertEquals(screen.center.x, page.center.x, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-xhdpi")
+    fun doubleTap_afterPinchingOut_fitsThePageWidthAgain() {
+        show(fivePages)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
+        val page = composeTestRule.onNodeWithContentDescription("1페이지")
+        val fitWidth = page.fetchSemanticsNode().boundsInRoot
+        pinchOut()
+        composeTestRule.onRoot().performTouchInput { doubleClick(center) }
+        composeTestRule.waitForIdle()
+        val restored = page.fetchSemanticsNode().boundsInRoot
+        assertEquals(fitWidth.left, restored.left, 1f)
+        assertEquals(fitWidth.width, restored.width, 1f)
     }
 
     @Test

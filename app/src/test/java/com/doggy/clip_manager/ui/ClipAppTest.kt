@@ -24,7 +24,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -123,7 +122,6 @@ class ClipAppTest {
         compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
         compose.onNode(hasText(BROWSER_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertIsDisplayed()
-        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
         clickRail("동영상")
         clickRail("파일")
         assertNotEquals(unselected, backgroundOf(listItem(BROWSER_VIDEO)))
@@ -164,9 +162,10 @@ class ClipAppTest {
     fun gridVideoWithoutPath_opensInViewerScreen() {
         clickRail("동영상")
 
+        compose.onNode(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(URI_ONLY_VIDEO))
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithContentDescription(BACK).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
@@ -181,7 +180,6 @@ class ClipAppTest {
         click(listItem(GRID_VIDEO))
 
         compose.onNodeWithContentDescription(EDIT).assertIsDisplayed()
-        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
         clickRail("파일")
         click(listItem(BROWSER_VIDEO))
         clickRail("동영상")
@@ -316,10 +314,11 @@ class ClipAppTest {
         compose.onNode(isToggleable()).performClick()
         clickRail("동영상")
 
+        compose.onNode(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(GRID_VIDEO))
 
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodesWithContentDescription(BACK).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
