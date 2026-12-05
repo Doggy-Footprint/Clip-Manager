@@ -5,7 +5,9 @@
 ## 요구 사항
 
 - Android Studio. 빌드에는 Android Studio에 포함된 JBR을 씁니다. SDK와 NDK는 빌드 스크립트가 정한 버전이 첫 빌드 때 자동으로 설치됩니다.
-- 호스트 C++ 컴파일러(`c++`). `scripts/test-native.sh`가 씁니다.
+- 호스트 C++ 컴파일러(`c++`), `pkg-config`, FFmpeg 개발 라이브러리(`libavformat`, `libavcodec`, `libswresample`, `libavutil`), `ffmpeg` CLI. `scripts/test-native.sh`가 씁니다. 일부 테스트가 호스트 FFmpeg에 링크하고, 테스트 입력 파일을 `ffmpeg`로 만듭니다.
+  - macOS: `brew install ffmpeg pkg-config`
+  - Ubuntu: `sudo apt-get install ffmpeg pkg-config libavformat-dev libavcodec-dev libswresample-dev libavutil-dev` (CI와 같습니다)
 
 `JAVA_HOME`이 `jlink`가 없는 JRE(예: VS Code Java 확장의 JRE)를 가리키면 빌드가 `jlink executable ... does not exist`로 실패합니다. `gradle/gradle-daemon-jvm.properties`는 JDK 버전만 지정하므로 Gradle이 그 JRE를 고를 수 있고, 한 번 뜬 데몬은 `JAVA_HOME`을 바꿔도 재사용됩니다. JBR을 지정하고 데몬을 내리세요.
 
