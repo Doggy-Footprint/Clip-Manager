@@ -31,10 +31,6 @@ internal class Work {
         _progress.value = progress
     }
 
-    fun hold() {
-        _busy.value = true
-    }
-
     fun end() {
         _progress.value = null
         _busy.value = false

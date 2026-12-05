@@ -40,6 +40,11 @@ enum class TransferKind(val title: String, val cancellable: Boolean = true) {
 internal fun TransferProgressHost(operations: OperationViewModel) {
     val progress by operations.transfer.collectAsStateWithLifecycle()
     val kind by operations.transferKind.collectAsStateWithLifecycle()
+    TransferProgressHost(progress, kind, operations::cancelTransfer)
+}
+
+@Composable
+internal fun TransferProgressHost(progress: TransferProgress?, kind: TransferKind, onCancel: () -> Unit) {
     val running = progress != null
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(running) {
@@ -49,16 +54,15 @@ internal fun TransferProgressHost(operations: OperationViewModel) {
             shown = true
         }
     }
-    val current = progress
-    if (shown && current != null) TransferDialog(current, kind, onCancel = if (kind.cancellable) operations::cancelTransfer else null)
+    if (shown && progress != null) TransferDialog(progress, kind, onCancel, onHide = { shown = false })
 }
 
 @Composable
-fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: (() -> Unit)?) {
+fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: () -> Unit, onHide: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        onDismissRequest = if (kind.cancellable) ({}) else onHide,
+        properties = DialogProperties(dismissOnBackPress = !kind.cancellable, dismissOnClickOutside = false),
         title = { Text(kind.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,7 +87,13 @@ fun TransferDialog(progress: TransferProgress, kind: TransferKind, onCancel: (()
                 }
             }
         },
-        confirmButton = { onCancel?.let { TextButton(onClick = it) { Text("취소") } } },
+        confirmButton = {
+            if (kind.cancellable) {
+                TextButton(onClick = onCancel) { Text("취소") }
+            } else {
+                TextButton(onClick = onHide) { Text("백그라운드에서 계속") }
+            }
+        },
     )
 }
 

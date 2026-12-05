@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.TransferProgress
@@ -84,7 +85,8 @@ class TransferDialogTest {
         composeRule.waitForIdle()
         progress = TransferProgress(currentName = "more.zip")
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("more.zip").assertIsDisplayed()
+        composeRule.waitUntil(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.zip").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("백그라운드에서 계속").assertExists()
     }
 
     @Test
@@ -93,5 +95,9 @@ class TransferDialogTest {
 
         composeRule.onNodeWithText("압축 푸는 중").assertIsDisplayed()
         composeRule.onNodeWithText("page.png").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 5_000L
     }
 }

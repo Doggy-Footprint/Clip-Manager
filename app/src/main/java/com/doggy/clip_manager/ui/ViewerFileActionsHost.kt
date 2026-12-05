@@ -39,8 +39,7 @@ internal fun ViewerFileActionsHost(
                 onShare = { withSource { handoff.share(listOf(it)) } },
                 onOpenWith = { withSource { handoff.openWith(it) } },
                 onDelete = {
-                    navigator.closeDeleted(open)
-                    withSource { operations.deleteOfferingShellUndo(listOf(it)) }
+                    withSource { if (operations.deleteOfferingShellUndo(listOf(it))) navigator.closeDeleted(open) }
                 },
             )
         }
