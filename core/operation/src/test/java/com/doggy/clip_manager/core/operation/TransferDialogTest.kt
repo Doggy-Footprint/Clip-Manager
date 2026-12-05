@@ -56,14 +56,29 @@ class TransferDialogTest {
     }
 
     @Test
-    fun offersToKeepGoingInTheBackgroundForWorkThatCannotStopHalfway() {
-        var hidden = false
+    fun zipShowsItsBytesAndCancels() {
+        var cancelled = false
         composeRule.setContent {
-            TransferDialog(TransferProgress(currentName = "photos.zip"), TransferKind.ZIP, onCancel = {}, onHide = { hidden = true })
+            TransferDialog(TransferProgress(512L * 1024, 2L * 1024 * 1024, 0, 1, "huge.bin"), TransferKind.ZIP, onCancel = { cancelled = true }, onHide = {})
         }
 
         composeRule.onNodeWithText("압축하는 중").assertIsDisplayed()
-        composeRule.onNodeWithText("photos.zip").assertIsDisplayed()
+        composeRule.onNodeWithText("huge.bin").assertIsDisplayed()
+        composeRule.onNodeWithText("백그라운드에서 계속").assertDoesNotExist()
+        composeRule.onNodeWithText("취소").performClick()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun offersToKeepGoingInTheBackgroundForWorkThatCannotStopHalfway() {
+        var hidden = false
+        composeRule.setContent {
+            TransferDialog(TransferProgress(currentName = "photo.jpg"), TransferKind.RESTORE, onCancel = {}, onHide = { hidden = true })
+        }
+
+        composeRule.onNodeWithText("복원 중").assertIsDisplayed()
+        composeRule.onNodeWithText("photo.jpg").assertIsDisplayed()
         composeRule.onNodeWithText("취소").assertDoesNotExist()
         composeRule.onNodeWithText("백그라운드에서 계속").performClick()
 
@@ -72,20 +87,20 @@ class TransferDialogTest {
 
     @Test
     fun hiddenProgress_staysHiddenWhileItsJobRuns_andTheNextJobShowsAgain() {
-        var progress by mutableStateOf<TransferProgress?>(TransferProgress(currentName = "photos.zip"))
-        composeRule.setContent { TransferProgressHost(progress, TransferKind.ZIP, onCancel = {}) }
+        var progress by mutableStateOf<TransferProgress?>(TransferProgress(currentName = "photo.jpg"))
+        composeRule.setContent { TransferProgressHost(progress, TransferKind.RESTORE, onCancel = {}) }
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithText("백그라운드에서 계속").performClick()
 
-        progress = TransferProgress(currentName = "photos.zip", filesDone = 1)
+        progress = TransferProgress(currentName = "photo.jpg", filesDone = 1)
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("압축하는 중").assertDoesNotExist()
+        composeRule.onNodeWithText("복원 중").assertDoesNotExist()
 
         progress = null
         composeRule.waitForIdle()
-        progress = TransferProgress(currentName = "more.zip")
+        progress = TransferProgress(currentName = "more.jpg")
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.waitUntil(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.zip").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.jpg").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("백그라운드에서 계속").assertExists()
     }
 
