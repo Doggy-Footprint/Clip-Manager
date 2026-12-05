@@ -14,7 +14,7 @@ open class ArchiveRepository @Inject constructor() {
 
     fun isArchive(file: File): Boolean = ArchiveFormats.detect(file.name) != null
 
-    suspend fun list(archive: File, path: String = "", password: CharArray? = null): ArchiveListing =
+    open suspend fun list(archive: File, path: String = "", password: CharArray? = null): ArchiveListing =
         withContext(Dispatchers.IO) {
             val format = ArchiveFormats.detect(archive.name)
                 ?: return@withContext ArchiveListing(emptyList(), readOnly = true, failureReason = ArchiveFailure.UNSUPPORTED_METHOD)
