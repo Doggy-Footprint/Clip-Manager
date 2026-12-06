@@ -110,8 +110,12 @@ internal fun CbzReader(
         }
     }
 
+    val turnsPage = rememberUpdatedState<(CbzTapZone) -> Boolean> { zone ->
+        !previewOpen && cbzCommand(CbzPress.Tap(zone), zoom.isZoomed, swipeThresholdPx, direction).let { it == CbzCommand.Previous || it == CbzCommand.Next }
+    }
+
     Box(modifier.fillMaxSize().testTag("cbz_reader")) {
-        Box(Modifier.fillMaxSize().cbzPresses(stripHeightPx, bottomInsetPx) { onPress.value(it) }) {
+        Box(Modifier.fillMaxSize().cbzPresses(stripHeightPx, bottomInsetPx, { turnsPage.value(it) }) { onPress.value(it) }) {
             bitmap?.let {
                 Image(
                     it.asImageBitmap(),
