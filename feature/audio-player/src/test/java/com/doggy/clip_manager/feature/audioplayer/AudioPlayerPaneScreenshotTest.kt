@@ -38,6 +38,11 @@ class AudioPlayerPaneScreenshotTest {
     }
 
     @Test
+    fun tablet_shuffleAndRepeatOff_showPlainIcons() {
+        capture("S4_tablet_shuffleAndRepeatOff", tagged.copy(repeat = RepeatMode.OFF, shuffle = false))
+    }
+
+    @Test
     @Config(qualifiers = "w891dp-h411dp-420dpi")
     fun phoneLandscape_artworkShrinksToFit() {
         capture("S3_phoneLandscape_artworkShrinks", tagged.copy(playback = PlaybackState.Playing(185_000)))

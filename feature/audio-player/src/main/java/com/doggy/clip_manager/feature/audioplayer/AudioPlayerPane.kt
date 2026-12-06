@@ -27,7 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -202,7 +204,7 @@ internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, mod
 @Composable
 private fun Transport(state: AudioPaneState, controls: AudioControls) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        IconToggleButton(checked = state.shuffle, onCheckedChange = { controls.toggleShuffle() }) {
+        TransportToggle(state.shuffle, controls::toggleShuffle) {
             Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.feature_audio_player_shuffle))
         }
         IconButton(onClick = controls::previous, enabled = state.canPrevious) {
@@ -248,10 +250,24 @@ private fun RepeatButton(repeat: RepeatMode, onClick: () -> Unit) {
         RepeatMode.ALL -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_all
         RepeatMode.ONE -> Icons.Rounded.RepeatOne to R.string.feature_audio_player_repeat_one
     }
-    val tint = if (repeat == RepeatMode.OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-    IconButton(onClick = onClick) {
-        Icon(icon, contentDescription = stringResource(label), tint = tint)
+    TransportToggle(checked = repeat != RepeatMode.OFF, onToggle = onClick) {
+        Icon(icon, contentDescription = stringResource(label))
     }
+}
+
+@Composable
+private fun TransportToggle(checked: Boolean, onToggle: () -> Unit, icon: @Composable () -> Unit) {
+    FilledIconToggleButton(
+        checked = checked,
+        onCheckedChange = { onToggle() },
+        colors = IconButtonDefaults.filledIconToggleButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        content = icon,
+    )
 }
 
 @Composable
