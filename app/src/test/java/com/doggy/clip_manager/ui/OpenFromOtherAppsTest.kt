@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.MainActivity
 import com.doggy.clip_manager.core.extension.IncomingFile
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.ui.fakes.SharedFilesProvider
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -214,7 +215,7 @@ class OpenFromOtherAppsTest {
     }
 
     private fun shows(text: String) {
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText(text, substring = true)).assertIsDisplayed()
     }
 
