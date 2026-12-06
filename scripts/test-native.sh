@@ -75,7 +75,6 @@ run_test tracks_test
 run_test subtitle_cues_test SubtitleCues.cpp
 run_test utf16_test
 run_test display_geometry_test
-run_test rotated_rgba_test
 run_test audio_writer_test
 run_test frame_pacer_test
 run_test media_timeline_test

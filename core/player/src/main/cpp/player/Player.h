@@ -54,6 +54,7 @@ public:
     int64_t durationMs() const;
     int videoWidth() const;
     int videoHeight() const;
+    int viewRotation() const;
     const std::vector<StreamInfo> &tracks() const;
     int audioTrack() const;
     bool selectAudioTrack(int streamIndex);
@@ -137,6 +138,7 @@ private:
     int videoWidth_ = 0;
     int videoHeight_ = 0;
     int videoRotation_ = 0;
+    int viewRotation_ = 0;
     std::chrono::steady_clock::time_point seekStart_{};
 
     std::thread demuxThread_;
@@ -165,7 +167,6 @@ private:
     AVCodecContext *videoCtx_ = nullptr;
     AVBSFContext *bsf_ = nullptr;
     struct SwsContext *sws_ = nullptr;
-    std::vector<uint8_t> unturnedRgba_;
 
     bool hasAudio_ = false;
     int audioOutputRate_ = 0;

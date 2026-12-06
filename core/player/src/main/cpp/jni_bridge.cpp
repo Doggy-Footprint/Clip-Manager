@@ -99,6 +99,11 @@ Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeVideoHeight(JNIEnv *
     return reinterpret_cast<clip::Player *>(handle)->videoHeight();
 }
 
+JNIEXPORT jint JNICALL
+Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeViewRotation(JNIEnv *, jobject, jlong handle) {
+    return reinterpret_cast<clip::Player *>(handle)->viewRotation();
+}
+
 JNIEXPORT jintArray JNICALL
 Java_com_doggy_clip_1manager_core_player_NativePlayer_nativeTrackIds(JNIEnv *env, jobject, jlong handle) {
     const std::vector<clip::StreamInfo> &tracks = playerOf(handle)->tracks();
