@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeUp
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -81,7 +82,7 @@ class PdfViewerTest {
         show(receipt)
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("1페이지"), 5_000)
         val pageWidthPx = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().size.width
-        composeTestRule.waitUntil(5_000) { receipt.renders.any { it.region != PageRegion.FULL } }
+        composeTestRule.waitRunningMain(5_000) { receipt.renders.any { it.region != PageRegion.FULL } }
         val tile = receipt.renders.last { it.region != PageRegion.FULL }
         assertEquals(pageWidthPx, tile.pageWidthPx)
         assertEquals(0f, tile.region.top, 0.001f)
@@ -144,7 +145,7 @@ class PdfViewerTest {
         composeTestRule.onRoot().performTouchInput { swipeUp() }
         composeTestRule.onRoot().performTouchInput { swipeUp() }
 
-        composeTestRule.waitUntil(5_000) { cutShort.renders.any { it.page == 2 } }
+        composeTestRule.waitRunningMain(5_000) { cutShort.renders.any { it.page == 2 } }
         assertTrue(cutShort.renders.any { it.page == 0 })
     }
 
@@ -158,7 +159,7 @@ class PdfViewerTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 3"), 5_000)
 
         composeTestRule.waitUntilAtLeastOneExists(unreadableMessageOn("1페이지"), 5_000)
-        composeTestRule.waitUntil(5_000) { 1 in firstPageBroken.drawn }
+        composeTestRule.waitRunningMain(5_000) { 1 in firstPageBroken.drawn }
     }
 
     @Test
@@ -174,7 +175,7 @@ class PdfViewerTest {
         composeTestRule.onRoot().performTouchInput { swipeUp() }
         composeTestRule.onRoot().performTouchInput { swipeUp() }
 
-        composeTestRule.waitUntil(5_000) { 2 in drawingBreaks.drawn }
+        composeTestRule.waitRunningMain(5_000) { 2 in drawingBreaks.drawn }
         assertTrue(0 in drawingBreaks.drawn)
     }
 
@@ -242,7 +243,7 @@ class PdfViewerTest {
         composeTestRule.waitUntilAtLeastOneExists(hasText("1 / 5"), 5_000)
         val pageWidthPx = composeTestRule.onNodeWithContentDescription("1페이지").fetchSemanticsNode().size.width
         composeTestRule.onRoot().performTouchInput { doubleClick(Offset(160f, 200f)) }
-        composeTestRule.waitUntil(5_000) { fivePages.renders.any { it.region != PageRegion.FULL } }
+        composeTestRule.waitRunningMain(5_000) { fivePages.renders.any { it.region != PageRegion.FULL } }
         val tile = fivePages.renders.last { it.region != PageRegion.FULL }
         assertEquals((pageWidthPx * DOUBLE_TAP_ZOOM).roundToInt(), tile.pageWidthPx)
         assertTrue(tile.region.width < 1f && tile.region.height < 1f)
