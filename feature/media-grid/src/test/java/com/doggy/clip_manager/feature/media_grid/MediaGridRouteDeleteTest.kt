@@ -17,7 +17,7 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,9 +34,6 @@ import org.robolectric.annotation.Config
 class MediaGridRouteDeleteTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createComposeRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
@@ -44,14 +41,6 @@ class MediaGridRouteDeleteTest {
     @After
     fun tearDown() {
         TestPlainMediaContentProvider.reset()
-    }
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
     }
 
     @Test
@@ -100,7 +89,7 @@ class MediaGridRouteDeleteTest {
         composeTestRule.onNodeWithText("삭제").performClick()
         composeTestRule.waitForIdle()
 
-        awaitUntil {
+        composeTestRule.waitRunningMain(5_000) {
             !operations.busy.value &&
                 !TestPlainMediaContentProvider.stillPresent("route-del-a") &&
                 !TestPlainMediaContentProvider.stillPresent("route-del-b")
