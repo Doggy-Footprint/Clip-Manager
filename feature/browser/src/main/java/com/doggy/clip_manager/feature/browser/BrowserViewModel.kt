@@ -67,7 +67,7 @@ class BrowserViewModel @Inject constructor(
     private val bookmarkStore: BookmarkStore,
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val restoredDir = savedState.get<String>(KEY_DIR)?.let(::File)?.takeIf { it.isDirectory }
+    private val restoredDir = savedState.get<String>(KEY_DIR)?.let(::File)?.takeIf { reachable(it) }
     private val currentDir = MutableStateFlow(restoredDir ?: fileRepository.rootDir)
     private val archiveState = MutableStateFlow<ArchiveLocation?>(null)
     private val reloadCount = MutableStateFlow(0)
@@ -158,7 +158,7 @@ class BrowserViewModel @Inject constructor(
         dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private fun reachable(dir: File, volumes: List<StorageVolume>): Boolean =
+    private fun reachable(dir: File, volumes: List<StorageVolume> = fileRepository.removableVolumes.value): Boolean =
         (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
 
     fun toggleBookmark(dir: File) {
@@ -275,7 +275,7 @@ class BrowserViewModel @Inject constructor(
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> if (place.dir.isDirectory) {
+            is Place.Folder -> if (reachable(place.dir)) {
                 moveTo(place.dir, null)
             } else {
                 _missingFolder.value = place.dir
