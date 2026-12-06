@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -55,7 +56,7 @@ class BrowserScreenThumbnailTest {
 
     private fun solid(): Bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.RED) }
 
-    private fun awaitThumbnail() = rule.waitUntil(5_000) {
+    private fun awaitThumbnail() = rule.waitRunningMain(5_000) {
         rule.onAllNodesWithTag("entryThumbnail", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -82,14 +83,14 @@ class BrowserScreenThumbnailTest {
         show(FileEntry(File(dir, "broken.mp4"), isDirectory = false, isVideo = true), "loader_failure_throw", compact) { _, _ ->
             throw IllegalStateException("decode failed")
         }
-        rule.waitUntil(5_000) { loaded.isNotEmpty() }
+        rule.waitRunningMain(5_000) { loaded.isNotEmpty() }
         rule.waitForIdle()
         assertBranch(thumbnails = 0, icons = 1)
     }
 
     private fun loaderNull(compact: Boolean) {
         show(FileEntry(File(dir, "broken2.mp4"), isDirectory = false, isVideo = true), "loader_failure_null", compact) { _, _ -> null }
-        rule.waitUntil(5_000) { loaded.isNotEmpty() }
+        rule.waitRunningMain(5_000) { loaded.isNotEmpty() }
         rule.waitForIdle()
         assertBranch(thumbnails = 0, icons = 1)
     }

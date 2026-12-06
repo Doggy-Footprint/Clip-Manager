@@ -18,6 +18,7 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -59,7 +60,7 @@ class BrowserScreenRouteBookmarkTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { count("photos") > 0 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") > 0 }
     }
 
     private fun count(text: String): Int = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().size
@@ -83,14 +84,14 @@ class BrowserScreenRouteBookmarkTest {
 
         runMenu("photos", "즐겨찾기에 추가")
 
-        composeTestRule.waitUntil(5_000) { count("photos") == 2 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") == 2 }
         assertEquals(listOf(File(root, "photos")), bookmarkStore.stored)
 
         composeTestRule.onNode(clickable("music")).performClick()
-        composeTestRule.waitUntil(5_000) { count("photos") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") == 1 }
         composeTestRule.onNode(clickable("photos")).performClick()
 
-        composeTestRule.waitUntil(5_000) { count("2025") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("2025") == 1 }
         composeTestRule.onNode(hasText("photos") and isSelected()).assertExists()
     }
 
@@ -98,11 +99,11 @@ class BrowserScreenRouteBookmarkTest {
     fun bookmark_unpinningFromTheRowMenuRemovesTheChip() {
         bookmarkStore.stored = listOf(File(root, "photos"))
         showRoute()
-        composeTestRule.waitUntil(5_000) { count("photos") == 2 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") == 2 }
 
         runMenu("photos", "즐겨찾기에서 삭제")
 
-        composeTestRule.waitUntil(5_000) { count("photos") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") == 1 }
         assertEquals(emptyList<File>(), bookmarkStore.stored)
     }
 
@@ -110,18 +111,18 @@ class BrowserScreenRouteBookmarkTest {
     fun bookmark_theCurrentFolderIsPinnedFromTheFolderActions() {
         showRoute()
         composeTestRule.onNode(clickable("music")).performClick()
-        composeTestRule.waitUntil(5_000) { count("photos") == 0 }
+        composeTestRule.waitRunningMain(5_000) { count("photos") == 0 }
 
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("즐겨찾기에 추가").performClick()
 
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(hasText("music") and isSelected()).fetchSemanticsNodes().size == 1 }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(hasText("music") and isSelected()).fetchSemanticsNodes().size == 1 }
         assertEquals(listOf(File(root, "music")), bookmarkStore.stored)
 
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("즐겨찾기에서 삭제").performClick()
 
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(hasText("music") and isSelected()).fetchSemanticsNodes().isEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(hasText("music") and isSelected()).fetchSemanticsNodes().isEmpty() }
         assertEquals(emptyList<File>(), bookmarkStore.stored)
     }
 
@@ -129,15 +130,15 @@ class BrowserScreenRouteBookmarkTest {
     fun bookmark_aDeletedFolderShowsAsMissingAndTappingItForgetsIt() {
         bookmarkStore.stored = listOf(File(root, "music"), File(root, "gone"))
         showRoute()
-        composeTestRule.waitUntil(5_000) { showsMissing("gone") && !showsMissing("music") }
+        composeTestRule.waitRunningMain(5_000) { showsMissing("gone") && !showsMissing("music") }
 
         runMenu("music", "삭제")
 
-        composeTestRule.waitUntil(5_000) { showsMissing("music") }
+        composeTestRule.waitRunningMain(5_000) { showsMissing("music") }
 
         composeTestRule.onNodeWithContentDescription(missing("gone")).performClick()
 
-        composeTestRule.waitUntil(5_000) { !showsMissing("gone") }
+        composeTestRule.waitRunningMain(5_000) { !showsMissing("gone") }
         assertEquals(listOf(File(root, "music")), bookmarkStore.stored)
         composeTestRule.onNodeWithText("photos").assertExists()
     }
@@ -149,12 +150,12 @@ class BrowserScreenRouteBookmarkTest {
         val volumes = MutableStateFlow(listOf(stick))
         bookmarkStore.stored = listOf(movies)
         showRoute(volumes)
-        composeTestRule.waitUntil(5_000) { count("Movies") == 1 && !showsMissing("Movies") }
+        composeTestRule.waitRunningMain(5_000) { count("Movies") == 1 && !showsMissing("Movies") }
 
         stick.root.deleteRecursively()
         volumes.value = emptyList()
 
-        composeTestRule.waitUntil(5_000) { showsMissing("Movies") }
+        composeTestRule.waitRunningMain(5_000) { showsMissing("Movies") }
     }
 
     @Test
@@ -162,13 +163,13 @@ class BrowserScreenRouteBookmarkTest {
         val music = File(root, "music")
         bookmarkStore.stored = listOf(music)
         showRoute()
-        composeTestRule.waitUntil(5_000) { count("music") == 2 }
+        composeTestRule.waitRunningMain(5_000) { count("music") == 2 }
 
         music.delete()
         composeTestRule.onNode(hasText("music") and isSelectable()).performClick()
 
-        composeTestRule.waitUntil(5_000) { count("music 폴더가 없습니다") == 1 }
-        composeTestRule.waitUntil(5_000) { showsMissing("music") }
+        composeTestRule.waitRunningMain(5_000) { count("music 폴더가 없습니다") == 1 }
+        composeTestRule.waitRunningMain(5_000) { showsMissing("music") }
         composeTestRule.onNodeWithText("photos").assertExists()
         assertEquals(listOf(music), bookmarkStore.stored)
     }

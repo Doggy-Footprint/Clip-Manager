@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -73,7 +74,7 @@ class BrowserScreenRoutePasteMessageTest {
 
         composeTestRule.runOnUiThread { operations.paste(OperationDestination.Directory(destination)) }
 
-        composeTestRule.idleUntil { operations.message.value != null }
+        composeTestRule.waitRunningMain(5_000) { operations.message.value != null }
         val capturedMessage = operations.message.value
         assertTrue("a non-empty failure message must be produced for a missing content URI", !capturedMessage.isNullOrBlank())
         composeTestRule.waitUntilAtLeastOneExists(hasText(capturedMessage!!, substring = true), 5_000)
@@ -97,13 +98,13 @@ class BrowserScreenRoutePasteMessageTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.runOnUiThread { operations.paste(OperationDestination.Directory(destination)) }
-        composeTestRule.idleUntil { operations.conflict.value != null }
+        composeTestRule.waitRunningMain(5_000) { operations.conflict.value != null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("건너뛰기").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.idleUntil { operations.message.value != null }
+        composeTestRule.waitRunningMain(5_000) { operations.message.value != null }
         composeTestRule.waitUntilAtLeastOneExists(hasText("건너뜀", substring = true), 5_000)
 
         composeTestRule.onNode(hasText("건너뜀", substring = true)).assertExists()

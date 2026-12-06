@@ -17,6 +17,7 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesDialog
 import com.doggy.clip_manager.core.operation.PropertiesState
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -69,7 +70,7 @@ class BrowserScreenPropertiesTest {
         composeTestRule.onNodeWithContentDescription("album 메뉴").performClick()
         composeTestRule.onNodeWithText("정보").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("파일 2개, 폴더 1개") }
+        composeTestRule.waitRunningMain(5_000) { shows("파일 2개, 폴더 1개") }
         composeTestRule.onNodeWithText("폴더").assertExists()
         composeTestRule.onNodeWithText(album.absolutePath).assertExists()
         composeTestRule.onNodeWithText("(123 바이트)", substring = true).assertExists()
@@ -84,7 +85,7 @@ class BrowserScreenPropertiesTest {
         composeTestRule.onNodeWithContentDescription("clip.mp4 메뉴").performClick()
         composeTestRule.onNodeWithText("정보").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("동영상 (MP4)") }
+        composeTestRule.waitRunningMain(5_000) { shows("동영상 (MP4)") }
         composeTestRule.onNodeWithText("(2,048 바이트)", substring = true).assertExists()
         composeTestRule.onNodeWithText("수정한 날짜").assertExists()
     }
@@ -102,7 +103,7 @@ class BrowserScreenPropertiesTest {
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("정보").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("(15 바이트)") }
+        composeTestRule.waitRunningMain(5_000) { shows("(15 바이트)") }
         composeTestRule.onNodeWithText("2개").assertExists()
         composeTestRule.onNodeWithText("파일 2개, 폴더 0개").assertExists()
     }

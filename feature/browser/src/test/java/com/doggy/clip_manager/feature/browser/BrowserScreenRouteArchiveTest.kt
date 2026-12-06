@@ -25,6 +25,7 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.ArchivePasswordHost
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -97,8 +98,8 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("holiday")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.idleUntil { File(dir, "holiday.zip").isFile }
-        composeTestRule.waitUntil(5_000) { shows("holiday.zip") }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "holiday.zip").isFile }
+        composeTestRule.waitRunningMain(5_000) { shows("holiday.zip") }
         assertEquals(setOf("clip.mp4"), entriesOf(File(dir, "holiday.zip")))
         composeTestRule.onNodeWithTag("nameField").assertDoesNotExist()
     }
@@ -140,7 +141,7 @@ class BrowserScreenRouteArchiveTest {
         File(dir, "b.mp4").writeText("b")
         showRoute(root)
         composeTestRule.onNodeWithText("trip").performClick()
-        composeTestRule.waitUntil(5_000) { shows("a.mp4") }
+        composeTestRule.waitRunningMain(5_000) { shows("a.mp4") }
 
         composeTestRule.onNodeWithText("a.mp4").performTouchInput { longClick() }
         composeTestRule.onNodeWithText("b.mp4").performClick()
@@ -149,9 +150,9 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithTag("nameField").assertTextEquals("trip.zip")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.idleUntil { File(dir, "trip.zip").isFile }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "trip.zip").isFile }
         assertEquals(setOf("a.mp4", "b.mp4"), entriesOf(File(dir, "trip.zip")))
-        composeTestRule.waitUntil(5_000) { shows("trip.zip") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip.zip") }
     }
 
     @Test
@@ -165,10 +166,10 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithTag("nameField").assertTextEquals("clip (2).zip")
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("clip")
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.waitUntil(5_000) { shows("같은 이름의 항목이 이미 있습니다") }
+        composeTestRule.waitRunningMain(5_000) { shows("같은 이름의 항목이 이미 있습니다") }
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("a/b.zip")
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.waitUntil(5_000) { shows("이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다") }
+        composeTestRule.waitRunningMain(5_000) { shows("이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다") }
 
         assertEquals("keep", File(dir, "clip.zip").readText())
         assertEquals(setOf("clip.mp4", "clip.zip"), dir.list().orEmpty().toSet())
@@ -187,9 +188,9 @@ class BrowserScreenRouteArchiveTest {
         composeTestRule.onNodeWithText("취소").performClick()
         openRowMenu("bundle.zip", "압축 풀기")
 
-        composeTestRule.idleUntil { File(dir, "bundle/pages/b.txt").isFile }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "bundle/pages/b.txt").isFile }
         assertEquals("a", File(dir, "bundle/a.txt").readText())
-        composeTestRule.waitUntil(5_000) { shows("bundle") }
+        composeTestRule.waitRunningMain(5_000) { shows("bundle") }
     }
 
     @Test
@@ -201,9 +202,9 @@ class BrowserScreenRouteArchiveTest {
 
         openRowMenu("bundle.zip", "압축 풀기")
 
-        composeTestRule.idleUntil { File(dir, "bundle (2)/a.txt").isFile }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "bundle (2)/a.txt").isFile }
         assertEquals(emptyList<String>(), File(dir, "bundle").list().orEmpty().toList())
-        composeTestRule.waitUntil(5_000) { shows("bundle (2)") }
+        composeTestRule.waitRunningMain(5_000) { shows("bundle (2)") }
     }
 
     @Test
@@ -215,15 +216,15 @@ class BrowserScreenRouteArchiveTest {
         val operations = showRoute(dir)
 
         openRowMenu("secret.zip", "압축 풀기")
-        composeTestRule.waitUntil(5_000) { shows("암호") }
+        composeTestRule.waitRunningMain(5_000) { shows("암호") }
         composeTestRule.onNode(hasSetTextAction()).performTextInput("totally-wrong")
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.waitUntil(5_000) { shows("암호가 올바르지 않습니다") }
+        composeTestRule.waitRunningMain(5_000) { shows("암호가 올바르지 않습니다") }
         composeTestRule.onNode(hasSetTextAction()).performTextReplacement("route-secret")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.idleUntil { File(dir, "secret/inside.txt").isFile && !operations.busy.value }
-        composeTestRule.waitUntil(5_000) { !shows("암호") && shows("secret") }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "secret/inside.txt").isFile && !operations.busy.value }
+        composeTestRule.waitRunningMain(5_000) { !shows("암호") && shows("secret") }
         assertEquals(setOf("secret.zip", "secret"), dir.list().orEmpty().toSet())
     }
 
@@ -234,13 +235,13 @@ class BrowserScreenRouteArchiveTest {
         folders.forEach { File(dir, it).mkdir() }
         zipOf(File(dir, "a.zip"), mapOf("a.txt" to "a"))
         showRoute(dir)
-        composeTestRule.waitUntil(5_000) { shows(folders.first()) }
+        composeTestRule.waitRunningMain(5_000) { shows(folders.first()) }
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(folders.size)
 
         openRowMenu("a.zip", "압축 풀기")
-        composeTestRule.idleUntil { File(dir, "a/a.txt").isFile }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "a/a.txt").isFile }
 
-        composeTestRule.waitUntil(5_000) { shows("a") && composeTestRule.onNodeWithText("a").isDisplayed() }
+        composeTestRule.waitRunningMain(5_000) { shows("a") && composeTestRule.onNodeWithText("a").isDisplayed() }
     }
 
     @Test
@@ -251,7 +252,7 @@ class BrowserScreenRouteArchiveTest {
 
         composeTestRule.onNodeWithText("broken.zip").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("압축을 열 수 없습니다") }
+        composeTestRule.waitRunningMain(5_000) { shows("압축을 열 수 없습니다") }
         assertEquals(true, shows("압축 파일이 손상되었거나 형식이 올바르지 않습니다"))
         assertEquals(false, shows("CORRUPT"))
     }

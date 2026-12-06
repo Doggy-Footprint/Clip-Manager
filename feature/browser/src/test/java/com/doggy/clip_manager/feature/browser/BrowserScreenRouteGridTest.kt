@@ -19,6 +19,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -61,7 +62,7 @@ class BrowserScreenRouteGridTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { shows("c.pdf") }
+        composeTestRule.waitRunningMain(5_000) { shows("c.pdf") }
     }
 
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -122,7 +123,7 @@ class BrowserScreenRouteGridTest {
         composeTestRule.onNodeWithContentDescription("a.txt 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
 
-        composeTestRule.idleUntil { !File(root, "a.txt").exists() && !shows("a.txt") }
+        composeTestRule.waitRunningMain(5_000) { !File(root, "a.txt").exists() && !shows("a.txt") }
     }
 
     @Test
@@ -131,9 +132,9 @@ class BrowserScreenRouteGridTest {
         File(root, "docs/b-notes.txt").writeText("n")
 
         composeTestRule.onNodeWithContentDescription("검색").performClick()
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithContentDescription("검색 닫기").fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithContentDescription("검색 닫기").fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNode(hasSetTextAction()).performTextInput("b")
-        composeTestRule.waitUntil(5_000) { shows("b-notes.txt") && shows("b.mp4") && !shows("c.pdf") }
+        composeTestRule.waitRunningMain(5_000) { shows("b-notes.txt") && shows("b.mp4") && !shows("c.pdf") }
         assertEquals(top("b.mp4"), top("b-notes.txt"))
     }
 }

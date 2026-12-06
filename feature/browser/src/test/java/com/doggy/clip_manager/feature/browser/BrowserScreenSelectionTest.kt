@@ -25,6 +25,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -244,7 +245,7 @@ class BrowserScreenSelectionTest {
         composeTestRule.onNodeWithText("공유").assertIsEnabled().performClick()
 
         val app = context as Application
-        composeTestRule.waitUntil(5_000) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitRunningMain(5_000) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         val target = checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
         assertEquals(Intent.ACTION_SEND_MULTIPLE, target.action)

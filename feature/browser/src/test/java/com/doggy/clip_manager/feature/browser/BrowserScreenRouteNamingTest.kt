@@ -15,6 +15,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,7 +70,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("renamed.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.idleUntil { File(dir, "renamed.mp4").exists() }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "renamed.mp4").exists() }
         composeTestRule.waitForIdle()
         assertFalse(original.exists())
         assertEquals("clip", File(dir, "renamed.mp4").readText())
@@ -89,7 +90,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("b.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) {
             shows("같은 이름의 항목이 이미 있습니다")
         }
         composeTestRule.onNodeWithTag("nameField").assertExists()
@@ -107,7 +108,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("x/y.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) {
             shows("이름에 \" * / : < > ? \\ | 기호와 제어 문자를 쓸 수 없습니다")
         }
         assertTrue(File(dir, "a.mp4").exists())
@@ -124,8 +125,8 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("Trips")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.idleUntil { File(dir, "Trips").isDirectory }
-        composeTestRule.waitUntil(5_000) { shows("Trips") }
+        composeTestRule.waitRunningMain(5_000) { File(dir, "Trips").isDirectory }
+        composeTestRule.waitRunningMain(5_000) { shows("Trips") }
         composeTestRule.onNodeWithTag("nameField").assertDoesNotExist()
     }
 
@@ -138,7 +139,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithText("새 폴더").performClick()
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("이름을 입력하세요") }
+        composeTestRule.waitRunningMain(5_000) { shows("이름을 입력하세요") }
         assertEquals(0, dir.list()?.size)
     }
 }

@@ -22,6 +22,7 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenSlot
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,7 +67,7 @@ class BrowserScreenRouteSearchTest {
         composeTestRule.setContent {
             BrowserScreenRoute(compact = compact.value, navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") }
     }
 
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -75,13 +76,13 @@ class BrowserScreenRouteSearchTest {
         composeTestRule.onAllNodesWithContentDescription("검색 닫기").fetchSemanticsNodes().isNotEmpty()
 
     private fun tap(text: String) {
-        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performClick()
         composeTestRule.waitForIdle()
     }
 
     private fun longPress(text: String) {
-        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
     }
@@ -92,7 +93,7 @@ class BrowserScreenRouteSearchTest {
 
     private fun search(query: String) {
         composeTestRule.onNodeWithContentDescription("검색").performClick()
-        composeTestRule.waitUntil(5_000) { searchOpen() }
+        composeTestRule.waitRunningMain(5_000) { searchOpen() }
         composeTestRule.onNode(hasSetTextAction()).performTextInput(query)
     }
 
@@ -104,7 +105,7 @@ class BrowserScreenRouteSearchTest {
     @Test
     fun search_listsMatchesFromSubfoldersWithTheirFolder_andAFileOpensWithTheResultsAsItsQueue() {
         search("TRIP")
-        composeTestRule.waitUntil(5_000) { shows("trip.pdf") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip.pdf") }
         composeTestRule.onNodeWithText("내장 저장소/photos").assertExists()
 
         tap("trip.pdf")
@@ -120,24 +121,24 @@ class BrowserScreenRouteSearchTest {
 
         tap("Trip2025")
 
-        composeTestRule.waitUntil(5_000) { shows("inside.txt") && !searchOpen() }
+        composeTestRule.waitRunningMain(5_000) { shows("inside.txt") && !searchOpen() }
         composeTestRule.onNodeWithContentDescription("검색").assertExists()
     }
 
     @Test
     fun search_backClosesSearchBeforeLeavingTheFolder() {
         tap("photos")
-        composeTestRule.waitUntil(5_000) { shows("other.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("other.txt") }
         search("zzz")
-        composeTestRule.waitUntil(5_000) { shows("일치하는 항목이 없습니다") }
+        composeTestRule.waitRunningMain(5_000) { shows("일치하는 항목이 없습니다") }
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { !searchOpen() && shows("other.txt") }
+        composeTestRule.waitRunningMain(5_000) { !searchOpen() && shows("other.txt") }
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") }
     }
 
     @Test
@@ -145,10 +146,10 @@ class BrowserScreenRouteSearchTest {
         search("trip")
         longPress("trip.pdf")
         composeTestRule.onNodeWithText("trip-notes.txt").performClick()
-        composeTestRule.waitUntil(5_000) { shows("선택 해제 (2)") }
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (2)") }
 
         composeTestRule.onNodeWithContentDescription("검색 닫기").performClick()
-        composeTestRule.waitUntil(5_000) { !searchOpen() && shows("photos") }
+        composeTestRule.waitRunningMain(5_000) { !searchOpen() && shows("photos") }
 
         assertEquals(emptyList<FileOperationSource>(), selectedHidden())
         assertFalse(shows("선택 해제 (2)"))
@@ -158,10 +159,10 @@ class BrowserScreenRouteSearchTest {
     fun search_changingTheQuery_leavesNoHiddenResultSelected() {
         search("trip")
         longPress("trip.pdf")
-        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
 
         composeTestRule.onNode(hasSetTextAction()).performTextReplacement("trip-")
-        composeTestRule.waitUntil(5_000) { shows("trip-notes.txt") && !shows("trip.pdf") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") && !shows("trip.pdf") }
 
         assertEquals(emptyList<FileOperationSource>(), selectedHidden())
         assertFalse(shows("선택 해제 (1)"))
@@ -170,22 +171,22 @@ class BrowserScreenRouteSearchTest {
     @Test
     fun search_staysOpenOnTheCompactSideAndBackThereClosesItInPlace() {
         tap("photos")
-        composeTestRule.waitUntil(5_000) { shows("other.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("other.txt") }
         search("trip")
-        composeTestRule.waitUntil(5_000) { shows("trip.pdf") && !shows("other.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("trip.pdf") && !shows("other.txt") }
 
         composeTestRule.runOnIdle { compact.value = true }
 
-        composeTestRule.waitUntil(5_000) { shows("trip.pdf") && searchOpen() }
+        composeTestRule.waitRunningMain(5_000) { shows("trip.pdf") && searchOpen() }
         composeTestRule.onNode(hasSetTextAction() and hasText("trip")).assertExists()
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { !searchOpen() && shows("other.txt") }
+        composeTestRule.waitRunningMain(5_000) { !searchOpen() && shows("other.txt") }
 
         composeTestRule.runOnIdle { compact.value = false }
 
-        composeTestRule.waitUntil(5_000) { shows("other.txt") && !searchOpen() }
+        composeTestRule.waitRunningMain(5_000) { shows("other.txt") && !searchOpen() }
         assertFalse(shows("trip-notes.txt"))
     }
 }

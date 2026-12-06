@@ -17,6 +17,7 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -62,7 +63,7 @@ class BrowserScreenRouteVolumeTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { count("Music") > 0 }
+        composeTestRule.waitRunningMain(5_000) { count("Music") > 0 }
     }
 
     private fun count(text: String): Int = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().size
@@ -76,19 +77,19 @@ class BrowserScreenRouteVolumeTest {
 
         composeTestRule.onNode(chip("SD 카드")).performClick()
 
-        composeTestRule.waitUntil(5_000) { count("DCIM") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("DCIM") == 1 }
         composeTestRule.onNode(chip("SD 카드") and isSelected()).assertExists()
         assertEquals(2, count("SD 카드"))
 
         composeTestRule.onNodeWithText("DCIM").performClick()
-        composeTestRule.waitUntil(5_000) { count("clip.mp4") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("clip.mp4") == 1 }
         composeTestRule.onNodeWithText("clip.mp4").performTouchInput { longClick() }
         composeTestRule.onNodeWithText("복사").performClick()
         composeTestRule.onNode(chip("내장 저장소")).performClick()
-        composeTestRule.waitUntil(5_000) { count("Music") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("Music") == 1 }
         composeTestRule.onNodeWithText("붙여넣기").performClick()
 
-        composeTestRule.waitUntil(5_000) { count("clip.mp4") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("clip.mp4") == 1 }
         assertEquals("card bytes", File(internal, "clip.mp4").readText())
         assertEquals("card bytes", File(card.root, "DCIM/clip.mp4").readText())
     }
@@ -97,12 +98,12 @@ class BrowserScreenRouteVolumeTest {
     fun volume_ejectingTheCardWhileInsideItReturnsHomeWithAMessage() {
         showRoute()
         composeTestRule.onNode(chip("SD 카드")).performClick()
-        composeTestRule.waitUntil(5_000) { count("DCIM") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("DCIM") == 1 }
 
         volumes.value = emptyList()
 
-        composeTestRule.waitUntil(5_000) { count("SD 카드 연결이 해제되어 내장 저장소로 돌아왔습니다") == 1 }
-        composeTestRule.waitUntil(5_000) { count("Music") == 1 && count("DCIM") == 0 }
+        composeTestRule.waitRunningMain(5_000) { count("SD 카드 연결이 해제되어 내장 저장소로 돌아왔습니다") == 1 }
+        composeTestRule.waitRunningMain(5_000) { count("Music") == 1 && count("DCIM") == 0 }
         assertEquals(0, count("SD 카드"))
         assertEquals(1, count("내장 저장소"))
     }

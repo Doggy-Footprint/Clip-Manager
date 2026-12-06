@@ -13,6 +13,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +69,7 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("암호").assertExists()
@@ -81,11 +82,11 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput("totally-wrong")
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordError.value }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordError.value }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("암호가 올바르지 않습니다").assertExists()
@@ -98,11 +99,11 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasSetTextAction()).performTextInput(correctPassword)
         composeTestRule.onNodeWithText("확인").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordRequest.value == null }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value == null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("inside.txt").assertExists()
@@ -116,7 +117,7 @@ class BrowserScreenRoutePasswordTest {
         val browserViewModel = setUpRoute(dir)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
-        composeTestRule.idleUntil { browserViewModel.passwordRequest.value != null }
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("취소").performClick()
         composeTestRule.waitForIdle()
