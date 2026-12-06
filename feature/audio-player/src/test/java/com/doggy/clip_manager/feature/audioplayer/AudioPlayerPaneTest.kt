@@ -7,11 +7,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -133,6 +135,14 @@ class AudioPlayerPaneTest {
         rule.setPane(pausedPane.copy(shuffle = false, repeat = RepeatMode.OFF))
         assertEquals(surface(), besideTheIcon("셔플"))
         assertEquals(surface(), besideTheIcon("반복 안 함"))
+    }
+
+    @Test
+    @Config(qualifiers = "w340dp-h800dp-420dpi")
+    fun narrowPane_keepsTheTogglesRound() {
+        rule.setPane(pausedPane.copy(shuffle = true, repeat = RepeatMode.ALL))
+        rule.onNodeWithContentDescription("셔플").assertWidthIsEqualTo(40.dp)
+        rule.onNodeWithContentDescription("전체 반복").assertWidthIsEqualTo(40.dp)
     }
 
     private fun surface() = screen().getPixel(1, 1)

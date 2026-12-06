@@ -203,7 +203,11 @@ internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, mod
 
 @Composable
 private fun Transport(state: AudioPaneState, controls: AudioControls) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(
+        Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         TransportToggle(state.shuffle, controls::toggleShuffle) {
             Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.feature_audio_player_shuffle))
         }
