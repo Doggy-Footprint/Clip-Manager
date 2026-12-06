@@ -147,6 +147,25 @@ class RuleTest(unittest.TestCase):
         )
         self.assertEqual(self.repo.rules(), [])
 
+    def test_sleep_in_a_robolectric_test(self):
+        self.repo.write(
+            f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt",
+            "@RunWith(RobolectricTestRunner::class)\nclass T {\n  fun poll() {\n    while (!done) Thread.sleep(5)\n  }\n}\n",
+        )
+        self.assert_only("fp/robolectric-sleep")
+
+    def test_sleep_outside_a_robolectric_test_is_allowed(self):
+        self.repo.write(
+            f"feature/alpha/src/test/java/{PKG}/feature/alpha/J.kt",
+            "class J {\n  fun typeSlowly() = Thread.sleep(5)\n}\n",
+        )
+        self.repo.write(*kt("core/testing", "W", "fun awaitRunningMain() {\n  Thread.sleep(5)\n}\n"))
+        self.repo.write(
+            f"feature/alpha/src/test/java/{PKG}/feature/alpha/R.kt",
+            "@RunWith(RobolectricTestRunner::class)\nclass R {\n  fun t() = awaitRunningMain(1_000) { done }\n}\n",
+        )
+        self.assertEqual(self.repo.rules(), [])
+
     def test_spec_code_in_a_test_name(self):
         self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", (
             "class T {\n"
