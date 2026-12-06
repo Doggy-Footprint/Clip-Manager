@@ -7,10 +7,13 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 
+private const val SHARED_FILE_NOT_DELETABLE = "이 파일을 보낸 앱이 삭제를 허용하지 않습니다"
+
 class ConsentRequiredException(val intentSender: IntentSender) : Exception()
 
 private fun consentSenderFor(resolver: ContentResolver, uri: Uri, cause: SecurityException): IntentSender {
     if (cause is RecoverableSecurityException) return cause.userAction.actionIntent.intentSender
+    if (uri.authority != MediaStore.AUTHORITY) throw UserFacingException(SHARED_FILE_NOT_DELETABLE, cause)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         return MediaStore.createDeleteRequest(resolver, listOf(uri)).intentSender
     }
