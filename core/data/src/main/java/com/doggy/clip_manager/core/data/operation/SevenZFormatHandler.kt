@@ -1,10 +1,16 @@
 package com.doggy.clip_manager.core.data.operation
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import org.apache.commons.compress.MemoryLimitException
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import java.io.File
+import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -13,13 +19,17 @@ internal fun sevenZMemoryLimitKb(maxHeapBytes: Long): Int = (maxHeapBytes / 4 * 
 internal object SevenZFormatHandler : ArchiveFormatHandler {
     private val memoryLimitKb: Int get() = sevenZMemoryLimitKb(Runtime.getRuntime().maxMemory())
 
-    private fun openRaw(archive: File, password: CharArray?): SevenZFile {
-        val builder = SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(memoryLimitKb)
-        if (password != null) builder.setPassword(password)
-        return try {
+    private fun openRaw(archive: File, password: CharArray?, job: Job): SevenZFile =
+        try {
+            val builder = SevenZFile.builder()
+                .setSeekableByteChannel(FileInputStream(archive).channel.stoppedBy(job))
+                .setMaxMemoryLimitKb(memoryLimitKb)
+            if (password != null) builder.setPassword(password)
             builder.get()
         } catch (e: MemoryLimitException) {
             throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val message = e.message.orEmpty().lowercase()
             when {
@@ -30,10 +40,9 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
                 else -> throw ArchiveException(ArchiveFailure.CORRUPT)
             }
         }
-    }
 
-    private fun verifyContentPassword(archive: File, password: CharArray?) {
-        val probe = openRaw(archive, password)
+    private fun verifyContentPassword(archive: File, password: CharArray?, job: Job) {
+        val probe = openRaw(archive, password, job)
         try {
             readFirstByte(probe, password)
         } catch (e: MemoryLimitException) {
@@ -51,6 +60,8 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
                     probe.read(ByteArray(1))
                 } catch (e: MemoryLimitException) {
                     throw e
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw if (password == null) {
                         ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
@@ -64,13 +75,13 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
         }
     }
 
-    private fun open(archive: File, password: CharArray?): SevenZFile {
-        verifyContentPassword(archive, password)
-        return openRaw(archive, password)
+    private fun open(archive: File, password: CharArray?, job: Job): SevenZFile {
+        verifyContentPassword(archive, password, job)
+        return openRaw(archive, password, job)
     }
 
-    override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> =
-        open(archive, password).use { file ->
+    override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> =
+        open(archive, password, currentCoroutineContext().job).use { file ->
             file.namedEntries(archive).map { (name, entry) ->
                 RawArchiveEntry(
                     name,
@@ -93,14 +104,14 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
     private fun SevenZArchiveEntry.storedName(): String? = name?.trimEnd('/')?.ifEmpty { null }
 
     override fun isEncrypted(archive: File): Boolean = try {
-        open(archive, null).close()
+        open(archive, null, NonCancellable).close()
         false
     } catch (e: ArchiveException) {
         e.failure == ArchiveFailure.PASSWORD_REQUIRED
     }
 
     override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
-        val file = open(archive, password)
+        val file = open(archive, password, NonCancellable)
         val entries = file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry }
         return object : ArchiveEntryReader {
             override fun open(path: String): InputStream = try {
