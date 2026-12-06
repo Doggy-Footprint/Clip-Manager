@@ -96,6 +96,8 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
     fun tapCenter() = tapAt(dp(150f), dp(220f))
     fun tapStrip() = tapAt(dp(150f), dp(428f))
     fun doubleTapCenter() = doubleTapAt(dp(150f), dp(220f))
+    fun doubleTapLeft() = doubleTapAt(dp(30f), dp(220f))
+    fun doubleTapRight() = doubleTapAt(dp(270f), dp(220f))
 
     fun swipe(startDp: Float, deltaDp: Float) {
         touch { swipe(Offset(dp(startDp), dp(80f)), Offset(dp(startDp + deltaDp), dp(80f))) }
@@ -103,6 +105,13 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
     }
 
     fun swipeLeft() = swipe(280f, -250f)
+
+    fun twoQuickSwipesLeft() {
+        touch {
+            repeat(2) { swipe(Offset(dp(280f), dp(80f)), Offset(dp(30f), dp(80f)), durationMillis = 100) }
+        }
+        rule.waitForIdle()
+    }
     fun swipeRight() = swipe(20f, 250f)
 
     private fun badge(text: String) = hasTestTag(BADGE) and (hasText(text) or hasAnyDescendant(hasText(text)))

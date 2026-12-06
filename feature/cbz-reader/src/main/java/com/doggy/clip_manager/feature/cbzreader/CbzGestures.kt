@@ -30,7 +30,7 @@ internal fun cbzTapZone(
 }
 
 internal sealed interface CbzPress {
-    data class Tap(val zone: CbzTapZone) : CbzPress
+    data class Tap(val zone: CbzTapZone, val turnsPage: Boolean = false) : CbzPress
 
     data class Swipe(val dx: Float) : CbzPress
 }
@@ -57,12 +57,17 @@ internal fun cbzCommand(press: CbzPress, zoomed: Boolean, swipeThresholdPx: Floa
 private fun CbzDirection.toward(rightSide: Boolean): CbzCommand =
     if (rightSide == (this == CbzDirection.LeftToRight)) CbzCommand.Next else CbzCommand.Previous
 
-internal fun Modifier.cbzPresses(stripHeightPx: Float, bottomInsetPx: Float, onPress: (CbzPress) -> Unit): Modifier =
+internal fun Modifier.cbzPresses(
+    stripHeightPx: Float,
+    bottomInsetPx: Float,
+    turnsPage: (CbzTapZone) -> Boolean,
+    onPress: (CbzPress) -> Unit,
+): Modifier =
     pointerInput(stripHeightPx, bottomInsetPx) {
         fun zoneAt(at: Offset) = cbzTapZone(at.x, at.y, size.width.toFloat(), size.height.toFloat(), stripHeightPx, bottomInsetPx)
         awaitEachGesture {
-            val first = awaitPress(awaitFirstDown(requireUnconsumed = false), ::zoneAt) ?: return@awaitEachGesture
-            if (first is CbzPress.Swipe) {
+            val first = awaitPress(awaitFirstDown(requireUnconsumed = false), ::zoneAt, turnsPage) ?: return@awaitEachGesture
+            if (first is CbzPress.Swipe || first is CbzPress.Tap && first.turnsPage) {
                 onPress(first)
                 return@awaitEachGesture
             }
@@ -73,19 +78,29 @@ internal fun Modifier.cbzPresses(stripHeightPx: Float, bottomInsetPx: Float, onP
                 onPress(first)
                 return@awaitEachGesture
             }
-            val second = awaitPress(secondDown, ::zoneAt)
+            val second = awaitPress(secondDown, ::zoneAt) { false }
             if (second is CbzPress.Tap) return@awaitEachGesture
             onPress(first)
             second?.let(onPress)
         }
     }
 
-private suspend fun AwaitPointerEventScope.awaitPress(down: PointerInputChange, zoneAt: (Offset) -> CbzTapZone): CbzPress? {
+private suspend fun AwaitPointerEventScope.awaitPress(
+    down: PointerInputChange,
+    zoneAt: (Offset) -> CbzTapZone,
+    turnsPage: (CbzTapZone) -> Boolean,
+): CbzPress? {
+    val zone = zoneAt(down.position)
     var claimed = false
     var last = down.position
     while (true) {
         val beforeChildren = awaitPointerEvent(PointerEventPass.Initial)
         if (beforeChildren.changes.any { it.id == down.id && !it.pressed && it.isConsumed }) return null
+        val release = beforeChildren.changes.firstOrNull { it.id == down.id && !it.pressed }
+        if (release != null && !claimed && (release.position - down.position).getDistance() <= viewConfiguration.touchSlop && turnsPage(zone)) {
+            release.consume()
+            return CbzPress.Tap(zone, turnsPage = true)
+        }
         val event = awaitPointerEvent()
         claimed = claimed || event.changes.any { it.id != down.id && it.pressed }
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
@@ -96,7 +111,7 @@ private suspend fun AwaitPointerEventScope.awaitPress(down: PointerInputChange, 
     val delta = last - down.position
     return when {
         claimed -> null
-        delta.getDistance() <= viewConfiguration.touchSlop -> CbzPress.Tap(zoneAt(down.position))
+        delta.getDistance() <= viewConfiguration.touchSlop -> CbzPress.Tap(zone)
         else -> CbzPress.Swipe(delta.x)
     }
 }
