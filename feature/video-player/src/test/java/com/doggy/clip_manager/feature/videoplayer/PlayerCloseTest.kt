@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
@@ -53,7 +54,7 @@ class PlayerCloseTest {
                 )
             }
         }
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
     }
 
     private fun pressBack() {
@@ -106,7 +107,7 @@ class PlayerCloseTest {
 
         path = clip
         rule.waitForIdle()
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
     }
 
     private companion object {

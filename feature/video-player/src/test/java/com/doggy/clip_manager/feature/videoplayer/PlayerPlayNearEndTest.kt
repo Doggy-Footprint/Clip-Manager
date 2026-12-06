@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.SeekMode
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
@@ -53,7 +54,7 @@ class PlayerPlayNearEndTest {
             }
         }
         rule.onNode(seekBar).assertIsEnabled()
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
     }
 
     @Test
@@ -74,7 +75,7 @@ class PlayerPlayNearEndTest {
 
         ShadowTrackPlayer.positionMs = 6_967
         ShadowTrackPlayer.ended = true
-        rule.waitUntil(5_000) { !ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { !ShadowTrackPlayer.playing }
         rule.onNode(desc(Desc.PLAY)).performClick()
 
         assertEquals(0L to SeekMode.EXACT.nativeValue, ShadowTrackPlayer.seeks.last())
@@ -88,7 +89,7 @@ class PlayerPlayNearEndTest {
         ShadowTrackPlayer.positionMs = 5_000
         ShadowTrackPlayer.ended = true
 
-        rule.waitUntil(5_000) { !ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { !ShadowTrackPlayer.playing }
     }
 
     @Test

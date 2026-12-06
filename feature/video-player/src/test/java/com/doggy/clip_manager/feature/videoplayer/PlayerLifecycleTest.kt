@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
@@ -45,7 +46,7 @@ class PlayerLifecycleTest {
                 )
             }
         }
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
 
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         assertFalse("the video kept playing after the app left the screen", ShadowTrackPlayer.playing)
