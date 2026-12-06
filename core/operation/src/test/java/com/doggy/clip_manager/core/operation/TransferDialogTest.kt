@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.TransferProgress
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -100,7 +101,7 @@ class TransferDialogTest {
         composeRule.waitForIdle()
         progress = TransferProgress(currentName = "more.jpg")
         composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.waitUntil(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.jpg").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitRunningMain(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.jpg").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("백그라운드에서 계속").assertExists()
     }
 
