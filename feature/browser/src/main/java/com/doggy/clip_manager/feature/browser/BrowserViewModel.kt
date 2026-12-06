@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -38,6 +39,8 @@ import javax.inject.Inject
 data class ArchiveLocation(val archive: File, val path: String, val password: CharArray?, val readOnly: Boolean) {
     val location: File get() = File(archive, path)
 }
+
+data class OpeningArchive(val archive: File, val path: String)
 
 sealed interface BrowserUiState {
     data object Loading : BrowserUiState
@@ -93,20 +96,20 @@ class BrowserViewModel @Inject constructor(
     private val _missingFolder = MutableStateFlow<File?>(null)
     val missingFolder: StateFlow<File?> = _missingFolder.asStateFlow()
 
-    private val _openingArchive = MutableStateFlow<File?>(null)
-    val openingArchive: StateFlow<File?> = _openingArchive.asStateFlow()
+    private val _openingArchive = MutableStateFlow<OpeningArchive?>(null)
+    val openingArchive: StateFlow<OpeningArchive?> = _openingArchive.asStateFlow()
     private var archiveOpening: Job? = null
 
     init {
         val savedArchive = savedState.get<String>(KEY_ARCHIVE)?.let(::File)
-        if (restoredDir != null && savedArchive != null) reopenArchive(savedArchive, savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
+        if (restoredDir != null && savedArchive != null) openArchive(savedArchive, path = savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
         viewModelScope.launch {
-            combine(currentDir, archiveState, searchQuery) { dir, archive, query -> Triple(dir, archive, query) }.collect { (dir, archive, query) ->
+            combine(currentDir, archiveState, _openingArchive, searchQuery) { dir, archive, opening, query ->
                 savedState[KEY_DIR] = dir.path
-                savedState[KEY_ARCHIVE] = archive?.archive?.path
-                savedState[KEY_ARCHIVE_PATH] = archive?.path
+                savedState[KEY_ARCHIVE] = (archive?.archive ?: opening?.archive)?.path
+                savedState[KEY_ARCHIVE_PATH] = archive?.path ?: opening?.path
                 savedState[KEY_QUERY] = query
-            }
+            }.collect()
         }
         viewModelScope.launch {
             var mounted = fileRepository.removableVolumes.value
@@ -189,11 +192,11 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    fun openArchive(file: File, password: CharArray? = null) {
+    fun openArchive(file: File, password: CharArray? = null, path: String = "") {
         archiveOpening?.cancel()
-        _openingArchive.value = file
+        _openingArchive.value = OpeningArchive(file, path)
         archiveOpening = viewModelScope.launch {
-            val listing = archiveRepository.list(file, "", password)
+            val listing = archiveRepository.list(file, path, password)
             archiveOpening = null
             _openingArchive.value = null
             val reason = listing.failureReason
@@ -209,7 +212,7 @@ class BrowserViewModel @Inject constructor(
                 null -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
-                    moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, "", password, listing.readOnly))
+                    moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, path, password, listing.readOnly))
                 }
                 else -> _archiveError.value = reason.message
             }
@@ -220,15 +223,6 @@ class BrowserViewModel @Inject constructor(
         archiveOpening?.cancel()
         archiveOpening = null
         _openingArchive.value = null
-    }
-
-    private fun reopenArchive(file: File, path: String) {
-        viewModelScope.launch {
-            val listing = archiveRepository.list(file, path)
-            if (listing.failureReason == null && archiveState.value == null && currentDir.value == file.parentFile) {
-                archiveState.value = ArchiveLocation(file, path, null, listing.readOnly)
-            }
-        }
     }
 
     fun submitArchivePassword(password: CharArray) {

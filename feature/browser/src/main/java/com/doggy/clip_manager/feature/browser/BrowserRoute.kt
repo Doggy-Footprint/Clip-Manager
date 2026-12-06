@@ -62,7 +62,7 @@ fun BrowserScreenRoute(
     val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
     val missingFolderText = missingFolder?.let { stringResource(R.string.feature_browser_folder_missing, it.name) }
     val openingArchive by viewModel.openingArchive.collectAsStateWithLifecycle()
-    val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.name) }
+    val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.archive.name) }
     val cancelOpeningLabel = stringResource(R.string.feature_browser_archive_opening_cancel)
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
