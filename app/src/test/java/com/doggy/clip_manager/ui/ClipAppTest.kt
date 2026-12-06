@@ -40,6 +40,7 @@ import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -149,7 +150,7 @@ class ClipAppTest {
         clickRail("음성")
 
         click(listItem(AUDIO))
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(OPEN_FAILED).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodesWithText(OPEN_FAILED).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
@@ -164,7 +165,7 @@ class ClipAppTest {
 
         compose.onNode(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(URI_ONLY_VIDEO))
-        compose.waitUntil(TIMEOUT_MS) {
+        compose.waitRunningMain(TIMEOUT_MS) {
             compose.onAllNodes(hasText(URI_ONLY_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -317,7 +318,7 @@ class ClipAppTest {
         compose.onNode(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
         click(listItem(GRID_VIDEO))
 
-        compose.waitUntil(TIMEOUT_MS) {
+        compose.waitRunningMain(TIMEOUT_MS) {
             compose.onAllNodes(hasText(GRID_VIDEO) and !hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
@@ -334,7 +335,7 @@ class ClipAppTest {
     }
 
     private fun click(matcher: SemanticsMatcher) {
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(matcher).performClick()
         compose.waitForIdle()
     }
@@ -350,7 +351,7 @@ class ClipAppTest {
         }
 
     private fun shows(text: String, substring: Boolean = false) {
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text, substring).assertIsDisplayed()
     }
 
@@ -365,7 +366,7 @@ class ClipAppTest {
         hasText(name) and hasClickAction() and hasAnyAncestor(hasScrollAction())
 
     private fun backgroundOf(matcher: SemanticsMatcher): Int {
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         val bounds = compose.onNode(matcher).fetchSemanticsNode().boundsInWindow
         val root = compose.activity.window.decorView
         val screen = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)

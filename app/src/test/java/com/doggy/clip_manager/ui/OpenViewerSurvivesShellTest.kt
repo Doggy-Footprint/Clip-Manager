@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.MainActivity
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -138,7 +139,7 @@ class OpenViewerSurvivesShellTest {
     @Test
     fun settingsOverTheAudioPlayer_keepsItPlaying() {
         open(TONE)
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(PAUSE)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(PAUSE)).fetchSemanticsNodes().isNotEmpty() }
 
         clickRail(SETTINGS)
         clickRail(FILES)
@@ -148,14 +149,14 @@ class OpenViewerSurvivesShellTest {
 
     private fun open(name: String) {
         val row = hasText(name) and hasClickAction() and hasAnyAncestor(hasScrollAction())
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(row).performClick()
         compose.waitForIdle()
     }
 
     private fun openSongAtFastSpeed() {
         open(SONG)
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(speedButton()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(speedButton()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(speedButton()).performClick()
         compose.onNodeWithText(FAST).performClick()
         speedShows(FAST)

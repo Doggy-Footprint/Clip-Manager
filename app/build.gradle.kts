@@ -69,6 +69,7 @@ dependencies {
         .filter { it.path.startsWith(":feature:") || it.path.startsWith(":ext:") }
         .forEach { module -> implementation(project(module.path)) }
 
+    testImplementation(projects.core.testing)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)

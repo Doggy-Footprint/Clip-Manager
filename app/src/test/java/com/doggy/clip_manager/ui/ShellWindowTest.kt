@@ -22,6 +22,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.MainActivity
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -128,9 +129,9 @@ class ShellWindowTest {
 
     private fun openSongAtFastSpeed() {
         val row = hasText(SONG) and hasClickAction() and hasAnyAncestor(hasScrollAction())
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(row).performClick()
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(speedButton()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(speedButton()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(speedButton()).performClick()
         compose.onNodeWithText(FAST).performClick()
         compose.waitForIdle()
