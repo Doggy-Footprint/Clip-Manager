@@ -188,6 +188,19 @@ class AudioQueueNavigationTest {
     }
 
     @Test
+    fun shuffleOnAfterNext_previousStaysEnabledAndReturnsToTheEarlierFile() {
+        rule.setScreen(FakeNavigator(first, queue), player)
+        rule.onNodeWithContentDescription("다음 파일").performClick()
+
+        rule.onNodeWithContentDescription("셔플").performClick()
+        rule.onNodeWithContentDescription("이전 파일").assertIsEnabled().performClick()
+        rule.waitForIdle()
+
+        assertEquals(first, player.playing)
+        rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
+    }
+
+    @Test
     fun pickingTheFileShuffleWouldPlayLast_stillPlaysEveryOtherFileAfterIt() {
         val navigator = FakeNavigator(first, queue)
         rule.setScreen(navigator, player)
