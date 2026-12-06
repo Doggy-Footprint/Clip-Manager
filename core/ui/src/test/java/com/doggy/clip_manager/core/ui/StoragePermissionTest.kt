@@ -51,10 +51,10 @@ class StoragePermissionTest {
         val permission = firstRun()
 
         val (requestCode, asked) = registry.launches.single()
-        assertEquals(Manifest.permission.READ_EXTERNAL_STORAGE, asked)
+        assertEquals(READ_AND_WRITE, (asked as Array<*>).toList())
         assertFalse(permission.granted)
 
-        compose.runOnIdle { registry.dispatchResult(requestCode, true) }
+        compose.runOnIdle { registry.dispatchResult(requestCode, READ_AND_WRITE.associateWith { true }) }
 
         compose.runOnIdle { assertTrue(permission.granted) }
     }
@@ -62,12 +62,33 @@ class StoragePermissionTest {
     @Test
     @Config(sdk = [29])
     fun firstRunWithStorageAccess_doesNotAsk() {
-        shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        shadowOf(app).grantPermissions(*READ_AND_WRITE.toTypedArray())
 
         val permission = firstRun()
 
         assertEquals(emptyList<Pair<Int, Any?>>(), registry.launches)
         assertTrue(permission.granted)
+    }
+
+    @Test
+    @Config(sdk = [24])
+    fun readOnlyAccessOnAndroid7_asksForWriteSoFileOperationsCanChangeStorage() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+        val permission = firstRun()
+
+        val (requestCode, asked) = registry.launches.single()
+        assertEquals(READ_AND_WRITE, (asked as Array<*>).toList())
+        assertFalse(permission.granted)
+
+        compose.runOnIdle {
+            registry.dispatchResult(
+                requestCode,
+                mapOf(Manifest.permission.READ_EXTERNAL_STORAGE to true, Manifest.permission.WRITE_EXTERNAL_STORAGE to false)
+            )
+        }
+
+        compose.runOnIdle { assertFalse(permission.granted) }
     }
 
     @Test
@@ -87,6 +108,7 @@ class StoragePermissionTest {
 }
 
 private const val MANAGE_EXTERNAL_STORAGE_OP = "android:manage_external_storage"
+private val READ_AND_WRITE = listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
 private class RecordingRegistry : ActivityResultRegistry() {
     val launches = mutableListOf<Pair<Int, Any?>>()
