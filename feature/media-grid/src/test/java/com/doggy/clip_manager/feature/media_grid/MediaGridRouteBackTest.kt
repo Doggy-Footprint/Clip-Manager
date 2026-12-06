@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -62,9 +63,9 @@ class MediaGridRouteBackTest {
                 operations = operations,
             )
         }
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(clip.displayName).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText(clip.displayName).fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNodeWithText(clip.displayName).performTouchInput { longClick() }
-        composeTestRule.waitUntil(5_000) { operations.selectionMode.value }
+        composeTestRule.waitRunningMain(5_000) { operations.selectionMode.value }
 
         composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeTestRule.waitForIdle()
