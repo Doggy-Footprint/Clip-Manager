@@ -116,6 +116,140 @@ class QueuePlayerTest {
     }
 
     @Test
+    fun shuffleOn_previousGoesToTheFilePlayingBeforeShuffleWasTurnedOn() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+        assertTrue(player.hasPreviousMediaItem())
+
+        player.seekToPrevious()
+
+        assertEquals(a, player.current())
+    }
+
+    @Test
+    fun shuffleOn_previousWalksBackThroughEverythingPlayedThenStops() {
+        val player = at(a, seed = 11)
+        repeat(2) { player.seekToNext() }
+        player.shuffleModeEnabled = true
+
+        val back = List(2) { player.seekToPrevious().let { player.current() } }
+
+        assertEquals(listOf(b, a), back)
+        assertFalse(player.hasPreviousMediaItem())
+    }
+
+    @Test
+    fun shuffleOn_previousAfterAShuffledNextReturnsThroughTheEarlierFiles() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+        player.seekToNext()
+        val shuffled = player.current()
+
+        val back = List(2) { player.seekToPrevious().let { player.current() } }
+
+        assertTrue(shuffled in listOf(c, d))
+        assertEquals(listOf(b, a), back)
+    }
+
+    @Test
+    fun shuffleOn_aFileRevisitedLaterCountsOnlyAtItsLatestPlay() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.seekToPrevious()
+        player.seekToNext()
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+
+        val back = List(2) { player.seekToPrevious().let { player.current() } }
+
+        assertEquals(listOf(b, a), back)
+        assertFalse(player.hasPreviousMediaItem())
+    }
+
+    @Test
+    fun shuffleOn_theFilesPlayedBeforeAreNotPlayedAgainInThatRound() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+
+        val ahead = player.walk(2)
+
+        assertEquals(b, ahead.first())
+        assertEquals(setOf(b, c, d), ahead.toSet())
+        assertFalse(player.hasNextMediaItem())
+    }
+
+    @Test
+    fun shuffleOnAgain_keepsTheHistoryFromBeforeItWasTurnedOff() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+        player.seekToNext()
+        val shuffled = player.current()
+        player.shuffleModeEnabled = false
+        player.shuffleModeEnabled = true
+
+        val back = List(2) { player.seekToPrevious().let { player.current() } }
+
+        assertNotEquals(b, shuffled)
+        assertEquals(listOf(b, a), back)
+    }
+
+    @Test
+    fun shuffleOff_afterHistoryKeepsTheFileAndFollowsQueueOrder() {
+        val player = at(a, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+        player.seekToNext()
+        val shuffled = player.current()
+
+        player.shuffleModeEnabled = false
+
+        assertEquals(shuffled, player.current())
+        val index = audios.indexOf(shuffled)
+        assertEquals(audios[index - 1], audios[player.previousMediaItemIndex])
+        assertEquals(audios.getOrNull(index + 1), audios.getOrNull(player.nextMediaItemIndex))
+    }
+
+    @Test
+    fun shuffleWithRepeatOne_previousStillGoesToTheFilePlayedBefore() {
+        val player = at(a, RepeatMode.ONE, seed = 11)
+        player.seekToNext()
+        player.shuffleModeEnabled = true
+
+        player.seekToPrevious()
+
+        assertEquals(a, player.current())
+    }
+
+    @Test
+    fun shuffleWithRepeatAll_noHistoryPreviousWrapsToTheLastOfTheShuffledOrder() {
+        val player = at(b, RepeatMode.ALL, seed = 11)
+        player.shuffleModeEnabled = true
+        val last = audios[player.currentTimeline.getLastWindowIndex(true)]
+        assertTrue(player.hasPreviousMediaItem())
+
+        player.seekToPrevious()
+
+        assertNotEquals(b, last)
+        assertEquals(last, player.current())
+    }
+
+    @Test
+    fun pickingAnotherFileWhileShuffled_startsANewRoundWithNoHistory() {
+        val player = at(a, seed = 11)
+        player.shuffleModeEnabled = true
+        player.seekToNext()
+
+        player.setMediaItems(audios.map(OpenRequest.File::mediaItem), audios.indexOf(d), C.TIME_UNSET)
+
+        assertFalse(player.hasPreviousMediaItem())
+        assertEquals(audios.toSet(), player.walk(3).toSet())
+    }
+
+    @Test
     fun shuffleOff_returnsToQueueOrder() {
         val player = at(b, seed = 11)
         player.shuffleModeEnabled = true
