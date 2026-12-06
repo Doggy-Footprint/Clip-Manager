@@ -8,7 +8,7 @@ import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,10 +34,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class OperationViewModelWorkTest {
 
-    private val main = StandardTestDispatcher()
-
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(main)
+    val viewModels = EndViewModelsRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -58,23 +55,13 @@ class OperationViewModelWorkTest {
             }
             System.currentTimeMillis()
         }
-        OperationViewModel(FileOperationRepository(context, archives), trash)
+        viewModels.track(OperationViewModel(FileOperationRepository(context, archives), trash))
     }
 
     @After
     fun releaseHeldTrash() = trashGoesOn.countDown()
 
-    private fun awaitUntil(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (true) {
-            main.scheduler.runCurrent()
-            if (condition()) return
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${TIMEOUT_MS}ms" }
-            Thread.sleep(5)
-        }
-    }
-
-    private fun awaitTrashHeld() = awaitUntil { trashHeld.count == 0L }
+    private fun awaitTrashHeld() = awaitRunningMain(TIMEOUT_MS) { trashHeld.count == 0L }
 
     private fun files(vararg names: String): List<File> {
         val dir = tempFolder.newFolder()
@@ -90,7 +77,7 @@ class OperationViewModelWorkTest {
             viewModel.busy.drop(1).filter { !it }.collect { seenWhenDone += viewModel.refreshTick.value to viewModel.selected.value }
         }
         start()
-        awaitUntil { seenWhenDone.isNotEmpty() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { seenWhenDone.isNotEmpty() && !viewModel.busy.value }
         watcher.cancel()
         assertTrue(viewModel.refreshTick.value > before)
         assertEquals(listOf(viewModel.refreshTick.value to viewModel.selected.value), seenWhenDone)
@@ -108,7 +95,7 @@ class OperationViewModelWorkTest {
         assertEquals(TransferProgress(filesDone = 1, filesTotal = 3, currentName = "b.jpg"), viewModel.transfer.value)
         viewModel.cancelTransfer()
         trashGoesOn.countDown()
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
 
         assertFalse(first.exists())
         assertFalse(second.exists())
@@ -128,7 +115,7 @@ class OperationViewModelWorkTest {
         viewModel.delete(listOf(other).sources())
         assertEquals("다른 작업이 끝난 뒤에 다시 하세요", viewModel.message.value)
         trashGoesOn.countDown()
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
 
         assertFalse(held.exists())
         assertTrue(other.exists())
@@ -141,7 +128,7 @@ class OperationViewModelWorkTest {
         viewModel.toggle(FileOperationSource.Local(kept))
 
         viewModel.delete(listOf(gone).sources())
-        awaitUntil { !gone.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !gone.exists() && !viewModel.busy.value }
 
         assertEquals(listOf(kept).sources(), viewModel.selected.value)
         assertTrue(viewModel.selectionMode.value)
@@ -157,7 +144,7 @@ class OperationViewModelWorkTest {
 
         assertEquals(TransferKind.ZIP, viewModel.transferKind.value)
         assertEquals("out.zip", viewModel.transfer.value?.currentName)
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertTrue(target.isFile)
         assertNull(viewModel.transfer.value)
         assertEquals(listOf(picked).sources(), viewModel.selected.value)
@@ -173,7 +160,7 @@ class OperationViewModelWorkTest {
 
         viewModel.zip(listOf(zipped).sources(), target)
         trashGoesOn.countDown()
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
 
         assertFalse(target.exists())
     }
@@ -184,7 +171,7 @@ class OperationViewModelWorkTest {
 
         assertEquals(TransferKind.EMPTY_TRASH, viewModel.transferKind.value)
         assertTrue(viewModel.transfer.value != null)
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
     }
 
@@ -192,15 +179,15 @@ class OperationViewModelWorkTest {
     fun restore_namesTheEntryItBringsBack() {
         val (photo) = files("photo.jpg")
         viewModel.delete(listOf(photo).sources())
-        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
         viewModel.openTrash()
-        awaitUntil { viewModel.trashEntries.value.isNotEmpty() }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.trashEntries.value.isNotEmpty() }
 
         viewModel.restore(viewModel.trashEntries.value.single().id)
 
         assertEquals(TransferKind.RESTORE, viewModel.transferKind.value)
         assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
-        awaitUntil { photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { photo.exists() && !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
     }
 
@@ -232,9 +219,9 @@ class OperationViewModelWorkTest {
     fun restore_hasAskedForTheReloadWhenItSaysItIsDone() {
         val (photo) = files("photo.jpg")
         viewModel.delete(listOf(photo).sources())
-        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
         viewModel.openTrash()
-        awaitUntil { viewModel.trashEntries.value.isNotEmpty() }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.trashEntries.value.isNotEmpty() }
 
         assertSaysDoneOnlyAfterItsEffects { viewModel.restore(viewModel.trashEntries.value.single().id) }
     }
@@ -243,7 +230,7 @@ class OperationViewModelWorkTest {
     fun undoTrash_hasAskedForTheReloadWhenItSaysItIsDone() {
         val (photo) = files("photo.jpg")
         viewModel.delete(listOf(photo).sources(), offerUndo = true)
-        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
 
         assertSaysDoneOnlyAfterItsEffects { viewModel.undoTrash(viewModel.undoableTrash.value) }
     }
@@ -252,7 +239,7 @@ class OperationViewModelWorkTest {
     fun undoTrash_whileAnotherJobRuns_leavesThatJobItsProgressAndItsCancelInPlace() {
         val (photo, first, second) = files("photo.jpg", "first.jpg", "second.jpg")
         viewModel.delete(listOf(photo).sources(), offerUndo = true)
-        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
         val undoable = viewModel.undoableTrash.value
         holdTrashCall = 2
         viewModel.delete(listOf(first, second).sources())
@@ -260,7 +247,7 @@ class OperationViewModelWorkTest {
         val held = viewModel.transfer.value
 
         viewModel.undoTrash(undoable)
-        awaitUntil { viewModel.message.value != null || !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.message.value != null || !viewModel.busy.value }
 
         assertTrue(viewModel.busy.value)
         assertEquals(TransferKind.DELETE, viewModel.transferKind.value)
@@ -268,7 +255,7 @@ class OperationViewModelWorkTest {
         assertEquals("다른 작업 중이라 되돌리지 못했습니다. 휴지통에서 복원하세요", viewModel.message.value)
         viewModel.cancelTransfer()
         trashGoesOn.countDown()
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertFalse(first.exists())
         assertTrue(second.exists())
         assertFalse(photo.exists())
@@ -278,13 +265,13 @@ class OperationViewModelWorkTest {
     fun undoTrash_showsItsOwnProgressUntilItEnds() {
         val (photo) = files("photo.jpg")
         viewModel.delete(listOf(photo).sources(), offerUndo = true)
-        awaitUntil { !photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
 
         viewModel.undoTrash(viewModel.undoableTrash.value)
 
         assertEquals(TransferKind.RESTORE, viewModel.transferKind.value)
         assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
-        awaitUntil { photo.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { photo.exists() && !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
     }
 
@@ -316,7 +303,7 @@ class OperationViewModelWorkTest {
         assertEquals("다른 작업이 끝난 뒤에 다시 하세요", viewModel.shellMessage.value)
         assertNull(viewModel.message.value)
         trashGoesOn.countDown()
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertTrue(viewed.exists())
     }
 

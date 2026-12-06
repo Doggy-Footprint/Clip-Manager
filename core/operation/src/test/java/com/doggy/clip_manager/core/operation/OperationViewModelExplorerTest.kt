@@ -1,20 +1,22 @@
 package com.doggy.clip_manager.core.operation
 
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.SourceFacts
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,16 +26,15 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class OperationViewModelExplorerTest {
 
-    private val main = UnconfinedTestDispatcher()
-
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(main)
+    val viewModels = EndViewModelsRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -41,15 +42,7 @@ class OperationViewModelExplorerTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val archives = ArchiveRepository()
     private val viewModel by lazy {
-        OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() })
-    }
-
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
+        viewModels.track(OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { System.currentTimeMillis() }))
     }
 
     @Test
@@ -61,7 +54,7 @@ class OperationViewModelExplorerTest {
         val sources = listOf(FileOperationSource.Local(folder), FileOperationSource.Local(file))
 
         viewModel.showProperties(sources)
-        awaitUntil { viewModel.properties.value is PropertiesState.Measured }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.properties.value is PropertiesState.Measured }
 
         val measured = viewModel.properties.value as PropertiesState.Measured
         assertEquals(sources, measured.sources)
@@ -79,11 +72,11 @@ class OperationViewModelExplorerTest {
         val file = File(dir, "keep.txt").apply { writeText("data") }
 
         viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
-        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.undoableTrash.value.isNotEmpty() && !viewModel.busy.value }
         assertFalse(file.exists())
 
         viewModel.undoTrash(viewModel.undoableTrash.value)
-        awaitUntil { file.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { file.exists() && !viewModel.busy.value }
 
         assertEquals("data", file.readText())
         assertTrue(viewModel.undoableTrash.value.isEmpty())
@@ -94,10 +87,10 @@ class OperationViewModelExplorerTest {
         val file = tempFolder.newFile("late.txt")
 
         viewModel.delete(listOf(FileOperationSource.Local(file)), offerUndo = true)
-        awaitUntil { viewModel.undoableTrash.value.isNotEmpty() }
-        main.scheduler.advanceTimeBy(UNDO_WINDOW_MS - 1)
+        awaitRunningMain(TIMEOUT_MS) { viewModel.undoableTrash.value.isNotEmpty() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(UNDO_WINDOW_MS - 1))
         assertFalse(viewModel.undoableTrash.value.isEmpty())
-        main.scheduler.advanceTimeBy(2)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2))
 
         assertTrue(viewModel.undoableTrash.value.isEmpty())
         assertFalse(file.exists())
@@ -108,7 +101,7 @@ class OperationViewModelExplorerTest {
         val file = tempFolder.newFile("viewer.mp4")
 
         viewModel.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
-        awaitUntil { viewModel.shellUndoableTrash.value.isNotEmpty() }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.shellUndoableTrash.value.isNotEmpty() }
 
         assertEquals(listOf("viewer.mp4"), viewModel.shellUndoableTrash.value.map { it.name })
         assertTrue(viewModel.undoableTrash.value.isEmpty())
@@ -119,11 +112,11 @@ class OperationViewModelExplorerTest {
         val kept = tempFolder.newFile("kept.pdf")
         val missing = FileOperationSource.Local(File(tempFolder.root, "renamed-away.pdf"))
         val seen = CopyOnWriteArrayList<FileOperationSource>()
-        val watcher = CoroutineScope(main)
+        val watcher = CoroutineScope(Dispatchers.Main.immediate)
         watcher.launch { viewModel.trashed.collect { seen += it } }
 
         viewModel.deleteOfferingShellUndo(listOf(missing, FileOperationSource.Local(kept)))
-        awaitUntil { !viewModel.busy.value && viewModel.shellMessage.value != null }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.shellMessage.value != null }
         watcher.cancel()
 
         assertEquals(listOf(FileOperationSource.Local(kept)), seen.toList())
@@ -136,7 +129,7 @@ class OperationViewModelExplorerTest {
         val file = tempFolder.newFile("gone.txt")
 
         viewModel.delete(listOf(FileOperationSource.Local(file)))
-        awaitUntil { !file.exists() && !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !file.exists() && !viewModel.busy.value }
 
         assertTrue(viewModel.undoableTrash.value.isEmpty())
     }
@@ -221,6 +214,10 @@ class OperationViewModelExplorerTest {
 
         viewModel.toggle(sources[1500])
         assertEquals(sources - sources[1500] + sources[1500], viewModel.selected.value)
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 5_000L
     }
 }
 
