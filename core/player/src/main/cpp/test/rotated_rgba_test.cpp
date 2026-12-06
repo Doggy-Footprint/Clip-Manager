@@ -64,6 +64,40 @@ void threeQuarterTurnsClockwiseTurnThePictureTheOtherWay() {
                                                1, 4}));
 }
 
+uint32_t pixelAt(int x, int y) {
+    return static_cast<uint32_t>(y) << 16 | static_cast<uint32_t>(x);
+}
+
+void aFrameLargerThanOneBlockLandsEveryPixelWhereTheTurnPutsIt() {
+    constexpr int width = 131;
+    constexpr int height = 67;
+    constexpr int srcStridePixels = width + 5;
+    std::vector<uint32_t> src(static_cast<size_t>(srcStridePixels) * height, 0xFFFFFFFF);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) src[static_cast<size_t>(y) * srcStridePixels + x] = pixelAt(x, y);
+    }
+    for (int degrees : {0, 90, 180, 270}) {
+        clip::RgbaSize size = rotatedSize(width, height, degrees);
+        int dstStridePixels = size.width + 3;
+        std::vector<uint32_t> dst(static_cast<size_t>(dstStridePixels) * size.height, 0);
+        copyRotatedRgba(reinterpret_cast<const uint8_t *>(src.data()), width, height, srcStridePixels * 4,
+                        reinterpret_cast<uint8_t *>(dst.data()), dstStridePixels * 4, degrees);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                int dx = x;
+                int dy = y;
+                if (degrees == 90) { dx = height - 1 - y; dy = x; }
+                if (degrees == 180) { dx = width - 1 - x; dy = height - 1 - y; }
+                if (degrees == 270) { dx = y; dy = width - 1 - x; }
+                assert(dst[static_cast<size_t>(dy) * dstStridePixels + dx] == pixelAt(x, y));
+            }
+        }
+        for (int y = 0; y < size.height; ++y) {
+            for (int x = size.width; x < dstStridePixels; ++x) assert(dst[static_cast<size_t>(y) * dstStridePixels + x] == 0);
+        }
+    }
+}
+
 }
 
 int main() {
@@ -71,6 +105,7 @@ int main() {
     aQuarterTurnClockwiseStandsALyingPictureUp();
     aHalfTurnPutsThePictureUpsideDown();
     threeQuarterTurnsClockwiseTurnThePictureTheOtherWay();
+    aFrameLargerThanOneBlockLandsEveryPixelWhereTheTurnPutsIt();
     std::puts("RotatedRgba tests: all passed");
     return 0;
 }

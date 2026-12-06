@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 
@@ -17,18 +18,27 @@ inline RgbaSize rotatedSize(int width, int height, int clockwiseDegrees) {
 
 inline void copyRotatedRgba(const uint8_t *src, int width, int height, int srcStrideBytes, uint8_t *dst,
                             int dstStrideBytes, int clockwiseDegrees) {
-    for (int y = 0; y < height; ++y) {
-        const uint8_t *row = src + static_cast<int64_t>(y) * srcStrideBytes;
-        for (int x = 0; x < width; ++x) {
-            int dx = x;
-            int dy = y;
-            switch (clockwiseDegrees) {
-                case 90: dx = height - 1 - y; dy = x; break;
-                case 180: dx = width - 1 - x; dy = height - 1 - y; break;
-                case 270: dx = y; dy = width - 1 - x; break;
-                default: break;
+    constexpr int kBlock = 64;
+    const int64_t srcStride = srcStrideBytes;
+    int64_t origin = 0;
+    int64_t stepX = 4;
+    int64_t stepY = srcStride;
+    switch (clockwiseDegrees) {
+        case 90: origin = (height - 1) * srcStride; stepX = -srcStride; stepY = 4; break;
+        case 180: origin = (height - 1) * srcStride + (width - 1) * 4; stepX = -4; stepY = -srcStride; break;
+        case 270: origin = static_cast<int64_t>(width - 1) * 4; stepX = srcStride; stepY = -4; break;
+        default: break;
+    }
+    RgbaSize out = rotatedSize(width, height, clockwiseDegrees);
+    for (int blockY = 0; blockY < out.height; blockY += kBlock) {
+        int endY = std::min(blockY + kBlock, out.height);
+        for (int blockX = 0; blockX < out.width; blockX += kBlock) {
+            int endX = std::min(blockX + kBlock, out.width);
+            for (int y = blockY; y < endY; ++y) {
+                uint8_t *to = dst + y * static_cast<int64_t>(dstStrideBytes) + blockX * 4;
+                const uint8_t *from = src + origin + y * stepY + blockX * stepX;
+                for (int x = blockX; x < endX; ++x, to += 4, from += stepX) std::memcpy(to, from, 4);
             }
-            std::memcpy(dst + static_cast<int64_t>(dy) * dstStrideBytes + static_cast<int64_t>(dx) * 4, row + x * 4, 4);
         }
     }
 }
