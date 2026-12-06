@@ -18,7 +18,11 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.LocalViewerFileActions
 import com.doggy.clip_manager.core.ui.ViewerFileActions
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,13 +42,16 @@ internal fun ViewerFileActionsHost(
             ViewerFileActions(
                 onShare = { withSource { handoff.share(listOf(it)) } },
                 onOpenWith = { withSource { handoff.openWith(it) } },
-                onDelete = {
-                    withSource { if (operations.deleteOfferingShellUndo(listOf(it))) navigator.closeDeleted(open) }
-                },
+                onDelete = { withSource { if (operations.deletedFromViewer(it)) navigator.closeDeleted(open) } },
             )
         }
     }
     CompositionLocalProvider(LocalViewerFileActions provides actions, content = content)
+}
+
+private suspend fun OperationViewModel.deletedFromViewer(source: FileOperationSource): Boolean = coroutineScope {
+    val trashed = async(start = CoroutineStart.UNDISPATCHED) { trashed.first { it == source } }
+    deleteOfferingShellUndo(listOf(source)).also { started -> if (started) trashed.await() else trashed.cancel() }
 }
 
 private suspend fun OpenRequest.source(resolver: ContentResolver): FileOperationSource = when (this) {
