@@ -38,6 +38,7 @@ internal fun queuePlayer(context: Context, extract: Extract, random: Random = Ra
         .setWakeMode(C.WAKE_MODE_LOCAL)
         .setMaxSeekToPreviousPositionMs(Long.MAX_VALUE)
         .build()
+    player.setShuffleOrder(DefaultShuffleOrder(0, random.nextLong()))
     player.addListener(QueueRules(player, random))
     return player
 }
