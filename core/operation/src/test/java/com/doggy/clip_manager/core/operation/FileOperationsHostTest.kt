@@ -2,7 +2,6 @@ package com.doggy.clip_manager.core.operation
 
 import android.app.Activity
 import android.content.Context
-import android.os.Looper
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -21,6 +20,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -35,7 +35,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,16 +83,11 @@ class FileOperationsHostTest {
 
     private fun showHost() = compose.setContent { Host() }
 
-    private fun waitRunningMain(condition: () -> Boolean) = compose.waitUntil(TIMEOUT_MS) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
-
     private fun deleteThatAsksForConsent(id: String): Int {
         showHost()
         val uri = TestConsentContentProvider.register(id, "payload".toByteArray())
         operations.delete(listOf(FileOperationSource.Content(uri.toString(), "$id.bin")))
-        waitRunningMain { registry.launches.isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { registry.launches.isNotEmpty() }
         val (requestCode, request) = registry.launches.single()
         assertEquals(operations.consentRequest.value, (request as IntentSenderRequest).intentSender)
         return requestCode
@@ -104,7 +98,7 @@ class FileOperationsHostTest {
         val requestCode = deleteThatAsksForConsent("refused")
 
         compose.runOnIdle { registry.dispatchResult(requestCode, Activity.RESULT_CANCELED, null) }
-        waitRunningMain { operations.consentRequest.value == null && !operations.busy.value }
+        compose.waitRunningMain(TIMEOUT_MS) { operations.consentRequest.value == null && !operations.busy.value }
 
         assertTrue("a refused delete must leave the file", TestConsentContentProvider.stillPresent("refused"))
         assertEquals("권한 동의가 거부되었습니다", operations.message.value)
@@ -116,7 +110,7 @@ class FileOperationsHostTest {
 
         compose.runOnIdle { registry.dispatchResult(requestCode, Activity.RESULT_OK, null) }
 
-        waitRunningMain { !TestConsentContentProvider.stillPresent("granted") && !operations.busy.value }
+        compose.waitRunningMain(TIMEOUT_MS) { !TestConsentContentProvider.stillPresent("granted") && !operations.busy.value }
     }
 
     private fun showsTrashedSnackbar() = compose.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
@@ -127,11 +121,11 @@ class FileOperationsHostTest {
         val file = File(tempFolder.newFolder("viewer"), "clip.mp4").apply { writeText("clip") }
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
-        waitRunningMain { showsTrashedSnackbar() }
+        compose.waitRunningMain(TIMEOUT_MS) { showsTrashedSnackbar() }
         assertTrue(operations.undoableTrash.value.isEmpty())
 
         compose.onNodeWithText("실행 취소").performClick()
-        waitRunningMain { file.exists() && !operations.busy.value }
+        compose.waitRunningMain(TIMEOUT_MS) { file.exists() && !operations.busy.value }
 
         assertEquals("clip", file.readText())
         assertTrue(operations.shellUndoableTrash.value.isEmpty())
@@ -143,9 +137,9 @@ class FileOperationsHostTest {
         val file = tempFolder.newFile("photo.jpg")
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
-        waitRunningMain { showsTrashedSnackbar() }
+        compose.waitRunningMain(TIMEOUT_MS) { showsTrashedSnackbar() }
         compose.mainClock.advanceTimeBy(UNDO_WINDOW_MS + 1_000)
-        waitRunningMain { !showsTrashedSnackbar() }
+        compose.waitRunningMain(TIMEOUT_MS) { !showsTrashedSnackbar() }
 
         assertTrue(operations.shellUndoableTrash.value.isEmpty())
     }
@@ -157,12 +151,12 @@ class FileOperationsHostTest {
         val file = File(tempFolder.newFolder("viewer"), "clip.mp4").apply { writeText("clip") }
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(file)))
-        waitRunningMain { showsTrashedSnackbar() }
+        compose.waitRunningMain(TIMEOUT_MS) { showsTrashedSnackbar() }
         restoration.emulateSavedInstanceStateRestore()
-        waitRunningMain { showsTrashedSnackbar() }
+        compose.waitRunningMain(TIMEOUT_MS) { showsTrashedSnackbar() }
 
         compose.onNodeWithText("실행 취소").performClick()
-        waitRunningMain { file.exists() && !operations.busy.value }
+        compose.waitRunningMain(TIMEOUT_MS) { file.exists() && !operations.busy.value }
         assertEquals("clip", file.readText())
     }
 
@@ -172,13 +166,13 @@ class FileOperationsHostTest {
         val (held, viewed) = listOf("held.jpg", "viewed.mp4").map { tempFolder.newFile(it) }
         holdNextTrash.set(true)
         operations.delete(listOf(FileOperationSource.Local(held)))
-        waitRunningMain { trashHeld.count == 0L }
+        compose.waitRunningMain(TIMEOUT_MS) { trashHeld.count == 0L }
 
         operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(viewed)))
 
-        waitRunningMain { compose.onAllNodesWithText("다른 작업이 끝난 뒤에 다시 하세요").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodesWithText("다른 작업이 끝난 뒤에 다시 하세요").fetchSemanticsNodes().isNotEmpty() }
         trashGoesOn.countDown()
-        waitRunningMain { !operations.busy.value }
+        compose.waitRunningMain(TIMEOUT_MS) { !operations.busy.value }
         assertTrue(viewed.exists())
     }
 
