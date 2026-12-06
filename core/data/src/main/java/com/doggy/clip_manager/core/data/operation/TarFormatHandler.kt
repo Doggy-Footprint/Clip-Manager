@@ -1,5 +1,10 @@
 package com.doggy.clip_manager.core.data.operation
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -19,8 +24,8 @@ import java.io.OutputStream
 internal enum class TarCompression { NONE, GZIP, XZ }
 
 internal class TarFormatHandler(private val compression: TarCompression) : ArchiveFormatHandler {
-    private fun input(archive: File): InputStream {
-        val base = BufferedInputStream(FileInputStream(archive))
+    private fun input(archive: File, job: Job): InputStream {
+        val base = BufferedInputStream(FileInputStream(archive).stoppedBy(job))
         return when (compression) {
             TarCompression.NONE -> base
             TarCompression.GZIP -> GzipCompressorInputStream(base)
@@ -37,8 +42,8 @@ internal class TarFormatHandler(private val compression: TarCompression) : Archi
         }
     }
 
-    override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> = try {
-        TarArchiveInputStream(input(archive)).use { tar ->
+    override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> = try {
+        TarArchiveInputStream(input(archive, currentCoroutineContext().job)).use { tar ->
             val entries = mutableListOf<RawArchiveEntry>()
             var entry: TarArchiveEntry? = tar.nextEntry
             while (entry != null) {
@@ -55,13 +60,15 @@ internal class TarFormatHandler(private val compression: TarCompression) : Archi
         }
     } catch (e: ArchiveException) {
         throw e
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         throw ArchiveException(ArchiveFailure.CORRUPT)
     }
 
     override fun isEncrypted(archive: File): Boolean = false
 
-    override fun reader(archive: File, password: CharArray?): ArchiveEntryReader = TarEntryReader { TarArchiveInputStream(input(archive)) }
+    override fun reader(archive: File, password: CharArray?): ArchiveEntryReader = TarEntryReader { TarArchiveInputStream(input(archive, NonCancellable)) }
 
     override suspend fun write(target: File, entries: List<WritableArchiveEntry>) {
         TarArchiveOutputStream(output(target)).use { tar ->

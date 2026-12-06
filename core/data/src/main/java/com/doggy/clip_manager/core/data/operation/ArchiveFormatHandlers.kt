@@ -1,5 +1,8 @@
 package com.doggy.clip_manager.core.data.operation
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException as Zip4jException
 import net.lingala.zip4j.model.FileHeader
@@ -81,7 +84,7 @@ internal object ArchiveFormats {
 }
 
 internal interface ArchiveFormatHandler {
-    fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry>
+    suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry>
     fun isEncrypted(archive: File): Boolean
     fun reader(archive: File, password: CharArray?): ArchiveEntryReader
     suspend fun write(target: File, entries: List<WritableArchiveEntry>)
@@ -191,7 +194,8 @@ private fun openZip(archive: File): ZipFile {
 }
 
 internal object ZipFormatHandler : ArchiveFormatHandler {
-    override fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> {
+    override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> {
+        val job = currentCoroutineContext().job
         val zipFile = openZip(archive)
         val headers: List<FileHeader> = zipFile.fileHeaders
         val encrypted = headers.any { it.isEncrypted }
@@ -201,9 +205,11 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
             if (sample != null) {
                 try {
                     zipFile.setPassword(password)
-                    zipFile.getInputStream(sample).use { it.drain() }
+                    zipFile.getInputStream(sample).stoppedBy(job).use { it.drain() }
                 } catch (e: Zip4jException) {
                     throw zip4jFailure(e)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     throw ArchiveException(ArchiveFailure.CORRUPT)
                 }
