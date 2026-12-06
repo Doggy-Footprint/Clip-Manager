@@ -181,6 +181,21 @@ class TrashRepositoryTest {
     private val downloads: File get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
 
     @Test
+    fun delete_ofAFileAnotherAppSharedReadOnly_failsSayingWhy_andLeavesNothingInTheTrash() = runTest {
+        TestMediaContentProvider.reset()
+        Robolectric.buildContentProvider(TestMediaContentProvider::class.java).create(TestMediaContentProvider.AUTHORITY)
+        val uri = TestMediaContentProvider.registerReadOnly("attachment", "invoice.pdf", "pdf-bytes".toByteArray())
+        val repository = newRepository()
+
+        val outcome = repository.delete(listOf(FileOperationSource.Content(uri.toString(), "invoice.pdf"))).single()
+
+        assertEquals("이 파일을 보낸 앱이 삭제를 허용하지 않습니다", (outcome as TrashOutcome.Failed).error)
+        assertTrue(TestMediaContentProvider.stillPresent("attachment"))
+        assertTrue(repository.list().isEmpty())
+        TestMediaContentProvider.reset()
+    }
+
+    @Test
     fun restore_ofATrashedContentFile_putsItBackInDownload() = runTest {
         TestMediaContentProvider.reset()
         Robolectric.buildContentProvider(TestMediaContentProvider::class.java).create(TestMediaContentProvider.AUTHORITY)

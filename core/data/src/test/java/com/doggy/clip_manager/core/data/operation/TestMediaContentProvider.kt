@@ -18,6 +18,7 @@ class TestMediaContentProvider : ContentProvider() {
         private val storage = mutableMapOf<String, Pair<String, ByteArray>>()
         private val modifiedMillis = mutableMapOf<String, Long>()
         private val deniedIds = mutableSetOf<String>()
+        private val readOnlyIds = mutableSetOf<String>()
 
         fun register(id: String, displayName: String, bytes: ByteArray, modifiedMillis: Long = 0L): Uri {
             storage[id] = displayName to bytes
@@ -31,12 +32,20 @@ class TestMediaContentProvider : ContentProvider() {
             return Uri.parse("content://$AUTHORITY/media/$id")
         }
 
+        fun registerReadOnly(id: String, displayName: String, bytes: ByteArray): Uri {
+            readOnlyIds += id
+            return register(id, displayName, bytes)
+        }
+
+        fun stillPresent(id: String): Boolean = storage.containsKey(id)
+
         fun missingUri(id: String): Uri = Uri.parse("content://$AUTHORITY/media/$id")
 
         fun reset() {
             storage.clear()
             modifiedMillis.clear()
             deniedIds.clear()
+            readOnlyIds.clear()
         }
     }
 
@@ -69,6 +78,9 @@ class TestMediaContentProvider : ContentProvider() {
 
     override fun getType(uri: Uri): String = "application/octet-stream"
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        if (idOf(uri) in readOnlyIds) throw SecurityException("Permission Denial: writing $uri requires the provider be exported")
+        return 0
+    }
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
 }
