@@ -435,6 +435,7 @@ class VideoEditorTest {
         val timeModel = ExpectedTimeModel(
             store = CountingCoefficientStore(),
             defaults = mapOf(CutMode.FAST to 0.001, CutMode.PRECISE to 0.001),
+            fixedOverheadMs = 0,
         )
         val editor = VideoEditor(context, timeModel)
         val spec = EditSpec(

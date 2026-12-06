@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.editor.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val SEC = 1_000_000L
@@ -23,6 +24,7 @@ class ExpectedTimeModelTest {
         val model = ExpectedTimeModel(
             store = FakeCoefficientStore(),
             defaults = mapOf(CutMode.PRECISE to 1000.0),
+            fixedOverheadMs = 0,
         )
 
         val result = model.expectedMs(CutMode.PRECISE, outputDurationUs = 10 * SEC, width = 1920, height = 1080)
@@ -33,7 +35,7 @@ class ExpectedTimeModelTest {
     @Test
     fun record_blendsWithAlphaAndAffectsFutureResolutionScaledEstimate() {
         val store = FakeCoefficientStore()
-        val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1000.0))
+        val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1000.0), fixedOverheadMs = 0)
 
         model.record(CutMode.PRECISE, outputDurationUs = 10 * SEC, width = 1920, height = 1080, actualMs = 20_000)
 
@@ -73,5 +75,25 @@ class ExpectedTimeModelTest {
         model.record(CutMode.PRECISE, outputDurationUs = 0, width = 1920, height = 1080, actualMs = 999_999)
 
         assertEquals(afterFirstRecord, store.get(CutMode.PRECISE))
+    }
+
+    @Test
+    fun tinyExportThatOnlyPaysTheFixedCostIsNotSlowerThanExpected() {
+        val model = ExpectedTimeModel(store = FakeCoefficientStore(), defaults = mapOf(CutMode.PRECISE to 1500.0))
+        val detector = SlowDetector(model.expectedMs(CutMode.PRECISE, 30 * SEC, width = 160, height = 90), startMs = 0)
+
+        val state = detector.onProgress(2_000, 0.9f)
+
+        assertEquals(SlowState.NORMAL, state)
+    }
+
+    @Test
+    fun record_tinyExportThatOnlyPaidTheFixedCostDoesNotRaiseTheCoefficient() {
+        val store = FakeCoefficientStore()
+        val model = ExpectedTimeModel(store = store, defaults = mapOf(CutMode.PRECISE to 1500.0))
+
+        model.record(CutMode.PRECISE, outputDurationUs = 30 * SEC, width = 160, height = 90, actualMs = 2_000)
+
+        assertTrue(store.get(CutMode.PRECISE)!! <= 1500.0)
     }
 }
