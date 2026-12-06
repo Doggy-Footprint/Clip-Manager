@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -152,7 +153,7 @@ class PlaybackStateTest {
         val file = unreadable("one_byte.mp3")
         rule.setScreen(FakeNavigator(file), exo())
 
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("파일을 열 수 없습니다").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitRunningMain(5_000) { rule.onAllNodesWithText("파일을 열 수 없습니다").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
