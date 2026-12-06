@@ -54,7 +54,7 @@ class BrowserScreenRouteVolumeTest {
     }
 
     private fun showRoute() {
-        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(internal, volumes), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())

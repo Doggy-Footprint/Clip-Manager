@@ -56,7 +56,7 @@ class MediaGridRouteDeleteTest {
 
     @Test
     fun deleteSelected_removesTheCellsWithoutAManualReloadAndEndsTheSelection() {
-        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         Robolectric.buildContentProvider(TestPlainMediaContentProvider::class.java)
             .create(TestPlainMediaContentProvider.AUTHORITY)
         val uriA = TestPlainMediaContentProvider.register("route-del-a", "a".toByteArray())

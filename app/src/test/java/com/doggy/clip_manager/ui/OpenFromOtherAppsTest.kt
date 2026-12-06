@@ -62,7 +62,7 @@ class OpenFromOtherAppsTest {
     fun setUp() {
         ShadowNativePlayer.playing = false
         ShadowNativePlayer.openedPaths.clear()
-        Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         Robolectric.buildContentProvider(SharedFilesProvider::class.java).create(SharedFilesProvider.AUTHORITY)
         SharedFilesProvider.revokeAll()
     }

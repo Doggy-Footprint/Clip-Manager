@@ -44,7 +44,7 @@ class BrowserScreenRouteDeleteTest {
 
     @Test
     fun deleteSelected_removesTheRowsWithoutAManualReloadAndEndsTheSelection() {
-        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
         val dir = tempFolder.newFolder("route-root")
         val fileA = File(dir, "a.mp4").apply { writeBytes(ByteArray(1)) }
@@ -86,7 +86,7 @@ class BrowserScreenRouteDeleteTest {
 
     @Test
     fun delete_undoFromSnackbar_restoresTheFile() {
-        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-root")
         val file = File(dir, "keep.mp4").apply { writeText("clip") }
         val archives = ArchiveRepository()
@@ -115,7 +115,7 @@ class BrowserScreenRouteDeleteTest {
 
     @Test
     fun undo_scrollsTheRestoredRowIntoView() {
-        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-scroll")
         val names = (0 until 40).map { "f%02d.txt".format(it) }
         names.forEach { File(dir, it).writeText(it) }
@@ -146,7 +146,7 @@ class BrowserScreenRouteDeleteTest {
 
     @Test
     fun undo_scrollsARestoredRowOfCellsIntoView() {
-        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val dir = tempFolder.newFolder("undo-grid")
         val names = (0 until 40).map { "f%02d.txt".format(it) }
         names.forEach { File(dir, it).writeText(it) }
