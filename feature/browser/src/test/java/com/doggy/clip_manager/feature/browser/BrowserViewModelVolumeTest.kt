@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
@@ -66,8 +67,8 @@ class BrowserViewModelVolumeTest {
         )
     }
 
-    private fun TestScope.browse(): BrowserViewModel {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore()).also { viewModels += it }
+    private fun TestScope.browse(saved: SavedStateHandle = SavedStateHandle()): BrowserViewModel {
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), saved).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
@@ -136,5 +137,30 @@ class BrowserViewModelVolumeTest {
 
         assertTrue(dcim.isDirectory)
         viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = true)) }
+    }
+
+    @Test
+    fun volume_goingToAFolderOnAnUnpluggedCardWhileItsPathLingersReportsItMissing() = runTest {
+        val viewModel = browse()
+        volumes.value = listOf(usb)
+
+        viewModel.goTo(Place.Folder(dcim))
+
+        assertTrue(dcim.isDirectory)
+        assertEquals(internal, viewModel.state.currentDir)
+        assertEquals(dcim, viewModel.missingFolder.value)
+    }
+
+    @Test
+    fun volume_restoringIntoAnUnpluggedCardWhileItsPathLingersStartsAtInternalStorage() = runTest {
+        val saved = SavedStateHandle()
+        browse(saved).goTo(Place.Folder(dcim))
+        val afterProcessDeath = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        volumes.value = listOf(usb)
+
+        val restored = browse(afterProcessDeath)
+
+        assertTrue(dcim.isDirectory)
+        assertEquals(internal, restored.state.currentDir)
     }
 }
