@@ -36,10 +36,7 @@ class EditService : Service() {
         ensureChannel()
         videoEditor = VideoEditor(
             applicationContext,
-            ExpectedTimeModel(
-                SharedPreferencesCoefficientStore(applicationContext),
-                mapOf(CutMode.FAST to DEFAULT_FAST_MS_PER_SECOND, CutMode.PRECISE to DEFAULT_PRECISE_MS_PER_SECOND),
-            ),
+            ExpectedTimeModel(SharedPreferencesCoefficientStore(applicationContext)),
         )
     }
 
@@ -142,8 +139,6 @@ class EditService : Service() {
 
         private const val TAG = "EditService"
         private const val CHANNEL_ID = "editor_progress"
-        private const val DEFAULT_FAST_MS_PER_SECOND = 150.0
-        private const val DEFAULT_PRECISE_MS_PER_SECOND = 1500.0
 
         private const val EXTRA_INPUT_PATH = "input_path"
         private const val EXTRA_STARTS = "starts"

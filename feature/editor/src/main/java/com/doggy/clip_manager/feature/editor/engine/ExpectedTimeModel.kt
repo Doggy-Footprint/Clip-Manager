@@ -4,7 +4,7 @@ import kotlin.math.roundToLong
 
 class ExpectedTimeModel(
     private val store: CoefficientStore,
-    private val defaults: Map<CutMode, Double>,
+    private val defaults: Map<CutMode, Double> = FRESH_INSTALL_MS_PER_OUTPUT_SECOND,
     private val fixedOverheadMs: Long = DEFAULT_FIXED_OVERHEAD_MS,
     private val alpha: Double = 0.3,
 ) {
@@ -27,5 +27,11 @@ class ExpectedTimeModel(
 
     private companion object {
         const val DEFAULT_FIXED_OVERHEAD_MS = 2_000L
+        const val FRESH_INSTALL_PRECISE_MS_PER_OUTPUT_SECOND = 1500.0
+        const val FRESH_INSTALL_FAST_MS_PER_OUTPUT_SECOND = 150.0
+        val FRESH_INSTALL_MS_PER_OUTPUT_SECOND = mapOf(
+            CutMode.FAST to FRESH_INSTALL_FAST_MS_PER_OUTPUT_SECOND,
+            CutMode.PRECISE to FRESH_INSTALL_PRECISE_MS_PER_OUTPUT_SECOND,
+        )
     }
 }
