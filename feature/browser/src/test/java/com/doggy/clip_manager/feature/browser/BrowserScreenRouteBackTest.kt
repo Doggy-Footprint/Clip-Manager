@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,13 +59,13 @@ class BrowserScreenRouteBackTest {
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun tap(text: String) {
-        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performClick()
         composeTestRule.waitForIdle()
     }
 
     private fun longPress(text: String) {
-        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performTouchInput { longClick() }
         composeTestRule.waitForIdle()
     }
@@ -90,11 +91,11 @@ class BrowserScreenRouteBackTest {
         pressBack()
 
         assertEquals(null, navigator.openState.overlay)
-        composeTestRule.waitUntil(5_000) { shows("notes.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("notes.txt") }
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { shows("inner") && !shows("notes.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("inner") && !shows("notes.txt") }
     }
 
     @Test
@@ -114,11 +115,11 @@ class BrowserScreenRouteBackTest {
         pressBack()
 
         assertEquals(null, navigator.openState.video)
-        composeTestRule.waitUntil(5_000) { shows("clip.mp4") }
+        composeTestRule.waitRunningMain(5_000) { shows("clip.mp4") }
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { shows("inner") && !shows("clip.mp4") }
+        composeTestRule.waitRunningMain(5_000) { shows("inner") && !shows("clip.mp4") }
     }
 
     @Test
@@ -130,7 +131,7 @@ class BrowserScreenRouteBackTest {
         showRoute(dir)
         tap("inner")
         longPress("a.txt")
-        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
 
         pressBack()
 
@@ -145,7 +146,7 @@ class BrowserScreenRouteBackTest {
         File(dir, "a.txt").writeText("a")
         showRoute(dir)
         longPress("a.txt")
-        composeTestRule.waitUntil(5_000) { shows("선택 해제 (1)") }
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
 
         pressBack()
 

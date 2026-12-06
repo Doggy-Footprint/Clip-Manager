@@ -19,6 +19,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -68,19 +69,19 @@ class BrowserScreenRouteHandoffTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { shows("notes.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("notes.txt") }
     }
 
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun tap(text: String) {
-        composeTestRule.waitUntil(5_000) { shows(text) }
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
         composeTestRule.onNodeWithText(text).performClick()
         composeTestRule.waitForIdle()
     }
 
     private fun openMenu(name: String) {
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithContentDescription("$name 메뉴").fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithContentDescription("$name 메뉴").fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNodeWithContentDescription("$name 메뉴").performClick()
     }
 
@@ -90,7 +91,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     private fun handedOff(): Intent {
-        composeTestRule.waitUntil(5_000) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitRunningMain(5_000) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         return checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))

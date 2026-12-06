@@ -17,6 +17,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +57,7 @@ class BrowserScreenRouteScrollTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { shows(folders.first()) }
+        composeTestRule.waitRunningMain(5_000) { shows(folders.first()) }
     }
 
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -64,7 +65,7 @@ class BrowserScreenRouteScrollTest {
     private fun clickable(text: String): SemanticsMatcher = hasText(text) and hasClickAction()
 
     private fun tap(text: String) {
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(clickable(text)).fetchSemanticsNodes().size == 1 }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(clickable(text)).fetchSemanticsNodes().size == 1 }
         composeTestRule.onNode(clickable(text)).performClick()
         composeTestRule.waitForIdle()
     }
@@ -84,7 +85,7 @@ class BrowserScreenRouteScrollTest {
         showRoute(root)
         scrollTo(30)
         tap("d30")
-        composeTestRule.waitUntil(5_000) { !shows("d31") }
+        composeTestRule.waitRunningMain(5_000) { !shows("d31") }
         return root
     }
 
@@ -93,7 +94,7 @@ class BrowserScreenRouteScrollTest {
     private fun chooseDescending() {
         tap("이름 ↑")
         tap("내림차순")
-        composeTestRule.waitUntil(5_000) { shown()?.options?.descending == true }
+        composeTestRule.waitRunningMain(5_000) { shown()?.options?.descending == true }
         composeTestRule.waitForIdle()
     }
 
@@ -110,7 +111,7 @@ class BrowserScreenRouteScrollTest {
 
         pressBack()
 
-        composeTestRule.waitUntil(5_000) { shows("d31") }
+        composeTestRule.waitRunningMain(5_000) { shows("d31") }
         composeTestRule.onNode(clickable("d30")).assertIsDisplayed()
         composeTestRule.onNodeWithText(folders.first()).assertDoesNotExist()
     }
@@ -121,7 +122,7 @@ class BrowserScreenRouteScrollTest {
 
         tap("내장 저장소")
 
-        composeTestRule.waitUntil(5_000) { shows(folders.first()) }
+        composeTestRule.waitRunningMain(5_000) { shows(folders.first()) }
         composeTestRule.onNodeWithText(folders.first()).assertIsDisplayed()
     }
 
@@ -130,11 +131,11 @@ class BrowserScreenRouteScrollTest {
         openScrolledFolder()
         scrollTo(20)
         pressBack()
-        composeTestRule.waitUntil(5_000) { shows("d31") }
+        composeTestRule.waitRunningMain(5_000) { shows("d31") }
 
         tap("d30")
 
-        composeTestRule.waitUntil(5_000) { !shows("d31") }
+        composeTestRule.waitRunningMain(5_000) { !shows("d31") }
         composeTestRule.onNodeWithText(files.first()).assertIsDisplayed()
     }
 
@@ -155,7 +156,7 @@ class BrowserScreenRouteScrollTest {
 
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         tap("숨김 파일 표시")
-        composeTestRule.waitUntil(5_000) { shown()?.options?.showHidden == true }
+        composeTestRule.waitRunningMain(5_000) { shown()?.options?.showHidden == true }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(".hidden_dir").assertIsDisplayed()
@@ -167,7 +168,7 @@ class BrowserScreenRouteScrollTest {
         chooseDescending()
 
         pressBack()
-        composeTestRule.waitUntil(5_000) { shown()?.currentDir == root }
+        composeTestRule.waitRunningMain(5_000) { shown()?.currentDir == root }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(folders.last()).assertIsDisplayed()
@@ -195,7 +196,7 @@ class BrowserScreenRouteScrollTest {
 
         File(root, "c_new").mkdir()
         composeTestRule.runOnUiThread { browserViewModel.reload() }
-        composeTestRule.waitUntil(5_000) { shown()?.entries.orEmpty().any { it.file.name == "c_new" } }
+        composeTestRule.waitRunningMain(5_000) { shown()?.entries.orEmpty().any { it.file.name == "c_new" } }
         composeTestRule.waitForIdle()
 
         assertFirstVisibleIsKept()

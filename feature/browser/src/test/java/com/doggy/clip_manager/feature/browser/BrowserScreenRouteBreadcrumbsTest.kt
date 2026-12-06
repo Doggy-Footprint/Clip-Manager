@@ -16,6 +16,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -58,7 +59,7 @@ class BrowserScreenRouteBreadcrumbsTest {
     private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun tap(text: String) {
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(clickable(text)).fetchSemanticsNodes().size == 1 }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(clickable(text)).fetchSemanticsNodes().size == 1 }
         composeTestRule.onNode(clickable(text)).performClick()
         composeTestRule.waitForIdle()
     }
@@ -72,15 +73,15 @@ class BrowserScreenRouteBreadcrumbsTest {
         tap("a")
         tap("b")
         tap("c")
-        composeTestRule.waitUntil(5_000) { shows("deep.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("deep.txt") }
 
         tap("a")
 
-        composeTestRule.waitUntil(5_000) { shows("b") && !shows("deep.txt") && !shows("c") }
+        composeTestRule.waitRunningMain(5_000) { shows("b") && !shows("deep.txt") && !shows("c") }
 
         tap("내장 저장소")
 
-        composeTestRule.waitUntil(5_000) { !shows("b") && shows("a") }
+        composeTestRule.waitRunningMain(5_000) { !shows("b") && shows("a") }
     }
 
     @Test
@@ -96,19 +97,19 @@ class BrowserScreenRouteBreadcrumbsTest {
         tap("pack.zip")
         tap("docs")
         tap("inner")
-        composeTestRule.waitUntil(5_000) { shows("x.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("x.txt") }
 
         tap("docs")
 
-        composeTestRule.waitUntil(5_000) { shows("inner") && !shows("x.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("inner") && !shows("x.txt") }
 
         tap("pack.zip")
 
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(clickable("docs")).fetchSemanticsNodes().size == 1 && !shows("inner") }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(clickable("docs")).fetchSemanticsNodes().size == 1 && !shows("inner") }
 
         tap("내장 저장소")
 
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(clickable("pack.zip")).fetchSemanticsNodes().size == 1 && !shows("docs") }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(clickable("pack.zip")).fetchSemanticsNodes().size == 1 && !shows("docs") }
     }
 
     @Test
@@ -119,7 +120,7 @@ class BrowserScreenRouteBreadcrumbsTest {
         showRoute(root)
         names.forEach { tap(it) }
 
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodes(clickable(names.last())).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(clickable(names.last())).fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.waitForIdle()
 
         val screen = composeTestRule.onRoot().getUnclippedBoundsInRoot()

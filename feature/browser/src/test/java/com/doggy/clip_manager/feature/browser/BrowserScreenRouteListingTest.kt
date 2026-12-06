@@ -15,6 +15,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -73,13 +74,13 @@ class BrowserScreenRouteListingTest {
         File(dir, ".secret").writeText("s")
         File(dir, "plain.txt").writeText("p")
         showRoute(dir)
-        composeTestRule.waitUntil(5_000) { shows("plain.txt") }
+        composeTestRule.waitRunningMain(5_000) { shows("plain.txt") }
         composeTestRule.onNodeWithText(".secret").assertDoesNotExist()
 
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("숨김 파일 표시").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows(".secret") }
+        composeTestRule.waitRunningMain(5_000) { shows(".secret") }
         assertEquals(true, store.stored.showHidden)
     }
 }

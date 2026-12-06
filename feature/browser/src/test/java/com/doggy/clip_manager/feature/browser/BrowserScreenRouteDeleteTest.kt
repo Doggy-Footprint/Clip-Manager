@@ -19,6 +19,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,7 +75,7 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.onNodeWithText("삭제").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.idleUntil { !operations.busy.value && !fileA.exists() && !fileB.exists() }
+        composeTestRule.waitRunningMain(5_000) { !operations.busy.value && !fileA.exists() && !fileB.exists() }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("a.mp4").assertDoesNotExist()
@@ -99,16 +100,16 @@ class BrowserScreenRouteDeleteTest {
 
         composeTestRule.onNodeWithContentDescription("keep.mp4 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        composeTestRule.idleUntil { !file.exists() }
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) { !file.exists() }
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule.onNodeWithText("실행 취소").performClick()
 
-        composeTestRule.idleUntil { file.exists() && !operations.busy.value }
+        composeTestRule.waitRunningMain(5_000) { file.exists() && !operations.busy.value }
         assertEquals("clip", file.readText())
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText("keep.mp4").fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -126,19 +127,19 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(names[0]).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText(names[0]).fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
 
         composeTestRule.onNodeWithContentDescription("${restored.name} 메뉴").performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        composeTestRule.idleUntil { !restored.exists() }
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) { !restored.exists() }
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithText("실행 취소").performClick()
-        composeTestRule.idleUntil { restored.exists() && !operations.busy.value }
+        composeTestRule.waitRunningMain(5_000) { restored.exists() && !operations.busy.value }
 
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText(restored.name).fetchSemanticsNodes().isNotEmpty() &&
                 composeTestRule.onNodeWithText(restored.name).isDisplayed()
         }
@@ -157,20 +158,20 @@ class BrowserScreenRouteDeleteTest {
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
         }
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(names[0]).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText(names[0]).fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
 
         composeTestRule.onNodeWithText(restored[0].name).performTouchInput { longClick() }
         composeTestRule.onNodeWithText(restored[1].name).performClick()
         composeTestRule.onNodeWithText("삭제").performClick()
-        composeTestRule.idleUntil { restored.none { it.exists() } }
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) { restored.none { it.exists() } }
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText("2개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithText("실행 취소").performClick()
-        composeTestRule.idleUntil { restored.all { it.exists() } && !operations.busy.value }
+        composeTestRule.waitRunningMain(5_000) { restored.all { it.exists() } && !operations.busy.value }
 
-        composeTestRule.waitUntil(5_000) {
+        composeTestRule.waitRunningMain(5_000) {
             composeTestRule.onAllNodesWithText(restored[0].name).fetchSemanticsNodes().isNotEmpty() &&
                 composeTestRule.onNodeWithText(restored[0].name).isDisplayed()
         }
