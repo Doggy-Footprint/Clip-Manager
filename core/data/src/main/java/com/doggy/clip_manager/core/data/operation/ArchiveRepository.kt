@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
@@ -131,7 +132,13 @@ open class ArchiveRepository @Inject constructor() {
     suspend fun edit(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()): Result<Unit> =
         withContext(Dispatchers.IO) { untrustedResult { rewrite(archive, edits, meter) } }
 
-    private suspend fun rewrite(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
+    private suspend fun rewrite(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) = try {
+        replaceWithEdited(archive, edits, meter)
+    } catch (e: Exception) {
+        throw rewriteFailureOf(e)
+    }
+
+    private suspend fun replaceWithEdited(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
         val handler = handlerOf(archive)
         if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
         val raw = handler.readEntries(archive, null)
@@ -142,7 +149,7 @@ open class ArchiveRepository @Inject constructor() {
             if (path.isNotEmpty()) tree[path] = if (entry.isDirectory) EntrySource.Folder else EntrySource.Original(entry.path, entry.size)
         }
         val scratch = mutableListOf<File>()
-        val rewritten = File.createTempFile(".clip-edit", ".tmp", archive.parentFile)
+        val rewritten = Files.createTempFile(archive.absoluteFile.parentFile.toPath(), ".clip-edit", ".tmp").toFile()
         try {
             handler.reader(archive, null).use { reader ->
                 for (edit in edits) tree.applyEdit(edit, reader, archive, scratch)
@@ -151,12 +158,6 @@ open class ArchiveRepository @Inject constructor() {
             beforeReplace(rewritten, archive)
             if (!rewritten.renameTo(archive)) Files.move(rewritten.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
             ArchiveListingCache.forget(archive)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ArchiveException) {
-            throw e
-        } catch (e: Exception) {
-            throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD)
         } finally {
             rewritten.delete()
             scratch.forEach { it.delete() }
@@ -167,6 +168,16 @@ open class ArchiveRepository @Inject constructor() {
 
     private fun handlerOf(archive: File): ArchiveFormatHandler =
         ArchiveFormats.handlerFor(ArchiveFormats.detect(archive.name) ?: throw ArchiveException(ArchiveFailure.UNSUPPORTED_METHOD))
+}
+
+private fun rewriteFailureOf(error: Exception): Exception {
+    val storage = storageFailureOf(error)
+    return when {
+        error is CancellationException || error is ArchiveException || error is UserFacingException -> error
+        storage != null -> UserFacingException(storage.message, error)
+        error is FileSystemException -> error
+        else -> ArchiveException(ArchiveFailure.CORRUPT)
+    }
 }
 
 private sealed interface EntrySource {
