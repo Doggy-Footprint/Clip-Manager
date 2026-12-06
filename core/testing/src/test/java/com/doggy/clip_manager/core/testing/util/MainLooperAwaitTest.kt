@@ -18,10 +18,7 @@ class MainLooperAwaitTest {
     fun stateAMainTaskSetsAfterABackgroundStep_isSeenOnceTheMainLooperRunsIt() {
         val mainThread = Thread.currentThread()
         var ranOn: Thread? = null
-        thread {
-            Thread.sleep(50)
-            Handler(Looper.getMainLooper()).post { ranOn = Thread.currentThread() }
-        }
+        thread { Handler(Looper.getMainLooper()).post { ranOn = Thread.currentThread() } }.join()
 
         awaitRunningMain(5_000) { ranOn != null }
 
