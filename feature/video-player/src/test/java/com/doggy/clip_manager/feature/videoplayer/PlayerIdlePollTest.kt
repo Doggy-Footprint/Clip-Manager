@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
@@ -51,7 +52,7 @@ class PlayerIdlePollTest {
                 )
             }
         }
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
     }
 
     private fun positionReadsOverTwoSeconds(): Int {
@@ -81,7 +82,7 @@ class PlayerIdlePollTest {
     fun afterTheEnd_thePaneStopsReadingThePosition() {
         showPlaying()
         ShadowTrackPlayer.ended = true
-        rule.waitUntil(5_000) { !ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { !ShadowTrackPlayer.playing }
 
         assertEquals(0, positionReadsOverTwoSeconds())
     }
@@ -103,7 +104,7 @@ class PlayerIdlePollTest {
 
         rule.onNode(desc(Desc.REWIND)).performClick()
 
-        rule.waitUntil(5_000) { rule.onAllNodesWithText(SUBTITLE, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitRunningMain(5_000) { rule.onAllNodesWithText(SUBTITLE, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private companion object {

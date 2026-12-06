@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
@@ -67,7 +68,7 @@ class PlayerTracksTest {
     }
 
     private fun awaitText(text: String) {
-        rule.waitUntil(5_000) { rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitRunningMain(5_000) { rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun pick(label: String) {
@@ -96,7 +97,7 @@ class PlayerTracksTest {
         awaitText("내장 자막 3")
         pick("끄기")
 
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("내장 자막 3", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        rule.waitRunningMain(5_000) { rule.onAllNodesWithText("내장 자막 3", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -128,7 +129,7 @@ class PlayerTracksTest {
     fun delete_pausesPlaybackAndHandsTheFileToTheHost() {
         var deletes = 0
         show(video(), ViewerFileActions(onShare = {}, onOpenWith = {}, onDelete = { deletes++ }))
-        rule.waitUntil(5_000) { ShadowTrackPlayer.playing }
+        rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
 
         rule.onNode(desc(Desc.MORE)).performClick()
         rule.waitForIdle()
