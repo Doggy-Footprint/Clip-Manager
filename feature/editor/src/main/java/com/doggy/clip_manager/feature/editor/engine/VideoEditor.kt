@@ -115,6 +115,7 @@ class VideoEditor(
                             output.path,
                             tempDir,
                             spec.concatStrategy,
+                            timeModel,
                             onProgress,
                         )
                     }
