@@ -102,6 +102,13 @@ class QueuePlayerTest {
     }
 
     @Test
+    fun shuffle_theSameSeedAlwaysPlaysTheSameOrder() {
+        val walks = List(40) { at(a, seed = 11).apply { shuffleModeEnabled = true }.walk(3) }
+
+        assertEquals(listOf(walks.first()), walks.distinct())
+    }
+
+    @Test
     fun shuffle_buttonsWalkTheShuffledOrderBothWays() {
         val player = at(a, seed = 11)
         player.shuffleModeEnabled = true
@@ -242,6 +249,7 @@ class QueuePlayerTest {
         val player = at(a, seed = 11)
         player.shuffleModeEnabled = true
         player.seekToNext()
+        assertNotEquals(d, player.current())
 
         player.setMediaItems(audios.map(OpenRequest.File::mediaItem), audios.indexOf(d), C.TIME_UNSET)
 
