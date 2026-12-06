@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -64,6 +65,7 @@ class OperationViewModel @Inject constructor(
     private val trashUndo = TrashUndo(viewModelScope)
     val undoableTrash: StateFlow<List<TrashEntry>> = trashUndo.onScreen
     val shellUndoableTrash: StateFlow<List<TrashEntry>> = trashUndo.inShell
+    val trashed: SharedFlow<FileOperationSource> = trashUndo.trashed
 
     private val _showTrash = MutableStateFlow(false)
     val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
@@ -144,14 +146,10 @@ class OperationViewModel @Inject constructor(
         staging.clear()
         paste = session
         work.begin(if (move) TransferKind.MOVE else TransferKind.COPY, session.progress)
-        launchPaste {
+        pasteJob = viewModelScope.launch {
             session.measure()
             runPasteQueue(session, ConflictPolicy.ASK)
         }
-    }
-
-    private fun launchPaste(block: suspend () -> Unit) {
-        pasteJob = viewModelScope.launch { block() }
     }
 
     private suspend fun runPasteQueue(session: PasteSession, firstPolicy: ConflictPolicy?) {
@@ -207,7 +205,7 @@ class OperationViewModel @Inject constructor(
         if (applyRemaining && (policy == ConflictPolicy.SKIP || policy == ConflictPolicy.AUTO_RENAME)) {
             session.stickyPolicy = policy
         }
-        launchPaste { runPasteQueue(session, policy) }
+        pasteJob = viewModelScope.launch { runPasteQueue(session, policy) }
     }
 
     fun cancelConflict() {
@@ -245,8 +243,8 @@ class OperationViewModel @Inject constructor(
                     return
                 }
                 when (outcome) {
-                    is TrashOutcome.Failed -> messages.say(outcome.error)
-                    is TrashOutcome.Trashed -> if (outcome.source !is FileOperationSource.Archived) trashed = trashed?.plus(outcome.entry)
+                    is TrashOutcome.Failed -> messages.say(outcome.error, inShell = undoInShell)
+                    is TrashOutcome.Trashed -> trashed = trashUndo.record(outcome, trashed)
                 }
                 done++
             }
@@ -392,7 +390,7 @@ class OperationViewModel @Inject constructor(
             is PendingConsent.PasteRetry -> {
                 val session = paste ?: return
                 if (!granted) session.dropNext()
-                launchPaste { runPasteQueue(session, null) }
+                pasteJob = viewModelScope.launch { runPasteQueue(session, null) }
             }
             is PendingConsent.DeleteRetry -> startDelete(if (granted) pending.sources else pending.sources.drop(1), pending.restorable, pending.undoInShell)
         }

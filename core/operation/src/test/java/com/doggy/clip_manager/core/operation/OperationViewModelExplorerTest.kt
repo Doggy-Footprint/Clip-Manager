@@ -9,7 +9,11 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,6 +112,23 @@ class OperationViewModelExplorerTest {
 
         assertEquals(listOf("viewer.mp4"), viewModel.shellUndoableTrash.value.map { it.name })
         assertTrue(viewModel.undoableTrash.value.isEmpty())
+    }
+
+    @Test
+    fun deleteOfferingShellUndo_namesOnlyTheTrashedSources_andSaysTheFailureOverTheShell() {
+        val kept = tempFolder.newFile("kept.pdf")
+        val missing = FileOperationSource.Local(File(tempFolder.root, "renamed-away.pdf"))
+        val seen = CopyOnWriteArrayList<FileOperationSource>()
+        val watcher = CoroutineScope(main)
+        watcher.launch { viewModel.trashed.collect { seen += it } }
+
+        viewModel.deleteOfferingShellUndo(listOf(missing, FileOperationSource.Local(kept)))
+        awaitUntil { !viewModel.busy.value && viewModel.shellMessage.value != null }
+        watcher.cancel()
+
+        assertEquals(listOf(FileOperationSource.Local(kept)), seen.toList())
+        assertEquals("파일을 찾을 수 없습니다", viewModel.shellMessage.value)
+        assertNull(viewModel.message.value)
     }
 
     @Test
