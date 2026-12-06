@@ -46,6 +46,8 @@ class NativePlayer {
 
     fun videoHeight(): Int = if (handle != 0L) nativeVideoHeight(handle) else 0
 
+    fun viewRotationDegrees(): Int = if (handle != 0L) nativeViewRotation(handle) else 0
+
     fun tracks(): List<MediaTrack> =
         if (handle != 0L) mediaTracks(nativeTrackIds(handle), nativeTrackLabels(handle)) else emptyList()
 
@@ -76,6 +78,7 @@ class NativePlayer {
     private external fun nativeDurationMs(handle: Long): Long
     private external fun nativeVideoWidth(handle: Long): Int
     private external fun nativeVideoHeight(handle: Long): Int
+    private external fun nativeViewRotation(handle: Long): Int
     private external fun nativeTrackIds(handle: Long): IntArray?
     private external fun nativeTrackLabels(handle: Long): Array<String>?
     private external fun nativeAudioTrack(handle: Long): Int

@@ -13,7 +13,6 @@
 #include "CodecMap.h"
 #include "DecoderGate.h"
 #include "DisplayGeometry.h"
-#include "RotatedRgba.h"
 #include "TimeStretch.h"
 
 extern "C" {
@@ -123,8 +122,9 @@ bool Player::open(const std::string &path) {
     videoWidth_ = geometry.width;
     videoHeight_ = geometry.height;
     videoRotation_ = geometry.clockwiseDegrees;
-    LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d", videoParams_->width, videoParams_->height,
-         videoWidth_, videoHeight_, videoRotation_);
+    viewRotation_ = setBuffersTransform() != nullptr ? 0 : videoRotation_;
+    LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d view_rotation=%d", videoParams_->width,
+         videoParams_->height, videoWidth_, videoHeight_, videoRotation_, viewRotation_);
     isMpegTs_ = fmt_->iformat && fmt_->iformat->name && std::strstr(fmt_->iformat->name, "mpegts");
     if (!mediaCodecMimeFor(videoParams_->codec_id) && !avcodec_find_decoder(videoParams_->codec_id)) {
         avformat_close_input(&fmt_);
@@ -194,7 +194,8 @@ bool Player::initVideoDecoder(AVCodecParameters *params) {
         AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, params->width);
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, params->height);
-        if (videoRotation_ != 0) AMediaFormat_setInt32(format, "rotation-degrees", videoRotation_);
+        int codecRotation = videoRotation_ - viewRotation_;
+        if (codecRotation != 0) AMediaFormat_setInt32(format, "rotation-degrees", codecRotation);
         if (id != AV_CODEC_ID_H264 && id != AV_CODEC_ID_HEVC && params->extradata_size > 0) {
             AMediaFormat_setBuffer(format, "csd-0", params->extradata, params->extradata_size);
         }
@@ -293,6 +294,8 @@ int64_t Player::durationMs() const { return opened_ ? durationMs_ : 0; }
 int Player::videoWidth() const { return opened_ ? videoWidth_ : 0; }
 
 int Player::videoHeight() const { return opened_ ? videoHeight_ : 0; }
+
+int Player::viewRotation() const { return opened_ ? viewRotation_ : 0; }
 
 const std::vector<StreamInfo> &Player::tracks() const { return tracks_.tracks(); }
 
@@ -454,10 +457,8 @@ void Player::demuxLoop() {
 void Player::renderSwFrame(AVFrame *frame) {
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (!window_) return;
+    ANativeWindow_setBuffersGeometry(window_, frame->width, frame->height, WINDOW_FORMAT_RGBA_8888);
     SetBuffersTransformFn transform = setBuffersTransform();
-    int turnHere = transform != nullptr ? 0 : videoRotation_;
-    RgbaSize size = rotatedSize(frame->width, frame->height, turnHere);
-    ANativeWindow_setBuffersGeometry(window_, size.width, size.height, WINDOW_FORMAT_RGBA_8888);
     if (transform != nullptr) transform(window_, windowTransformFor(videoRotation_));
     ANativeWindow_Buffer buffer;
     int32_t locked = ANativeWindow_lock(window_, &buffer, nullptr);
@@ -467,20 +468,9 @@ void Player::renderSwFrame(AVFrame *frame) {
     }
     sws_ = sws_getCachedContext(sws_, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format),
                                  frame->width, frame->height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-    auto *windowBits = static_cast<uint8_t *>(buffer.bits);
-    if (turnHere == 0) {
-        uint8_t *dst[4] = {windowBits, nullptr, nullptr, nullptr};
-        int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
-        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
-    } else {
-        int rowBytes = frame->width * 4;
-        unturnedRgba_.resize(static_cast<size_t>(rowBytes) * frame->height);
-        uint8_t *dst[4] = {unturnedRgba_.data(), nullptr, nullptr, nullptr};
-        int dstStride[4] = {rowBytes, 0, 0, 0};
-        sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
-        copyRotatedRgba(unturnedRgba_.data(), frame->width, frame->height, rowBytes, windowBits, buffer.stride * 4,
-                        turnHere);
-    }
+    uint8_t *dst[4] = {static_cast<uint8_t *>(buffer.bits), nullptr, nullptr, nullptr};
+    int dstStride[4] = {buffer.stride * 4, 0, 0, 0};
+    sws_scale(sws_, frame->data, frame->linesize, 0, frame->height, dst, dstStride);
     ANativeWindow_unlockAndPost(window_);
 }
 
