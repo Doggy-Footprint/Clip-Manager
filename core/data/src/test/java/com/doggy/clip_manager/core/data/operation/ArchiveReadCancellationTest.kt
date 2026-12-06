@@ -47,8 +47,8 @@ class ArchiveReadCancellationTest {
             val stopped = withTimeoutOrNull(2_000) { listing.join() } != null
             val consumedAfterCancel = consumed.get() - consumedAtCancel
 
-            assertTrue("listing still running 2 s after cancel", stopped)
             assertTrue("read $consumedAfterCancel bytes after cancel", consumedAfterCancel < BYTES_ALLOWED_AFTER_CANCEL)
+            assertTrue("listing still running 2 s after cancel", stopped)
         } finally {
             feeding.set(false)
             feeder.join(10_000)
