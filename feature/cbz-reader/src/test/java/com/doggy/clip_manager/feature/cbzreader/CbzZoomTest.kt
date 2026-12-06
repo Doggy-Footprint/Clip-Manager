@@ -74,13 +74,61 @@ class CbzZoomTest {
     }
 
     @Test
-    fun doubleTapOnAnEdge_zoomsWithoutTurningThePageOrShowingTheBar() {
-        reader.show(3)
+    fun twoQuickTapsOnTheRightEdge_turnTwoPages_andLeaveThePageAtFit() {
+        reader.show(4)
+
+        reader.doubleTapRight()
+        reader.assertBadge("3/4")
+        reader.assertTopBar(false)
+
+        reader.tapRight()
+        reader.assertBadge("4/4")
+    }
+
+    @Test
+    fun twoQuickTapsOnTheLeftEdge_turnTwoPagesBack_andLeaveThePageAtFit() {
+        reader.show(4)
+        reader.tapRight()
+        reader.tapRight()
         reader.tapRight()
 
-        reader.doubleTapAt(reader.dp(30f), reader.dp(220f))
-        reader.assertBadge("2/3")
-        reader.assertTopBar(false)
+        reader.doubleTapLeft()
+        reader.assertBadge("2/4")
+
+        reader.tapLeft()
+        reader.assertBadge("1/4")
+    }
+
+    @Test
+    fun twoQuickTapsOnTheEdgeOfTheLastPage_doNotZoom() {
+        reader.show(2)
+        reader.tapRight()
+
+        reader.doubleTapRight()
+        reader.assertBadge("2/2")
+
+        reader.tapLeft()
+        reader.assertBadge("1/2")
+    }
+
+    @Test
+    fun twoQuickSwipesOnTheLastPage_doNotZoom() {
+        reader.show(2)
+        reader.tapRight()
+
+        reader.twoQuickSwipesLeft()
+        reader.assertBadge("2/2")
+
+        reader.tapLeft()
+        reader.assertBadge("1/2")
+    }
+
+    @Test
+    fun zoomed_doubleTapOnAnEdge_returnsToFit() {
+        reader.show(3)
+        reader.doubleTapCenter()
+
+        reader.doubleTapLeft()
 
         reader.tapRight()
         reader.assertBadge("2/3")
