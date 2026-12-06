@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -69,6 +70,15 @@ class OperationViewModelWorkTest {
     }
 
     private fun List<File>.sources() = map { FileOperationSource.Local(it) }
+
+    private fun transfersShownBy(start: () -> Unit): List<TransferProgress?> {
+        val shown = Collections.synchronizedList(mutableListOf<TransferProgress?>())
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch { viewModel.transfer.collect { shown += it } }
+        start()
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+        watcher.cancel()
+        return shown.toList()
+    }
 
     private fun assertSaysDoneOnlyAfterItsEffects(start: () -> Unit) {
         val before = viewModel.refreshTick.value
@@ -140,11 +150,10 @@ class OperationViewModelWorkTest {
         val target = File(tempFolder.root, "out.zip")
         viewModel.beginSelection(FileOperationSource.Local(picked))
 
-        viewModel.zip(listOf(zipped).sources(), target)
+        val shown = transfersShownBy { viewModel.zip(listOf(zipped).sources(), target) }
 
         assertEquals(TransferKind.ZIP, viewModel.transferKind.value)
-        assertEquals("out.zip", viewModel.transfer.value?.currentName)
-        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+        assertTrue("shown=$shown", shown.any { it?.currentName == "out.zip" })
         assertTrue(target.isFile)
         assertNull(viewModel.transfer.value)
         assertEquals(listOf(picked).sources(), viewModel.selected.value)
@@ -167,10 +176,13 @@ class OperationViewModelWorkTest {
 
     @Test
     fun emptyTrash_showsItIsWorkingUntilItEnds() {
+        holdTrashCall = 1
         viewModel.emptyTrash()
+        awaitTrashHeld()
 
         assertEquals(TransferKind.EMPTY_TRASH, viewModel.transferKind.value)
         assertTrue(viewModel.transfer.value != null)
+        trashGoesOn.countDown()
         awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
     }
@@ -183,10 +195,13 @@ class OperationViewModelWorkTest {
         viewModel.openTrash()
         awaitRunningMain(TIMEOUT_MS) { viewModel.trashEntries.value.isNotEmpty() }
 
+        holdTrashCall = trashCalls.get() + 1
         viewModel.restore(viewModel.trashEntries.value.single().id)
+        awaitTrashHeld()
 
         assertEquals(TransferKind.RESTORE, viewModel.transferKind.value)
         assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
+        trashGoesOn.countDown()
         awaitRunningMain(TIMEOUT_MS) { photo.exists() && !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
     }
@@ -267,11 +282,11 @@ class OperationViewModelWorkTest {
         viewModel.delete(listOf(photo).sources(), offerUndo = true)
         awaitRunningMain(TIMEOUT_MS) { !photo.exists() && !viewModel.busy.value }
 
-        viewModel.undoTrash(viewModel.undoableTrash.value)
+        val shown = transfersShownBy { viewModel.undoTrash(viewModel.undoableTrash.value) }
 
         assertEquals(TransferKind.RESTORE, viewModel.transferKind.value)
-        assertEquals("photo.jpg", viewModel.transfer.value?.currentName)
-        awaitRunningMain(TIMEOUT_MS) { photo.exists() && !viewModel.busy.value }
+        assertTrue("shown=$shown", shown.any { it?.currentName == "photo.jpg" })
+        assertTrue(photo.exists())
         assertNull(viewModel.transfer.value)
     }
 
