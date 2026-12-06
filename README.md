@@ -49,11 +49,18 @@ $SDK/emulator/emulator -avd clip_tablet_1280x800 &
 adb shell appops set com.doggy.clip_manager MANAGE_EXTERNAL_STORAGE allow
 ```
 
-에뮬레이터의 MediaCodec 디코더(`c2.goldfish.*`)는 물리 기기와 동작이 다릅니다. HW 디코딩, A/V sync, seek 지연은 아래처럼 실기기에서 확인합니다.
+기본 AVD에는 이동식 저장소가 없습니다. SD 카드 루트와 저장소별 휴지통을 확인하려면 가상 SD 카드를 붙이고, 끝나면 떼세요.
+
+```bash
+adb shell sm set-virtual-disk true
+adb shell sm set-virtual-disk false
+```
+
+에뮬레이터의 MediaCodec 디코더(`c2.goldfish.*`)는 물리 기기와 동작이 다르고, 에뮬레이터는 오디오 출력을 블루투스나 유선 이어폰으로 바꿀 수 없습니다. HW 디코딩, A/V sync, seek 지연, 오디오 출력 장치 전환, 블루투스 오디오 지연은 실기기에서 확인합니다. seek은 아래 절처럼 잽니다.
 
 ## 실기기 seek 측정
 
-네이티브 플레이어의 seek에는 자동 테스트가 없습니다. 화면에 1/100초 카운터가 찍힌 MPEG-TS를 keyframe 간격 2초, 10초로 만들어 기기에 넣습니다.
+seek 뒤 화면에 나오는 프레임과 걸리는 시간은 실제 디코더에서만 확인할 수 있습니다. 화면에 1/100초 카운터가 찍힌 MPEG-TS를 keyframe 간격 2초, 10초로 만들어 기기에 넣습니다.
 
 ```bash
 for g in 2 10; do
@@ -65,7 +72,7 @@ done
 adb shell mkdir -p /sdcard/test && adb push seek_gop2s.ts seek_gop10s.ts /sdcard/test/
 ```
 
-seek bar를 탭하거나 드래그했을 때 카운터가 목표 **이전** keyframe 값을 보여야 하고, 프레임이 나오지 않는 경우가 없어야 합니다. 예를 들어 GOP 10초 파일에서 438초를 탭하면 430.00이 보여야 합니다. 지연을 수치로 재려면 `adb shell screenrecord`로 녹화해 thumb가 움직인 프레임부터 카운터가 바뀐 프레임까지 셉니다.
+seek bar를 탭하거나 드래그한 손을 떼면 카운터가 목표 시각의 값을 보여야 하고, 프레임이 나오지 않는 경우가 없어야 합니다. 예를 들어 GOP 10초 파일에서 438초를 탭하면 430.00이 아니라 438.00 근처가 보여야 합니다. 드래그하는 동안의 미리보기만 목표 이전 keyframe 값을 보여 줍니다. 지연을 수치로 재려면 `adb shell screenrecord`로 녹화해 thumb가 움직인 프레임부터 카운터가 바뀐 프레임까지 셉니다. 지연에는 keyframe부터 목표까지 디코딩하는 시간이 들어가므로, GOP 10초 파일의 지연이 GOP 2초 파일보다 깁니다.
 
 ## 릴리스 서명
 
