@@ -49,6 +49,15 @@ $SDK/emulator/emulator -avd clip_tablet_1280x800 &
 adb shell appops set com.doggy.clip_manager MANAGE_EXTERNAL_STORAGE allow
 ```
 
+API 29 이하 AVD에는 이 appop이 없습니다. 대신 읽기와 쓰기 권한을 둘 다 허용하세요. 둘 중 하나라도 없으면 앱은 권한이 없는 것으로 봅니다.
+
+```bash
+adb shell pm grant com.doggy.clip_manager android.permission.READ_EXTERNAL_STORAGE
+adb shell pm grant com.doggy.clip_manager android.permission.WRITE_EXTERNAL_STORAGE
+```
+
+API 29 이하에서는 `pm clear`가 이 권한도 회수합니다. 앱 데이터를 지운 뒤에는 다시 허용하세요.
+
 기본 AVD에는 이동식 저장소가 없습니다. SD 카드 루트와 저장소별 휴지통을 확인하려면 가상 SD 카드를 붙이고, 끝나면 떼세요.
 
 ```bash
