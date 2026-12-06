@@ -49,7 +49,7 @@ class BrowserScreenRouteRecreateTest {
         val root = tempFolder.newFolder("recreate-root")
         File(root, "a.txt").writeText("a")
         File(root, "b.txt").writeText("b")
-        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())

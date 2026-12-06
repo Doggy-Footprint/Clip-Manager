@@ -59,7 +59,7 @@ class BrowserScreenRouteSearchTest {
         File(root, "photos/trip.pdf").writeText("p")
         File(root, "photos/other.txt").writeText("o")
         File(root, "Trip2025/inside.txt").writeText("i")
-        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())

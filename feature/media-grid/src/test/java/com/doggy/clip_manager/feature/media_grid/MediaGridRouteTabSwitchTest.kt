@@ -54,7 +54,7 @@ class MediaGridRouteTabSwitchTest {
 
     @Test
     fun switchingTabs_showsTheNewTabsListWithoutTheOldTabsInBetween() {
-        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val audioScanned = CompletableDeferred<Unit>()
         val media = object : MediaRepository {
             override suspend fun query(query: MediaQuery): List<MediaEntry> {

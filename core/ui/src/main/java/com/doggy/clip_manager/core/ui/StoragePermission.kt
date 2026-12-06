@@ -39,8 +39,8 @@ fun rememberStoragePermissionState(): StoragePermissionState {
         state.granted = isStoragePermissionGranted(context)
     }
     val runtimePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted -> state.granted = isGranted }
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { answers -> state.granted = LEGACY_STORAGE_PERMISSIONS.all { answers[it] == true } }
 
     state = remember {
         StoragePermissionState(isStoragePermissionGranted(context)) {
@@ -52,7 +52,7 @@ fun rememberStoragePermissionState(): StoragePermissionState {
                     )
                 )
             } else {
-                runtimePermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                runtimePermissionLauncher.launch(LEGACY_STORAGE_PERMISSIONS.toTypedArray())
             }
         }
     }
@@ -68,7 +68,11 @@ private fun isStoragePermissionGranted(context: Context): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()
     } else {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+        LEGACY_STORAGE_PERMISSIONS.all {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
     }
 }
+
+private val LEGACY_STORAGE_PERMISSIONS =
+    listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)

@@ -60,7 +60,7 @@ class OpenViewerSurvivesShellTest {
     val storage = object : ExternalResource() {
         override fun before() {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+            Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             val root = Environment.getExternalStorageDirectory().apply { mkdirs() }
             File(root, SONG).writeBytes(ByteArray(1))
             File(root, VIDEO).writeBytes(ByteArray(1))

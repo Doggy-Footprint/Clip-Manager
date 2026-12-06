@@ -82,7 +82,7 @@ class ClipAppTest {
     val storage = object : ExternalResource() {
         override fun before() {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+            Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             Fixture.root.mkdirs()
             File(Fixture.root, BROWSER_VIDEO).writeBytes(ByteArray(1))
             Fixture.mediaDir.mkdirs()
