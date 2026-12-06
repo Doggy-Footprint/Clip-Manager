@@ -57,5 +57,6 @@ class SharedFilesProvider : ContentProvider() {
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw SecurityException("Permission Denial: writing $uri requires the provider be exported")
 }

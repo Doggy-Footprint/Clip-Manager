@@ -25,6 +25,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.ViewerState
 import com.doggy.clip_manager.ui.fakes.PhotoRowsProvider
+import com.doggy.clip_manager.ui.fakes.SharedFilesProvider
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
@@ -198,6 +199,41 @@ class ViewerFileActionsHostTest {
         otherJobGoesOn.countDown()
         awaitDeleted(held)
         assertTrue(b.file.exists())
+    }
+
+    @Test
+    fun delete_ofAFileAnotherAppSharedReadOnly_keepsItOpenAndSaysWhyOverTheViewer() {
+        Robolectric.buildContentProvider(SharedFilesProvider::class.java).create(SharedFilesProvider.AUTHORITY)
+        val uri = SharedFilesProvider.share("invoice.pdf", "application/pdf", byteArrayOf(4))
+        val shared = OpenRequest.File(FileOperationSource.Content(uri.toString(), "invoice.pdf"))
+        navigator.open(shared)
+        showOpenViewer()
+
+        choose("삭제")
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.shellMessage.value != null && !operations.busy.value }
+
+        assertEquals("이 파일을 보낸 앱이 삭제를 허용하지 않습니다", operations.shellMessage.value)
+        assertEquals(shared, navigator.openState.overlay)
+        composeTestRule.onNodeWithContentDescription("파일 메뉴").assertExists()
+        assertEquals(listOf<Byte>(4), read(uri))
+        assertTrue(operations.shellUndoableTrash.value.isEmpty())
+        SharedFilesProvider.revokeAll()
+    }
+
+    @Test
+    fun delete_ofAFileRenamedAwayMeanwhile_keepsItOpenAndSaysWhyOverTheViewer() {
+        val a = photo("a.jpg", 1)
+        val b = photo("b.jpg", 2)
+        navigator.open(b, listOf(a, b))
+        showOpenViewer()
+        check(b.file.renameTo(File(tempFolder.root, "b-renamed.jpg")))
+
+        choose("삭제")
+        composeTestRule.waitRunningMain(IO_TIMEOUT_MS) { operations.shellMessage.value != null && !operations.busy.value }
+
+        assertEquals("파일을 찾을 수 없습니다", operations.shellMessage.value)
+        assertEquals(b, navigator.openState.overlay)
+        assertEquals(listOf(a, b), navigator.openState.overlaySlot?.queue)
     }
 
     @Test
