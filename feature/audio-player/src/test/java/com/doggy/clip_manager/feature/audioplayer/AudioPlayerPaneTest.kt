@@ -1,14 +1,21 @@
 package com.doggy.clip_manager.feature.audioplayer
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,5 +92,70 @@ class AudioPlayerPaneTest {
         rule.setPane(pausedPane.copy(tags = AudioTags(artwork = ImageBitmap(8, 8))))
 
         rule.onNodeWithContentDescription("앨범 아트").assertExists()
+    }
+
+    @Test
+    fun shuffleOn_reportsOn() {
+        rule.setPane(pausedPane.copy(shuffle = true))
+        rule.onNodeWithContentDescription("셔플").assertIsOn()
+    }
+
+    @Test
+    fun shuffleOff_reportsOff() {
+        rule.setPane(pausedPane.copy(shuffle = false))
+        rule.onNodeWithContentDescription("셔플").assertIsOff()
+    }
+
+    @Test
+    fun repeat_reportsOnUnlessItIsOff() {
+        rule.setPane(pausedPane.copy(repeat = RepeatMode.ALL))
+        rule.onNodeWithContentDescription("전체 반복").assertIsOn()
+    }
+
+    @Test
+    fun repeatOff_reportsOff() {
+        rule.setPane(pausedPane.copy(repeat = RepeatMode.OFF))
+        rule.onNodeWithContentDescription("반복 안 함").assertIsOff()
+    }
+
+    @Test
+    fun shuffleOn_fillsAContainerBehindTheIcon() {
+        rule.setPane(pausedPane.copy(shuffle = true))
+        assertNotEquals(surface(), besideTheIcon("셔플"))
+    }
+
+    @Test
+    fun repeatOn_fillsAContainerBehindTheIcon() {
+        rule.setPane(pausedPane.copy(repeat = RepeatMode.ALL))
+        assertNotEquals(surface(), besideTheIcon("전체 반복"))
+    }
+
+    @Test
+    fun togglesOff_leaveThePlainSurfaceBehindTheIcon() {
+        rule.setPane(pausedPane.copy(shuffle = false, repeat = RepeatMode.OFF))
+        assertEquals(surface(), besideTheIcon("셔플"))
+        assertEquals(surface(), besideTheIcon("반복 안 함"))
+    }
+
+    @Test
+    @Config(qualifiers = "w340dp-h800dp-420dpi")
+    fun narrowPane_keepsTheTogglesRound() {
+        rule.setPane(pausedPane.copy(shuffle = true, repeat = RepeatMode.ALL))
+        rule.onNodeWithContentDescription("셔플").assertWidthIsEqualTo(40.dp)
+        rule.onNodeWithContentDescription("전체 반복").assertWidthIsEqualTo(40.dp)
+    }
+
+    private fun surface() = screen().getPixel(1, 1)
+
+    private fun besideTheIcon(description: String): Int {
+        val center = rule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInWindow.center
+        return screen().getPixel(center.x.toInt() + 15, center.y.toInt())
+    }
+
+    private fun screen(): Bitmap {
+        val root = rule.activity.window.decorView
+        val screen = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { root.draw(Canvas(screen)) }
+        return screen
     }
 }
