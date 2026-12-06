@@ -34,6 +34,7 @@ internal object PreciseTransformEditor {
         outputPath: String,
         tempDir: File,
         strategy: ConcatStrategy,
+        timeModel: ExpectedTimeModel,
         onProgress: suspend (Float) -> Unit,
     ) {
         when (strategy) {
@@ -46,23 +47,26 @@ internal object PreciseTransformEditor {
                 )
             }
             ConcatStrategy.SEGMENT_CONCAT -> {
-                val totalOutUs = EditPlanner.outputDurationUs(segments).coerceAtLeast(1)
+                val segmentsUs = segments.map { ((it.range.endUs - it.range.startUs) / it.speed).toLong() }
+                val concatStage = segments.size
+                val progress = StagedProgress(
+                    segmentsUs.map { timeModel.expectedMs(CutMode.PRECISE, it, sourceWidth, sourceHeight) } +
+                        timeModel.expectedMs(CutMode.FAST, segmentsUs.sum(), sourceWidth, sourceHeight),
+                )
                 val segmentFiles = segments.indices.map { index -> File(tempDir, "segment_$index.mp4") }
                 try {
                     var producedUs = 0L
                     segments.forEachIndexed { index, segment ->
-                        val segmentUs = ((segment.range.endUs - segment.range.startUs) / segment.speed).toLong()
-                        val base = producedUs
                         export(
                             context,
-                            buildComposition(context, inputPath, listOf(segment), frameLayout, sourceWidth, sourceHeight, overlays, base),
+                            buildComposition(context, inputPath, listOf(segment), frameLayout, sourceWidth, sourceHeight, overlays, producedUs),
                             segmentFiles[index].path,
-                        ) { fraction ->
-                            onProgress(((base + fraction * segmentUs) / totalOutUs.toFloat()).coerceIn(0f, 1f))
-                        }
-                        producedUs += segmentUs
+                        ) { fraction -> onProgress(progress.overall(index, fraction)) }
+                        producedUs += segmentsUs[index]
                     }
-                    export(context, buildPassthroughComposition(segmentFiles), outputPath, onProgress)
+                    export(context, buildPassthroughComposition(segmentFiles), outputPath) { fraction ->
+                        onProgress(progress.overall(concatStage, fraction))
+                    }
                 } finally {
                     segmentFiles.forEach { it.delete() }
                 }
