@@ -127,6 +127,26 @@ class RuleTest(unittest.TestCase):
         self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", "class T {\n  @Ignore fun t() {}\n}\n")
         self.assert_only("fp/test-skip")
 
+    def test_compose_wait_until_in_a_local_test(self):
+        self.repo.write(
+            f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt",
+            "fun t(rule: ComposeTestRule) {\n  rule.waitUntil(1_000) { done }\n  with(rule) { waitUntil { done } }\n}\n",
+        )
+        self.assert_only("fp/compose-wait-until", 2)
+
+    def test_waits_that_run_the_main_looper_are_allowed(self):
+        self.repo.write(
+            f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt",
+            "fun t(rule: ComposeTestRule) {\n  rule.waitRunningMain(1_000) { done }\n"
+            "  rule.waitUntilAtLeastOneExists(matcher)\n  awaitUntil { done }\n}\n",
+        )
+        self.repo.write(*kt("core/testing", "W", "fun ComposeTestRule.w(c: () -> Boolean) = waitUntil(1_000) { c() }\n"))
+        self.repo.write(
+            f"feature/alpha/src/androidTest/java/{PKG}/feature/alpha/I.kt",
+            "fun i(rule: ComposeTestRule) = rule.waitUntil(1_000) { done }\n",
+        )
+        self.assertEqual(self.repo.rules(), [])
+
     def test_spec_code_in_a_test_name(self):
         self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt", (
             "class T {\n"
