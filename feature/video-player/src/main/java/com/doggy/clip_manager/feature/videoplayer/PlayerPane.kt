@@ -275,6 +275,11 @@ private fun PlayerContent(
 
 @Composable
 private fun PlayerSurface(player: NativePlayer, modifier: Modifier) {
+    val viewRotation = remember(player) { player.viewRotationDegrees() }
+    if (viewRotation != 0) {
+        TurnedPlayerSurface(player, viewRotation, modifier)
+        return
+    }
     AndroidView(
         modifier = modifier,
         factory = { context ->
