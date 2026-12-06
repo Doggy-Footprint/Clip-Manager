@@ -15,6 +15,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Rule
@@ -75,7 +76,7 @@ class MediaGridPropertiesTest {
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("정보").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("(55 바이트)") }
+        composeTestRule.waitRunningMain(5_000) { shows("(55 바이트)") }
         composeTestRule.onNodeWithText(file.absolutePath).assertExists()
         composeTestRule.onNodeWithText("동영상 (MP4)").assertExists()
     }
@@ -92,7 +93,7 @@ class MediaGridPropertiesTest {
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
         composeTestRule.onNodeWithText("정보").performClick()
 
-        composeTestRule.waitUntil(5_000) { shows("(42 바이트)") }
+        composeTestRule.waitRunningMain(5_000) { shows("(42 바이트)") }
         composeTestRule.onNodeWithText("2개").assertExists()
     }
 }

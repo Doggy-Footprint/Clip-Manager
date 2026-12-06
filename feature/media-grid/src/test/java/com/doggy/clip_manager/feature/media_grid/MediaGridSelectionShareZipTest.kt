@@ -23,6 +23,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.zip.ZipFile
@@ -108,7 +109,7 @@ class MediaGridSelectionShareZipTest {
         composeTestRule.onNodeWithText("공유").assertIsEnabled().performClick()
 
         val app = context as Application
-        composeTestRule.waitUntil(5_000) { shadowOf(app).peekNextStartedActivity() != null }
+        composeTestRule.waitRunningMain(5_000) { shadowOf(app).peekNextStartedActivity() != null }
         val chooser = checkNotNull(shadowOf(app).nextStartedActivity)
         val target = checkNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
         assertEquals(Intent.ACTION_SEND_MULTIPLE, target.action)
@@ -134,7 +135,7 @@ class MediaGridSelectionShareZipTest {
     private fun submitShows(name: String, message: String) {
         composeTestRule.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement(name)
         composeTestRule.onNodeWithText("만들기").performClick()
-        composeTestRule.waitUntil(5_000) { composeTestRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -165,7 +166,7 @@ class MediaGridSelectionShareZipTest {
         composeTestRule.onNodeWithText("만들기").performClick()
 
         val target = File(zipDir, "holiday.zip")
-        composeTestRule.waitUntil(5_000) { target.exists() && !operations.busy.value }
+        composeTestRule.waitRunningMain(5_000) { target.exists() && !operations.busy.value }
         val names = ZipFile(target).use { zip -> zip.entries().toList().map { it.name } }
         assertEquals(listOf(fileA.name, fileB.name), names)
         composeTestRule.onNodeWithText("ZIP 만들기").assertDoesNotExist()
