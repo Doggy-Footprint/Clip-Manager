@@ -8,7 +8,7 @@ import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 class OperationViewModelTransferTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val viewModels = EndViewModelsRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -48,15 +48,7 @@ class OperationViewModelTransferTest {
                 return super.verify(source, destination)
             }
         }
-        OperationViewModel(repository, TrashRepository(context, archives) { System.currentTimeMillis() })
-    }
-
-    private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
+        viewModels.track(OperationViewModel(repository, TrashRepository(context, archives) { System.currentTimeMillis() }))
     }
 
     private fun stage(move: Boolean, vararg files: File) {
@@ -74,7 +66,7 @@ class OperationViewModelTransferTest {
         stage(move = false, big, small)
 
         viewModel.paste(OperationDestination.Directory(destination))
-        awaitUntil { verifyHeld.isCompleted }
+        awaitRunningMain(TIMEOUT_MS) { verifyHeld.isCompleted }
 
         val total = big.length() + small.length()
         assertEquals(
@@ -82,7 +74,7 @@ class OperationViewModelTransferTest {
             viewModel.transfer.value,
         )
         verifyGoesOn.complete(Unit)
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertNull(viewModel.transfer.value)
         assertArrayEquals(big.readBytes(), File(destination, "big.bin").readBytes())
         assertArrayEquals(small.readBytes(), File(destination, "small.bin").readBytes())
@@ -97,11 +89,15 @@ class OperationViewModelTransferTest {
 
         viewModel.paste(OperationDestination.Directory(destination))
         viewModel.cancelTransfer()
-        awaitUntil { !viewModel.busy.value && viewModel.message.value != null }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.message.value != null }
 
         assertEquals(emptyList<String>(), destination.list().orEmpty().toList())
         assertArrayEquals(bytes, source.readBytes())
         assertNull(viewModel.transfer.value)
         assertTrue("message=${viewModel.message.value}", viewModel.message.value.orEmpty().contains("취소"))
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 10_000L
     }
 }

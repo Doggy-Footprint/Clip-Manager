@@ -10,7 +10,6 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,13 +25,13 @@ import org.robolectric.annotation.Config
 class OperationViewModelSavedStateTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val viewModels = EndViewModelsRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val archives = ArchiveRepository()
 
     private fun viewModel(state: SavedStateHandle) =
-        OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L }, state)
+        viewModels.track(OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L }, state))
 
     private fun afterProcessDeath(state: SavedStateHandle): SavedStateHandle {
         val saved = Bundle().apply { state.keys().forEach { key -> putAll(bundleOf(key to state.get<Any?>(key))) } }

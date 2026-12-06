@@ -9,7 +9,7 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 class OperationViewModelTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val viewModels = EndViewModelsRule()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -62,26 +62,18 @@ class OperationViewModelTest {
 
         val repository = FileOperationRepository(context, archives)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        viewModel = OperationViewModel(repository, trash)
+        viewModel = viewModels.track(OperationViewModel(repository, trash))
 
         viewModel.enterSelection()
         sourceFiles.values.forEach { viewModel.toggle(FileOperationSource.Local(it)) }
         viewModel.stage(move = false)
     }
 
-    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!condition()) {
-            check(System.currentTimeMillis() <= deadline) { "condition not met within ${timeoutMs}ms" }
-            Thread.sleep(5)
-        }
-    }
-
     @Test
     fun paste_onANameConflict_promptsForOneOfTheStagedSources() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
 
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
 
         assertTrue("conflicting source must be one of the staged sources", sourceFiles.values.any {
             (viewModel.conflict.value as? FileOperationSource.Local)?.file == it
@@ -91,11 +83,11 @@ class OperationViewModelTest {
     @Test
     fun resolveConflict_skipWithApplyRemaining_persistsAcrossRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
 
         viewModel.resolveConflict(ConflictPolicy.SKIP, applyRemaining = true)
 
-        awaitUntil { !viewModel.busy.value && viewModel.conflict.value == null }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.conflict.value == null }
         existingContent.forEach { (name, content) ->
             assertEquals("skip must leave the existing destination file untouched", content, File(destinationDir, name).readText())
         }
@@ -104,11 +96,11 @@ class OperationViewModelTest {
     @Test
     fun resolveConflict_autoRenameWithApplyRemaining_persistsAcrossRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
 
         viewModel.resolveConflict(ConflictPolicy.AUTO_RENAME, applyRemaining = true)
 
-        awaitUntil { !viewModel.busy.value && viewModel.conflict.value == null }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.conflict.value == null }
         existingContent.forEach { (name, content) ->
             assertEquals("auto-rename must not overwrite the existing file", content, File(destinationDir, name).readText())
         }
@@ -124,12 +116,12 @@ class OperationViewModelTest {
     @Test
     fun resolveConflict_replace_doesNotApplyToRemainingConflicts() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
         val firstConflictSource = viewModel.conflict.value
 
         viewModel.resolveConflict(ConflictPolicy.REPLACE, applyRemaining = true)
 
-        awaitUntil { viewModel.conflict.value != null && viewModel.conflict.value != firstConflictSource }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null && viewModel.conflict.value != firstConflictSource }
         assertTrue(
             "a second, distinct conflict prompt is required after REPLACE despite applyRemaining=true",
             viewModel.conflict.value != firstConflictSource,
@@ -139,11 +131,11 @@ class OperationViewModelTest {
     @Test
     fun cancelConflict_leavesRemainingSourcesUnprocessedAndNothingOverwritten() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
 
         viewModel.cancelConflict()
 
-        awaitUntil { !viewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
         assertNull("conflict dialog must be dismissed", viewModel.conflict.value)
         existingContent.forEach { (name, content) ->
             assertEquals("cancel must not overwrite any destination file", content, File(destinationDir, name).readText())
@@ -153,7 +145,7 @@ class OperationViewModelTest {
     @Test
     fun cancelConflict_endsThePasteAndSaysItWasCancelled() {
         viewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { viewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { viewModel.conflict.value != null }
 
         viewModel.cancelConflict()
 
@@ -187,7 +179,7 @@ class OperationViewModelTest {
     private fun newConsentViewModel(): OperationViewModel {
         val repository = FileOperationRepository(context, archives)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
-        return OperationViewModel(repository, trash)
+        return viewModels.track(OperationViewModel(repository, trash))
     }
 
     @Test
@@ -198,11 +190,11 @@ class OperationViewModelTest {
         val consentViewModel = newConsentViewModel()
 
         consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "granted.bin")))
-        awaitUntil { consentViewModel.consentRequest.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value != null }
 
         consentViewModel.onConsentResult(granted = true)
 
-        awaitUntil { consentViewModel.consentRequest.value == null && !consentViewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value == null && !consentViewModel.busy.value }
         assertFalse("the delete must have been retried and succeeded after consent", TestConsentContentProvider.stillPresent("granted-1"))
     }
 
@@ -214,11 +206,11 @@ class OperationViewModelTest {
         val consentViewModel = newConsentViewModel()
 
         consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "denied.bin")))
-        awaitUntil { consentViewModel.consentRequest.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value != null }
 
         consentViewModel.onConsentResult(granted = false)
 
-        awaitUntil { consentViewModel.consentRequest.value == null && !consentViewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value == null && !consentViewModel.busy.value }
         assertTrue("a denied consent must be reported as a failure/message, not silently dropped", consentViewModel.message.value != null)
         assertTrue("the source must be kept when consent is denied", TestConsentContentProvider.stillPresent("denied-1"))
     }
@@ -230,14 +222,14 @@ class OperationViewModelTest {
         val consentViewModel = newConsentViewModel()
 
         consentViewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "photo.jpg")), offerUndo = true)
-        awaitUntil { consentViewModel.consentRequest.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value != null }
         consentViewModel.onConsentResult(granted = true)
-        awaitUntil { consentViewModel.undoableTrash.value.isNotEmpty() && !consentViewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.undoableTrash.value.isNotEmpty() && !consentViewModel.busy.value }
 
         assertEquals(listOf("photo.jpg"), consentViewModel.undoableTrash.value.map { it.name })
         consentViewModel.undoTrash(consentViewModel.undoableTrash.value)
         val restored = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "photo.jpg")
-        awaitUntil { restored.exists() && !consentViewModel.busy.value }
+        awaitRunningMain(TIMEOUT_MS) { restored.exists() && !consentViewModel.busy.value }
 
         assertEquals("photo-bytes", restored.readText())
         assertNull(consentViewModel.message.value)
@@ -258,13 +250,13 @@ class OperationViewModelTest {
         val consentViewModel = newConsentViewModel()
         stageContentMove(consentViewModel, "moved-1", "a.txt", "moved-a")
         consentViewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { consentViewModel.conflict.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.conflict.value != null }
 
         consentViewModel.resolveConflict(ConflictPolicy.AUTO_RENAME, applyRemaining = false)
-        awaitUntil { consentViewModel.consentRequest.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value != null }
         consentViewModel.onConsentResult(granted = true)
 
-        awaitUntil { consentViewModel.message.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.message.value != null }
         assertEquals("the user's own a.txt must survive the retry", "existing-a", File(destinationDir, "a.txt").readText())
         assertEquals("the move must land exactly once", 1, copiesOf("moved-a").size)
         assertFalse("the source must be gone once consent is given", TestConsentContentProvider.stillPresent("moved-1"))
@@ -275,13 +267,17 @@ class OperationViewModelTest {
         val consentViewModel = newConsentViewModel()
         stageContentMove(consentViewModel, "moved-2", "fresh.txt", "moved-fresh")
         consentViewModel.paste(OperationDestination.Directory(destinationDir))
-        awaitUntil { consentViewModel.consentRequest.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.consentRequest.value != null }
 
         consentViewModel.onConsentResult(granted = true)
 
-        awaitUntil { consentViewModel.message.value != null }
+        awaitRunningMain(TIMEOUT_MS) { consentViewModel.message.value != null }
         assertNull("the retry must not ask about the copy it already made", consentViewModel.conflict.value)
         assertEquals(listOf("fresh.txt"), copiesOf("moved-fresh"))
         assertFalse("the source must be gone once consent is given", TestConsentContentProvider.stillPresent("moved-2"))
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 5_000L
     }
 }
