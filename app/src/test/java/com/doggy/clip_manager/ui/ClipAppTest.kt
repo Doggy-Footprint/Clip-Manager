@@ -70,8 +70,7 @@ import org.robolectric.annotation.GraphicsMode
     application = HiltTestApplication::class,
     sdk = [29],
     qualifiers = "w1280dp-h800dp-mdpi",
-    instrumentedPackages = ["com.doggy.clip_manager.core.player", "com.doggy.clip_manager.feature.videoplayer.engine"],
-    shadows = [ShadowNativePlayer::class, ShadowCoreNativePlayer::class],
+    shadows = [ShadowNativePlayer::class],
 )
 class ClipAppTest {
 
