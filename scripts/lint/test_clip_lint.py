@@ -433,6 +433,10 @@ class ChangeScopeTest(unittest.TestCase):
             ("a feature and app", [alpha, app], "main code of feature/alpha and of app"),
             ("a feature and another feature's screenshots", [alpha, beta_golden], "main code of feature/alpha and files of feature/beta"),
             ("a feature and a core test", [alpha, f"core/model/src/test/java/{PKG}/core/model/MT.kt"], "main code of feature/alpha and files of core/model"),
+            ("a feature and the baselines of other units",
+             [alpha, "core/model/lint-baseline.txt", "feature/beta/lint-baseline.txt", "app/lint-baseline.txt"], None),
+            ("a feature and another feature's baseline and source",
+             [alpha, "feature/beta/lint-baseline.txt", beta_test], "main code of feature/alpha and files of feature/beta"),
         ]
         for case, paths, expected in cases:
             with self.subTest(case):
@@ -458,6 +462,36 @@ class ChangeScopeTest(unittest.TestCase):
                     code, out = repo.run()
                 self.assertEqual(code, expected, out)
                 self.assertEqual("[iso/one-unit-per-change]" in out, expected == 1, out)
+
+    def test_a_feature_change_may_lower_a_core_baseline_but_never_raise_one(self):
+        alpha_main = f"feature/alpha/src/main/java/{PKG}/feature/alpha/Alpha.kt"
+        cases = [
+            ("drops the only import of a core module", "import com.doggy.clip_manager.core.model.Entry\n", 0, None),
+            ("starts the only import of a core module", "import com.doggy.clip_manager.core.model.Entry\nimport com.doggy.clip_manager.core.extra.Extra\nimport com.doggy.clip_manager.core.database.Db\n",
+             1, "core/database/build.gradle.kts: [guard/baseline-growth]"),
+        ]
+        for case, imports, expected, failure in cases:
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                repo = Repo(tmp)
+                lint = repo.root / clip_lint.LINT_PATH
+                lint.parent.mkdir(parents=True)
+                lint.write_text(Path(clip_lint.__file__).read_text())
+                repo.write("core/extra/build.gradle.kts", "")
+                repo.write(*kt("core/extra", "Extra", "class Extra\n"))
+                repo.write(alpha_main, "package com.doggy.clip_manager.feature.alpha\nimport com.doggy.clip_manager.core.extra.Extra\nclass Alpha\n")
+                repo.run("--update-baseline")
+                self.assertTrue((repo.root / "core/extra/lint-baseline.txt").exists())
+                base = repo.commit()
+                repo.write(alpha_main, "package com.doggy.clip_manager.feature.alpha\n" + imports + "class Alpha\n")
+                repo.run("--update-baseline")
+                repo.commit()
+                code, out = repo.run("--against", base)
+                self.assertEqual(code, expected, out)
+                self.assertNotIn("[iso/one-unit-per-change]", out)
+                if failure:
+                    self.assertIn(failure, out)
+                else:
+                    self.assertFalse((repo.root / "core/extra/lint-baseline.txt").exists())
 
 
 if __name__ == "__main__":
