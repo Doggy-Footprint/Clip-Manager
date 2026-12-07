@@ -27,7 +27,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 `.so`가 없으면 APK 빌드가 링크 단계에서 실패합니다. CI는 `.so`를 받을 곳이 없어서 APK를 빌드하지 못하므로, 네이티브 코드나 앱 동작을 바꿨다면 로컬에서 빌드해 확인하세요.
 
-`git worktree add`로 만든 worktree에는 `.worktreeinclude`에 적힌 파일이 메인 worktree에서 복사됩니다. 복사는 Gradle 빌드가 설치하는 `post-checkout` 훅이 하고, 훅이 아직 없으면 새 worktree 안에서 `scripts/sync-worktree-files.sh`를 실행하세요.
+Gradle 빌드가 설치하는 `post-checkout`, `post-merge` 훅은 브랜치를 checkout하거나 merge할 때마다 `scripts/sync-worktree-files.sh`를 실행합니다. 이 스크립트는 `.worktreeinclude`에 적힌 경로 중 없는 것을 채웁니다. 모듈을 옮긴 경우처럼 같은 checkout 안에 모듈 기준 경로(예: `src/main/jniLibs`)가 같은 git 무시 경로가 하나 있으면 그것을 새 경로로 옮기고, 없으면 메인 worktree에서 복사합니다. 후보가 둘 이상이면 아무것도 바꾸지 않고 후보를 출력합니다. 모듈 안 경로인데 후보가 없으면 빠졌다고 출력하고, `.env` 같은 루트 파일은 없어도 조용히 넘어갑니다. 네이티브 파일이 있는 모듈을 만들거나 옮길 때는 `.worktreeinclude`에 그 경로만 적으면 됩니다. 훅이 아직 없으면 이 스크립트를 직접 실행하세요.
 
 ## 에뮬레이터 (AVD)
 
