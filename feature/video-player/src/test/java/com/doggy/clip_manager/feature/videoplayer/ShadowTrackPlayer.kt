@@ -3,7 +3,7 @@ package com.doggy.clip_manager.feature.videoplayer
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-@Implements(className = "com.doggy.clip_manager.core.player.NativePlayer")
+@Implements(className = "com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer")
 class ShadowTrackPlayer {
     @Implementation
     fun nativeOpen(path: String): Long = 1L

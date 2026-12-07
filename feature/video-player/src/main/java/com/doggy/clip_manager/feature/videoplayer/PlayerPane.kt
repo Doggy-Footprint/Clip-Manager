@@ -26,11 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.model.SeekMode
-import com.doggy.clip_manager.core.player.NativePlayer
-import com.doggy.clip_manager.core.player.ScrubThrottle
-import com.doggy.clip_manager.core.player.SeekHistory
 import com.doggy.clip_manager.core.ui.ViewerFileActions
+import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
+import com.doggy.clip_manager.feature.videoplayer.engine.ScrubThrottle
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekHistory
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
 import kotlinx.coroutines.delay
 import java.io.File
 

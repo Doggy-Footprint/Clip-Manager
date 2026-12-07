@@ -1,6 +1,6 @@
 package com.doggy.clip_manager.feature.videoplayer
 
-import com.doggy.clip_manager.core.player.SeekHistory
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekHistory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
-import com.doggy.clip_manager.core.player.MediaTrack
-import com.doggy.clip_manager.core.player.TrackKind
+import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
+import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

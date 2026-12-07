@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.doggy.clip_manager.core.player.MediaTrack
+import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
 import java.util.Locale
 import java.util.MissingResourceException
 

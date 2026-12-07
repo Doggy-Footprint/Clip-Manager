@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.clip.android.feature)
+    alias(libs.plugins.clip.android.library.ndk)
     alias(libs.plugins.clip.roborazzi)
 }
 
@@ -8,7 +9,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.player)
     implementation(projects.core.data)
     testImplementation(libs.androidx.activity.compose)
     testImplementation(libs.kotlinx.coroutines.test)

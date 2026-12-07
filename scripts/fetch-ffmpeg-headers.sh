@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-INCLUDE="$ROOT/core/player/src/main/cpp/include"
+INCLUDE="$ROOT/feature/video-player/src/main/cpp/include"
 LIBS=(avcodec avformat avutil swresample swscale)
 
 if [ -f "$INCLUDE/libavformat/avformat.h" ]; then

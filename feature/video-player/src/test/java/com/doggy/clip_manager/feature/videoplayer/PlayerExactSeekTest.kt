@@ -12,10 +12,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.core.model.SeekMode
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule

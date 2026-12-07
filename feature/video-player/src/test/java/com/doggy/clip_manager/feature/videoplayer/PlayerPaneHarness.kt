@@ -12,9 +12,9 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.player.MediaTrack
-import com.doggy.clip_manager.core.player.TrackKind
 import com.doggy.clip_manager.core.ui.ViewerFileActions
+import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
+import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
 
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
