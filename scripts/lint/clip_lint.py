@@ -347,7 +347,7 @@ def is_main_code(path: str) -> bool:
 
 
 def change_scope_problem(paths: list[str]) -> str | None:
-    units = {p: change_unit(p) for p in paths}
+    units = {p: change_unit(p) for p in paths if not p.endswith("/" + BASELINE_NAME)}
     main_units = {u for p, u in units.items() if u and is_main_code(p)}
     features = sorted(u for u in main_units if u.startswith("feature/"))
     platform = sorted(main_units - set(features))
