@@ -7,10 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.model.RecentPlayback
-import com.doggy.clip_manager.core.model.SeekMode
-import com.doggy.clip_manager.core.player.MediaTrack
-import com.doggy.clip_manager.core.player.NativePlayer
-import com.doggy.clip_manager.core.player.TrackKind
+import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
+import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
+import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

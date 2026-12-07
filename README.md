@@ -20,8 +20,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 | 경로 | 내용 | 얻는 방법 |
 |---|---|---|
-| `core/player/src/main/jniLibs/<abi>/` | `core/player/src/main/cpp/CMakeLists.txt`가 링크하는 FFmpeg `.so`와 `libc++_shared.so`. `<abi>`는 `app/build.gradle.kts`의 `abiFilters`마다 하나 | ffmpeg-kit `6.0-2.LTS` full-gpl aar 안의 `jni` 폴더에서 같은 ABI 디렉터리의 파일을 꺼냅니다. 이 aar는 Maven Central과 GitHub 릴리스에서 모두 내려갔으므로 로컬 사본을 보관하세요. |
-| `core/player/src/main/cpp/include/` | aar와 같은 버전의 FFmpeg 헤더 | `./scripts/fetch-ffmpeg-headers.sh` |
+| `feature/video-player/src/main/jniLibs/<abi>/` | `feature/video-player/src/main/cpp/CMakeLists.txt`가 링크하는 FFmpeg `.so`와 `libc++_shared.so`. `<abi>`는 `app/build.gradle.kts`의 `abiFilters`마다 하나 | ffmpeg-kit `6.0-2.LTS` full-gpl aar 안의 `jni` 폴더에서 같은 ABI 디렉터리의 파일을 꺼냅니다. 이 aar는 Maven Central과 GitHub 릴리스에서 모두 내려갔으므로 로컬 사본을 보관하세요. |
+| `feature/video-player/src/main/cpp/include/` | aar와 같은 버전의 FFmpeg 헤더 | `./scripts/fetch-ffmpeg-headers.sh` |
 | `keystore.properties`, `release.jks` | 릴리스 서명 정보 | 아래 [릴리스 서명](#릴리스-서명) |
 | `.env` | 로컬 환경 변수 | — |
 

@@ -1,5 +1,5 @@
-core/player/src/main/jniLibs/
-core/player/src/main/cpp/include/
+feature/video-player/src/main/jniLibs/
+feature/video-player/src/main/cpp/include/
 .env
 keystore.properties
 release.jks

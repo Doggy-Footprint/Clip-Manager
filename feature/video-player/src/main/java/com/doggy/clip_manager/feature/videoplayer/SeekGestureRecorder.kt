@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
-import com.doggy.clip_manager.core.player.SeekHistory
-import com.doggy.clip_manager.core.player.isTapSeek
+import com.doggy.clip_manager.feature.videoplayer.engine.SeekHistory
+import com.doggy.clip_manager.feature.videoplayer.engine.isTapSeek
 
 internal class SeekGestureRecorder(private val history: SeekHistory) {
     private var positionBeforeMs = 0L

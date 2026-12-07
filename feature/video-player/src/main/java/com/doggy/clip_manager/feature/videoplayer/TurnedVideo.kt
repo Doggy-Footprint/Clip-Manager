@@ -7,7 +7,7 @@ import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import com.doggy.clip_manager.core.player.NativePlayer
+import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
 
 internal fun turnedVideoMatrix(clockwiseDegrees: Int, width: Int, height: Int): Matrix = Matrix().apply {
     if (width <= 0 || height <= 0) return@apply

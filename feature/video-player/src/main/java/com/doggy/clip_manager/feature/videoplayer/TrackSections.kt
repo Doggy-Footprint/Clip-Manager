@@ -5,7 +5,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.doggy.clip_manager.core.player.MediaTrack
+import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
 
 @Composable
 internal fun AudioTrackSection(choices: TrackChoices, onSelect: (streamIndex: Int) -> Unit) {
