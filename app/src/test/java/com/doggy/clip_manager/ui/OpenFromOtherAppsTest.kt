@@ -45,8 +45,8 @@ import org.robolectric.shadows.ShadowToast
     application = HiltTestApplication::class,
     sdk = [29],
     qualifiers = "w1280dp-h800dp-land-mdpi",
-    instrumentedPackages = ["com.doggy.clip_manager.core.player"],
-    shadows = [ShadowNativePlayer::class],
+    instrumentedPackages = ["com.doggy.clip_manager.core.player", "com.doggy.clip_manager.feature.videoplayer.engine"],
+    shadows = [ShadowNativePlayer::class, ShadowCoreNativePlayer::class],
 )
 class OpenFromOtherAppsTest {
 
