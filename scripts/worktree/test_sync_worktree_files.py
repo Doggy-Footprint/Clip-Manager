@@ -161,12 +161,19 @@ class SyncWorktreeFilesTest(unittest.TestCase):
         self.assertEqual(self.main.payload(), payload("core/engine"))
         self.assertIn("missing feature/player/src/main/jniLibs", out)
 
-    def test_entry_found_nowhere_is_reported_with_the_readme(self) -> None:
-        (self.main.root / ".env").unlink()
+    def test_module_entry_found_nowhere_is_reported_with_the_readme(self) -> None:
+        shutil.rmtree(self.main.root / "core/engine/src/main/jniLibs")
         self.install_hooks()
         _, out = self.add_worktree("topic", "master")
-        self.assertIn("missing .env", out)
+        self.assertIn("missing core/engine/src/main/jniLibs", out)
         self.assertIn("README.md", out)
+
+    def test_root_entry_found_nowhere_stays_quiet(self) -> None:
+        (self.main.root / ".env").unlink()
+        self.install_hooks()
+        wt, out = self.add_worktree("topic", "master")
+        self.assertEqual(wt.payload(), payload("core/engine"))
+        self.assertNotIn(".env", out)
 
     def test_second_run_changes_nothing(self) -> None:
         self.install_hooks()

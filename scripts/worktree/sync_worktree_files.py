@@ -72,7 +72,8 @@ def sync(top: Path, main: Path | None) -> None:
             continue
         root, found = sources(top, main, entry, listed)
         if not found:
-            missing.append(entry)
+            if module_tail(top, entry) is not None:
+                missing.append(entry)
             continue
         if len(found) > 1:
             choices = ", ".join(str(root / p) for p in found)
