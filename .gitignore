@@ -1,8 +1,8 @@
 .env
 ref/
 .DS_Store
-core/player/src/main/jniLibs/
-core/player/src/main/cpp/include/
+**/src/main/jniLibs/
+**/src/main/cpp/include/
 .gradle/
 build/
 **/.cxx/

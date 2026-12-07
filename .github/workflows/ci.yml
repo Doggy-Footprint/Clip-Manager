@@ -48,6 +48,9 @@ jobs:
       - name: clip-lint unit tests
         run: python3 -I -m unittest discover -s scripts/lint -p 'test_*.py'
 
+      - name: Worktree file sync tests
+        run: python3 -I -m unittest discover -s scripts/worktree -p 'test_*.py'
+
       - name: Screenshot verify mode is committed
         run: scripts/check-screenshot-config.sh
 
