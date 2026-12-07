@@ -4,8 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-PLAYER_DIR="$REPO_ROOT/core/player/src/main/cpp/player"
-TEST_DIR="$REPO_ROOT/core/player/src/main/cpp/test"
+PLAYER_DIR="$REPO_ROOT/feature/video-player/src/main/cpp/player"
+TEST_DIR="$REPO_ROOT/feature/video-player/src/main/cpp/test"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
