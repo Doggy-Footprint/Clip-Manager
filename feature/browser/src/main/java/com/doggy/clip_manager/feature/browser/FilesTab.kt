@@ -4,12 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.extension.TabExtension
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
@@ -41,4 +43,9 @@ internal interface BrowserModule {
 
     @Binds
     fun bookmarkStore(store: SharedPreferencesBookmarkStore): BookmarkStore
+
+    companion object {
+        @Provides
+        fun localFiles(reader: SourceReader): LocalFiles = LocalFiles(reader::localFile)
+    }
 }

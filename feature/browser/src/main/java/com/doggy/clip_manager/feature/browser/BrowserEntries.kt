@@ -43,6 +43,7 @@ import com.doggy.clip_manager.core.ui.isImageFileName
 
 internal class EntryActions(
     val source: FileOperationSource,
+    val readOnly: Boolean,
     val selected: Boolean,
     val playing: Boolean,
     val onClick: () -> Unit,

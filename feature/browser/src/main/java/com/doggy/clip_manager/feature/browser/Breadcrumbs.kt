@@ -35,10 +35,14 @@ internal fun BrowserUiState.Success.crumbs(internalLabel: String): List<Crumb> {
         .split('/')
         .filter { it.isNotEmpty() }
         .runningFold(volumeRoot) { parent, name -> File(parent, name) }
-    val local = folders.mapIndexed { index, dir -> Crumb(if (index == 0) rootLabel(internalLabel) else dir.name, Place.Folder(dir)) }
+    val local = if (archive?.received == true) {
+        emptyList()
+    } else {
+        folders.mapIndexed { index, dir -> Crumb(if (index == 0) rootLabel(internalLabel) else dir.name, Place.Folder(dir)) }
+    }
     val inside = archive?.let { location ->
         val paths = location.path.split('/').filter { it.isNotEmpty() }.runningReduce { parent, name -> "$parent/$name" }
-        listOf(Crumb(location.archive.name, Place.InArchive(""))) + paths.map { Crumb(it.substringAfterLast('/'), Place.InArchive(it)) }
+        listOf(Crumb(location.source.name, Place.InArchive(""))) + paths.map { Crumb(it.substringAfterLast('/'), Place.InArchive(it)) }
     }
     return local + inside.orEmpty()
 }

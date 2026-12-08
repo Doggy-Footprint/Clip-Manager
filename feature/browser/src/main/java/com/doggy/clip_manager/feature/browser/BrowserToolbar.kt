@@ -50,9 +50,13 @@ internal fun BrowserActions(
     layout: EntryLayout,
     onLayoutChange: ((EntryLayout) -> Unit)?,
     bookmark: BookmarkAction?,
+    onOpenComic: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (onOpenComic != null) {
+            TextButton(onClick = onOpenComic) { Text(stringResource(R.string.feature_browser_open_as_comic)) }
+        }
         if (onSearch != null) {
             IconButton(onClick = onSearch) {
                 Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.feature_browser_search))

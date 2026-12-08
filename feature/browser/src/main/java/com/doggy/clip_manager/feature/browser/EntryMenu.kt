@@ -35,12 +35,12 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
         actions.onRename?.let { MenuItem(R.string.feature_browser_rename, it) },
         actions.bookmark?.let { MenuItem(bookmarkLabel(it.bookmarked), it.toggle) },
         MenuItem(R.string.feature_browser_copy) { operations.stage(move = false, sources = listOf(source)) },
-        MenuItem(R.string.feature_browser_move) { operations.stage(move = true, sources = listOf(source)) },
+        MenuItem(R.string.feature_browser_move) { operations.stage(move = true, sources = listOf(source)) }.takeUnless { actions.readOnly },
         actions.onZip?.let { MenuItem(R.string.feature_browser_zip, it) },
         (source as? FileOperationSource.Local)?.file?.takeIf { isArchiveName(it.name) }?.let { archive ->
             MenuItem(R.string.feature_browser_extract) { operations.extract(archive) }
         },
-        MenuItem(R.string.feature_browser_delete) { operations.delete(listOf(source), offerUndo = true) },
+        MenuItem(R.string.feature_browser_delete) { operations.delete(listOf(source), offerUndo = true) }.takeUnless { actions.readOnly },
         MenuItem(R.string.feature_browser_info) { operations.showProperties(listOf(source)) },
     )
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
