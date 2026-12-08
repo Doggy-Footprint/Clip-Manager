@@ -15,10 +15,17 @@ add_library(clipplayer SHARED
     player/Player.cpp
     player/AudioDecoder.cpp
     player/AudioOutput.cpp
+    player/AudioRenderer.cpp
+    player/Demuxer.cpp
+    player/FramePresenter.cpp
+    player/HwVideoDecoder.cpp
     player/KeyframeIndex.cpp
     player/MediaStreams.cpp
     player/SubtitleCues.cpp
+    player/SwVideoDecoder.cpp
     player/TimeStretch.cpp
+    player/VideoRenderer.cpp
+    player/VideoWindow.cpp
 )
 
 target_include_directories(clipplayer PRIVATE ${FFMPEG_INCLUDE})

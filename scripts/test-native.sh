@@ -80,10 +80,13 @@ run_test frame_pacer_test
 run_test media_timeline_test
 run_test decode_timestamps_test
 run_test playback_end_test
+run_test first_output_watchdog_test
 build_ffmpeg_test audio_decoder_test AudioDecoder.cpp
 "$TMP_DIR/audio_decoder_test" "$(channel_switch_fixture)"
 build_ffmpeg_test packet_queue_test
 "$TMP_DIR/packet_queue_test"
+build_ffmpeg_test seek_start_gate_test
+"$TMP_DIR/seek_start_gate_test"
 build_ffmpeg_test keyframe_index_test KeyframeIndex.cpp
 "$TMP_DIR/keyframe_index_test" "$(keyframe_index_fixture)"
 build_ffmpeg_test media_streams_test MediaStreams.cpp SubtitleCues.cpp
