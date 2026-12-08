@@ -10,6 +10,7 @@ import android.os.Environment
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -157,6 +158,18 @@ class OpenFromOtherAppsTest {
     }
 
     @Test
+    fun zipNamedDirectly_switchesToTheFilesTabInsteadOfToasting() {
+        val activity = launch(Intent(app, MainActivity::class.java))
+        compose.onNode(hasText(VIDEOS) and isSelectable()).performClick()
+        compose.waitForIdle()
+
+        activity.newIntent(view(SharedFilesProvider.share("photos.zip", "application/zip", ByteArray(8)), "application/zip"))
+
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasText(FILES) and isSelectable() and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
     fun unsupportedType_toastsAndOpensNothing() {
         val blob = SharedFilesProvider.share("blob.bin", "application/octet-stream", ByteArray(8))
 
@@ -233,6 +246,8 @@ class OpenFromOtherAppsTest {
     private companion object {
         const val TIMEOUT_MS = 5_000L
         const val SETTINGS = "설정"
+        const val FILES = "파일"
+        const val VIDEOS = "동영상"
         const val CLOSE = "뒤로"
         const val OPEN_FAILED = "이 파일을 열 수 없습니다"
         const val SECRET = "app private settings"
