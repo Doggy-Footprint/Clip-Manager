@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -45,6 +46,30 @@ class EditorViewModelTest {
     @Test
     fun exportSpec_isNullWithoutAnInput() {
         assertNull(EditorViewModel(SavedStateHandle()).exportSpec())
+    }
+
+    @Test
+    fun update_clearingTheTextOfATextOverlay_keepsTheEmptyText() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin("/in.mp4", 10 * SEC)
+        val overlay = viewModel.addTextOverlay("hello")
+
+        viewModel.update(overlay.copy(text = ""))
+
+        assertEquals(listOf(""), viewModel.overlays.value.map { (it as TextOverlay).text })
+    }
+
+    @Test
+    fun exportSpec_leavesOutTextOverlaysWhoseTextIsBlank() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin("/in.mp4", 10 * SEC)
+        viewModel.addTextOverlay("keep")
+        val cleared = viewModel.addTextOverlay("drop")
+        viewModel.update(cleared.copy(text = ""))
+
+        val spec = requireNotNull(viewModel.exportSpec())
+
+        assertEquals(listOf("keep"), spec.effects.overlays.map { (it as TextOverlay).text })
     }
 
     @Test
