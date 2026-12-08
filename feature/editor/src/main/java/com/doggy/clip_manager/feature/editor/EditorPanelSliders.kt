@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
@@ -25,7 +26,7 @@ internal fun LabelledSlider(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(labelRes), color = contentColor, style = MaterialTheme.typography.bodySmall)
-        Slider(value = value, valueRange = range, onValueChange = onChange, modifier = Modifier.weight(1f))
+        Slider(value = value, valueRange = range, onValueChange = onChange, modifier = Modifier.weight(1f).systemGestureExclusion())
     }
 }
 
@@ -43,6 +44,6 @@ internal fun EditorRangeSlider(
         valueRange = 0f..maxOf(durationMs, 1f),
         enabled = enabled,
         onValueChange = { value -> onRangeChange(value.start.toLong() * US_PER_MS, value.endInclusive.toLong() * US_PER_MS) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().systemGestureExclusion(),
     )
 }
