@@ -14,6 +14,7 @@ import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.isBlankText
 
 internal const val MIN_SELECTION_US = 100_000L
 
@@ -136,7 +137,7 @@ internal fun editorExportSpec(
             frameLayout = frameLayout,
             flips = flips,
             speeds = speeds,
-            overlays = toOutputOverlays(keepRanges, speeds, overlays),
+            overlays = toOutputOverlays(keepRanges, speeds, overlays.filterNot { it.isBlankText }),
         ),
         concatStrategy = ConcatStrategy.SEGMENT_CONCAT,
     )

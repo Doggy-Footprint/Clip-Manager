@@ -66,15 +66,17 @@ object EditPlanner {
     }
 
     internal fun validateOverlays(overlays: List<OverlaySpec>) {
+        validateEditableOverlays(overlays)
+        if (overlays.any { it.isBlankText }) throw InvalidEffectException("overlay text must not be blank")
+    }
+
+    internal fun validateEditableOverlays(overlays: List<OverlaySpec>) {
         val ids = HashSet<String>()
         overlays.forEach { overlay ->
             if (overlay.id.isBlank() || !ids.add(overlay.id)) throw InvalidEffectException("overlay id must be non-blank and unique")
             if (overlay.range.startUs >= overlay.range.endUs) throw InvalidEffectException("invalid overlay range: ${overlay.range}")
             when (overlay) {
-                is TextOverlay -> {
-                    if (overlay.text.isBlank()) throw InvalidEffectException("overlay text must not be blank")
-                    overlay.style.validate()
-                }
+                is TextOverlay -> overlay.style.validate()
                 is ImageOverlay -> overlay.transform.validate()
             }
         }
