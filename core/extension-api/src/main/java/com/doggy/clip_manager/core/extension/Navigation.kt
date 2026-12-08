@@ -19,9 +19,7 @@ sealed interface OpenRequest {
         override val kind: ViewerKind get() = ViewerKind.IMAGE
     }
 
-    data class File(val source: FileOperationSource) : Overlay {
-        override val kind: ViewerKind get() = ViewerKind.of(source.name)
-    }
+    data class File(val source: FileOperationSource, override val kind: ViewerKind = ViewerKind.of(source.name)) : Overlay
 }
 
 data class OpenSlot<out R : OpenRequest>(val request: R, val queue: List<OpenRequest> = emptyList()) {
@@ -86,6 +84,12 @@ interface ExtensionNavigator {
     fun setFullscreen(fullscreen: Boolean)
 
     fun openSettings(sectionId: String? = null)
+
+    val browsing: FileOperationSource?
+
+    fun browse(archive: FileOperationSource)
+
+    fun consumeBrowse()
 }
 
 val LocalExtensionNavigator = staticCompositionLocalOf<ExtensionNavigator> {

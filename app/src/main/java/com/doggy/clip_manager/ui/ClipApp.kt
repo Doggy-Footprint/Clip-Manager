@@ -56,12 +56,16 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.BrowsingSaver
+import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
+import com.doggy.clip_manager.core.extension.Incoming
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.extension.TakeoverMode
+import com.doggy.clip_manager.core.model.FileOperationSource
 import kotlin.math.roundToInt
 
 private enum class LayerLayout { WIDE, THIN, PORTRAIT, FULLSCREEN }
@@ -75,11 +79,15 @@ fun ClipApp() {
     val settingsTarget = rememberSaveable { mutableStateOf<String?>(null) }
     val openState = rememberSaveable(stateSaver = OpenState.Saver) { mutableStateOf(OpenState()) }
     val fullscreen = rememberSaveable { mutableStateOf(false) }
-    val navigator = remember { ShellNavigator(tab, settingsTarget, openState, fullscreen) }
+    val browsing = rememberSaveable(stateSaver = BrowsingSaver) { mutableStateOf<FileOperationSource?>(null) }
+    val navigator = remember { ShellNavigator(tab, settingsTarget, openState, fullscreen, browsing) }
     val incoming: IncomingViewModel = hiltViewModel()
     LaunchedEffect(incoming) {
-        incoming.requests.collect { request ->
-            navigator.open(request)
+        incoming.routes.collect { route ->
+            when (route) {
+                is Incoming.View -> navigator.open(route.request)
+                is Incoming.Browse -> navigator.browse(route.archive)
+            }
             if (tab.value == TabKey.Settings) tab.value = firstTabKey(registry.tabIds)
         }
     }
@@ -286,9 +294,11 @@ internal class ShellNavigator(
     private val settingsTarget: MutableState<String?>,
     private val open: MutableState<OpenState>,
     private val fullscreen: MutableState<Boolean>,
+    private val pendingBrowse: MutableState<FileOperationSource?>,
 ) : ExtensionNavigator {
     override val openState: OpenState get() = open.value
     override val isFullscreen: Boolean get() = fullscreen.value
+    override val browsing: FileOperationSource? get() = pendingBrowse.value
 
     override fun open(request: OpenRequest, queue: List<OpenRequest>) {
         open.value = open.value.open(request, queue)
@@ -316,5 +326,15 @@ internal class ShellNavigator(
     override fun openSettings(sectionId: String?) {
         tab.value = TabKey.Settings
         settingsTarget.value = sectionId
+    }
+
+    override fun browse(archive: FileOperationSource) {
+        pendingBrowse.value = archive
+        tab.value = TabKey.Tab(BuiltInTab.FILES.tabId)
+        fullscreen.value = false
+    }
+
+    override fun consumeBrowse() {
+        pendingBrowse.value = null
     }
 }

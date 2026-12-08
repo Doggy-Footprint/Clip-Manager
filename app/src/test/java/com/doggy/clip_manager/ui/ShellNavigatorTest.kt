@@ -96,7 +96,7 @@ class ShellNavigatorTest {
     }
 
     private fun afterRestore(): ExtensionNavigator {
-        val saved = with(BrowsingSaver) { SaverScope { value -> value is ArrayList<*> && value.all { it is String } }.save(browsing.value) }
+        val saved = with(BrowsingSaver) { SaverScope { value -> value is String }.save(browsing.value) }
         return ShellNavigator(tab, mutableStateOf(null), open, fullscreen, mutableStateOf(saved?.let(BrowsingSaver::restore)))
     }
 }

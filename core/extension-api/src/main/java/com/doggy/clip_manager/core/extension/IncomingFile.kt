@@ -4,26 +4,35 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import java.io.File
 
+sealed interface Incoming {
+    data class View(val request: OpenRequest) : Incoming
+
+    data class Browse(val archive: FileOperationSource) : Incoming
+}
+
 data class IncomingFile(
     val uri: String,
     val name: String,
     val mimeType: String?,
     val readablePath: String?,
 ) {
-    fun openRequest(): OpenRequest? {
-        val kind = mimeType?.let(::kindOfMimeType) ?: ViewerKind.of(name).takeIf { it != ViewerKind.UNSUPPORTED } ?: return null
+    fun route(): Incoming? {
+        val kind = mimeType?.let(::kindOfMimeType) ?: ViewerKind.of(name).takeIf { it != ViewerKind.UNSUPPORTED }
         val path = readablePath
         return when {
-            path != null && kind == ViewerKind.VIDEO -> OpenRequest.Video(path)
-            path != null && ViewerKind.of(path) == kind -> OpenRequest.File(FileOperationSource.Local(File(path)))
-            else -> OpenRequest.File(FileOperationSource.Content(uri, nameOf(kind)))
+            kind == ViewerKind.VIDEO && path != null -> Incoming.View(OpenRequest.Video(path))
+            kind != null -> Incoming.View(OpenRequest.File(source(kind.extensions)))
+            mimeType?.lowercase() in ZIP_MIME_TYPES || extensionOf(name) in ZIP_EXTENSIONS -> Incoming.Browse(source(ZIP_EXTENSIONS))
+            else -> null
         }
     }
 
-    private fun nameOf(kind: ViewerKind): String {
-        if (ViewerKind.of(name) == kind) return name
+    private fun source(extensions: Set<String>): FileOperationSource {
+        val path = readablePath
+        if (path != null && extensionOf(path) in extensions) return FileOperationSource.Local(File(path))
+        if (extensionOf(name) in extensions) return FileOperationSource.Content(uri, name)
         val subtype = mimeType?.substringAfter('/')?.lowercase()
-        return "$name.${subtype?.takeIf { it in kind.extensions } ?: kind.extensions.first()}"
+        return FileOperationSource.Content(uri, "$name.${subtype?.takeIf { it in extensions } ?: extensions.first()}")
     }
 
     companion object {
@@ -36,6 +45,12 @@ data class IncomingFile(
             "application/x-cbz" to ViewerKind.CBZ,
             "application/vnd.comicbook+zip" to ViewerKind.CBZ,
         )
+
+        val ZIP_MIME_TYPES: Set<String> = setOf("application/zip", "application/x-zip-compressed")
+
+        private val ZIP_EXTENSIONS = setOf("zip")
+
+        private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 
         private fun kindOfMimeType(mimeType: String): ViewerKind? {
             val type = mimeType.lowercase()

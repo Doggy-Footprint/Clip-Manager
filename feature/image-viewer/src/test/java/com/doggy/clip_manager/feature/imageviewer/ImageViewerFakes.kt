@@ -40,6 +40,12 @@ internal class QueueNavigator : ExtensionNavigator {
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit
+
+    override val browsing: FileOperationSource? = null
+
+    override fun browse(archive: FileOperationSource) = Unit
+
+    override fun consumeBrowse() = Unit
 }
 
 internal fun pngFile(dir: File, name: String, width: Int, height: Int): OpenRequest.File {
