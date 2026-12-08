@@ -57,7 +57,7 @@ class BrowserScreenRouteGridTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, store, InMemoryBookmarkStore())
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, store, InMemoryBookmarkStore(), onlyLocalFiles)
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)

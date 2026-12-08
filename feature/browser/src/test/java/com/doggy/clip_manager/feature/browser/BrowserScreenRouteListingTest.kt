@@ -42,7 +42,7 @@ class BrowserScreenRouteListingTest {
     private fun showRoute(dir: File) {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, store, InMemoryBookmarkStore())
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, store, InMemoryBookmarkStore(), onlyLocalFiles)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)

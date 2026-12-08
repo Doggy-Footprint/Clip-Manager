@@ -68,7 +68,7 @@ class BrowserViewModelVolumeTest {
     }
 
     private fun TestScope.browse(saved: SavedStateHandle = SavedStateHandle()): BrowserViewModel {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), saved).also { viewModels += it }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles, saved).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
@@ -129,7 +129,7 @@ class BrowserViewModelVolumeTest {
 
     @Test
     fun volume_unpluggingMarksItsBookmarksMissingWhileTheirPathStillLingers() = runTest {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim))).also { viewModels += it }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim)), onlyLocalFiles).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bookmarks.collect() }
         viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = false)) }
 

@@ -55,7 +55,7 @@ class BrowserScreenRouteBookmarkTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root, volumes), archives, InMemoryListingOptionsStore(), bookmarkStore)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root, volumes), archives, InMemoryListingOptionsStore(), bookmarkStore, onlyLocalFiles)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)

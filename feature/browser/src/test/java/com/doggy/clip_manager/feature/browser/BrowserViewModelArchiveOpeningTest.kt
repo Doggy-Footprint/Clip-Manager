@@ -71,7 +71,7 @@ class BrowserViewModelArchiveOpeningTest {
     private val archives = HeldArchives()
 
     private fun TestScope.browse(): BrowserViewModel {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore()).also { viewModels += it }
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
