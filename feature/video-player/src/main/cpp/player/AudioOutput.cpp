@@ -1,15 +1,12 @@
 #include "AudioOutput.h"
 
 #include <android/api-level.h>
-#include <android/log.h>
 #include <dlfcn.h>
 #include <time.h>
 
 #include <algorithm>
 
-#define LOG_TAG "ClipPlayer"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
-#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
+#include "PlayerLog.h"
 
 namespace clip {
 
