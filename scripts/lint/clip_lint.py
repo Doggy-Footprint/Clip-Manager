@@ -38,7 +38,7 @@ RULES = {
     "fp/stub": "FP-4.5: stubs and TODO markers ship unfinished work. Implement it or remove the call path.",
     "fp/run-catching-suspend": "FP-1.2: runCatching around a suspend call also catches CancellationException, so a cancelled coroutine turns into a failure. Use try/catch for the specific exception the call throws.",
     "fp/swallow-generic-catch": "FP-1.2: catching Exception/Throwable and returning a default hides bugs and coroutine cancellation. Catch the specific exception at the boundary, or let it propagate.",
-    "fp/god-file": f"FP-2.3: file is over {GOD_FILE_LINES} lines (count = excess lines). Split by responsibility instead of appending.",
+    "fp/god-file": f"FP-2.3: a Kotlin or C/C++ source file is over {GOD_FILE_LINES} lines (count = excess lines). Split by responsibility instead of appending.",
     "fp/comment": "FP-7.1/7.2: comments are not allowed. Say it in code (names, types, tests) or in the commit message. Run scripts/lint/clip_lint.py --strip-comments.",
     "fp/non-null-assert": "FP-4.4: `!!` overrides the type system. Narrow the type at the boundary so the value is non-null by construction.",
 }
@@ -202,10 +202,21 @@ def lint_kotlin(mod: Module, f: str, text: str, suspend_names: set[str]) -> list
             out.append(Violation("fp/run-catching-suspend", mod.path, f, line))
         for m in GENERIC_CATCH.finditer(text):
             out.append(Violation("fp/swallow-generic-catch", mod.path, f, text.count("\n", 0, m.start()) + 1))
-        n = text.count("\n") + (0 if text.endswith("\n") else 1)
-        for _ in range(max(0, n - GOD_FILE_LINES)):
-            out.append(Violation("fp/god-file", mod.path, f, GOD_FILE_LINES + 1, f"{n} lines"))
+        out.extend(god_file(mod, f, text))
     return out
+
+
+NATIVE_SOURCE = {".c", ".cpp", ".h", ".hpp"}
+NATIVE_TEST_DIR = re.compile(r"/src/main/cpp/(?:[^/]+/)*tests?/")
+
+
+def is_native_main(f: str) -> bool:
+    return Path(f).suffix in NATIVE_SOURCE and "/src/main/" in f and not NATIVE_TEST_DIR.search(f)
+
+
+def god_file(mod: Module, f: str, text: str) -> list[Violation]:
+    n = text.count("\n") + (0 if text.endswith("\n") else 1)
+    return [Violation("fp/god-file", mod.path, f, GOD_FILE_LINES + 1, f"{n} lines")] * max(0, n - GOD_FILE_LINES)
 
 
 def owner_of(import_path: str, pkg_owner: dict[str, Module]) -> Module | None:
@@ -260,6 +271,8 @@ def lint_repo(root: Path) -> tuple[list[Module], list[Violation]]:
                         if dep and dep is not m:
                             consumers[dep.path].add(m.path)
                             out.extend(dependency_violations(m, dep, f, i))
+            elif is_native_main(f):
+                out.extend(god_file(m, f, text))
             elif m.kind == "feature" and re.search(r"/src/main/res/values[^/]*/[^/]+\.xml$", f):
                 prefix = f"feature_{m.name.replace('-', '_')}_"
                 for i, line in enumerate(text.splitlines(), 1):
