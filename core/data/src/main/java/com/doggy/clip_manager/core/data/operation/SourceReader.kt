@@ -11,6 +11,8 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 
 @Singleton
 class SourceReader @Inject constructor(
@@ -22,7 +24,8 @@ class SourceReader @Inject constructor(
     suspend fun localFile(source: FileOperationSource): File = when (source) {
         is FileOperationSource.Local -> source.file
         is FileOperationSource.Content -> cached("${source.uri}\n${contentVersionOf(Uri.parse(source.uri)).orEmpty()}", source.name) { target ->
-            context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            val job = currentCoroutineContext().job
+            context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.stoppedBy(job).copyTo(it) } }
                 ?: throw UserFacingException("URI를 열 수 없습니다")
         }
         is FileOperationSource.Archived -> {
