@@ -206,6 +206,24 @@ class RuleTest(unittest.TestCase):
         self.repo.write(*kt("feature/alpha", "Big", "val x = 1\n" * (clip_lint.GOD_FILE_LINES + 2)))
         self.assert_only("fp/god-file", 3)
 
+    def test_god_file_counts_excess_lines_of_native_sources(self):
+        long_body = "int x;\n" * (clip_lint.GOD_FILE_LINES + 2)
+        for name in ("Player.cpp", "Player.h", "codec.c", "Clock.hpp"):
+            with self.subTest(name=name):
+                root = Path(self.tmp.name) / name
+                root.mkdir()
+                repo = Repo(str(root))
+                repo.write(f"feature/alpha/src/main/cpp/player/{name}", long_body)
+                self.assertEqual(repo.rules(), ["fp/god-file"] * 2)
+
+    def test_god_file_skips_native_host_tests_and_short_native_sources(self):
+        long_body = "int x;\n" * (clip_lint.GOD_FILE_LINES + 2)
+        self.repo.write("feature/alpha/src/main/cpp/test/seek_test.cpp", long_body)
+        self.repo.write("feature/alpha/src/main/cpp/player/tests/clock_test.cpp", long_body)
+        self.repo.write("feature/alpha/src/main/cpp/player/Short.cpp", "int x;\n" * clip_lint.GOD_FILE_LINES)
+        self.repo.write("feature/alpha/src/test/cpp/Big.cpp", long_body)
+        self.assertEqual(self.repo.rules(), [])
+
     def test_comments_in_every_language(self):
         self.repo.write(*kt("feature/alpha", "C", "// line\n/** kdoc */\nval x = 1 /* inline */\n"))
         self.repo.write("feature/alpha/src/main/res/values/strings.xml", "<resources>\n<!-- note -->\n</resources>\n")
