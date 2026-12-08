@@ -1,0 +1,171 @@
+package com.doggy.clip_manager.feature.editor
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.lifecycle.SavedStateHandle
+import androidx.media3.common.util.UnstableApi
+import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.model.ImageAsset
+import com.doggy.clip_manager.core.model.ImageSource
+import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.EditJob
+import com.doggy.clip_manager.feature.editor.engine.EditJobs
+import com.doggy.clip_manager.feature.editor.engine.EditSpec
+import com.doggy.clip_manager.feature.editor.engine.EditState
+import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.SlowState
+import com.doggy.clip_manager.feature.editor.engine.TimeRange
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val SEC = 1_000_000L
+private const val CLIP_PATH = "/sdcard/test/clip.mp4"
+private const val PANEL_TAG = "editorToolPanel"
+
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w640dp-h1600dp-160dpi")
+class EditorToolPanelScreenshotTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @After
+    fun clearExportJob() {
+        EditJobs.setCurrent(null)
+    }
+
+    @Test
+    fun newClip_showsDefaultChoicesWithFrameModesDisabledAndIdleExport() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin(CLIP_PATH, 10 * SEC)
+
+        capture("newClip", viewModel)
+
+        rule.onNodeWithText("대기 중").assertExists()
+        rule.onNodeWithText("채우기").assertIsNotEnabled()
+        rule.onNodeWithText("내보내기").assertIsEnabled()
+    }
+
+    @Test
+    fun selectedTextOverlay_showsItsStyleControlsBelowItsRow() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin(CLIP_PATH, 10 * SEC)
+        viewModel.chooseRatio(RatioPreset.SQUARE)
+        viewModel.chooseFrameMode(FrameMode.FIT)
+        viewModel.setSelection(1 * SEC, 4 * SEC)
+        viewModel.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
+        viewModel.setSelection(2 * SEC, 6 * SEC)
+        val text = viewModel.addTextOverlay("Hello")
+        viewModel.update(
+            text.copy(
+                style = text.style.copy(
+                    fontSizePt = 40f,
+                    positionX = 0.25f,
+                    positionY = 0.75f,
+                    colorArgb = TEXT_PALETTE[2],
+                    backgroundArgb = backgroundOf(TEXT_PALETTE[6]),
+                    centerAligned = false,
+                ),
+            ),
+        )
+
+        capture("selectedTextOverlay", viewModel)
+
+        rule.onNodeWithText("이미지 (0:01~0:04)").assertExists()
+        rule.onNodeWithText("Hello").assertExists()
+        rule.onNodeWithText("글자색").assertExists()
+        rule.onNodeWithText("채우기").assertIsEnabled()
+    }
+
+    @Test
+    fun unselectedTextOverlay_showsOnlyItsRowWithoutStyleControls() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin(CLIP_PATH, 10 * SEC)
+        viewModel.addTextOverlay("Caption")
+        viewModel.select(null)
+
+        capture("unselectedTextOverlay", viewModel)
+
+        rule.onNodeWithText("텍스트 \"Caption\" (0:00~0:10)").assertExists()
+        rule.onNodeWithText("글자색").assertDoesNotExist()
+    }
+
+    @Test
+    fun speedAndFlipRanges_eachShowARowWithItsOwnRangeSlider() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin(CLIP_PATH, 10 * SEC)
+        viewModel.chooseCutMode(CutMode.FAST)
+        viewModel.toggleFullscreen()
+        viewModel.setSelection(1 * SEC, 3 * SEC)
+        viewModel.addSpeed(1.5f)
+        viewModel.setSelection(5 * SEC, 8 * SEC)
+        viewModel.addSpeed(0.5f)
+        viewModel.addFlip(horizontal = true, vertical = true)
+
+        capture("speedAndFlipRanges", viewModel)
+
+        rule.onNodeWithText("1.50x (0:01~0:03)").assertExists()
+        rule.onNodeWithText("0.50x (0:05~0:08)").assertExists()
+        rule.onNodeWithText("0:05~0:08").assertExists()
+        rule.onNodeWithContentDescription("전체화면 종료").assertExists()
+    }
+
+    @Test
+    fun runningExport_showsProgressAndStallWarningAndDisablesExport() {
+        EditJobs.setCurrent(FixedStateJob(EditState.Running(progress = 0.42f, slowState = SlowState.STALLED)))
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin(CLIP_PATH, 10 * SEC)
+
+        capture("runningExport", viewModel)
+
+        rule.onNodeWithText("내보내는 중 42%").assertExists()
+        rule.onNodeWithText("진행이 멈춘 것으로 보입니다").assertExists()
+        rule.onNodeWithText("내보내기").assertIsNotEnabled()
+    }
+
+    private fun capture(name: String, viewModel: EditorViewModel) {
+        rule.setContent {
+            val overlays by viewModel.overlays.collectAsState()
+            ClipTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize().background(colorResource(R.color.feature_editor_background))) {
+                    EditorToolPanel(
+                        viewModel = viewModel,
+                        overlays = overlays,
+                        modifier = Modifier.fillMaxWidth().testTag(PANEL_TAG),
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/EditorToolPanel_$name.png")
+    }
+
+    private class FixedStateJob(state: EditState) : EditJob {
+        override val id: String = "fixed"
+        override val spec: EditSpec = EditSpec(CLIP_PATH, listOf(TimeRange(0L, 10 * SEC)), CutMode.PRECISE)
+        override val state: StateFlow<EditState> = MutableStateFlow(state)
+        override fun cancel() = Unit
+    }
+}

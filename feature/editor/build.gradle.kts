@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.clip.android.feature)
+    alias(libs.plugins.clip.roborazzi)
 }
 
 android {
