@@ -23,7 +23,6 @@ struct Playback {
     std::optional<PlaybackEnd> end;
     std::atomic<bool> running{false};
     std::atomic<bool> playing{false};
-    std::atomic<bool> pendingImmediateFrame{false};
     std::atomic<bool> surfaceChanged{false};
     std::atomic<int64_t> positionMs{0};
 };

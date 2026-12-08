@@ -31,7 +31,6 @@ public:
     void markRendered(uint64_t generation) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (generation > rendered_) rendered_ = generation;
-        landingWanted_ = false;
     }
 
     void markLandingProgress(uint64_t generation, Time at = now()) {
@@ -73,13 +72,12 @@ public:
         SeekRequest result = *pending_;
         pending_.reset();
         taken_ = Taken{result.generation, at};
-        landingWanted_ = true;
         return result;
     }
 
     bool landingPending() const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return landingWanted_;
+        return taken_.has_value() && rendered_ < taken_->generation;
     }
 
     std::optional<Time::duration> sinceTaken(uint64_t generation, Time at = now()) const {
@@ -123,7 +121,6 @@ private:
     std::optional<Taken> taken_;
     SeekRequest latest_{0, SeekMode::Exact, 0};
     uint64_t rendered_ = 0;
-    bool landingWanted_ = false;
     Time progressAt_{};
 };
 

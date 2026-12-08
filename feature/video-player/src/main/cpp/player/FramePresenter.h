@@ -44,7 +44,7 @@ public:
 
     bool awaitFrameDemand(uint64_t generation);
 
-    bool landingPending() const { return playback_.pendingImmediateFrame; }
+    bool landingPending() const { return playback_.seeks.landingPending(); }
 
     bool isLanding(uint64_t generation) const { return generation == landingGeneration_; }
 

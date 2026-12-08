@@ -20,7 +20,7 @@ std::string wholeMillisOrUnknown(std::optional<std::chrono::steady_clock::durati
 }
 
 bool FramePresenter::awaitFrameDemand(uint64_t generation) {
-    playback_.wake.wait([&] { return abandoned(generation) || playback_.playing || playback_.pendingImmediateFrame; });
+    playback_.wake.wait([&] { return abandoned(generation) || playback_.playing || landingPending(); });
     return !abandoned(generation);
 }
 
@@ -33,7 +33,7 @@ void FramePresenter::beginLanding(uint64_t generation) {
 }
 
 FrameFate FramePresenter::fate(double positionSeconds, uint64_t generation) {
-    if (playback_.pendingImmediateFrame) {
+    if (landingPending()) {
         return landing_.offer(positionSeconds) == FrameLanding::Hold ? FrameFate::Hold : FrameFate::Land;
     }
     return pacer_.waitFor(positionSeconds, generation) ? FrameFate::Show : FrameFate::Drop;
@@ -43,7 +43,6 @@ void FramePresenter::land(double positionSeconds, uint64_t generation, VideoDeco
     playback_.clock.set(positionSeconds);
     playback_.positionMs = static_cast<int64_t>(positionSeconds * 1000);
     playback_.seeks.markRendered(generation);
-    playback_.pendingImmediateFrame = false;
     playback_.wake.notify();
     logLanding(generation, decoder);
 }

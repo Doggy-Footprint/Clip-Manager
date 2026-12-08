@@ -70,7 +70,6 @@ void Demuxer::executeSeek(const SeekRequest &request) {
                            : std::nullopt);
     playback_.videoQueue.flush();
     playback_.audioQueue.flush();
-    playback_.pendingImmediateFrame = true;
     LOGI("seek executed generation=%llu positionMs=%lld prepare_ms=%lld",
          static_cast<unsigned long long>(request.generation), static_cast<long long>(request.positionMs),
          static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
