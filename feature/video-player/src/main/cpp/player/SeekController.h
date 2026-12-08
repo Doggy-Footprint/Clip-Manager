@@ -64,7 +64,7 @@ public:
         return seekingLocked();
     }
 
-    std::optional<SeekRequest> take() {
+    std::optional<SeekRequest> take(Time at = now()) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_.has_value()) {
             return std::nullopt;
@@ -72,6 +72,10 @@ public:
         SeekRequest result = *pending_;
         pending_.reset();
         return result;
+    }
+
+    std::optional<Time::duration> sinceTaken(uint64_t generation, Time at = now()) const {
+        return std::nullopt;
     }
 
     bool hasPending() const {

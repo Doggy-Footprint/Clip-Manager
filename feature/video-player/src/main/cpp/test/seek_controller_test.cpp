@@ -314,6 +314,50 @@ void progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress() {
     assert(!controller.landingInProgress(newest, afterRequest + SeekController::kLandingStallTimeout));
 }
 
+void takenSeekReportsTheTimeSinceTheDemuxerTookIt() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time taken = SeekController::now();
+    controller.take(taken);
+
+    assert(controller.sinceTaken(generation, taken + milliseconds(250)) == milliseconds(250));
+}
+
+void olderSeekLandingAfterANewerTakeHasNoTimeSinceTaken() {
+    SeekController controller;
+    uint64_t older = controller.request(50'000, SeekMode::Exact);
+    controller.take(SeekController::now());
+    uint64_t newer = controller.request(60'000, SeekMode::Exact);
+    SeekController::Time newerTaken = SeekController::now() + milliseconds(500);
+    controller.take(newerTaken);
+
+    assert(!controller.sinceTaken(older, newerTaken + milliseconds(100)).has_value());
+    assert(controller.sinceTaken(newer, newerTaken + milliseconds(100)) == milliseconds(100));
+}
+
+void newerRequestNotYetTakenKeepsTheTakenSeeksTime() {
+    SeekController controller;
+    uint64_t taken = controller.request(50'000, SeekMode::Exact);
+    SeekController::Time takenAt = SeekController::now();
+    controller.take(takenAt);
+    controller.request(60'000, SeekMode::Exact);
+
+    assert(controller.sinceTaken(taken, takenAt + milliseconds(300)) == milliseconds(300));
+}
+
+void seekNotYetTakenHasNoTimeSinceTaken() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+
+    assert(!controller.sinceTaken(generation).has_value());
+}
+
+void playerThatNeverSoughtHasNoTimeSinceTaken() {
+    SeekController controller;
+
+    assert(!controller.sinceTaken(controller.generation()).has_value());
+}
+
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
     DecoderGate gate;
 
@@ -401,6 +445,11 @@ int main() {
     landingWithoutProgressForTheStallTimeoutIsNoLongerInProgress();
     decodedFramesKeepASlowLandingInProgress();
     progressOfAnOlderSeekDoesNotKeepTheNewestLandingInProgress();
+    takenSeekReportsTheTimeSinceTheDemuxerTookIt();
+    olderSeekLandingAfterANewerTakeHasNoTimeSinceTaken();
+    newerRequestNotYetTakenKeepsTheTakenSeeksTime();
+    seekNotYetTakenHasNoTimeSinceTaken();
+    playerThatNeverSoughtHasNoTimeSinceTaken();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();
