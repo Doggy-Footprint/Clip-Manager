@@ -259,7 +259,8 @@ class BrowserViewModel @Inject constructor(
             ArchiveFailure.PASSWORD_REQUIRED -> Opened.NeedsPassword(wrong = false)
             null -> {
                 val readOnly = listing.readOnly || source !is FileOperationSource.Local
-                Opened.Inside(ArchiveLocation(file, path, password, readOnly, source, archiveRepository.holdsOnlyPictures(file, password)))
+                val picturesOnly = password == null && archiveRepository.holdsOnlyPictures(file)
+                Opened.Inside(ArchiveLocation(file, path, password, readOnly, source, picturesOnly))
             }
             else -> Opened.Failed(reason.message)
         }
