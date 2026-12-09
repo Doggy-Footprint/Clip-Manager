@@ -214,9 +214,28 @@ class OpenFromOtherAppsTest {
         val types = filters.flatMap { filter -> (0 until filter.countDataTypes()).map(filter::getDataType) }.toSet()
         val schemes = filters.flatMap { filter -> (0 until filter.countDataSchemes()).map(filter::getDataScheme) }.toSet()
 
-        assertEquals(IncomingFile.MIME_TYPES.keys.map { it.removeSuffix("/*") }.toSet(), types)
+        assertEquals((IncomingFile.MIME_TYPES.keys.map { it.removeSuffix("/*") } + IncomingFile.ZIP_MIME_TYPES).toSet(), types)
         assertEquals(setOf("content", "file"), schemes)
     }
+
+    @Test
+    fun zipSentWithoutNamingTheApp_resolvesHereAndOpensTheFilesTab() {
+        val shared = SharedFilesProvider.share("photos.zip", "application/zip", ByteArray(8))
+        val onDisk = Uri.fromFile(File(Environment.getExternalStorageDirectory(), "photos.zip"))
+        val handlers = IncomingFile.ZIP_MIME_TYPES.flatMap { type -> listOf(shared, onDisk).map { uri -> chooser(uri, type) } }
+
+        assertEquals(List(handlers.size) { listOf(MainActivity::class.java.name) }, handlers)
+
+        val implicit = Intent(Intent.ACTION_VIEW).setDataAndType(shared, "application/zip").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val resolved = app.packageManager.resolveActivity(implicit, 0)!!.activityInfo
+        launch(implicit.setClassName(resolved.packageName, resolved.name))
+
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasText(FILES) and isSelectable() and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(ShadowToast.getTextOfLatestToast())
+    }
+
+    private fun chooser(uri: Uri, type: String): List<String> =
+        app.packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type), 0).map { it.activityInfo.name }
 
     private fun view(uri: Uri, type: String): Intent =
         Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).setClass(app, MainActivity::class.java)
