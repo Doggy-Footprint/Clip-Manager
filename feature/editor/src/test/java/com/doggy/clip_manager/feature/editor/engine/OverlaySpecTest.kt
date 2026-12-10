@@ -204,7 +204,7 @@ class OverlaySpecTest {
         session.add(original)
 
         assertThrows(InvalidEffectException::class.java) {
-            session.update(textOverlay(id = "t1", range = TimeRange(0, SEC), text = "   "))
+            session.update(textOverlay(id = "t1", range = TimeRange(0, SEC), style = TextOverlayStyle(fontSizePt = 0f)))
         }
 
         assertEquals(listOf(original), session.overlays.value)

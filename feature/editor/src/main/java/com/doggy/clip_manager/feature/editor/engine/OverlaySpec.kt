@@ -68,12 +68,15 @@ internal fun OverlaySpec.withRange(range: TimeRange): OverlaySpec = when (this) 
     is ImageOverlay -> copy(range = range)
 }
 
+internal val OverlaySpec.isBlankText: Boolean
+    get() = this is TextOverlay && text.isBlank()
+
 class OverlayEditSession {
     private val mutableOverlays = MutableStateFlow<List<OverlaySpec>>(emptyList())
     val overlays: StateFlow<List<OverlaySpec>> = mutableOverlays.asStateFlow()
 
     fun add(overlay: OverlaySpec) {
-        EditPlanner.validateOverlays(mutableOverlays.value + overlay)
+        EditPlanner.validateEditableOverlays(mutableOverlays.value + overlay)
         mutableOverlays.value += overlay
     }
 
@@ -81,7 +84,7 @@ class OverlayEditSession {
         val index = mutableOverlays.value.indexOfFirst { it.id == overlay.id }
         if (index < 0) throw InvalidEffectException("unknown overlay id: ${overlay.id}")
         val next = mutableOverlays.value.toMutableList().also { it[index] = overlay }
-        EditPlanner.validateOverlays(next)
+        EditPlanner.validateEditableOverlays(next)
         mutableOverlays.value = next
     }
 

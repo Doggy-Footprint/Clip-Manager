@@ -217,6 +217,20 @@ class EditorStateRestoreTest {
     }
 
     @Test
+    fun restore_aTextOverlayWhoseTextWasClearedIsRestoredWithEmptyText() {
+        val handle = SavedStateHandle()
+        val original = EditorViewModel(handle)
+        original.begin("/a.mp4", 10 * SEC)
+        val overlay = original.addTextOverlay("hello")
+        original.update(overlay.copy(text = ""))
+
+        val restored = restoredFrom(handle)
+
+        assertFullyRestored(original, restored)
+        assertEquals(listOf(""), restored.overlays.value.map { (it as TextOverlay).text })
+    }
+
+    @Test
     fun restore_everyImageOverlayTransformFieldNonDefaultIsRestored() {
         val handle = SavedStateHandle()
         val original = EditorViewModel(handle)
