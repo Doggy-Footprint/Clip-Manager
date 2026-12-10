@@ -67,7 +67,7 @@ public:
     LandingWork &work() { return work_; }
 
 private:
-    void logLanding(VideoDecoderKind decoder) const;
+    void logLanding(uint64_t generation, VideoDecoderKind decoder) const;
 
     Playback &playback_;
     int64_t videoEndMs_;

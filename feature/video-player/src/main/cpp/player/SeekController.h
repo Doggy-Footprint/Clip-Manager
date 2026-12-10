@@ -64,14 +64,21 @@ public:
         return seekingLocked();
     }
 
-    std::optional<SeekRequest> take() {
+    std::optional<SeekRequest> take(Time at = now()) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_.has_value()) {
             return std::nullopt;
         }
         SeekRequest result = *pending_;
         pending_.reset();
+        taken_ = Taken{result.generation, at};
         return result;
+    }
+
+    std::optional<Time::duration> sinceTaken(uint64_t generation, Time at = now()) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!taken_.has_value() || taken_->generation != generation) return std::nullopt;
+        return at - taken_->at;
     }
 
     bool hasPending() const {
@@ -88,6 +95,11 @@ public:
     }
 
 private:
+    struct Taken {
+        uint64_t generation;
+        Time at;
+    };
+
     bool seekingLocked() const { return rendered_ < latest_.generation; }
 
     uint64_t requestLocked(int64_t positionMs, SeekMode mode) {
@@ -101,6 +113,7 @@ private:
     std::atomic<uint64_t> generation_{0};
     mutable std::mutex mutex_;
     std::optional<SeekRequest> pending_;
+    std::optional<Taken> taken_;
     SeekRequest latest_{0, SeekMode::Exact, 0};
     uint64_t rendered_ = 0;
     Time progressAt_{};

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <optional>
 
@@ -27,7 +26,6 @@ struct Playback {
     std::atomic<bool> pendingImmediateFrame{false};
     std::atomic<bool> surfaceChanged{false};
     std::atomic<int64_t> positionMs{0};
-    std::chrono::steady_clock::time_point seekStart{};
 };
 
 }

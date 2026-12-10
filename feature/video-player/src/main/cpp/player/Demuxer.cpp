@@ -48,7 +48,7 @@ void Demuxer::run() {
 }
 
 void Demuxer::executeSeek(const SeekRequest &request) {
-    playback_.seekStart = std::chrono::steady_clock::now();
+    auto start = std::chrono::steady_clock::now();
     bool seeked = false;
     if (isMpegTs_) {
         int64_t targetPts = av_rescale_q(playback_.timeline.streamMicros(request.positionMs),
@@ -74,7 +74,7 @@ void Demuxer::executeSeek(const SeekRequest &request) {
     LOGI("seek executed generation=%llu positionMs=%lld prepare_ms=%lld",
          static_cast<unsigned long long>(request.generation), static_cast<long long>(request.positionMs),
          static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                 std::chrono::steady_clock::now() - playback_.seekStart).count()));
+                 std::chrono::steady_clock::now() - start).count()));
 }
 
 bool Demuxer::queuesFull() const {
