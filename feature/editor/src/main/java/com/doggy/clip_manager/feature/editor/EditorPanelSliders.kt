@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.editor
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
@@ -10,10 +11,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 
 internal const val US_PER_MS = 1_000L
+
+private const val CLOSED_EDGE_PX = 1f
+
+private val visibleTouchArea: (LayoutCoordinates) -> Rect = { slider ->
+    val root = slider.findRootCoordinates()
+    val visible = root.localBoundingBoxOf(slider)
+    val laidOut = root.localBoundingBoxOf(slider, clipBounds = false)
+    val touchableFarEdges = Offset(
+        if (visible.right == laidOut.right) CLOSED_EDGE_PX else 0f,
+        if (visible.bottom == laidOut.bottom) CLOSED_EDGE_PX else 0f,
+    )
+    Rect(slider.localPositionOf(root, visible.topLeft), slider.localPositionOf(root, visible.bottomRight + touchableFarEdges))
+}
 
 @Composable
 internal fun LabelledSlider(
@@ -25,7 +43,7 @@ internal fun LabelledSlider(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(labelRes), color = contentColor, style = MaterialTheme.typography.bodySmall)
-        Slider(value = value, valueRange = range, onValueChange = onChange, modifier = Modifier.weight(1f))
+        Slider(value = value, valueRange = range, onValueChange = onChange, modifier = Modifier.weight(1f).systemGestureExclusion(visibleTouchArea))
     }
 }
 
@@ -43,6 +61,6 @@ internal fun EditorRangeSlider(
         valueRange = 0f..maxOf(durationMs, 1f),
         enabled = enabled,
         onValueChange = { value -> onRangeChange(value.start.toLong() * US_PER_MS, value.endInclusive.toLong() * US_PER_MS) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().systemGestureExclusion(visibleTouchArea),
     )
 }
