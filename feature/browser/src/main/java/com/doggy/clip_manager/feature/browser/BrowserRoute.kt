@@ -27,7 +27,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
+import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
@@ -62,7 +64,8 @@ fun BrowserScreenRoute(
     val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
     val missingFolderText = missingFolder?.let { stringResource(R.string.feature_browser_folder_missing, it.name) }
     val openingArchive by viewModel.openingArchive.collectAsStateWithLifecycle()
-    val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.archive.name) }
+    val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.source.name) }
+    val readOnlyText = stringResource(R.string.feature_browser_archive_read_only)
     val cancelOpeningLabel = stringResource(R.string.feature_browser_archive_opening_cancel)
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
@@ -71,6 +74,12 @@ fun BrowserScreenRoute(
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
 
+    val received = navigator.browsing
+    LaunchedEffect(received) {
+        val archive = received ?: return@LaunchedEffect
+        viewModel.openReceived(archive)
+        navigator.consumeBrowse()
+    }
     LaunchedEffect(permission.granted) {
         if (permission.granted) viewModel.reload()
     }
@@ -157,6 +166,8 @@ fun BrowserScreenRoute(
             nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
+            onOpenComic = { source -> navigator.open(OpenRequest.File(source, ViewerKind.CBZ)) },
+            onReadOnlyEdit = { scope.launch { snackbarHostState.showSnackbar(readOnlyText) } },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }

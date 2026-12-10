@@ -46,7 +46,7 @@ class BrowserScreenRouteBackTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore())
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             if (navigator.openState.video != null) BackHandler { navigator.closeVideo() }

@@ -58,7 +58,7 @@ class BrowserViewModelRestoreTest {
     }
 
     private fun TestScope.browse(saved: SavedStateHandle): BrowserViewModel {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), saved).also { viewModels += it }
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles, saved).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
         return viewModel

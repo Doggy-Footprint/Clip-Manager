@@ -37,9 +37,14 @@ class RecordingNavigator(initial: OpenState = OpenState()) : ExtensionNavigator 
 
     override fun openSettings(sectionId: String?) = Unit
 
-    override val browsing: FileOperationSource? = null
+    override var browsing by mutableStateOf<FileOperationSource?>(null)
+        private set
 
-    override fun browse(archive: FileOperationSource) = Unit
+    override fun browse(archive: FileOperationSource) {
+        browsing = archive
+    }
 
-    override fun consumeBrowse() = Unit
+    override fun consumeBrowse() {
+        browsing = null
+    }
 }

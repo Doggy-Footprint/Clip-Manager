@@ -11,6 +11,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,14 +34,36 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
-data class ArchiveLocation(val archive: File, val path: String, val password: CharArray?, val readOnly: Boolean) {
-    val location: File get() = File(archive, path)
+fun interface LocalFiles {
+    suspend fun of(source: FileOperationSource): File
 }
 
-data class OpeningArchive(val archive: File, val path: String)
+data class ArchiveLocation(
+    val archive: File,
+    val path: String,
+    val password: CharArray?,
+    val readOnly: Boolean,
+    val source: FileOperationSource,
+    val picturesOnly: Boolean,
+) {
+    val location: File get() = File(archive, path)
+    val received: Boolean get() = source !is FileOperationSource.Local
+}
+
+data class OpeningArchive(val source: FileOperationSource, val path: String)
+
+private sealed interface Opened {
+    data class Inside(val location: ArchiveLocation) : Opened
+
+    data class NeedsPassword(val wrong: Boolean) : Opened
+
+    data class Failed(val message: String) : Opened
+}
 
 sealed interface BrowserUiState {
     data object Loading : BrowserUiState
@@ -68,6 +91,7 @@ class BrowserViewModel @Inject constructor(
     private val archiveRepository: ArchiveRepository,
     private val optionsStore: ListingOptionsStore,
     private val bookmarkStore: BookmarkStore,
+    private val localFiles: LocalFiles,
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val restoredDir = savedState.get<String>(KEY_DIR)?.let(::File)?.takeIf { reachable(it) }
@@ -81,8 +105,8 @@ class BrowserViewModel @Inject constructor(
     internal val nameRequests = mutableStateOf<NameRequest?>(null)
     private val bookmarkDirs = MutableStateFlow(bookmarkStore.load())
 
-    private val _passwordRequest = MutableStateFlow<File?>(null)
-    val passwordRequest: StateFlow<File?> = _passwordRequest.asStateFlow()
+    private val _passwordRequest = MutableStateFlow<FileOperationSource?>(null)
+    val passwordRequest: StateFlow<FileOperationSource?> = _passwordRequest.asStateFlow()
 
     private val _passwordError = MutableStateFlow(false)
     val passwordError: StateFlow<Boolean> = _passwordError.asStateFlow()
@@ -101,12 +125,12 @@ class BrowserViewModel @Inject constructor(
     private var archiveOpening: Job? = null
 
     init {
-        val savedArchive = savedState.get<String>(KEY_ARCHIVE)?.let(::File)
-        if (restoredDir != null && savedArchive != null) openArchive(savedArchive, path = savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
+        val savedArchive = savedState.archiveSource()
+        if (restoredDir != null && savedArchive != null) openSource(savedArchive, null, savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
         viewModelScope.launch {
             combine(currentDir, archiveState, _openingArchive, searchQuery) { dir, archive, opening, query ->
                 savedState[KEY_DIR] = dir.path
-                savedState[KEY_ARCHIVE] = (archive?.archive ?: opening?.archive)?.path
+                savedState.keepArchiveSource(archive?.source ?: opening?.source)
                 savedState[KEY_ARCHIVE_PATH] = archive?.path ?: opening?.path
                 savedState[KEY_QUERY] = query
             }.collect()
@@ -192,30 +216,53 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    fun openArchive(file: File, password: CharArray? = null, path: String = "") {
+    fun openArchive(file: File, password: CharArray? = null, path: String = "") =
+        openSource(FileOperationSource.Local(file), password, path)
+
+    fun openReceived(source: FileOperationSource) = openSource(source, null, "")
+
+    private fun openSource(source: FileOperationSource, password: CharArray?, path: String) {
         archiveOpening?.cancel()
-        _openingArchive.value = OpeningArchive(file, path)
+        _openingArchive.value = OpeningArchive(source, path)
         archiveOpening = viewModelScope.launch {
-            val listing = archiveRepository.list(file, path, password)
+            val opened = open(source, password, path)
             archiveOpening = null
             _openingArchive.value = null
-            val reason = listing.failureReason
-            when (reason) {
-                ArchiveFailure.WRONG_PASSWORD -> {
-                    _passwordError.value = true
-                    _passwordRequest.value = file
+            when (opened) {
+                is Opened.NeedsPassword -> {
+                    _passwordError.value = opened.wrong
+                    _passwordRequest.value = source
                 }
-                ArchiveFailure.PASSWORD_REQUIRED -> {
-                    _passwordError.value = false
-                    _passwordRequest.value = file
-                }
-                null -> {
+                is Opened.Inside -> {
                     _passwordError.value = false
                     _passwordRequest.value = null
-                    moveTo(file.parentFile ?: currentDir.value, ArchiveLocation(file, path, password, listing.readOnly))
+                    val location = opened.location
+                    val dir = if (location.received) currentDir.value else location.archive.parentFile ?: currentDir.value
+                    moveTo(dir, location)
                 }
-                else -> _archiveError.value = reason.message
+                is Opened.Failed -> _archiveError.value = opened.message
             }
+        }
+    }
+
+    private suspend fun open(source: FileOperationSource, password: CharArray?, path: String): Opened {
+        val file = try {
+            withContext(Dispatchers.IO) { localFiles.of(source) }
+        } catch (_: IOException) {
+            return Opened.Failed(SOURCE_UNREADABLE)
+        } catch (_: SecurityException) {
+            return Opened.Failed(SOURCE_UNREADABLE)
+        }
+        val listing = archiveRepository.list(file, path, password)
+        return when (val reason = listing.failureReason) {
+            ArchiveFailure.WRONG_PASSWORD -> Opened.NeedsPassword(wrong = true)
+            ArchiveFailure.PASSWORD_REQUIRED -> Opened.NeedsPassword(wrong = false)
+            null -> {
+                val readOnly = listing.readOnly || source !is FileOperationSource.Local
+                val picturesOnly = password == null && archiveRepository.holdsOnlyPictures(file)
+                Opened.Inside(ArchiveLocation(file, path, password, readOnly, source, picturesOnly))
+            }
+            else -> Opened.Failed(reason.message)
         }
     }
 
@@ -226,8 +273,8 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun submitArchivePassword(password: CharArray) {
-        val file = _passwordRequest.value ?: return
-        openArchive(file, password)
+        val source = _passwordRequest.value ?: return
+        openSource(source, password, "")
     }
 
     fun cancelArchivePassword() {
@@ -297,8 +344,23 @@ class BrowserViewModel @Inject constructor(
 
 private const val KEY_DIR = "browser.dir"
 private const val KEY_ARCHIVE = "browser.archive"
+private const val KEY_RECEIVED_URI = "browser.receivedUri"
+private const val KEY_RECEIVED_NAME = "browser.receivedName"
 private const val KEY_ARCHIVE_PATH = "browser.archivePath"
 private const val KEY_QUERY = "browser.query"
+private const val SOURCE_UNREADABLE = "보낸 앱에서 파일을 읽지 못했습니다"
+
+private fun SavedStateHandle.archiveSource(): FileOperationSource? {
+    get<String>(KEY_ARCHIVE)?.let { return FileOperationSource.Local(File(it)) }
+    val uri = get<String>(KEY_RECEIVED_URI) ?: return null
+    return FileOperationSource.Content(uri, get<String>(KEY_RECEIVED_NAME).orEmpty())
+}
+
+private fun SavedStateHandle.keepArchiveSource(source: FileOperationSource?) {
+    set(KEY_ARCHIVE, (source as? FileOperationSource.Local)?.file?.path)
+    set(KEY_RECEIVED_URI, (source as? FileOperationSource.Content)?.uri)
+    set(KEY_RECEIVED_NAME, (source as? FileOperationSource.Content)?.name)
+}
 
 internal fun BrowserUiState.Success.currentDestination(): OperationDestination =
     archive?.let { OperationDestination.ArchiveDirectory(it.archive, it.path) } ?: OperationDestination.Directory(currentDir)

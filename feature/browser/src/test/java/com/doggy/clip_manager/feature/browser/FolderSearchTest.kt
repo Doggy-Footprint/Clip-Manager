@@ -57,7 +57,7 @@ class FolderSearchTest {
     private val viewModels = mutableListOf<BrowserViewModel>()
 
     private fun browse(repository: FileRepository): BrowserViewModel =
-        BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore()).also { viewModels += it }
+        BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles).also { viewModels += it }
 
     @After
     fun finishViewModelsWhileMainIsStillTheTestDispatcher() = runBlocking {

@@ -1,0 +1,222 @@
+package com.doggy.clip_manager.feature.browser
+
+import android.Manifest
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.SourceReader
+import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29])
+class BrowserScreenRouteReceivedTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val navigator = RecordingNavigator()
+    private var browserShown by mutableStateOf(true)
+    private lateinit var home: File
+    private lateinit var movies: File
+    private lateinit var sender: File
+
+    @Before
+    fun createFolders() {
+        Robolectric.buildContentProvider(SentFilesProvider::class.java).create(SentFilesProvider.AUTHORITY)
+        home = tempFolder.newFolder("0")
+        movies = File(home, "Movies").apply { mkdir() }
+        File(movies, "clip.mp4").writeText("clip")
+        sender = tempFolder.newFolder("sender-private")
+    }
+
+    @After
+    fun forgetSentFiles() = SentFilesProvider.forgetAll()
+
+    private fun showRouteInMovies() {
+        Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val context = composeTestRule.activity
+        val archives = ArchiveRepository()
+        val files = LocalFiles(SourceReader(context, archives)::localFile)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), files)
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        composeTestRule.setContent {
+            if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }
+            if (browserShown) BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
+        }
+        tap("Movies")
+        composeTestRule.waitRunningMain(5_000) { shows("clip.mp4") }
+    }
+
+    private fun shows(text: String): Boolean = composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun tap(text: String) {
+        composeTestRule.waitRunningMain(5_000) { shows(text) }
+        composeTestRule.onNodeWithText(text).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun pressBack() {
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun zipOf(dir: File, name: String, vararg paths: String): File {
+        val target = File(dir, name)
+        ZipOutputStream(target.outputStream()).use { out ->
+            paths.forEach { path ->
+                out.putNextEntry(ZipEntry(path))
+                out.write(path.toByteArray())
+                out.closeEntry()
+            }
+        }
+        return target
+    }
+
+    private fun send(id: String, zip: File): FileOperationSource.Content =
+        FileOperationSource.Content(SentFilesProvider.send(id, zip).toString(), zip.name)
+
+    private fun receive(source: FileOperationSource, firstEntry: String) {
+        composeTestRule.runOnUiThread { navigator.browse(source) }
+        composeTestRule.waitRunningMain(10_000) { shows(firstEntry) }
+    }
+
+    @Test
+    fun aPendingBrowse_showsTheSentZipUnderItsOwnNameAndIsConsumed() {
+        showRouteInMovies()
+
+        receive(send("photos", zipOf(sender, "photos.zip", "a.png", "notes/b.txt")), "a.png")
+
+        assertNull(navigator.browsing)
+        composeTestRule.waitRunningMain(5_000) { shows("photos.zip") && shows("notes") }
+        assertFalse(shows("Movies"))
+        assertFalse(shows("내장 저장소"))
+    }
+
+    @Test
+    fun back_fromTheSentZip_returnsToTheFolderAndShowingTheTabAgainDoesNotReopenIt() {
+        showRouteInMovies()
+        receive(send("photos", zipOf(sender, "photos.zip", "a.png")), "a.png")
+
+        pressBack()
+        composeTestRule.waitRunningMain(5_000) { shows("clip.mp4") }
+        browserShown = false
+        composeTestRule.waitForIdle()
+        browserShown = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.waitRunningMain(5_000) { shows("clip.mp4") }
+        assertFalse(shows("a.png"))
+    }
+
+    @Test
+    fun aSentZip_refusesMoveDeleteRenameAndPaste() {
+        val zip = zipOf(sender, "photos.zip", "a.png", "b.png")
+        showRouteInMovies()
+        receive(send("photos", zip), "a.png")
+        val readOnly = composeTestRule.activity.getString(R.string.feature_browser_archive_read_only)
+
+        composeTestRule.onNodeWithContentDescription("a.png 메뉴").performClick()
+        composeTestRule.waitForIdle()
+        assertFalse(shows("이동"))
+        assertFalse(shows("삭제"))
+        assertFalse(shows("이름 바꾸기"))
+        tap("복사")
+        assertFalse(shows("붙여넣기"))
+
+        composeTestRule.onNodeWithText("b.png").performTouchInput { longClick() }
+        tap("이동")
+        composeTestRule.waitRunningMain(5_000) { shows(readOnly) }
+        composeTestRule.waitRunningMain(10_000) { !shows(readOnly) }
+        tap("삭제")
+        composeTestRule.waitRunningMain(5_000) { shows(readOnly) }
+
+        assertTrue(shows("선택 해제 (1)"))
+        assertTrue(shows("b.png"))
+        assertEquals(setOf("a.png", "b.png"), ZipFile(zip).use { file -> file.entries().toList().map { it.name }.toSet() })
+        assertFalse(shows("붙여넣기"))
+    }
+
+    @Test
+    fun aSentZip_canBeCopiedOutIntoTheFolderTheUserCameFrom() {
+        showRouteInMovies()
+        receive(send("notes", zipOf(sender, "notes.zip", "todo.txt", "done.txt")), "todo.txt")
+
+        composeTestRule.onNodeWithContentDescription("todo.txt 메뉴").performClick()
+        tap("복사")
+        pressBack()
+        tap("붙여넣기")
+
+        composeTestRule.waitRunningMain(5_000) { File(movies, "todo.txt").isFile && shows("todo.txt") }
+        assertEquals("todo.txt", File(movies, "todo.txt").readText())
+    }
+
+    @Test
+    fun aPicturesOnlySentZip_opensInTheComicViewerFromTheSameSource() {
+        showRouteInMovies()
+        val book = send("book", zipOf(sender, "book.zip", "001.png", "002.png"))
+        receive(book, "001.png")
+
+        tap("만화로 보기")
+
+        assertEquals(OpenRequest.File(book, ViewerKind.CBZ), navigator.opened.last().request)
+    }
+
+    @Test
+    fun aPicturesOnlyZipInAFolder_opensInTheComicViewerToo() {
+        val book = zipOf(movies, "book.zip", "001.png", "pages/002.png")
+        showRouteInMovies()
+        tap("book.zip")
+        composeTestRule.waitRunningMain(5_000) { shows("001.png") }
+
+        tap("만화로 보기")
+
+        assertEquals(OpenRequest.File(FileOperationSource.Local(book), ViewerKind.CBZ), navigator.opened.last().request)
+    }
+
+    @Test
+    fun aSentZipWithOtherFiles_hasNoComicButton() {
+        showRouteInMovies()
+
+        receive(send("mixed", zipOf(sender, "mixed.zip", "001.png", "notes.txt")), "001.png")
+
+        composeTestRule.waitRunningMain(5_000) { shows("notes.txt") }
+        assertFalse(shows("만화로 보기"))
+    }
+}

@@ -85,8 +85,11 @@ internal fun BrowserScreen(
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
+    onOpenComic: (FileOperationSource) -> Unit = {},
+    onReadOnlyEdit: () -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
+    val readOnly = success?.archive?.readOnly == true
     val shown = search?.results ?: success?.entries.orEmpty()
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
@@ -123,6 +126,7 @@ internal fun BrowserScreen(
         val zipFolder = if (local) entry.file.parentFile else success?.currentDir
         return EntryActions(
             source = source,
+            readOnly = readOnly,
             selected = operations != null && selected.contains(source),
             playing = entry.file.absolutePath == playingPath,
             onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
@@ -176,6 +180,7 @@ internal fun BrowserScreen(
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
                     bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
+                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive.source) } },
                 )
             }
             if (operations != null) {
@@ -200,7 +205,7 @@ internal fun BrowserScreen(
         } else {
             ClipTopAppBar(
                 title = success?.archive?.let { archive ->
-                    if (archive.path.isEmpty()) archive.archive.name else "${archive.archive.name}/${archive.path}"
+                    if (archive.path.isEmpty()) archive.source.name else "${archive.source.name}/${archive.path}"
                 } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
                     ?: stringResource(R.string.feature_browser_title),
                 onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
@@ -273,15 +278,14 @@ internal fun BrowserScreen(
                 SelectionBottomBar(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
-                    onMove = { operations.stage(move = true) },
+                    onMove = { if (readOnly) onReadOnlyEdit() else operations.stage(move = true) },
                     onZip = { success?.let { nameRequest = zipRequest(selected, it.currentDir) } },
-                    onDelete = { operations.delete(selected, offerUndo = true) },
+                    onDelete = { if (readOnly) onReadOnlyEdit() else operations.delete(selected, offerUndo = true) },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
                 )
             }
-            val canPasteHere = success?.archive?.readOnly != true
-            if (staged.isNotEmpty() && canPasteHere && success != null) {
+            if (staged.isNotEmpty() && !readOnly && success != null) {
                 PasteBar(onPaste = { operations.paste(success.currentDestination()) }, onCancel = operations::cancelStage)
             }
         }

@@ -44,6 +44,8 @@
     <string name="feature_browser_playing">재생 중</string>
     <string name="feature_browser_archive_opening">%1$s 여는 중…</string>
     <string name="feature_browser_archive_opening_cancel">열기 취소</string>
+    <string name="feature_browser_archive_read_only">읽기 전용 압축 파일이라 옮기거나 지울 수 없습니다</string>
+    <string name="feature_browser_open_as_comic">만화로 보기</string>
     <string name="feature_browser_folder_missing">%1$s 폴더가 없습니다</string>
     <string name="feature_browser_bookmark_missing">%1$s 폴더가 없습니다. 눌러서 즐겨찾기에서 삭제</string>
 </resources>
