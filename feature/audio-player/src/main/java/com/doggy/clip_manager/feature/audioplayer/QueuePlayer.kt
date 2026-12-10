@@ -48,7 +48,9 @@ private class QueueRules(private val player: ExoPlayer, private val random: Rand
     private var played: List<String> = emptyList()
 
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-        if (shuffleModeEnabled) keepPlayedBeforeCurrent()
+        if (!shuffleModeEnabled) return
+        played = played.takeLast(2)
+        keepPlayedBeforeCurrent()
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
