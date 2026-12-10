@@ -358,6 +358,37 @@ void playerThatNeverSoughtHasNoTimeSinceTaken() {
     assert(!controller.sinceTaken(controller.generation()).has_value());
 }
 
+void takenSeekWantsALandingUntilItsFrameLands() {
+    SeekController controller;
+    uint64_t generation = controller.request(60'000, SeekMode::Exact);
+    controller.take();
+
+    assert(controller.landingPending());
+
+    controller.markRendered(generation);
+    assert(!controller.landingPending());
+}
+
+void landingOfAnOlderSeekAfterANewerTakeStillWantsTheNewerLanding() {
+    SeekController controller;
+    uint64_t older = controller.request(50'000, SeekMode::Scrub);
+    controller.take();
+    uint64_t newer = controller.request(60'000, SeekMode::Exact);
+    controller.take();
+
+    controller.markRendered(older);
+    assert(controller.landingPending());
+
+    controller.markRendered(newer);
+    assert(!controller.landingPending());
+}
+
+void playerThatNeverSoughtWantsNoLanding() {
+    SeekController controller;
+
+    assert(!controller.landingPending());
+}
+
 void test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush() {
     DecoderGate gate;
 
@@ -450,6 +481,9 @@ int main() {
     newerRequestNotYetTakenKeepsTheTakenSeeksTime();
     seekNotYetTakenHasNoTimeSinceTaken();
     playerThatNeverSoughtHasNoTimeSinceTaken();
+    takenSeekWantsALandingUntilItsFrameLands();
+    landingOfAnOlderSeekAfterANewerTakeStillWantsTheNewerLanding();
+    playerThatNeverSoughtWantsNoLanding();
     test_P15_normal_freshDecoderTakesFirstKeyframeWithoutFlush();
     test_P15_normal_laterSeekFlushesBeforeItsKeyframeAndNeverAfter();
     test_P15_edge_newSeekDropsPacketsUntilItsKeyframe();

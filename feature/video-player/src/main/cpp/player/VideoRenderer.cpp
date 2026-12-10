@@ -69,7 +69,7 @@ bool VideoRenderer::openDecoder() {
 }
 
 bool VideoRenderer::wantsFrames() const {
-    return decoderReady_ && (playback_.playing || playback_.pendingImmediateFrame);
+    return decoderReady_ && (playback_.playing || presenter_.landingPending());
 }
 
 void VideoRenderer::process(TaggedPacket tagged) {

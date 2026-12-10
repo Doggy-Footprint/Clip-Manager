@@ -75,6 +75,11 @@ public:
         return result;
     }
 
+    bool landingPending() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return taken_.has_value() && rendered_ < taken_->generation;
+    }
+
     std::optional<Time::duration> sinceTaken(uint64_t generation, Time at = now()) const {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!taken_.has_value() || taken_->generation != generation) return std::nullopt;
