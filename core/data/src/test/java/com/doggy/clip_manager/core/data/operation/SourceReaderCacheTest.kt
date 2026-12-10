@@ -4,11 +4,26 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +123,31 @@ class SourceReaderCacheTest {
     }
 
     @Test
+    fun localFile_ofContentCancelledMidCopy_stopsCopyingAndLeavesNoFile() = runBlocking {
+        val fifo = File(tempFolder.root, "sent.zip")
+        check(ProcessBuilder("mkfifo", fifo.path).start().waitFor() == 0)
+        val source = FileOperationSource.Content(TestMediaContentProvider.registerStream("sent", fifo).toString(), "photos.zip")
+        val fed = AtomicLong()
+        val feeding = AtomicBoolean(true)
+        val feeder = thread { feedEndlessly(fifo, fed, feeding) }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val copy = scope.launch { SourceReader(context, archives).localFile(source) }
+            withTimeout(10_000) { while (fed.get() < BYTES_FED_BEFORE_CANCEL) delay(5) }
+
+            copy.cancel()
+            val stopped = withTimeoutOrNull(2_000) { copy.join() } != null
+
+            assertTrue("copy still running 2 s after cancel", stopped)
+            assertEquals(emptyList<File>(), cachedFiles())
+        } finally {
+            feeding.set(false)
+            feeder.join(10_000)
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun localFile_inANewProcess_clearsCopiesAnEarlierOneLeft() = runTest {
         val left = File(viewerCache, "from-an-earlier-run/old.jpg").apply {
             parentFile?.mkdirs()
@@ -118,5 +158,22 @@ class SourceReaderCacheTest {
 
         assertFalse(left.exists())
         assertEquals(1, cachedFiles().size)
+    }
+
+    private fun feedEndlessly(fifo: File, fed: AtomicLong, feeding: AtomicBoolean) {
+        val chunk = ByteArray(64 * 1024)
+        try {
+            FileOutputStream(fifo).use { out ->
+                while (feeding.get()) {
+                    out.write(chunk)
+                    fed.addAndGet(chunk.size.toLong())
+                }
+            }
+        } catch (_: IOException) {
+        }
+    }
+
+    private companion object {
+        const val BYTES_FED_BEFORE_CANCEL = 4L * 1024 * 1024
     }
 }

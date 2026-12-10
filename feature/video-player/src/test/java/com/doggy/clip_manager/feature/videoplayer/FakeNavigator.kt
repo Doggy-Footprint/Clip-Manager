@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.videoplayer
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
+import com.doggy.clip_manager.core.model.FileOperationSource
 
 internal class FakeNavigator(override var openState: OpenState = OpenState()) : ExtensionNavigator {
     override val isFullscreen: Boolean = false
@@ -28,6 +29,12 @@ internal class FakeNavigator(override var openState: OpenState = OpenState()) : 
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit
+
+    override val browsing: FileOperationSource? = null
+
+    override fun browse(archive: FileOperationSource) = Unit
+
+    override fun consumeBrowse() = Unit
 }
 
 internal fun video(name: String) = OpenRequest.Video("/sdcard/test/video/$name")

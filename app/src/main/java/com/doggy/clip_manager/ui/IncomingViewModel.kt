@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.data.repository.FileRepository
-import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.extension.Incoming
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -25,17 +25,17 @@ class IncomingViewModel @Inject constructor(
     storage: FileRepository,
 ) : ViewModel() {
     private val views = Channel<Pair<Uri, String?>>(Channel.UNLIMITED)
-    private val opened = Channel<OpenRequest>(Channel.UNLIMITED)
+    private val routed = Channel<Incoming>(Channel.UNLIMITED)
     private val files = IncomingFiles(context, storage)
 
-    val requests: Flow<OpenRequest> = opened.receiveAsFlow()
+    val routes: Flow<Incoming> = routed.receiveAsFlow()
 
     init {
         viewModelScope.launch {
             for ((uri, type) in views) {
-                val request = withContext(Dispatchers.IO) { files.read(uri, type)?.openRequest() }
-                if (request != null) {
-                    opened.send(request)
+                val route = withContext(Dispatchers.IO) { files.read(uri, type)?.route() }
+                if (route != null) {
+                    routed.send(route)
                 } else {
                     Toast.makeText(context, R.string.incoming_open_failed, Toast.LENGTH_SHORT).show()
                 }

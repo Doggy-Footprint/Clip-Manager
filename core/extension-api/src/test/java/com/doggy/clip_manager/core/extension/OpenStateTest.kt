@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.extension
 
 import androidx.compose.runtime.saveable.SaverScope
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -181,6 +182,16 @@ class OpenStateTest {
         val restored = overlays.map { restore(save(OpenState().open(clipA).open(it))).overlay }
 
         assertEquals(overlays, restored)
+    }
+
+    @Test
+    fun saverRoundTrip_keepsAViewerChosenOverTheFileName() {
+        val pictures = OpenRequest.File(FileOperationSource.Content("content://chat/4", "photos.zip"), ViewerKind.CBZ)
+
+        val restored = restore(save(OpenState().open(clipA).open(pictures))).overlay
+
+        assertEquals(pictures, restored)
+        assertEquals(ViewerKind.CBZ, restored?.kind)
     }
 
     @Test

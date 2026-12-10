@@ -63,6 +63,7 @@ class ViewerFileActionsHostTest {
         settingsTarget = mutableStateOf(null),
         open = mutableStateOf(OpenState()),
         fullscreen = mutableStateOf(false),
+        pendingBrowse = mutableStateOf(null),
     )
 
     private fun photo(name: String, byte: Byte): OpenRequest.File =

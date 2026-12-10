@@ -114,6 +114,12 @@ internal class FakeNavigator(current: OpenRequest, queue: List<OpenRequest> = em
     override fun setFullscreen(fullscreen: Boolean) = Unit
 
     override fun openSettings(sectionId: String?) = Unit
+
+    override val browsing: FileOperationSource? = null
+
+    override fun browse(archive: FileOperationSource) = Unit
+
+    override fun consumeBrowse() = Unit
 }
 
 internal val FakeNavigator.current: OpenRequest get() = checkNotNull(openState.current)

@@ -19,6 +19,12 @@ class TestMediaContentProvider : ContentProvider() {
         private val modifiedMillis = mutableMapOf<String, Long>()
         private val deniedIds = mutableSetOf<String>()
         private val readOnlyIds = mutableSetOf<String>()
+        private val streamed = mutableMapOf<String, File>()
+
+        fun registerStream(id: String, file: File): Uri {
+            streamed[id] = file
+            return Uri.parse("content://$AUTHORITY/media/$id")
+        }
 
         fun register(id: String, displayName: String, bytes: ByteArray, modifiedMillis: Long = 0L): Uri {
             storage[id] = displayName to bytes
@@ -46,6 +52,7 @@ class TestMediaContentProvider : ContentProvider() {
             modifiedMillis.clear()
             deniedIds.clear()
             readOnlyIds.clear()
+            streamed.clear()
         }
     }
 
@@ -69,6 +76,7 @@ class TestMediaContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val id = idOf(uri)
         if (id in deniedIds) throw SecurityException("permission denied for $id")
+        streamed[id]?.let { return ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
         val entry = storage[id] ?: throw FileNotFoundException("no such content: $uri")
         val temp = File.createTempFile("provider-$id", ".bin")
         temp.deleteOnExit()
