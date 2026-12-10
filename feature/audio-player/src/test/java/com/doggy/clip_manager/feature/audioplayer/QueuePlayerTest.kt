@@ -205,6 +205,22 @@ class QueuePlayerTest {
     }
 
     @Test
+    fun aFileRevisitedWhileShuffled_countsOnlyAtItsLatestPlayAfterAPlaylistChange() {
+        val player = at(a, seed = 11)
+        player.shuffleModeEnabled = true
+        val (second, third) = player.walk(2).drop(1)
+        player.seekToPrevious()
+        player.seekToNext()
+        val grown = audios + audio("e.mp3")
+
+        player.setMediaItems(grown.map(OpenRequest.File::mediaItem), grown.indexOf(third), C.TIME_UNSET)
+        val back = List(2) { player.seekToPrevious().let { player.current(grown) } }
+
+        assertEquals(listOf(second, a), back)
+        assertFalse(player.hasPreviousMediaItem())
+    }
+
+    @Test
     fun shuffleOnAgain_keepsOnlyTheFilePlayedJustBefore() {
         val player = at(a, seed = 11)
         player.seekToNext()
