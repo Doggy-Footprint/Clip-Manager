@@ -7,7 +7,7 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-private const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
+internal const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
 private const val SNIFF_BYTES = 4_096
 private val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
 private val UTF16LE_BOM = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
@@ -114,12 +114,17 @@ private fun sidecars(videoPath: String): List<Sidecar> {
     }
 }
 
-internal fun parseSubtitleFile(fileName: String, bytes: ByteArray, fileLanguage: String? = null): List<ExternalSubtitles> {
+internal fun parseSubtitleFile(
+    fileName: String,
+    bytes: ByteArray,
+    fileLanguage: String? = null,
+    source: String = fileName,
+): List<ExternalSubtitles> {
     val format = SubtitleFormat.of(fileName) ?: return emptyList()
     return format.parse(decodeSubtitle(bytes)).mapNotNull { parsed ->
         val track = SubtitleTrack(parsed.cues).takeUnless { it.isEmpty } ?: return@mapNotNull null
         ExternalSubtitles(
-            key = listOfNotNull(fileName, parsed.id).joinToString("#"),
+            key = listOfNotNull(source, parsed.id).joinToString("#"),
             label = listOfNotNull(fileName, languageName(parsed.language) ?: parsed.name).joinToString(" · "),
             language = languageCode(parsed.language) ?: fileLanguage,
             track = track,

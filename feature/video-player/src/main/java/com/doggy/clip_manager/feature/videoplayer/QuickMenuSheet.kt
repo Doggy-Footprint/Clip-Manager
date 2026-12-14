@@ -51,6 +51,7 @@ internal fun QuickMenuSheet(
     onAudioTrackChange: (streamIndex: Int) -> Unit,
     onSubtitleChange: (SubtitleChoice) -> Unit,
     onSubtitleOffsetChange: (offsetMs: Long) -> Unit,
+    onOpenSubtitleFile: () -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onSpeedChange: (Float) -> Unit,
     onDismiss: () -> Unit,
@@ -62,7 +63,7 @@ internal fun QuickMenuSheet(
             SectionTitle(R.string.feature_video_player_speed_title)
             SpeedChoices(uiState.speed, onSpeedChange)
             AudioTrackSection(uiState.tracks, onAudioTrackChange)
-            SubtitleSection(uiState.tracks, onSubtitleChange, onSubtitleOffsetChange)
+            SubtitleSection(uiState.tracks, onSubtitleChange, onSubtitleOffsetChange, onOpenSubtitleFile)
             SectionTitle(R.string.feature_video_player_repeat_title)
             Column(Modifier.selectableGroup()) {
                 RepeatMode.entries.forEach { mode ->
