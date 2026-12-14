@@ -21,7 +21,7 @@ private fun OpenRequest.record(): List<String>? = when (this) {
         is FileOperationSource.Local -> fields(SavedRequest.LOCAL, source.file.path)
         is FileOperationSource.Content -> fields(SavedRequest.CONTENT, source.uri, source.name)
         is FileOperationSource.Archived -> fields(SavedRequest.ARCHIVED, source.archive.path, source.path).takeIf { source.password == null }
-    }
+    }.takeIf { password == null }
 }?.plus(kind.name)
 
 private fun requestOf(record: List<String>): OpenRequest {
