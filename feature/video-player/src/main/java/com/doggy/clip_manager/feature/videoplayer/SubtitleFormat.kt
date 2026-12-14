@@ -13,6 +13,7 @@ internal enum class SubtitleFormat(val extensions: Set<String>, val parse: (Stri
     SUBRIP(setOf("srt"), { listOf(ParsedTrack(parseSrt(it))) }),
     WEBVTT(setOf("vtt"), { listOf(ParsedTrack(parseVtt(it))) }),
     SUBSTATION_ALPHA(setOf("ass", "ssa"), { listOf(ParsedTrack(parseSubStation(it))) }),
+    SAMI(setOf("smi", "sami"), ::parseSami),
     ;
 
     companion object {
