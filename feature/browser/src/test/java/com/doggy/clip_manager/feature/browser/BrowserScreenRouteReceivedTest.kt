@@ -6,12 +6,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -145,12 +148,28 @@ class BrowserScreenRouteReceivedTest {
         assertFalse(shows("a.png"))
     }
 
+    private fun selectWithEveryBarAction(name: String) {
+        composeTestRule.onNodeWithText(name).performTouchInput { longClick() }
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
+        if (composeTestRule.onAllNodesWithContentDescription("더보기").fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onNodeWithContentDescription("더보기").performClick()
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    private fun assertBarOffersNoMoveOrDelete() {
+        assertFalse(shows("이동"))
+        assertFalse(shows("삭제"))
+        assertTrue(shows("복사"))
+        assertTrue(shows("ZIP"))
+        assertTrue(shows("정보"))
+    }
+
     @Test
-    fun aSentZip_refusesMoveDeleteRenameAndPaste() {
+    fun aSentZip_offersNoMoveDeleteRenameOrPaste() {
         val zip = zipOf(sender, "photos.zip", "a.png", "b.png")
         showRouteInMovies()
         receive(send("photos", zip), "a.png")
-        val readOnly = composeTestRule.activity.getString(R.string.feature_browser_archive_read_only)
 
         composeTestRule.onNodeWithContentDescription("a.png 메뉴").performClick()
         composeTestRule.waitForIdle()
@@ -160,17 +179,42 @@ class BrowserScreenRouteReceivedTest {
         tap("복사")
         assertFalse(shows("붙여넣기"))
 
-        composeTestRule.onNodeWithText("b.png").performTouchInput { longClick() }
-        tap("이동")
-        composeTestRule.waitRunningMain(5_000) { shows(readOnly) }
-        composeTestRule.waitRunningMain(10_000) { !shows(readOnly) }
-        tap("삭제")
-        composeTestRule.waitRunningMain(5_000) { shows(readOnly) }
+        selectWithEveryBarAction("b.png")
 
-        assertTrue(shows("선택 해제 (1)"))
-        assertTrue(shows("b.png"))
+        assertBarOffersNoMoveOrDelete()
         assertEquals(setOf("a.png", "b.png"), ZipFile(zip).use { file -> file.entries().toList().map { it.name }.toSet() })
         assertFalse(shows("붙여넣기"))
+    }
+
+    @Test
+    fun anEncryptedZipInAFolder_offersNoMoveOrDeleteInTheSelectionBar() {
+        File(movies, "secret.zip").outputStream().use { out ->
+            checkNotNull(javaClass.getResourceAsStream("/archives/secret.zip")).use { it.copyTo(out) }
+        }
+        showRouteInMovies()
+        tap("secret.zip")
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("route-secret")
+        tap("확인")
+        composeTestRule.waitRunningMain(10_000) { shows("inside.txt") }
+
+        selectWithEveryBarAction("inside.txt")
+
+        assertBarOffersNoMoveOrDelete()
+    }
+
+    @Test
+    fun aZipInAFolder_stillOffersMoveAndDeleteInTheSelectionBar() {
+        zipOf(movies, "notes.zip", "todo.txt", "done.txt")
+        showRouteInMovies()
+        tap("notes.zip")
+        composeTestRule.waitRunningMain(5_000) { shows("todo.txt") }
+
+        selectWithEveryBarAction("todo.txt")
+
+        assertTrue(shows("이동"))
+        assertTrue(shows("삭제"))
+        assertTrue(shows("복사"))
     }
 
     @Test
