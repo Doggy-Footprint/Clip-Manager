@@ -85,7 +85,7 @@ internal fun BrowserScreen(
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
-    onOpenComic: (FileOperationSource) -> Unit = {},
+    onOpenComic: (ArchiveLocation) -> Unit = {},
     onReadOnlyEdit: () -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
@@ -180,7 +180,7 @@ internal fun BrowserScreen(
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
                     bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
-                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive.source) } },
+                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive) } },
                 )
             }
             if (operations != null) {

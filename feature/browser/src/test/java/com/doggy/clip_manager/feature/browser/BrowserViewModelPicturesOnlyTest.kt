@@ -1,12 +1,9 @@
 package com.doggy.clip_manager.feature.browser
 
 import androidx.lifecycle.viewModelScope
-import com.doggy.clip_manager.core.data.operation.ArchiveFailure
-import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
-import java.util.Collections
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -61,18 +58,8 @@ class BrowserViewModelPicturesOnlyTest {
         return target
     }
 
-    private class LockedArchives : ArchiveRepository() {
-        val pathsListedWithPassword: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
-
-        override suspend fun list(archive: File, path: String, password: CharArray?): ArchiveListing {
-            if (password == null) return ArchiveListing(emptyList(), readOnly = true, failureReason = ArchiveFailure.PASSWORD_REQUIRED)
-            pathsListedWithPassword += path
-            return super.list(archive, path, null)
-        }
-    }
-
-    private suspend fun TestScope.opened(zip: File, archives: ArchiveRepository = ArchiveRepository(), password: CharArray? = null): ArchiveLocation {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+    private suspend fun TestScope.opened(zip: File, password: CharArray? = null): ArchiveLocation {
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
             .also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         viewModel.openArchive(zip, password)
@@ -105,19 +92,16 @@ class BrowserViewModelPicturesOnlyTest {
     }
 
     @Test
-    fun openArchive_withAPassword_isNotOfferedAsAComic() = runTest {
-        val locked = zipOf("locked.zip", "001.png", "chapter 2/", "chapter 2/002.png")
+    fun openArchive_withThePassword_ofPicturesInFolders_isPicturesOnly() = runTest {
+        val locked = encryptedZipOf(home, "locked.zip", "secret", "001.png", "chapter 2/002.png", "chapter 3/003.webp")
 
-        assertEquals(false, opened(locked, LockedArchives(), "secret".toCharArray()).picturesOnly)
+        assertEquals(true, opened(locked, "secret".toCharArray()).picturesOnly)
     }
 
     @Test
-    fun openArchive_withAPassword_readsNoFolderBeyondTheOneShown() = runTest {
-        val archives = LockedArchives()
-        val locked = zipOf("locked.zip", "001.png", "chapter 2/", "chapter 2/002.png", "chapter 3/", "chapter 3/003.png")
+    fun openArchive_withThePassword_andAnyOtherFileDeepInside_isNotPicturesOnly() = runTest {
+        val locked = encryptedZipOf(home, "locked.zip", "secret", "001.png", "extras/002.png", "extras/deeper/readme.txt")
 
-        opened(locked, archives, "secret".toCharArray())
-
-        assertEquals(setOf(""), archives.pathsListedWithPassword.toSet())
+        assertEquals(false, opened(locked, "secret".toCharArray()).picturesOnly)
     }
 }

@@ -166,7 +166,7 @@ fun BrowserScreenRoute(
             nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
-            onOpenComic = { source -> navigator.open(OpenRequest.File(source, ViewerKind.CBZ)) },
+            onOpenComic = { archive -> navigator.open(OpenRequest.File(archive.source, ViewerKind.CBZ, archive.password)) },
             onReadOnlyEdit = { scope.launch { snackbarHostState.showSnackbar(readOnlyText) } },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
