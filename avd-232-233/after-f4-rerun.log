@@ -1,0 +1,20 @@
+Success
+    versionName=1.0
+== f4m
+f4m uri=content://media/external/file/1000009382
+f4m-breadcrumb test: present
+f4m-breadcrumb 내장 저장소: present
+f4m crash-lines=0 app-crash-lines=0 new-anr=[]
+== f4
+f4 uri=content://com.android.shell/bugreports/received_mixed.zip sent as uid 2000 with --grant-read-uri-permission
+f4-breadcrumb received_mixed.zip: present
+f4-breadcrumb test: absent
+f4-breadcrumb 내장 저장소: absent
+f4 공유: present
+f4 복사: present
+f4 이동: absent
+f4 삭제: absent
+f4 ZIP: present
+f4 정보: present
+f4 더보기: absent
+f4 crash-lines=0 app-crash-lines=0 new-anr=[]
