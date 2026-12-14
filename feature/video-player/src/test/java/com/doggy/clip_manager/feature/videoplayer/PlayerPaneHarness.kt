@@ -32,6 +32,7 @@ internal object Desc {
     const val CLOSE = "뒤로"
     const val PLAY = "재생"
     const val PAUSE = "일시정지"
+    const val PICTURE_IN_PICTURE = "화면 속 화면"
 }
 
 internal fun desc(d: String): SemanticsMatcher = hasContentDescription(d)

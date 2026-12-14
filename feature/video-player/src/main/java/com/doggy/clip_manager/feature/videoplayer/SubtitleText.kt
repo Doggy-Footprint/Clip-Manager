@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.videoplayer
 
+import androidx.annotation.DimenRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,14 +12,21 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextAlign
 
+internal enum class SubtitlePlacement(@DimenRes val sideInset: Int, @DimenRes val bottomInset: Int) {
+    ABOVE_CONTROLS(R.dimen.feature_video_player_subtitle_padding_horizontal, R.dimen.feature_video_player_subtitle_bottom_above_controls),
+    BOTTOM(R.dimen.feature_video_player_subtitle_padding_horizontal, R.dimen.feature_video_player_subtitle_bottom),
+    PICTURE_IN_PICTURE(R.dimen.feature_video_player_subtitle_inset_picture_in_picture, R.dimen.feature_video_player_subtitle_inset_picture_in_picture),
+}
+
 @Composable
-internal fun SubtitleText(text: String, controlsVisible: Boolean, modifier: Modifier = Modifier) {
+internal fun SubtitleText(text: String, placement: SubtitlePlacement, modifier: Modifier = Modifier) {
     val shadowRadius = dimensionResource(R.dimen.feature_video_player_subtitle_shadow_radius).value
+    val style = if (placement == SubtitlePlacement.PICTURE_IN_PICTURE) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleLarge
     Text(
         text = text,
         textAlign = TextAlign.Center,
         color = colorResource(R.color.feature_video_player_content),
-        style = MaterialTheme.typography.titleLarge.copy(
+        style = style.copy(
             shadow = Shadow(
                 color = colorResource(R.color.feature_video_player_subtitle_shadow),
                 offset = Offset(shadowRadius / 2, shadowRadius / 2),
@@ -26,11 +34,9 @@ internal fun SubtitleText(text: String, controlsVisible: Boolean, modifier: Modi
             ),
         ),
         modifier = modifier.padding(
-            start = dimensionResource(R.dimen.feature_video_player_subtitle_padding_horizontal),
-            end = dimensionResource(R.dimen.feature_video_player_subtitle_padding_horizontal),
-            bottom = dimensionResource(
-                if (controlsVisible) R.dimen.feature_video_player_subtitle_bottom_above_controls else R.dimen.feature_video_player_subtitle_bottom,
-            ),
+            start = dimensionResource(placement.sideInset),
+            end = dimensionResource(placement.sideInset),
+            bottom = dimensionResource(placement.bottomInset),
         ),
     )
 }

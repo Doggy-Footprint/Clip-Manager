@@ -10,7 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
-    testImplementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
 }

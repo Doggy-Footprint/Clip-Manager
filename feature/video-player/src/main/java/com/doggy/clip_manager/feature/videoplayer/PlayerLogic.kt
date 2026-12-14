@@ -40,4 +40,5 @@ internal data class PlayerUiState(
     val tracks: TrackChoices = TrackChoices(),
     val subtitleText: String? = null,
     val speed: Float = NORMAL_SPEED,
+    val pictureInPicture: Boolean = false,
 )

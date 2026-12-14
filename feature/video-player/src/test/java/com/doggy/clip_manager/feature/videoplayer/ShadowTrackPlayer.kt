@@ -41,6 +41,12 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
+    fun nativeVideoWidth(handle: Long): Int = videoWidth
+
+    @Implementation
+    fun nativeVideoHeight(handle: Long): Int = videoHeight
+
+    @Implementation
     fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 1, 1, 1, 0)
 
     @Implementation
@@ -75,6 +81,8 @@ class ShadowTrackPlayer {
         var positionReads = 0
         var durationMs = DURATION_MS
         var positionMs = POSITION_MS
+        var videoWidth = 0
+        var videoHeight = 0
         var audioTrack = 1
         val selectedAudio = mutableListOf<Int>()
         val seeks = mutableListOf<Pair<Long, Int>>()
@@ -86,6 +94,8 @@ class ShadowTrackPlayer {
             positionReads = 0
             durationMs = DURATION_MS
             positionMs = POSITION_MS
+            videoWidth = 0
+            videoHeight = 0
             audioTrack = 1
             selectedAudio.clear()
             seeks.clear()

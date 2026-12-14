@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -38,6 +40,7 @@ internal fun PlayerTopBar(
     onOpenBookmarks: () -> Unit,
     onToggleFavorite: () -> Unit,
     onStartEdit: (() -> Unit)?,
+    onEnterPictureInPicture: (() -> Unit)?,
     onOpenQuickMenu: () -> Unit,
 ) {
     val contentColor = colorResource(R.color.feature_video_player_content)
@@ -89,6 +92,11 @@ internal fun PlayerTopBar(
                 if (onStartEdit != null) {
                     IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
                         Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
+                    }
+                }
+                if (onEnterPictureInPicture != null) {
+                    IconButton(onClick = onEnterPictureInPicture, enabled = uiState.opened, colors = iconColors) {
+                        Icon(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.feature_video_player_picture_in_picture))
                     }
                 }
                 IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
