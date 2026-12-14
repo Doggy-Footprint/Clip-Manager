@@ -18,6 +18,7 @@ internal data class TrackChoices(
     val subtitles: List<MediaTrack> = emptyList(),
     val externalSubtitles: List<String> = emptyList(),
     val subtitle: SubtitleChoice = SubtitleChoice.Off,
+    val subtitleOffsetMs: Long = 0L,
 )
 
 internal fun preferredSubtitle(subtitles: List<MediaTrack>, deviceLanguage: String): SubtitleChoice {

@@ -55,6 +55,7 @@ class PlayerViewModel @Inject internal constructor(
             subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
             externalSubtitles = externalSubtitles.map { it.fileName },
             subtitle = subtitleChoice,
+            subtitleOffsetMs = subtitleOffsetMs,
         )
     internal val speed: Float get() = speedSession.speed
     private var startJob: Job? = null
