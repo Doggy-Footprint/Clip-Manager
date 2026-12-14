@@ -1,0 +1,62 @@
+Success
+    versionName=1.0
+== f1
+f1 만화로 보기: present
+f1 1/6: present
+f1 암호: absent
+f1 2/6: absent
+f1-next 1/6: absent
+f1-next 2/6: present
+f1-back 1/6: absent
+f1-back 2/6: absent
+f1-back ch1: present
+f1-back locked_comic.zip: present
+f1 crash-lines=0 app-crash-lines=0 new-anr=[]
+== f2
+f2 공유: present
+f2 복사: present
+f2 이동: absent
+f2 삭제: absent
+f2 ZIP: present
+f2 정보: present
+f2 더보기: absent
+f2 crash-lines=0 app-crash-lines=0 new-anr=[]
+== f3
+f3-mixed 공유: present
+f3-mixed 복사: present
+f3-mixed 이동: present
+f3-mixed 삭제: present
+f3-mixed ZIP: present
+f3-mixed 정보: present
+f3-mixed 더보기: absent
+f3-comic 만화로 보기: present
+f3-comic-opened 1/6: present
+f3-comic-opened 암호: absent
+f3 crash-lines=0 app-crash-lines=0 new-anr=[]
+== f4m
+f4m uri=content://media/external/file/1000009382
+uiautomator dump failed
+f4m NAVIGATION FAILED: entries of the MediaStore zip
+error: more than one device/emulator
+uiautomator dump failed
+- waiting for device -
+error: more than one device/emulator
+adb: more than one device/emulator
+f4m crash-lines=0 app-crash-lines=0 new-anr=[]
+- waiting for device -
+error: more than one device/emulator
+adb: more than one device/emulator
+== f4
+f4 uri=content://com.android.shell/bugreports/received_mixed.zip sent as uid 2000 with --grant-read-uri-permission
+adb: more than one device/emulator
+adb: more than one device/emulator
+adb: more than one device/emulator
+uiautomator dump failed
+f4 NAVIGATION FAILED: entries of the received zip
+error: more than one device/emulator
+uiautomator dump failed
+- waiting for device -
+error: more than one device/emulator
+adb: more than one device/emulator
+f4 crash-lines=0 app-crash-lines=0 new-anr=[]
+DONE
