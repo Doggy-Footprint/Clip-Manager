@@ -1,0 +1,15 @@
+Success
+    versionName=1.0
+== f5
+f5 공유: present
+f5 복사: present
+f5 이동: absent
+f5 삭제: absent
+f5 ZIP: present
+f5 정보: absent
+f5 더보기: present
+f5-more 이동: absent
+f5-more 삭제: absent
+f5-more ZIP: absent
+f5-more 정보: present
+f5 crash-lines=0 app-crash-lines=0 new-anr=[]
