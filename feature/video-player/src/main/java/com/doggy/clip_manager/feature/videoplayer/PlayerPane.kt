@@ -49,6 +49,7 @@ internal fun PlayerPane(
     sizeBytes: Long? = null,
     queue: PlayQueue? = null,
     fileActions: ViewerFileActions? = null,
+    allowPictureInPicture: Boolean = false,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
