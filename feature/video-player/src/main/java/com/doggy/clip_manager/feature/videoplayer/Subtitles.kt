@@ -137,19 +137,21 @@ private fun loadSidecar(sidecar: Sidecar): List<ExternalSubtitles> {
     return parseSubtitleFile(sidecar.file.name, bytes, sidecar.language)
 }
 
-internal fun loadSidecarSubtitles(videoPath: String, deviceLanguage: String): List<ExternalSubtitles> {
+internal fun loadSidecarSubtitles(videoPath: String, deviceLanguage: String): List<ExternalSubtitles> =
+    sidecars(videoPath)
+        .sortedBy { it.file.name }
+        .flatMap(::loadSidecar)
+        .sortedByLanguage(deviceLanguage)
+
+internal fun List<ExternalSubtitles>.sortedByLanguage(deviceLanguage: String): List<ExternalSubtitles> {
     val device = languageCode(deviceLanguage)
-    val rank = { subtitles: ExternalSubtitles ->
+    return sortedBy { subtitles ->
         when (subtitles.language) {
             device -> 0
             null -> 1
             else -> 2
         }
     }
-    return sidecars(videoPath)
-        .sortedBy { it.file.name }
-        .flatMap(::loadSidecar)
-        .sortedBy(rank)
 }
 
 internal fun MatchResult.millis(first: Int): Long {
