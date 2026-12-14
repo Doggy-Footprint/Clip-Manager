@@ -158,7 +158,7 @@ class SubtitlesTest {
         val video = temp.newFile("movie.mp4")
         temp.newFile("movie.ko.srt").writeText(oneCue("한국어"))
 
-        assertEquals(listOf("movie.ko.srt"), loadSidecarSubtitles(video.path, "en").map { it.fileName })
+        assertEquals(listOf("movie.ko.srt"), loadSidecarSubtitles(video.path, "en").map { it.key })
     }
 
     @Test
@@ -168,15 +168,15 @@ class SubtitlesTest {
 
         assertEquals(
             listOf("movie.ko.srt", "movie.srt", "movie.en.srt", "movie.jpn.srt"),
-            loadSidecarSubtitles(video.path, "ko").map { it.fileName },
+            loadSidecarSubtitles(video.path, "ko").map { it.key },
         )
         assertEquals(
             listOf("movie.jpn.srt", "movie.srt", "movie.en.srt", "movie.ko.srt"),
-            loadSidecarSubtitles(video.path, "ja").map { it.fileName },
+            loadSidecarSubtitles(video.path, "ja").map { it.key },
         )
         assertEquals(
             listOf("movie.srt", "movie.en.srt", "movie.jpn.srt", "movie.ko.srt"),
-            loadSidecarSubtitles(video.path, "fr").map { it.fileName },
+            loadSidecarSubtitles(video.path, "fr").map { it.key },
         )
     }
 
@@ -186,7 +186,7 @@ class SubtitlesTest {
         listOf("movie.kor.srt", "movie.en-US.srt", "movie.part2.srt", "movie.forced.srt", "moviex.ko.srt", "other.ko.srt")
             .forEach { temp.newFile(it).writeText(oneCue(it)) }
 
-        assertEquals(listOf("movie.kor.srt", "movie.en-US.srt"), loadSidecarSubtitles(video.path, "ko").map { it.fileName })
+        assertEquals(listOf("movie.kor.srt", "movie.en-US.srt"), loadSidecarSubtitles(video.path, "ko").map { it.key })
     }
 
     private fun oneCue(text: String) = "1\r\n00:00:01,000 --> 00:00:04,000\r\n$text\r\n"

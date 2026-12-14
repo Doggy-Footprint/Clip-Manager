@@ -48,10 +48,10 @@ internal fun SubtitleSection(choices: TrackChoices, onSelect: (SubtitleChoice) -
             summary = if (nothingToShow) stringResource(R.string.feature_video_player_subtitles_none) else null,
             selected = choices.subtitle == SubtitleChoice.Off,
         ) { onSelect(SubtitleChoice.Off) }
-        choices.externalSubtitles.forEach { fileName ->
-            val choice = SubtitleChoice.External(fileName)
+        choices.externalSubtitles.forEach { subtitles ->
+            val choice = SubtitleChoice.External(subtitles.key)
             ChoiceRow(
-                title = fileName,
+                title = subtitles.label,
                 summary = stringResource(R.string.feature_video_player_subtitles_external),
                 selected = choices.subtitle == choice,
             ) { onSelect(choice) }

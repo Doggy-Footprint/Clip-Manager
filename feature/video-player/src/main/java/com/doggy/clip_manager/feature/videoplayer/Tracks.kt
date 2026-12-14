@@ -8,7 +8,7 @@ import java.util.MissingResourceException
 
 internal sealed interface SubtitleChoice {
     data object Off : SubtitleChoice
-    data class External(val fileName: String) : SubtitleChoice
+    data class External(val key: String) : SubtitleChoice
     data class Embedded(val streamIndex: Int) : SubtitleChoice
 }
 
@@ -16,7 +16,7 @@ internal data class TrackChoices(
     val audio: List<MediaTrack> = emptyList(),
     val selectedAudio: Int? = null,
     val subtitles: List<MediaTrack> = emptyList(),
-    val externalSubtitles: List<String> = emptyList(),
+    val externalSubtitles: List<ExternalSubtitles> = emptyList(),
     val subtitle: SubtitleChoice = SubtitleChoice.Off,
     val subtitleOffsetMs: Long = 0L,
 )
