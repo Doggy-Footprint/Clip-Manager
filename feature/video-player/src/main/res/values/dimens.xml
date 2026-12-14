@@ -21,4 +21,5 @@
     <dimen name="feature_video_player_subtitle_bottom">32dp</dimen>
     <dimen name="feature_video_player_subtitle_bottom_above_controls">136dp</dimen>
     <dimen name="feature_video_player_subtitle_shadow_radius">4dp</dimen>
+    <dimen name="feature_video_player_subtitle_inset_picture_in_picture">8dp</dimen>
 </resources>
