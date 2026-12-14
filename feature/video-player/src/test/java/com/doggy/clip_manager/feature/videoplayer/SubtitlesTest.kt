@@ -189,5 +189,26 @@ class SubtitlesTest {
         assertEquals(listOf("movie.kor.srt", "movie.en-US.srt"), loadSidecarSubtitles(video.path, "ko").map { it.key })
     }
 
+    @Test
+    fun sidecarsInEveryFormat_rankEachTrackByItsLanguage() {
+        val video = temp.newFile("movie.mp4")
+        temp.newFile("movie.smi").writeBytes(koreanAndEnglishSami)
+        temp.newFile("movie.en.vtt").writeText("WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nfrom vtt\n")
+        temp.newFile("movie.ass").writeText(
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
+                "Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,from ass\n",
+        )
+
+        val korean = loadSidecarSubtitles(video.path, "ko")
+
+        assertEquals(listOf("movie.smi#KRCC", "movie.ass", "movie.en.vtt", "movie.smi#ENCC"), korean.map { it.key })
+        assertEquals(listOf("movie.smi · 한국어", "movie.ass", "movie.en.vtt", "movie.smi · 영어"), korean.map { it.label })
+        assertEquals(listOf("안녕하세요", "from ass", "from vtt", "Hello there"), korean.map { it.track.textAt(2_000) })
+        assertEquals(
+            listOf("movie.en.vtt", "movie.smi#ENCC", "movie.ass", "movie.smi#KRCC"),
+            loadSidecarSubtitles(video.path, "en").map { it.key },
+        )
+    }
+
     private fun oneCue(text: String) = "1\r\n00:00:01,000 --> 00:00:04,000\r\n$text\r\n"
 }
