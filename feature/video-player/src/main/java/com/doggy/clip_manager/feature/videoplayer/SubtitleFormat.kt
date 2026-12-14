@@ -11,6 +11,7 @@ internal data class ParsedTrack(
 
 internal enum class SubtitleFormat(val extensions: Set<String>, val parse: (String) -> List<ParsedTrack>) {
     SUBRIP(setOf("srt"), { listOf(ParsedTrack(parseSrt(it))) }),
+    WEBVTT(setOf("vtt"), { listOf(ParsedTrack(parseVtt(it))) }),
     ;
 
     companion object {
