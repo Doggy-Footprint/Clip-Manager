@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -116,9 +117,9 @@ class BrowserScreenRoutePasswordTest {
         composeTestRule.onNode(hasSetTextAction()).performTextInput(correctPassword)
         composeTestRule.onNodeWithText("확인").performClick()
         composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value == null }
-        composeTestRule.waitForIdle()
+        archives.listingMayFinish.complete(Unit)
 
-        composeTestRule.onNodeWithText("inside.txt").assertExists()
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("inside.txt").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
