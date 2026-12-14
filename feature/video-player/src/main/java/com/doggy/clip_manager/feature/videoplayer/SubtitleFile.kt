@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.videoplayer
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.StringRes
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -12,7 +13,12 @@ internal sealed interface SubtitleFile {
     data class Loaded(val uri: String, val subtitles: List<ExternalSubtitles>) : SubtitleFile
 }
 
-internal enum class SubtitleFileFailure : SubtitleFile { UNSUPPORTED, TOO_LARGE, NO_CUES, READ_FAILED }
+internal enum class SubtitleFileFailure(@StringRes val message: Int) : SubtitleFile {
+    UNSUPPORTED(R.string.feature_video_player_subtitle_file_unsupported),
+    TOO_LARGE(R.string.feature_video_player_subtitle_file_too_large),
+    NO_CUES(R.string.feature_video_player_subtitle_file_no_cues),
+    READ_FAILED(R.string.feature_video_player_subtitle_file_read_failed),
+}
 
 internal fun ContentResolver.readSubtitleFile(uri: Uri): SubtitleFile {
     try {

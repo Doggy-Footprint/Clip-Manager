@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -115,6 +116,12 @@ private fun PlayerContent(
     var aspectMode by remember { mutableStateOf(aspectPreference.mode) }
     val subtitleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.addSubtitleFile { context.contentResolver.readSubtitleFile(uri) }
+    }
+    val subtitleFileFailure = viewModel.subtitleFileFailure
+    LaunchedEffect(subtitleFileFailure) {
+        val failure = subtitleFileFailure ?: return@LaunchedEffect
+        Toast.makeText(context, failure.message, Toast.LENGTH_SHORT).show()
+        viewModel.consumeSubtitleFileFailure()
     }
 
     LaunchedEffect(viewModel.resumedAtMs) {

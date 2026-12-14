@@ -50,6 +50,8 @@ class PlayerViewModel @Inject internal constructor(
     private val externalSubtitles: List<ExternalSubtitles> get() = sidecarSubtitles + pickedSubtitles.values.flatten()
     internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
     internal var subtitleOffsetMs: Long by mutableLongStateOf(0L)
+    internal var subtitleFileFailure: SubtitleFileFailure? by mutableStateOf(null)
+        private set
     internal val trackChoices: TrackChoices
         get() = TrackChoices(
             audio = tracks.filter { it.kind == TrackKind.AUDIO },
@@ -86,6 +88,7 @@ class PlayerViewModel @Inject internal constructor(
         pickedSubtitles = emptyMap()
         subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
         subtitleOffsetMs = 0L
+        subtitleFileFailure = null
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
@@ -138,11 +141,19 @@ class PlayerViewModel @Inject internal constructor(
     internal fun addSubtitleFile(read: () -> SubtitleFile) {
         subtitleFileJob?.cancel()
         subtitleFileJob = viewModelScope.launch {
-            val file = withContext(Dispatchers.IO) { read() } as? SubtitleFile.Loaded ?: return@launch
-            val ranked = file.subtitles.sortedByLanguage(Locale.getDefault().language)
-            pickedSubtitles = pickedSubtitles + (file.uri to ranked)
-            subtitleChoice = SubtitleChoice.External(ranked.first().key)
+            when (val file = withContext(Dispatchers.IO) { read() }) {
+                is SubtitleFileFailure -> subtitleFileFailure = file
+                is SubtitleFile.Loaded -> {
+                    val ranked = file.subtitles.sortedByLanguage(Locale.getDefault().language)
+                    pickedSubtitles = pickedSubtitles + (file.uri to ranked)
+                    subtitleChoice = SubtitleChoice.External(ranked.first().key)
+                }
+            }
         }
+    }
+
+    internal fun consumeSubtitleFileFailure() {
+        subtitleFileFailure = null
     }
 
     internal fun subtitleAt(positionMs: Long): String? {
