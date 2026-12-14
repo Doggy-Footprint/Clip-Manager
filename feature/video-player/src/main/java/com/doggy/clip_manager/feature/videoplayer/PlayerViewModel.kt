@@ -53,7 +53,7 @@ class PlayerViewModel @Inject internal constructor(
             audio = tracks.filter { it.kind == TrackKind.AUDIO },
             selectedAudio = audioTrack,
             subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
-            externalSubtitles = externalSubtitles.map { it.fileName },
+            externalSubtitles = externalSubtitles,
             subtitle = subtitleChoice,
             subtitleOffsetMs = subtitleOffsetMs,
         )
@@ -88,7 +88,7 @@ class PlayerViewModel @Inject internal constructor(
         subtitleJob = viewModelScope.launch {
             externalSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath, Locale.getDefault().language) }
             val preferred = externalSubtitles.firstOrNull() ?: return@launch
-            subtitleChoice = SubtitleChoice.External(preferred.fileName)
+            subtitleChoice = SubtitleChoice.External(preferred.key)
         }
     }
 
@@ -134,7 +134,7 @@ class PlayerViewModel @Inject internal constructor(
         val cueMs = positionMs - subtitleOffsetMs
         return when (val choice = subtitleChoice) {
             SubtitleChoice.Off -> null
-            is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.fileName == choice.fileName }?.track?.textAt(cueMs)
+            is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.key == choice.key }?.track?.textAt(cueMs)
             is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, cueMs)
         }
     }
