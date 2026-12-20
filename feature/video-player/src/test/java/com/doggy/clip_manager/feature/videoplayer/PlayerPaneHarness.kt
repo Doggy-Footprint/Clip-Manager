@@ -87,7 +87,9 @@ internal val fixtureTracks = TrackChoices(
         MediaTrack(3, TrackKind.SUBTITLE, language = null, title = null, playable = true),
         MediaTrack(4, TrackKind.SUBTITLE, language = "jpn", title = "PGS", playable = false),
     ),
-    externalSubtitles = listOf("Test Video.srt"),
+    externalSubtitles = listOf(
+        ExternalSubtitles(key = "Test Video.srt", label = "Test Video.srt", language = null, track = SubtitleTrack(emptyList())),
+    ),
     subtitle = SubtitleChoice.Embedded(3),
 )
 

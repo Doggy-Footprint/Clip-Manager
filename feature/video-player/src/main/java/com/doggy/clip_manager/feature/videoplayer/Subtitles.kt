@@ -7,9 +7,8 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-private const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
+internal const val MAX_SUBTITLE_BYTES = 8L * 1024 * 1024
 private const val SNIFF_BYTES = 4_096
-private const val SUBTITLE_EXTENSION = "srt"
 private val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
 private val UTF16LE_BOM = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
 private val UTF16BE_BOM = byteArrayOf(0xFE.toByte(), 0xFF.toByte())
@@ -18,10 +17,12 @@ private val LEGACY_KOREAN_CHARSETS = listOf("x-windows-949", "MS949", "EUC-KR")
 private val TIMING = Regex("""^(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})""")
 private val INDEX = Regex("""^\d+$""")
 private val MARKUP = Regex("""<[^>]*>|\{\\[^}]*\}""")
+private val ENTITY = Regex("""&([A-Za-z]+);""")
+private val NAMED_ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "nbsp" to " ", "quot" to "\"", "apos" to "'", "lrm" to "", "rlm" to "")
 
 internal data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)
 
-internal data class ExternalSubtitles(val fileName: String, val track: SubtitleTrack)
+internal data class ExternalSubtitles(val key: String, val label: String, val language: String?, val track: SubtitleTrack)
 
 internal class SubtitleTrack(cues: List<SubtitleCue>) {
     private val cues = cues.sortedBy { it.startMs }
@@ -105,7 +106,7 @@ private fun sidecars(videoPath: String): List<Sidecar> {
         val name = file.nameWithoutExtension
         val tag = name.removePrefix("$stem.")
         when {
-            !file.isFile || !file.extension.equals(SUBTITLE_EXTENSION, ignoreCase = true) -> null
+            !file.isFile || SubtitleFormat.of(file.name) == null -> null
             name == stem -> Sidecar(file, language = null)
             name.startsWith("$stem.") && LANGUAGE_TAG.matches(tag) -> languageCode(tag)?.let { Sidecar(file, it) }
             else -> null
@@ -113,32 +114,54 @@ private fun sidecars(videoPath: String): List<Sidecar> {
     }
 }
 
-private fun loadSidecar(file: File): ExternalSubtitles? {
-    if (file.length() !in 1..MAX_SUBTITLE_BYTES) return null
-    val bytes = try {
-        file.readBytes()
-    } catch (_: IOException) {
-        return null
+internal fun parseSubtitleFile(
+    fileName: String,
+    bytes: ByteArray,
+    fileLanguage: String? = null,
+    source: String = fileName,
+): List<ExternalSubtitles> {
+    val format = SubtitleFormat.of(fileName) ?: return emptyList()
+    return format.parse(decodeSubtitle(bytes)).mapNotNull { parsed ->
+        val track = SubtitleTrack(parsed.cues).takeUnless { it.isEmpty } ?: return@mapNotNull null
+        ExternalSubtitles(
+            key = listOfNotNull(source, parsed.id).joinToString("#"),
+            label = listOfNotNull(fileName, languageName(parsed.language) ?: parsed.name).joinToString(" · "),
+            language = languageCode(parsed.language) ?: fileLanguage,
+            track = track,
+        )
     }
-    val track = SubtitleTrack(parseSrt(decodeSubtitle(bytes))).takeUnless { it.isEmpty } ?: return null
-    return ExternalSubtitles(file.name, track)
 }
 
-internal fun loadSidecarSubtitles(videoPath: String, deviceLanguage: String): List<ExternalSubtitles> {
+private fun loadSidecar(sidecar: Sidecar): List<ExternalSubtitles> {
+    if (sidecar.file.length() !in 1..MAX_SUBTITLE_BYTES) return emptyList()
+    val bytes = try {
+        sidecar.file.readBytes()
+    } catch (_: IOException) {
+        return emptyList()
+    }
+    return parseSubtitleFile(sidecar.file.name, bytes, sidecar.language)
+}
+
+internal fun loadSidecarSubtitles(videoPath: String, deviceLanguage: String): List<ExternalSubtitles> =
+    sidecars(videoPath)
+        .sortedBy { it.file.name }
+        .flatMap(::loadSidecar)
+        .sortedByLanguage(deviceLanguage)
+
+internal fun List<ExternalSubtitles>.sortedByLanguage(deviceLanguage: String): List<ExternalSubtitles> {
     val device = languageCode(deviceLanguage)
-    val rank = { sidecar: Sidecar ->
-        when (sidecar.language) {
+    return sortedBy { subtitles ->
+        when (subtitles.language) {
             device -> 0
             null -> 1
             else -> 2
         }
     }
-    return sidecars(videoPath)
-        .sortedWith(compareBy(rank).thenBy { it.file.name })
-        .mapNotNull { loadSidecar(it.file) }
 }
 
-private fun MatchResult.millis(first: Int): Long {
+internal fun MatchResult.millis(first: Int): Long {
     val (h, m, s, fraction) = groupValues.subList(first, first + 4)
-    return ((h.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1_000 + fraction.padEnd(3, '0').toLong()
+    return ((h.ifEmpty { "0" }.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1_000 + fraction.padEnd(3, '0').toLong()
 }
+
+internal fun decodeEntities(text: String): String = ENTITY.replace(text) { NAMED_ENTITIES[it.groupValues[1].lowercase()] ?: it.value }

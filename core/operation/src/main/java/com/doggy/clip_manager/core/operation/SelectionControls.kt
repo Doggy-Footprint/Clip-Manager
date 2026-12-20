@@ -94,9 +94,9 @@ fun SelectionTopBar(
 fun SelectionBottomBar(
     enabled: Boolean,
     onCopy: () -> Unit,
-    onMove: () -> Unit,
+    onMove: (() -> Unit)?,
     onZip: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
     share: List<FileOperationSource>? = null,
@@ -110,8 +110,8 @@ fun SelectionBottomBar(
     val actions = listOfNotNull(
         share?.let { sources -> BarAction("공유", shareable) { scope.launch { handoff.share(sources) } } },
         BarAction("복사", enabled, onCopy),
-        BarAction("이동", enabled, onMove),
-        BarAction("삭제", enabled, onDelete),
+        onMove?.let { BarAction("이동", enabled, it) },
+        onDelete?.let { BarAction("삭제", enabled, it) },
         BarAction("ZIP", enabled, onZip),
         BarAction("정보", enabled, onInfo),
     )
