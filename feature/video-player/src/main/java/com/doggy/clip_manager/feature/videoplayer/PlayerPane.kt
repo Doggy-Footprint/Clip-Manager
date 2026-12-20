@@ -139,7 +139,7 @@ private fun PlayerContent(
     val trackChoices = viewModel.trackChoices
     var subtitleText by remember { mutableStateOf<String?>(null) }
     val pausedAtMs = if (isPlaying) null else sliderPositionMs.toLong()
-    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
+    LaunchedEffect(trackChoices.subtitle, trackChoices.subtitleOffsetMs, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
         if (trackChoices.subtitle == SubtitleChoice.Off) {
             subtitleText = null
             return@LaunchedEffect
@@ -190,6 +190,7 @@ private fun PlayerContent(
         onRepeatModeChange = { viewModel.repeatMode = it },
         onAudioTrackChange = viewModel::selectAudioTrack,
         onSubtitleChange = { viewModel.subtitleChoice = it },
+        onSubtitleOffsetChange = { viewModel.subtitleOffsetMs = it },
         fileActions = fileActions?.let { actions ->
             actions.copy(
                 onDelete = {

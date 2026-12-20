@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -46,6 +47,7 @@ class PlayerViewModel @Inject internal constructor(
     private var audioTrack: Int? by mutableStateOf(null)
     private var externalSubtitles: List<ExternalSubtitles> by mutableStateOf(emptyList())
     internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
+    internal var subtitleOffsetMs: Long by mutableLongStateOf(0L)
     internal val trackChoices: TrackChoices
         get() = TrackChoices(
             audio = tracks.filter { it.kind == TrackKind.AUDIO },
@@ -53,6 +55,7 @@ class PlayerViewModel @Inject internal constructor(
             subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
             externalSubtitles = externalSubtitles.map { it.fileName },
             subtitle = subtitleChoice,
+            subtitleOffsetMs = subtitleOffsetMs,
         )
     internal val speed: Float get() = speedSession.speed
     private var startJob: Job? = null
@@ -78,6 +81,7 @@ class PlayerViewModel @Inject internal constructor(
         audioTrack = if (ok) next.audioTrack() else null
         externalSubtitles = emptyList()
         subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
+        subtitleOffsetMs = 0L
         if (!ok) return
         next.setSpeed(speed)
         startJob = viewModelScope.launch { start(next, newPath) }
@@ -126,10 +130,13 @@ class PlayerViewModel @Inject internal constructor(
         if (player.selectAudioTrack(streamIndex)) audioTrack = streamIndex
     }
 
-    internal fun subtitleAt(positionMs: Long): String? = when (val choice = subtitleChoice) {
-        SubtitleChoice.Off -> null
-        is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.fileName == choice.fileName }?.track?.textAt(positionMs)
-        is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, positionMs)
+    internal fun subtitleAt(positionMs: Long): String? {
+        val cueMs = positionMs - subtitleOffsetMs
+        return when (val choice = subtitleChoice) {
+            SubtitleChoice.Off -> null
+            is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.fileName == choice.fileName }?.track?.textAt(cueMs)
+            is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, cueMs)
+        }
     }
 
     internal fun changeSpeed(value: Float) {
