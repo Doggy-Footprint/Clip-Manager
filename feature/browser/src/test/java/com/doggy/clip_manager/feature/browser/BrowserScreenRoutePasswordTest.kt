@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -19,6 +20,7 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,9 +52,17 @@ class BrowserScreenRoutePasswordTest {
         return target
     }
 
-    private fun setUpRoute(dir: File): BrowserViewModel {
+    private class HeldArchives(private val holds: (password: CharArray?) -> Boolean) : ArchiveRepository() {
+        val listingMayFinish = CompletableDeferred<Unit>()
+
+        override suspend fun list(archive: File, path: String, password: CharArray?): ArchiveListing {
+            if (holds(password)) listingMayFinish.await()
+            return super.list(archive, path, password)
+        }
+    }
+
+    private fun setUpRoute(dir: File, archives: ArchiveRepository = ArchiveRepository()): BrowserViewModel {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        val archives = ArchiveRepository()
         val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
@@ -102,7 +112,9 @@ class BrowserScreenRoutePasswordTest {
     fun openEncryptedZip_correctPassword_showsEntries() {
         val dir = tempFolder.newFolder("pw-root-3")
         copyFixture(dir)
-        val browserViewModel = setUpRoute(dir)
+        lateinit var browserViewModel: BrowserViewModel
+        val archives = HeldArchives { password -> password != null && browserViewModel.passwordRequest.value == null }
+        browserViewModel = setUpRoute(dir, archives)
 
         composeTestRule.onNodeWithText("secret.zip").performClick()
         composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
@@ -110,9 +122,9 @@ class BrowserScreenRoutePasswordTest {
         composeTestRule.onNode(hasSetTextAction()).performTextInput(correctPassword)
         composeTestRule.onNodeWithText("확인").performClick()
         composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value == null }
-        composeTestRule.waitForIdle()
+        archives.listingMayFinish.complete(Unit)
 
-        composeTestRule.onNodeWithText("inside.txt").assertExists()
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("inside.txt").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
