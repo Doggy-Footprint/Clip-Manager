@@ -210,5 +210,16 @@ class SubtitlesTest {
         )
     }
 
+    @Test
+    fun sortedByLanguage_putsTheDeviceLanguageFirst_thenNoLanguage_thenTheRestInTheirOrder() {
+        val tracks = listOf("en", null, "ja", "ko", null).mapIndexed { i, language ->
+            ExternalSubtitles(key = "$i", label = "$i", language = language, track = SubtitleTrack(emptyList()))
+        }
+
+        assertEquals(listOf("3", "1", "4", "0", "2"), tracks.sortedByLanguage("ko").map { it.key })
+        assertEquals(listOf("2", "1", "4", "0", "3"), tracks.sortedByLanguage("ja-JP").map { it.key })
+        assertEquals(listOf("1", "4", "0", "2", "3"), tracks.sortedByLanguage("fr").map { it.key })
+    }
+
     private fun oneCue(text: String) = "1\r\n00:00:01,000 --> 00:00:04,000\r\n$text\r\n"
 }
