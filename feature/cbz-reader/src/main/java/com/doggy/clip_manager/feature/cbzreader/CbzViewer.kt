@@ -51,7 +51,13 @@ internal class CbzViewer @Inject constructor(private val books: CbzBooks) : View
     override fun Content(request: OpenRequest?, modifier: Modifier) {
         val navigator = LocalExtensionNavigator.current
         if (request is OpenRequest.File) {
-            CbzViewerScreen(source = request.source, onClose = navigator::closeOverlay, books = books, modifier = modifier)
+            CbzViewerScreen(
+                source = request.source,
+                password = request.password,
+                onClose = navigator::closeOverlay,
+                books = books,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -109,10 +115,11 @@ internal fun CbzViewerScreen(
     onClose: () -> Unit,
     books: CbzBooks,
     modifier: Modifier = Modifier,
+    password: CharArray? = null,
 ) {
-    var state by remember(source) { mutableStateOf<ViewerState<CbzContent>>(ViewerState.Loading) }
+    var state by remember(source, password) { mutableStateOf<ViewerState<CbzContent>>(ViewerState.Loading) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(source) { state = loadViewerState { books.open(source, null) } }
+    LaunchedEffect(source, password) { state = loadViewerState { books.open(source, password) } }
 
     val current = state
     val pages = (current as? ViewerState.Ready)?.value as? CbzContent.Pages
