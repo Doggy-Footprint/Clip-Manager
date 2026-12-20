@@ -21,11 +21,7 @@ open class ArchiveRepository @Inject constructor() {
                 ?: return@withContext ArchiveListing(emptyList(), readOnly = true, failureReason = ArchiveFailure.UNSUPPORTED_METHOD)
             val handler = ArchiveFormats.handlerFor(format)
             untrustedResult {
-                val read = if (password == null) {
-                    ArchiveListingCache.read(archive, handler)
-                } else {
-                    ReadArchive(handler.readEntries(archive, password), handler.isEncrypted(archive))
-                }
+                val read = ArchiveListingCache.read(archive, handler, password)
                 val raw = read.entries
                 val safe = raw.filter { it.isSafe() }
                 val hasUnsafe = safe.size != raw.size

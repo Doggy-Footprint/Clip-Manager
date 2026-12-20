@@ -14,10 +14,14 @@ import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -38,6 +42,7 @@ class BrowserScreenRoutePasswordTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val correctPassword = "route-secret"
+    private val navigator = RecordingNavigator()
 
     private fun copyFixture(dir: File): File {
         val target = File(dir, "secret.zip")
@@ -64,7 +69,7 @@ class BrowserScreenRoutePasswordTest {
 
         composeTestRule.setContent {
             BrowserScreenRoute(
-                navigator = RecordingNavigator(),
+                navigator = navigator,
                 viewModel = browserViewModel,
                 operations = operations,
             )
@@ -138,5 +143,24 @@ class BrowserScreenRoutePasswordTest {
         composeTestRule.onNodeWithText("암호").assertDoesNotExist()
         composeTestRule.onNodeWithText("secret.zip").assertExists()
         composeTestRule.onNodeWithText(sibling.name).assertExists()
+    }
+
+    @Test
+    fun aPasswordZipOfPictures_opensInTheComicViewerWithThePasswordTyped() {
+        val dir = tempFolder.newFolder("pw-root-5")
+        val book = encryptedZipOf(dir, "book.zip", correctPassword, "001.png", "pages/002.png")
+        val browserViewModel = setUpRoute(dir)
+
+        composeTestRule.onNodeWithText("book.zip").performClick()
+        composeTestRule.waitRunningMain(5_000) { browserViewModel.passwordRequest.value != null }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasSetTextAction()).performTextInput(correctPassword)
+        composeTestRule.onNodeWithText("확인").performClick()
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("만화로 보기").fetchSemanticsNodes().isNotEmpty() }
+        composeTestRule.onNodeWithText("만화로 보기").performClick()
+
+        val typed = checkNotNull((browserViewModel.uiState.value as BrowserUiState.Success).archive).password
+        assertEquals(correctPassword, typed?.concatToString())
+        assertEquals(OpenRequest.File(FileOperationSource.Local(book), ViewerKind.CBZ, typed), navigator.opened.last().request)
     }
 }

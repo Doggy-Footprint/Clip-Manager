@@ -65,7 +65,6 @@ fun BrowserScreenRoute(
     val missingFolderText = missingFolder?.let { stringResource(R.string.feature_browser_folder_missing, it.name) }
     val openingArchive by viewModel.openingArchive.collectAsStateWithLifecycle()
     val openingArchiveText = openingArchive?.let { stringResource(R.string.feature_browser_archive_opening, it.source.name) }
-    val readOnlyText = stringResource(R.string.feature_browser_archive_read_only)
     val cancelOpeningLabel = stringResource(R.string.feature_browser_archive_opening_cancel)
     val snackbarHostState = remember { SnackbarHostState() }
     val trashedText = stringResource(R.string.feature_browser_trashed, undoableTrash.size)
@@ -166,8 +165,7 @@ fun BrowserScreenRoute(
             nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
-            onOpenComic = { source -> navigator.open(OpenRequest.File(source, ViewerKind.CBZ)) },
-            onReadOnlyEdit = { scope.launch { snackbarHostState.showSnackbar(readOnlyText) } },
+            onOpenComic = { archive -> navigator.open(OpenRequest.File(archive.source, ViewerKind.CBZ, archive.password)) },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }

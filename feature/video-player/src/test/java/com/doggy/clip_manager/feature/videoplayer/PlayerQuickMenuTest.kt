@@ -88,4 +88,10 @@ class PlayerQuickMenuTest {
         rule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/PlayerPaneLayout_P7_quickMenu.png")
     }
+
+    @Test
+    fun screenshot_subtitleSyncShiftedLater() {
+        openMenu(harnessBaseState.copy(tracks = fixtureTracks.copy(subtitleOffsetMs = 300)))
+        captureScreenRoboImage("src/test/screenshots/PlayerPaneLayout_P10_subtitleSync.png")
+    }
 }

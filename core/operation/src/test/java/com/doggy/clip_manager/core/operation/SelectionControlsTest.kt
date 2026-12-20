@@ -86,10 +86,18 @@ class SelectionControlsTest {
         composeTestRule.waitForIdle()
     }
 
-    private fun showBottomBarAt(width: Dp, fontScale: Float = 1f) {
+    private fun showBottomBarAt(width: Dp, fontScale: Float = 1f, onMove: (() -> Unit)? = {}, onDelete: (() -> Unit)? = {}) {
         val photo = tempFolder.newFile("a.jpg")
         showAt(width, fontScale) {
-            SelectionBottomBar(true, {}, {}, {}, {}, {}, share = listOf(FileOperationSource.Local(photo)))
+            SelectionBottomBar(
+                enabled = true,
+                onCopy = {},
+                onMove = onMove,
+                onZip = {},
+                onDelete = onDelete,
+                onInfo = {},
+                share = listOf(FileOperationSource.Local(photo)),
+            )
         }
     }
 
@@ -252,6 +260,23 @@ class SelectionControlsTest {
     }
 
     @Test
+    fun selectionBar_withoutMoveAndDelete_leavesThemOutOfTheOverflowMenu() {
+        showBottomBarAt(96.dp, onMove = null, onDelete = null)
+
+        composeTestRule.onNodeWithContentDescription(MORE).assertExists()
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(READ_ONLY_ACTIONS, reachableLabels())
+    }
+
+    @Test
+    fun selectionBar_withoutMoveAndDelete_keepsTheOtherActionsInOrder() {
+        showBottomBarAt(360.dp, onMove = null, onDelete = null)
+
+        val inBar = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().sortedBy { it.boundsInRoot.left }.map(::labelOf)
+        assertEquals(listOf("공유", "복사", "ZIP", "정보"), inBar)
+    }
+
+    @Test
     fun selectionTopBar_inThePhoneLandscapeStrip_keepsExitAndSelectAllWhole() {
         showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {}) }
 
@@ -397,6 +422,7 @@ private const val BAR = "bar"
 private const val MORE = "더보기"
 private val SMALLEST_BUTTON_FACE = 40.dp
 private val BOTTOM_ACTIONS = setOf("공유", "복사", "이동", "ZIP", "삭제", "정보")
+private val READ_ONLY_ACTIONS = setOf("공유", "복사", "ZIP", "정보")
 
 private class StatCountingFile(path: String, private val stats: AtomicInteger) : File(path) {
     override fun isDirectory(): Boolean {

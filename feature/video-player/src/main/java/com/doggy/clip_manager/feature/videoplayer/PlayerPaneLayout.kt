@@ -53,9 +53,12 @@ internal fun PlayerPaneLayout(
     onRepeatModeChange: (RepeatMode) -> Unit = {},
     onAudioTrackChange: (streamIndex: Int) -> Unit = {},
     onSubtitleChange: (SubtitleChoice) -> Unit = {},
+    onSubtitleOffsetChange: (offsetMs: Long) -> Unit = {},
+    onOpenSubtitleFile: () -> Unit = {},
     onAspectModeChange: (AspectMode) -> Unit = {},
     onSpeedChange: (Float) -> Unit = {},
     fileActions: ViewerFileActions? = null,
+    onEnterPictureInPicture: (() -> Unit)? = null,
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
     var quickMenuVisible by remember { mutableStateOf(false) }
@@ -114,8 +117,9 @@ internal fun PlayerPaneLayout(
             }
 
             uiState.subtitleText?.let { text ->
-                SubtitleText(text, uiState.controlsVisible, Modifier.align(Alignment.BottomCenter))
+                SubtitleText(text, uiState.subtitlePlacement(), Modifier.align(Alignment.BottomCenter))
             }
+            if (uiState.pictureInPicture) return@BoxWithConstraints
 
             seekFeedback?.let { feedback ->
                 PlayerBadge(
@@ -144,6 +148,7 @@ internal fun PlayerPaneLayout(
                         onOpenBookmarks = { bookmarkSheetVisible = true },
                         onToggleFavorite = onToggleFavorite,
                         onStartEdit = onStartEdit,
+                        onEnterPictureInPicture = onEnterPictureInPicture,
                         onOpenQuickMenu = { quickMenuVisible = true },
                     )
                     Spacer(modifier = Modifier.weight(1f))
@@ -164,6 +169,7 @@ internal fun PlayerPaneLayout(
                 }
             }
         }
+        if (uiState.pictureInPicture) return@ClipTheme
         if (bookmarkSheetVisible) {
             BookmarkSheet(
                 bookmarks = uiState.bookmarks,
@@ -179,12 +185,20 @@ internal fun PlayerPaneLayout(
                 onRepeatModeChange = onRepeatModeChange,
                 onAudioTrackChange = onAudioTrackChange,
                 onSubtitleChange = onSubtitleChange,
+                onSubtitleOffsetChange = onSubtitleOffsetChange,
+                onOpenSubtitleFile = onOpenSubtitleFile,
                 onAspectModeChange = onAspectModeChange,
                 onSpeedChange = onSpeedChange,
                 onDismiss = { quickMenuVisible = false },
             )
         }
     }
+}
+
+private fun PlayerUiState.subtitlePlacement(): SubtitlePlacement = when {
+    pictureInPicture -> SubtitlePlacement.PICTURE_IN_PICTURE
+    controlsVisible -> SubtitlePlacement.ABOVE_CONTROLS
+    else -> SubtitlePlacement.BOTTOM
 }
 
 @Composable

@@ -85,8 +85,7 @@ internal fun BrowserScreen(
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
-    onOpenComic: (FileOperationSource) -> Unit = {},
-    onReadOnlyEdit: () -> Unit = {},
+    onOpenComic: (ArchiveLocation) -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
     val readOnly = success?.archive?.readOnly == true
@@ -180,7 +179,7 @@ internal fun BrowserScreen(
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
                     bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
-                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive.source) } },
+                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive) } },
                 )
             }
             if (operations != null) {
@@ -278,9 +277,9 @@ internal fun BrowserScreen(
                 SelectionBottomBar(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
-                    onMove = { if (readOnly) onReadOnlyEdit() else operations.stage(move = true) },
+                    onMove = { operations.stage(move = true) }.takeUnless { readOnly },
                     onZip = { success?.let { nameRequest = zipRequest(selected, it.currentDir) } },
-                    onDelete = { if (readOnly) onReadOnlyEdit() else operations.delete(selected, offerUndo = true) },
+                    onDelete = { operations.delete(selected, offerUndo = true) }.takeUnless { readOnly },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
                 )

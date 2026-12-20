@@ -2,7 +2,10 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,6 +17,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +53,7 @@ internal fun PlayerPane(
     sizeBytes: Long? = null,
     queue: PlayQueue? = null,
     fileActions: ViewerFileActions? = null,
+    allowPictureInPicture: Boolean = false,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
@@ -78,10 +83,24 @@ internal fun PlayerPane(
         viewModel.pause()
         viewModel.saveProgress()
     }
+    val fullscreen by rememberUpdatedState(isFullscreen)
+    val toggleFullscreen by rememberUpdatedState(onToggleFullscreen)
+    var fullscreenBeforePictureInPicture by remember { mutableStateOf(isFullscreen) }
+    val pictureInPicture = if (!allowPictureInPicture) null else rememberPictureInPicture(
+        videoAspect = viewModel.videoAspectRatio,
+        isPlaying = viewModel.isPlaying,
+        onTogglePlayback = viewModel::togglePlayback,
+        onActiveChange = { active ->
+            if (active) fullscreenBeforePictureInPicture = fullscreen
+            if (fullscreen != (active || fullscreenBeforePictureInPicture)) toggleFullscreen()
+        },
+    )
     val currentPath = viewModel.path ?: return
     key(currentPath) {
         Box(modifier) {
-            PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onBack, onStartEdit)
+            PlayerContent(
+                viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onBack, onStartEdit, pictureInPicture,
+            )
         }
     }
 }
@@ -97,6 +116,7 @@ private fun PlayerContent(
     onToggleFullscreen: () -> Unit,
     onBack: (() -> Unit)?,
     onStartEdit: ((durationUs: Long) -> Unit)?,
+    pictureInPicture: PictureInPicture?,
 ) {
     val player = viewModel.player
     val durationMs = viewModel.durationMs
@@ -111,6 +131,15 @@ private fun PlayerContent(
     val context = LocalContext.current
     val aspectPreference = remember(context) { AspectModePreference(context) }
     var aspectMode by remember { mutableStateOf(aspectPreference.mode) }
+    val subtitleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.addSubtitleFile { context.contentResolver.readSubtitleFile(uri) }
+    }
+    val subtitleFileFailure = viewModel.subtitleFileFailure
+    LaunchedEffect(subtitleFileFailure) {
+        val failure = subtitleFileFailure ?: return@LaunchedEffect
+        Toast.makeText(context, failure.message, Toast.LENGTH_SHORT).show()
+        viewModel.consumeSubtitleFileFailure()
+    }
 
     LaunchedEffect(viewModel.resumedAtMs) {
         if (viewModel.resumedAtMs == null) return@LaunchedEffect
@@ -139,7 +168,7 @@ private fun PlayerContent(
     val trackChoices = viewModel.trackChoices
     var subtitleText by remember { mutableStateOf<String?>(null) }
     val pausedAtMs = if (isPlaying) null else sliderPositionMs.toLong()
-    LaunchedEffect(trackChoices.subtitle, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
+    LaunchedEffect(trackChoices.subtitle, trackChoices.subtitleOffsetMs, trackChoices.externalSubtitles, isPlaying, pausedAtMs) {
         if (trackChoices.subtitle == SubtitleChoice.Off) {
             subtitleText = null
             return@LaunchedEffect
@@ -180,6 +209,7 @@ private fun PlayerContent(
         subtitleText = subtitleText,
         speed = viewModel.speed,
         info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
+        pictureInPicture = pictureInPicture?.active == true,
     )
 
     PlayerPaneLayout(
@@ -190,6 +220,8 @@ private fun PlayerContent(
         onRepeatModeChange = { viewModel.repeatMode = it },
         onAudioTrackChange = viewModel::selectAudioTrack,
         onSubtitleChange = { viewModel.subtitleChoice = it },
+        onSubtitleOffsetChange = { viewModel.subtitleOffsetMs = it },
+        onOpenSubtitleFile = { subtitleFilePicker.launch(arrayOf("*/*")) },
         fileActions = fileActions?.let { actions ->
             actions.copy(
                 onDelete = {
@@ -270,6 +302,7 @@ private fun PlayerContent(
             interactionCount++
         },
         videoContent = { modifier -> PlayerSurface(player, modifier) },
+        onEnterPictureInPicture = pictureInPicture?.enter,
     )
 }
 

@@ -32,6 +32,7 @@ internal object Desc {
     const val CLOSE = "뒤로"
     const val PLAY = "재생"
     const val PAUSE = "일시정지"
+    const val PICTURE_IN_PICTURE = "화면 속 화면"
 }
 
 internal fun desc(d: String): SemanticsMatcher = hasContentDescription(d)
@@ -86,7 +87,9 @@ internal val fixtureTracks = TrackChoices(
         MediaTrack(3, TrackKind.SUBTITLE, language = null, title = null, playable = true),
         MediaTrack(4, TrackKind.SUBTITLE, language = "jpn", title = "PGS", playable = false),
     ),
-    externalSubtitles = listOf("Test Video.srt"),
+    externalSubtitles = listOf(
+        ExternalSubtitles(key = "Test Video.srt", label = "Test Video.srt", language = null, track = SubtitleTrack(emptyList())),
+    ),
     subtitle = SubtitleChoice.Embedded(3),
 )
 

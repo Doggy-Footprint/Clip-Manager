@@ -103,6 +103,6 @@ class PlayerTrackMenuTest {
         openMenu(harnessBaseState)
 
         rule.onNode(choice("끄기")).assertIsSelected()
-        rule.onNodeWithText("같은 이름의 .srt 파일이나 내장 자막이 없습니다").assertExists()
+        rule.onNodeWithText("같은 이름의 자막 파일이나 내장 자막이 없습니다").assertExists()
     }
 }
