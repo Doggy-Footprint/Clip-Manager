@@ -19,7 +19,11 @@ sealed interface OpenRequest {
         override val kind: ViewerKind get() = ViewerKind.IMAGE
     }
 
-    data class File(val source: FileOperationSource, override val kind: ViewerKind = ViewerKind.of(source.name)) : Overlay
+    data class File(
+        val source: FileOperationSource,
+        override val kind: ViewerKind = ViewerKind.of(source.name),
+        val password: CharArray? = null,
+    ) : Overlay
 }
 
 data class OpenSlot<out R : OpenRequest>(val request: R, val queue: List<OpenRequest> = emptyList()) {

@@ -205,6 +205,28 @@ class OpenStateTest {
     }
 
     @Test
+    fun saverRoundTrip_dropsAFileOpenedWithAPassword() {
+        val locked = OpenRequest.File(FileOperationSource.Local(File("/comics/locked.zip")), ViewerKind.CBZ, "secret".toCharArray())
+
+        val restored = restore(save(OpenState().open(clipA).open(locked, listOf(locked))))
+
+        assertNull(restored.overlay)
+        assertEquals(clipA.path, restored.video)
+    }
+
+    @Test
+    fun saverRoundTrip_leavesOutAQueuedFileOpenedWithAPassword() {
+        val first = OpenRequest.File(FileOperationSource.Local(File("/comics/first.zip")), ViewerKind.CBZ)
+        val locked = OpenRequest.File(FileOperationSource.Local(File("/comics/locked.zip")), ViewerKind.CBZ, "secret".toCharArray())
+        val last = OpenRequest.File(FileOperationSource.Local(File("/comics/last.zip")), ViewerKind.CBZ)
+
+        val restored = restore(save(OpenState().open(first, listOf(first, locked, last))))
+
+        assertEquals(first, restored.overlay)
+        assertEquals(last, restored.adjacent(first, 1))
+    }
+
+    @Test
     fun saverRoundTrip_ofALongQueue_keepsFiftyNeighborsOfTheSameKindOnEachSide() {
         val photos = (0 until 1000).map { OpenRequest.Image("content://media/external/images/media/$it") }
         val queue = photos.flatMap { listOf(it, notes) }
