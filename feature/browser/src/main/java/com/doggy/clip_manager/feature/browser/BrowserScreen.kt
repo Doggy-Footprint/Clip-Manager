@@ -86,7 +86,6 @@ internal fun BrowserScreen(
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
     onOpenComic: (ArchiveLocation) -> Unit = {},
-    onReadOnlyEdit: () -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
     val readOnly = success?.archive?.readOnly == true
@@ -278,9 +277,9 @@ internal fun BrowserScreen(
                 SelectionBottomBar(
                     enabled = selected.isNotEmpty(),
                     onCopy = { operations.stage(move = false) },
-                    onMove = { if (readOnly) onReadOnlyEdit() else operations.stage(move = true) },
+                    onMove = { operations.stage(move = true) }.takeUnless { readOnly },
                     onZip = { success?.let { nameRequest = zipRequest(selected, it.currentDir) } },
-                    onDelete = { if (readOnly) onReadOnlyEdit() else operations.delete(selected, offerUndo = true) },
+                    onDelete = { operations.delete(selected, offerUndo = true) }.takeUnless { readOnly },
                     onInfo = { operations.showProperties(selected) },
                     share = selected,
                 )
