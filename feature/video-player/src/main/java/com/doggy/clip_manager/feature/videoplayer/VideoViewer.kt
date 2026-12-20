@@ -53,6 +53,7 @@ internal class VideoViewer @Inject constructor(
                     onStartEdit = { durationUs -> path?.let { startEditing(it, durationUs) } },
                     queue = request?.let { PlayQueue(navigator, it) },
                     fileActions = LocalViewerFileActions.current,
+                    allowPictureInPicture = true,
                     modifier = modifier,
                 )
             }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +53,7 @@ internal fun PlayerPane(
     sizeBytes: Long? = null,
     queue: PlayQueue? = null,
     fileActions: ViewerFileActions? = null,
+    allowPictureInPicture: Boolean = false,
     viewModel: PlayerViewModel = hiltViewModel(),
     metadataViewModel: MediaMetadataViewModel = hiltViewModel(),
 ) {
@@ -81,10 +83,24 @@ internal fun PlayerPane(
         viewModel.pause()
         viewModel.saveProgress()
     }
+    val fullscreen by rememberUpdatedState(isFullscreen)
+    val toggleFullscreen by rememberUpdatedState(onToggleFullscreen)
+    var fullscreenBeforePictureInPicture by remember { mutableStateOf(isFullscreen) }
+    val pictureInPicture = if (!allowPictureInPicture) null else rememberPictureInPicture(
+        videoAspect = viewModel.videoAspectRatio,
+        isPlaying = viewModel.isPlaying,
+        onTogglePlayback = viewModel::togglePlayback,
+        onActiveChange = { active ->
+            if (active) fullscreenBeforePictureInPicture = fullscreen
+            if (fullscreen != (active || fullscreenBeforePictureInPicture)) toggleFullscreen()
+        },
+    )
     val currentPath = viewModel.path ?: return
     key(currentPath) {
         Box(modifier) {
-            PlayerContent(viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onBack, onStartEdit)
+            PlayerContent(
+                viewModel, metadataViewModel, sizeBytes, queue, fileActions, isFullscreen, onToggleFullscreen, onBack, onStartEdit, pictureInPicture,
+            )
         }
     }
 }
@@ -100,6 +116,7 @@ private fun PlayerContent(
     onToggleFullscreen: () -> Unit,
     onBack: (() -> Unit)?,
     onStartEdit: ((durationUs: Long) -> Unit)?,
+    pictureInPicture: PictureInPicture?,
 ) {
     val player = viewModel.player
     val durationMs = viewModel.durationMs
@@ -192,6 +209,7 @@ private fun PlayerContent(
         subtitleText = subtitleText,
         speed = viewModel.speed,
         info = remember(player) { VideoInfo(viewModel.path.orEmpty(), player.videoWidth(), player.videoHeight()) },
+        pictureInPicture = pictureInPicture?.active == true,
     )
 
     PlayerPaneLayout(
@@ -284,6 +302,7 @@ private fun PlayerContent(
             interactionCount++
         },
         videoContent = { modifier -> PlayerSurface(player, modifier) },
+        onEnterPictureInPicture = pictureInPicture?.enter,
     )
 }
 
