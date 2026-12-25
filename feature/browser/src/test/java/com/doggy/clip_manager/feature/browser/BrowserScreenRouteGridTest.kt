@@ -20,6 +20,8 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -57,7 +59,7 @@ class BrowserScreenRouteGridTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, store, InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, store, TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = navigator, viewModel = browserViewModel, operations = operations)
@@ -70,6 +72,7 @@ class BrowserScreenRouteGridTest {
     private fun top(text: String): Float = composeTestRule.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun grid_theToggleLaysEntriesOutSideBySideAndIsSaved() {
         val store = InMemoryListingOptionsStore()
         showRoute(store)

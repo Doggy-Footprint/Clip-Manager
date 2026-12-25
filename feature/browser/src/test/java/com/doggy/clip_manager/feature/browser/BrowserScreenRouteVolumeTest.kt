@@ -18,6 +18,8 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -58,7 +60,7 @@ class BrowserScreenRouteVolumeTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(internal, volumes), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(internal, volumes), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)

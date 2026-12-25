@@ -17,6 +17,8 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,7 +45,7 @@ class BrowserScreenRoutePasteMessageTest {
     private fun setUpRoute(dir: File): Pair<BrowserViewModel, OperationViewModel> {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), trash)
 

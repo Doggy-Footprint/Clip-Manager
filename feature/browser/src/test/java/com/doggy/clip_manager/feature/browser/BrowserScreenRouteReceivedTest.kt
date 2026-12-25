@@ -25,6 +25,8 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -77,7 +79,7 @@ class BrowserScreenRouteReceivedTest {
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val files = LocalFiles(SourceReader(context, archives)::localFile)
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), files)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), files)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }
@@ -262,5 +264,42 @@ class BrowserScreenRouteReceivedTest {
 
         composeTestRule.waitRunningMain(5_000) { shows("notes.txt") }
         assertFalse(shows("만화로 보기"))
+    }
+
+    @Test
+    fun aLocalFolder_opensAndIsConsumed() {
+        val trip = File(home, "DCIM/Trip.zip").apply { mkdirs() }
+        File(trip, "beach.txt").writeText("beach")
+        showRouteInMovies()
+
+        receive(FileOperationSource.Local(trip), "beach.txt")
+
+        assertNull(navigator.browsing)
+        pressBack()
+        composeTestRule.waitRunningMain(5_000) { shows("Trip.zip") && !shows("beach.txt") }
+    }
+
+    @Test
+    fun aLocalFolder_leavesTheArchiveThatWasOpen() {
+        zipOf(movies, "notes.zip", "todo.txt")
+        File(home, "Music").mkdir()
+        File(home, "Music/song.mp3").writeText("song")
+        showRouteInMovies()
+        tap("notes.zip")
+        composeTestRule.waitRunningMain(5_000) { shows("todo.txt") }
+
+        receive(FileOperationSource.Local(File(home, "Music")), "song.mp3")
+
+        assertFalse(shows("todo.txt"))
+    }
+
+    @Test
+    fun aLocalFolderThatIsGone_saysSoAndLeavesYouWhereYouAre() {
+        showRouteInMovies()
+
+        receive(FileOperationSource.Local(File(home, "Old trip")), "Old trip 폴더가 없습니다")
+
+        assertNull(navigator.browsing)
+        assertTrue(shows("clip.mp4"))
     }
 }

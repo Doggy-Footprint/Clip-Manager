@@ -8,8 +8,9 @@ import com.doggy.clip_manager.core.data.FileListing
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.OperationDestination
+import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.StorageVolume
@@ -30,9 +31,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -43,20 +43,6 @@ fun interface LocalFiles {
     suspend fun of(source: FileOperationSource): File
 }
 
-data class ArchiveLocation(
-    val archive: File,
-    val path: String,
-    val password: CharArray?,
-    val readOnly: Boolean,
-    val source: FileOperationSource,
-    val picturesOnly: Boolean,
-) {
-    val location: File get() = File(archive, path)
-    val received: Boolean get() = source !is FileOperationSource.Local
-}
-
-data class OpeningArchive(val source: FileOperationSource, val path: String)
-
 private sealed interface Opened {
     data class Inside(val location: ArchiveLocation) : Opened
 
@@ -65,32 +51,13 @@ private sealed interface Opened {
     data class Failed(val message: String) : Opened
 }
 
-sealed interface BrowserUiState {
-    data object Loading : BrowserUiState
-
-    data class Success(
-        val currentDir: File,
-        val root: File,
-        val entries: List<FileEntry>,
-        val archive: ArchiveLocation? = null,
-        val options: ListingOptions = ListingOptions(),
-        val layout: EntryLayout = EntryLayout.LIST,
-        val volumes: List<StorageVolume> = emptyList(),
-    ) : BrowserUiState {
-        val volume: StorageVolume? get() = volumes.holding(currentDir)
-        val volumeRoot: File get() = volume?.root ?: root
-        fun rootLabel(internalLabel: String): String = volume?.label ?: internalLabel
-        val isAtRoot: Boolean get() = archive == null && currentDir.absolutePath == volumeRoot.absolutePath
-        val location: File get() = archive?.location ?: currentDir
-    }
-}
-
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
     private val fileRepository: FileRepository,
     private val archiveRepository: ArchiveRepository,
     private val optionsStore: ListingOptionsStore,
-    private val bookmarkStore: BookmarkStore,
+    fileInfos: FileInfoRepository,
+    identities: MediaIdentityRepository,
     private val localFiles: LocalFiles,
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
@@ -103,7 +70,7 @@ class BrowserViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow(restoredDir?.let { savedState.get<String>(KEY_QUERY) })
     internal val scrollMemory = ScrollMemory()
     internal val nameRequests = mutableStateOf<NameRequest?>(null)
-    private val bookmarkDirs = MutableStateFlow(bookmarkStore.load())
+    internal val favorites = EntryFavorites(viewModelScope, fileInfos, identities)
 
     private val _passwordRequest = MutableStateFlow<FileOperationSource?>(null)
     val passwordRequest: StateFlow<FileOperationSource?> = _passwordRequest.asStateFlow()
@@ -148,7 +115,7 @@ class BrowserViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val listing: Flow<BrowserUiState.Success> =
         combine(currentDir, archiveState, fileRepository.removableVolumes, reloadCount) { dir, archive, volumes, _ -> Triple(dir, archive, volumes) }
-            .mapLatest { (dir, archive, volumes) ->
+            .transformLatest { (dir, archive, volumes) ->
                 val entries = if (archive != null) {
                     archiveRepository.list(archive.archive, archive.path, archive.password).entries.map {
                         FileEntry(File(archive.archive, it.path), it.isDirectory, isVideo = false, sizeBytes = it.size)
@@ -156,7 +123,8 @@ class BrowserViewModel @Inject constructor(
                 } else {
                     fileRepository.list(dir)
                 }
-                BrowserUiState.Success(currentDir = dir, root = fileRepository.rootDir, entries = entries, archive = archive, volumes = volumes)
+                emit(BrowserUiState.Success(currentDir = dir, root = fileRepository.rootDir, entries = entries, archive = archive, volumes = volumes))
+                if (archive == null) favorites.follow(entries)
             }
 
     val uiState: StateFlow<BrowserUiState> = combine(listing, options, layout) { success, options, layout ->
@@ -181,16 +149,16 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarkDirs, fileRepository.removableVolumes, reloadCount) { dirs, volumes, _ ->
-        dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }
+    val favoriteFolders: StateFlow<List<FavoriteFolder>> = combine(favorites.folders, fileRepository.removableVolumes, reloadCount) { dirs, volumes, _ ->
+        dirs.map { FavoriteFolder(it, missing = !reachable(it, volumes)) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val spaces: StateFlow<Map<File, StorageSpace>> = combine(fileRepository.removableVolumes, reloadCount) { volumes, _ ->
+        (listOf(fileRepository.rootDir) + volumes.map { it.root }).mapNotNull { root -> spaceOf(root)?.let { root to it } }.toMap()
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private fun reachable(dir: File, volumes: List<StorageVolume> = fileRepository.removableVolumes.value): Boolean =
         (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
-
-    fun toggleBookmark(dir: File) {
-        bookmarkStore.save(bookmarkDirs.updateAndGet { dirs -> if (dir in dirs) dirs - dir else dirs + dir })
-    }
 
     fun setSearch(query: String?) {
         searchQuery.value = query
@@ -219,7 +187,16 @@ class BrowserViewModel @Inject constructor(
     fun openArchive(file: File, password: CharArray? = null, path: String = "") =
         openSource(FileOperationSource.Local(file), password, path)
 
-    fun openReceived(source: FileOperationSource) = openSource(source, null, "")
+    fun openReceived(source: FileOperationSource) {
+        if (source !is FileOperationSource.Local) return openSource(source, null, "")
+        cancelArchiveOpening()
+        archiveOpening = viewModelScope.launch {
+            val dir = source.file
+            val (isArchive, found) = withContext(Dispatchers.IO) { (isArchiveName(dir.name) && !dir.isDirectory) to reachable(dir) }
+            archiveOpening = null
+            if (isArchive) openSource(source, null, "") else enter(dir, found)
+        }
+    }
 
     private fun openSource(source: FileOperationSource, password: CharArray?, path: String) {
         archiveOpening?.cancel()
@@ -316,14 +293,15 @@ class BrowserViewModel @Inject constructor(
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> if (reachable(place.dir)) {
-                moveTo(place.dir, null)
-            } else {
-                _missingFolder.value = place.dir
-                reload()
-            }
+            is Place.Folder -> enter(place.dir, reachable(place.dir))
             is Place.InArchive -> archiveState.value?.let { moveTo(currentDir.value, it.copy(path = place.path)) }
         }
+    }
+
+    private fun enter(dir: File, found: Boolean) {
+        if (found) return moveTo(dir, null)
+        _missingFolder.value = dir
+        reload()
     }
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
@@ -335,6 +313,8 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun reload() {
+        options.value = optionsStore.load()
+        layout.value = optionsStore.loadLayout()
         reloadCount.value++
     }
 
@@ -361,6 +341,3 @@ private fun SavedStateHandle.keepArchiveSource(source: FileOperationSource?) {
     set(KEY_RECEIVED_URI, (source as? FileOperationSource.Content)?.uri)
     set(KEY_RECEIVED_NAME, (source as? FileOperationSource.Content)?.name)
 }
-
-internal fun BrowserUiState.Success.currentDestination(): OperationDestination =
-    archive?.let { OperationDestination.ArchiveDirectory(it.archive, it.path) } ?: OperationDestination.Directory(currentDir)

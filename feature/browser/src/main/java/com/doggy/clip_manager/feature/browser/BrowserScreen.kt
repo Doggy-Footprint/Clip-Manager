@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -83,8 +84,8 @@ internal fun BrowserScreen(
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
-    bookmarks: List<Bookmark> = emptyList(),
-    onToggleBookmark: ((File) -> Unit)? = null,
+    favorites: FavoriteControls? = null,
+    spaces: Map<File, StorageSpace>? = null,
     onOpenComic: (ArchiveLocation) -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
@@ -108,10 +109,6 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
-    val bookmarked = bookmarks.mapTo(HashSet()) { it.dir }
-
-    fun bookmarkOf(dir: File): BookmarkAction? = onToggleBookmark?.let { toggle -> BookmarkAction(dir in bookmarked) { toggle(dir) } }
-
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
 
@@ -133,12 +130,17 @@ internal fun BrowserScreen(
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
-            bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
+            favorite = if (local) favorites?.of(entry) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
         )
     }
 
+    val storageHeader: (@Composable () -> Unit)? = if (spaces != null && success?.isAtRoot == true && search == null && !compact) {
+        { StorageSpaces(listOf(StorageVolume(internalLabel, success.root)) + success.volumes, spaces) }
+    } else {
+        null
+    }
     val location = success?.location
     val arrangement = success?.options ?: ListingOptions()
     val folderState = remember(location, arrangement) {
@@ -156,7 +158,7 @@ internal fun BrowserScreen(
         val index = entries.indexOfFirst { it.file.absolutePath in reveal }
         if (index < 0) return@LaunchedEffect
         withFrameNanos {}
-        if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(index)
+        if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(if (storageHeader == null) index else index + 1)
         onRevealed()
     }
 
@@ -178,7 +180,7 @@ internal fun BrowserScreen(
                     },
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
-                    bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
+                    favorite = if (success.archive == null && !success.isAtRoot) favorites?.of(success.currentDir, kind = null) else null,
                     onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive) } },
                 )
             }
@@ -211,14 +213,14 @@ internal fun BrowserScreen(
             )
             if (permissionGranted && success != null) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
             val storages = success?.takeIf { it.volumes.isNotEmpty() }?.let { Storages(StorageVolume(internalLabel, it.root), it.volumes, it.volumeRoot) }
-            val pinned = if (onToggleBookmark != null) bookmarks else emptyList()
+            val pinned = favorites?.folders.orEmpty()
             if (permissionGranted && (storages != null || pinned.isNotEmpty())) {
                 PlacesBar(
                     storages = storages,
-                    bookmarks = pinned,
+                    favorites = pinned,
                     current = success?.location,
                     onOpen = { onPlaceClick(Place.Folder(it)) },
-                    onForget = { onToggleBookmark?.invoke(it) },
+                    onForget = { favorites?.onChange?.invoke(it, null, false) },
                 )
             }
         }
@@ -239,10 +241,10 @@ internal fun BrowserScreen(
                 search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
                     EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
                 }
-                shown.isEmpty() -> EmptyState(
-                    icon = ClipIcons.FolderOpen,
-                    title = stringResource(R.string.feature_browser_empty_title),
-                )
+                shown.isEmpty() -> Column {
+                    storageHeader?.invoke()
+                    EmptyState(icon = ClipIcons.FolderOpen, title = stringResource(R.string.feature_browser_empty_title))
+                }
                 else -> {
                     val grid = !compact && success.layout == EntryLayout.GRID
                     LazyVerticalGrid(
@@ -250,6 +252,7 @@ internal fun BrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                         state = if (search == null) folderState else resultState,
                     ) {
+                        if (storageHeader != null) item(key = STORAGE_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { storageHeader() }
                         items(shown, key = { it.file.absolutePath }) { entry ->
                             val actions = actionsOf(entry)
                             when {
@@ -320,6 +323,8 @@ internal fun BrowserScreen(
         )
     }
 }
+
+private const val STORAGE_HEADER_KEY = "storage"
 
 private fun LazyGridState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
     it.key == key && it.offset.y >= layoutInfo.viewportStartOffset && it.offset.y + it.size.height <= layoutInfo.viewportEndOffset

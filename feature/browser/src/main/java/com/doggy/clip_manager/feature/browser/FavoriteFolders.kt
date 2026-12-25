@@ -24,17 +24,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.StorageVolume
 import java.io.File
 
-internal class BookmarkAction(val bookmarked: Boolean, val toggle: () -> Unit)
+data class FavoriteFolder(val dir: File, val missing: Boolean)
+
+internal class FavoriteAction(val favorite: Boolean, val toggle: () -> Unit)
+
+internal class FavoriteControls(
+    val folders: List<FavoriteFolder> = emptyList(),
+    private val paths: Set<String> = emptySet(),
+    val onChange: (file: File, kind: MediaKind?, favorite: Boolean) -> Unit = { _, _, _ -> },
+) {
+    fun of(file: File, kind: MediaKind?): FavoriteAction = (file.path in paths).let { favorite -> FavoriteAction(favorite) { onChange(file, kind, !favorite) } }
+
+    fun of(entry: FileEntry): FavoriteAction? = if (entry.isDirectory) of(entry.file, null) else mediaKindOf(entry.file.name)?.let { of(entry.file, it) }
+}
 
 internal class Storages(val internal: StorageVolume, val removable: List<StorageVolume>, val current: File)
 
 @Composable
 internal fun PlacesBar(
     storages: Storages?,
-    bookmarks: List<Bookmark>,
+    favorites: List<FavoriteFolder>,
     current: File?,
     onOpen: (File) -> Unit,
     onForget: (File) -> Unit,
@@ -44,33 +58,33 @@ internal fun PlacesBar(
         modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = dimensionResource(R.dimen.feature_browser_bookmarks_padding)),
-        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_browser_bookmarks_spacing)),
+            .padding(horizontal = dimensionResource(R.dimen.feature_browser_places_padding)),
+        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_browser_places_spacing)),
     ) {
         if (storages != null) {
             StorageChip(storages.internal, Icons.Rounded.PhoneAndroid, storages.current, onOpen)
             storages.removable.forEach { StorageChip(it, Icons.Rounded.SdCard, storages.current, onOpen) }
         }
-        bookmarks.forEach { bookmark ->
-            val name = bookmark.dir.name
-            if (bookmark.missing) {
+        favorites.forEach { favorite ->
+            val name = favorite.dir.name
+            if (favorite.missing) {
                 InputChip(
                     selected = false,
-                    onClick = { onForget(bookmark.dir) },
+                    onClick = { onForget(favorite.dir) },
                     label = { Text(name, maxLines = 1) },
                     avatar = { Icon(Icons.Rounded.FolderOff, contentDescription = null, modifier = Modifier.size(InputChipDefaults.AvatarSize)) },
                     trailingIcon = {
                         Icon(
                             Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.feature_browser_bookmark_missing, name),
+                            contentDescription = stringResource(R.string.feature_browser_favorite_missing, name),
                             modifier = Modifier.size(InputChipDefaults.IconSize),
                         )
                     },
                 )
             } else {
                 FilterChip(
-                    selected = bookmark.dir == current,
-                    onClick = { onOpen(bookmark.dir) },
+                    selected = favorite.dir == current,
+                    onClick = { onOpen(favorite.dir) },
                     label = { Text(name, maxLines = 1) },
                     leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                 )

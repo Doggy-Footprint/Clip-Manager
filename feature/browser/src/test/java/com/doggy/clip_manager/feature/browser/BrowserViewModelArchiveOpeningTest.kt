@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.zip.ZipEntry
@@ -71,7 +73,7 @@ class BrowserViewModelArchiveOpeningTest {
     private val archives = HeldArchives()
 
     private fun TestScope.browse(): BrowserViewModel {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles).also { viewModels += it }
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
