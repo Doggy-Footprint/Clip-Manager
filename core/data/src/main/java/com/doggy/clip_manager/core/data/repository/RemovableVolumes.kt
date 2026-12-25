@@ -27,6 +27,12 @@ internal fun readRemovableVolumes(context: Context): List<StorageVolume> {
     }.distinct()
 }
 
+internal fun isOnMountedVolume(context: Context, file: File): Boolean {
+    val internal = Environment.getExternalStorageDirectory().takeIf { Environment.getExternalStorageState() in MOUNTED_STATES }
+    val roots = listOfNotNull(context.dataDir, internal) + readRemovableVolumes(context).map { it.root }
+    return roots.any { file.startsWith(it) }
+}
+
 internal fun volumeChanges(): IntentFilter = IntentFilter().apply {
     listOf(
         Intent.ACTION_MEDIA_MOUNTED,

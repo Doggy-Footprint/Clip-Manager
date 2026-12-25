@@ -1,10 +1,12 @@
 package com.doggy.clip_manager.core.database.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.doggy.clip_manager.core.database.model.FavoriteEntity
+import com.doggy.clip_manager.core.database.model.FavoriteFolderEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,12 +17,18 @@ interface FavoriteDao {
     @Query("SELECT * FROM favorite")
     fun observeAll(): Flow<List<FavoriteEntity>>
 
-    @Query("SELECT * FROM favorite WHERE fingerprint = :fingerprint")
-    suspend fun get(fingerprint: String): FavoriteEntity?
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(entities: List<FavoriteEntity>)
+
+    @Delete
+    suspend fun delete(entities: List<FavoriteEntity>)
+
+    @Query("SELECT path FROM favorite_folder ORDER BY path")
+    fun observeFolders(): Flow<List<String>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(entity: FavoriteEntity)
+    suspend fun insertFolder(folder: FavoriteFolderEntity)
 
-    @Query("DELETE FROM favorite WHERE fingerprint = :fingerprint")
-    suspend fun delete(fingerprint: String)
+    @Delete
+    suspend fun deleteFolder(folder: FavoriteFolderEntity)
 }

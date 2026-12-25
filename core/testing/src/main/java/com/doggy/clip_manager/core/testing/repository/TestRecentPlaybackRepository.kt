@@ -13,6 +13,10 @@ class TestRecentPlaybackRepository : RecentPlaybackRepository {
     override fun observeRecent(limit: Int): Flow<List<RecentPlayback>> =
         playbacks.map { list -> list.sortedByDescending { it.playedAtMs }.take(limit) }
 
+    override suspend fun latest(path: String, fingerprint: String?): RecentPlayback? = playbacks.value
+        .filter { it.path == path || (fingerprint != null && it.fingerprint == fingerprint) }
+        .maxByOrNull { it.playedAtMs }
+
     override suspend fun record(playback: RecentPlayback) {
         playbacks.update { list -> list.filterNot { it.path == playback.path } + playback }
     }

@@ -20,6 +20,9 @@ interface BookmarkDao {
     @Insert
     suspend fun insert(entity: BookmarkEntity): Long
 
+    @Query("UPDATE bookmark SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String?)
+
     @Query("DELETE FROM bookmark WHERE id = :id")
     suspend fun delete(id: Long)
 }

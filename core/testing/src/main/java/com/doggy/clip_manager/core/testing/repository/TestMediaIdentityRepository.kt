@@ -2,19 +2,29 @@ package com.doggy.clip_manager.core.testing.repository
 
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 
-class TestMediaIdentityRepository(initial: Map<String, String> = emptyMap()) : MediaIdentityRepository {
-    private val fingerprints = initial.toMutableMap()
-
+class TestMediaIdentityRepository(
+    initial: Map<String, String> = emptyMap(),
+    private val store: TestMetadataStore = TestMetadataStore(),
+) : MediaIdentityRepository {
     val moves = mutableListOf<Pair<String, String>>()
 
-    fun setFingerprint(path: String, fingerprint: String?) {
-        if (fingerprint == null) fingerprints.remove(path) else fingerprints[path] = fingerprint
+    init {
+        initial.forEach { (path, fingerprint) -> store.identify(path, fingerprint) }
     }
 
-    override suspend fun resolve(path: String): String? = fingerprints[path]
+    fun setFingerprint(path: String, fingerprint: String?) = store.identify(path, fingerprint)
+
+    override suspend fun resolve(path: String): String? = store.state.value.fingerprints[path]
 
     override suspend fun onMoved(from: String, to: String) {
         moves += from to to
-        fingerprints.remove(from)?.let { fingerprints[to] = it }
+        store.change {
+            val (moving, staying) = fingerprints.entries.partition { movedPath(it.key, from, to) != it.key }
+            copy(
+                fingerprints = staying.associate { it.toPair() } + moving.associate { movedPath(it.key, from, to) to it.value },
+                favoriteFolders = favoriteFolders.mapTo(mutableSetOf()) { movedPath(it, from, to) },
+                covers = covers.mapValues { movedPath(it.value, from, to) },
+            )
+        }
     }
 }
