@@ -50,7 +50,7 @@ class ExportService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notificationOf(jobs.progress.value), foregroundType())
+        enterForeground(notificationOf(jobs.progress.value))
         if (intent?.action == ACTION_CANCEL) jobs.cancel()
         watching?.cancel()
         watching = scope.launch {
@@ -73,6 +73,13 @@ class ExportService : Service() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun enterForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return startForeground(NOTIFICATION_ID, notification)
+        val beforeAndroid15 = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
+        val type = if (beforeAndroid15) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+        startForeground(NOTIFICATION_ID, notification, type)
     }
 
     private fun finish(startId: Int) {
@@ -106,12 +113,6 @@ class ExportService : Service() {
         private const val NOTIFICATION_ID = 4272
         private const val FULL_PROGRESS = 100
         private const val ACTION_CANCEL = "com.doggy.clip_manager.feature.videoplayer.CANCEL_EXPORT"
-
-        private fun foregroundType(): Int = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            else -> 0
-        }
 
         internal fun start(context: Context) {
             try {
