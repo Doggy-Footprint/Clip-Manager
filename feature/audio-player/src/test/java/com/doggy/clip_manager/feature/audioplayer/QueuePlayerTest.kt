@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -17,8 +18,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -353,5 +358,35 @@ class QueuePlayerTest {
         awaitUntil { player.playerError != null }
 
         assertEquals(listOf("1.mp3"), extracted)
+    }
+
+    @Test
+    fun aCoverFoundWhileAnArchivedFileIsLoaded_doesNotLoadItAgain() {
+        val extracted = CopyOnWriteArrayList<String>()
+        val track = OpenRequest.File(FileOperationSource.Archived(File(appContext.cacheDir, "album.zip"), "1.wav"))
+        val player = testPlayer { source ->
+            extracted += (source as FileOperationSource.Archived).path
+            fileOf("extracted.wav", silentWav(seconds = 5))
+        }.also { players += it }
+        player.setMediaItem(track.mediaItem())
+        player.prepare()
+        awaitUntil { player.duration != C.TIME_UNSET }
+
+        player.replaceMediaItem(0, track.mediaItem(voiceCover = byteArrayOf(1, 2, 3)))
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+
+        assertEquals(listOf("1.wav"), extracted)
+        assertEquals(5_000L, player.duration)
+        assertArrayEquals(byteArrayOf(1, 2, 3), player.mediaMetadata.artworkData)
+    }
+
+    private fun silentWav(seconds: Int): ByteArray {
+        val rate = 8_000
+        val samples = rate * 2 * seconds
+        return ByteBuffer.allocate(44 + samples).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt(36 + samples).put("WAVEfmt ".toByteArray())
+            .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(samples)
+            .array()
     }
 }

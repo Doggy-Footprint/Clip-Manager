@@ -34,12 +34,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.Bookmark
-import java.io.File
+import com.doggy.clip_manager.core.model.FileOperationSource
 
 private val SHORT_PANE = 400.dp
+private val SHORT_PANE_WITH_LINES = 560.dp
+private val TALL_LINES = 168.dp
+private val LEAST_SHORT_LINES = 104.dp
+private val SHORT_PANE_WITHOUT_ITS_LINES = 300.dp
+private val SHORT_ART = 64.dp
+private val SHORT_ART_LEAVING_ROOM_FOR_LINES = 48.dp
 private val NARROW_PANE = 320.dp
 
 internal data class AudioPaneState(
@@ -52,9 +59,11 @@ internal data class AudioPaneState(
     val repeat: RepeatMode,
     val shuffle: Boolean,
     val speed: Float,
-    val covers: List<File> = emptyList(),
+    val covers: List<FileOperationSource> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
     val tools: TrackTools = TrackTools(),
+    val lines: List<SubtitleLine> = emptyList(),
+    val lineIndex: Int = -1,
 )
 
 internal interface AudioControls {
@@ -77,11 +86,14 @@ internal interface AudioControls {
 internal fun AudioPlayerPane(
     state: AudioPaneState,
     controls: AudioControls,
+    loadPicture: LoadPicture,
     modifier: Modifier = Modifier,
     toolActions: TrackToolActions = TrackToolActions(),
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val short = maxHeight < SHORT_PANE
+        val short = maxHeight < if (state.lines.isEmpty()) SHORT_PANE else SHORT_PANE_WITH_LINES
+        val linesHeight = if (short) (maxHeight - SHORT_PANE_WITHOUT_ITS_LINES).coerceAtLeast(LEAST_SHORT_LINES) else TALL_LINES
+        val cramped = state.lines.isNotEmpty() && linesHeight == LEAST_SHORT_LINES
         val sidePadding = if (maxWidth < NARROW_PANE) 12.dp else 24.dp
         Column(
             Modifier
@@ -90,7 +102,20 @@ internal fun AudioPlayerPane(
                 .padding(horizontal = sidePadding, vertical = if (short) 8.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (short) ShortHeader(state) else TallHeader(state)
+            if (short) {
+                ShortHeader(state, loadPicture, if (cramped) SHORT_ART_LEAVING_ROOM_FOR_LINES else SHORT_ART)
+            } else {
+                TallHeader(state, loadPicture)
+            }
+            if (state.lines.isNotEmpty()) {
+                SubtitleLineList(
+                    state.lines,
+                    state.lineIndex,
+                    if (short) LineRows.TIGHT else LineRows.ROOMY,
+                    onSeek = controls::seekTo,
+                    modifier = Modifier.fillMaxWidth().height(linesHeight),
+                )
+            }
             if (state.playback == PlaybackState.Error) {
                 Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
             } else {
@@ -103,17 +128,17 @@ internal fun AudioPlayerPane(
 }
 
 @Composable
-private fun ColumnScope.TallHeader(state: AudioPaneState) {
-    Art(state, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 280.dp, maxHeight = 280.dp).aspectRatio(1f))
+private fun ColumnScope.TallHeader(state: AudioPaneState, loadPicture: LoadPicture) {
+    Art(state, loadPicture, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 280.dp, maxHeight = 280.dp).aspectRatio(1f))
     Spacer(Modifier.height(24.dp))
     TitleAndByline(state.tags, state.fileName, TextAlign.Center)
     Spacer(Modifier.height(16.dp))
 }
 
 @Composable
-private fun ShortHeader(state: AudioPaneState) {
+private fun ShortHeader(state: AudioPaneState, loadPicture: LoadPicture, artSize: Dp) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Art(state, Modifier.size(64.dp))
+        Art(state, loadPicture, Modifier.size(artSize))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) { TitleAndByline(state.tags, state.fileName, TextAlign.Start) }
     }
@@ -121,8 +146,8 @@ private fun ShortHeader(state: AudioPaneState) {
 }
 
 @Composable
-private fun Art(state: AudioPaneState, modifier: Modifier) =
-    CoverArt(state.covers, state.tags.artwork, turning = state.playback is PlaybackState.Playing, modifier = modifier)
+private fun Art(state: AudioPaneState, loadPicture: LoadPicture, modifier: Modifier) =
+    CoverArt(state.covers, state.tags.artwork, turning = state.playback is PlaybackState.Playing, load = loadPicture, modifier = modifier)
 
 @Composable
 private fun TitleAndByline(tags: AudioTags, fileName: String, align: TextAlign) {

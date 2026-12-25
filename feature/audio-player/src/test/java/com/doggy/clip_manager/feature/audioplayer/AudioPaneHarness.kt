@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -22,7 +23,10 @@ import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.withContext
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -88,12 +92,17 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPane(
 ) {
     setContent {
         ClipTheme(darkTheme = dark, dynamicColor = false) {
-            Surface { AudioPlayerPane(state, controls, Modifier.fillMaxSize()) }
+            Surface { AudioPlayerPane(state, controls, loadPicture = ::localPicture, modifier = Modifier.fillMaxSize()) }
         }
     }
 }
 
+internal suspend fun localPicture(source: FileOperationSource): Bitmap? =
+    withContext(Dispatchers.IO) { decodeImage((source as FileOperationSource.Local).file.readBytes()) }
+
 internal fun audio(name: String) = OpenRequest.File(FileOperationSource.Local(File("/sdcard/test/audio/$name")))
+
+internal fun workOf(zip: File) = OpenRequest.File(FileOperationSource.Local(zip), ViewerKind.AUDIO)
 
 internal class FakeNavigator(current: OpenRequest, queue: List<OpenRequest> = emptyList()) : ExtensionNavigator {
     override var openState: OpenState by mutableStateOf(OpenState().open(current, queue))

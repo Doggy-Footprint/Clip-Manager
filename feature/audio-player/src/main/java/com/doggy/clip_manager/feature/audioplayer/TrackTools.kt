@@ -3,17 +3,21 @@ package com.doggy.clip_manager.feature.audioplayer
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import java.math.BigDecimal
@@ -40,6 +45,8 @@ internal data class TrackTools(
     val changingCover: Boolean = false,
     val floating: Boolean? = null,
     val canEditInfo: Boolean = false,
+    val subtitles: List<Subtitle> = emptyList(),
+    val subtitle: Subtitle? = null,
 )
 
 internal data class TrackToolActions(
@@ -49,6 +56,7 @@ internal data class TrackToolActions(
     val onClearCover: () -> Unit = {},
     val onToggleFloating: () -> Unit = {},
     val onEditInfo: () -> Unit = {},
+    val onChooseSubtitle: (Subtitle) -> Unit = {},
 )
 
 @Composable
@@ -56,6 +64,7 @@ internal fun TrackToolRow(speed: Float, onSetSpeed: (Float) -> Unit, tools: Trac
     FlowRow(horizontalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
         SpeedButton(speed, onSetSpeed)
         BookmarkButton(tools.canKeepInfo, actions.onAddBookmark, actions.onOpenBookmarks)
+        if (tools.subtitles.size > 1) SubtitleButton(tools.subtitles, tools.subtitle, actions.onChooseSubtitle)
         CoverButton(tools, actions)
         if (tools.floating != null) {
             StateToggle(tools.floating, actions.onToggleFloating) {
@@ -92,6 +101,43 @@ private fun SpeedButton(speed: Float, onSelect: (Float) -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SubtitleButton(subtitles: List<Subtitle>, chosen: Subtitle?, onChoose: (Subtitle) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.feature_audio_player_subtitle))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            subtitles.forEach { subtitle ->
+                DropdownMenuItem(
+                    text = { SubtitleName(subtitle) },
+                    leadingIcon = {
+                        if (subtitle == chosen) Icon(Icons.Rounded.Check, stringResource(R.string.feature_audio_player_subtitle_chosen))
+                    },
+                    onClick = {
+                        expanded = false
+                        onChoose(subtitle)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtitleName(subtitle: Subtitle) {
+    Column {
+        subtitle.language?.let { Text(languageLabel(it)) }
+        Text(
+            subtitle.path.fileName,
+            style = if (subtitle.language == null) LocalTextStyle.current else MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+        )
     }
 }
 
