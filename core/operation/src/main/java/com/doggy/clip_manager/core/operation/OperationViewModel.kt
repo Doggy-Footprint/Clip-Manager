@@ -85,12 +85,16 @@ class OperationViewModel @Inject constructor(
 
     private val _refreshTick = MutableStateFlow(0)
     val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
-    private fun bumpRefresh() = _refreshTick.update { it + 1 }
 
     private var paste: PasteSession? = null
     private var pasteJob: Job? = null
     private var stoppable: Job? = null
     private var pendingConsent: PendingConsent? = null
+
+    fun filesChanged(message: String? = null) {
+        if (message != null) messages.say(message, inShell = true)
+        _refreshTick.update { it + 1 }
+    }
 
     fun enterSelection() {
         _selectionMode.value = true
@@ -124,9 +128,7 @@ class OperationViewModel @Inject constructor(
         _selected.value = if (source in selection) selection - source else selection + source
     }
 
-    fun leaveScreen() {
-        clearSelection()
-    }
+    fun leaveScreen() = clearSelection()
 
     fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
         if (sources.isEmpty()) return
@@ -134,9 +136,7 @@ class OperationViewModel @Inject constructor(
         clearSelection()
     }
 
-    fun cancelStage() {
-        staging.clear()
-    }
+    fun cancelStage() = staging.clear()
 
     fun paste(destination: OperationDestination) {
         val sources = staging.sources.value
@@ -184,7 +184,7 @@ class OperationViewModel @Inject constructor(
         paste = null
         pasteJob = null
         messages.say(summary)
-        bumpRefresh()
+        filesChanged()
         work.end()
     }
 
@@ -253,7 +253,7 @@ class OperationViewModel @Inject constructor(
             if (!paused && done < sources.size) messages.say("취소됨, 완료 ${done}건")
             if (!paused && !trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
             deselect(sources.take(done))
-            bumpRefresh()
+            filesChanged()
             work.end()
         }
     }
@@ -265,7 +265,7 @@ class OperationViewModel @Inject constructor(
         viewModelScope.launch {
             val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
             failure?.let { messages.say(it.message ?: "복원 실패") }
-            bumpRefresh()
+            filesChanged()
             work.end()
         }
     }
@@ -275,10 +275,10 @@ class OperationViewModel @Inject constructor(
     internal fun takeShellUndo() = trashUndo.takeFromShell()
 
     suspend fun rename(file: File, newName: String): NameChange =
-        fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) bumpRefresh() }
+        fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) filesChanged() }
 
     suspend fun createFolder(parent: File, name: String): NameChange =
-        fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) bumpRefresh() }
+        fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) filesChanged() }
 
     fun showProperties(sources: List<FileOperationSource>) {
         if (sources.isEmpty()) return
@@ -303,7 +303,7 @@ class OperationViewModel @Inject constructor(
             fileOperationRepository.zip(sources, target, work::report).onSuccess {
                 deselect(sources)
                 _created.value = it
-                bumpRefresh()
+                filesChanged()
             }.onFailure { messages.say(it.message ?: "ZIP 생성 실패") }
         }
     }
@@ -316,7 +316,7 @@ class OperationViewModel @Inject constructor(
                 work.report(it)
             }.onSuccess {
                 _created.value = it
-                bumpRefresh()
+                filesChanged()
             }.onFailure { error ->
                 val ask = passwordRequestFor(archive, error)
                 _passwordRequest.value = ask
@@ -363,7 +363,7 @@ class OperationViewModel @Inject constructor(
             val result = trashRepository.restore(id)
             result.exceptionOrNull()?.let { messages.say(it.message ?: "복원 실패") }
             _trashEntries.value = trashRepository.list()
-            if (result.isSuccess) bumpRefresh()
+            if (result.isSuccess) filesChanged()
             work.end()
         }
     }

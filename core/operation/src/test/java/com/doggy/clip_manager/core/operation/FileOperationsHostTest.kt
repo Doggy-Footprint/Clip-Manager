@@ -176,6 +176,32 @@ class FileOperationsHostTest {
         assertTrue(viewed.exists())
     }
 
+    private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun filesChangedOutsideTheTab_reloadsTheListsAndShowsTheMessageOnce() {
+        showHost()
+        val tick = operations.refreshTick.value
+
+        operations.filesChanged("파일 3개의 이름을 바꿨습니다")
+        compose.waitRunningMain(TIMEOUT_MS) { shows("파일 3개의 이름을 바꿨습니다") }
+        compose.mainClock.advanceTimeBy(UNDO_WINDOW_MS)
+        compose.waitRunningMain(TIMEOUT_MS) { !shows("파일 3개의 이름을 바꿨습니다") }
+
+        assertEquals(tick + 1, operations.refreshTick.value)
+        assertEquals(null to null, operations.shellMessage.value to operations.message.value)
+    }
+
+    @Test
+    fun filesChangedWithoutAMessage_reloadsTheListsSilently() {
+        val tick = operations.refreshTick.value
+
+        operations.filesChanged()
+
+        assertEquals(tick + 1, operations.refreshTick.value)
+        assertEquals(null to null, operations.shellMessage.value to operations.message.value)
+    }
+
     private companion object {
         const val TIMEOUT_MS = 5_000L
     }
