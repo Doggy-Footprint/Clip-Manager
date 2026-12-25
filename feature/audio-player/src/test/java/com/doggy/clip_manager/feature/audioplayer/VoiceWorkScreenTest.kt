@@ -102,7 +102,7 @@ class VoiceWorkScreenTest {
     @Test
     fun aPlainFileNextToZips_movesOnToTheNextPlainFile() {
         val after = audio("z.mp3")
-        val navigator = open(plain, listOf(work, plain, work, after))
+        val navigator = open(plain, listOf(work, plain, workOf(File("/sdcard/test/audio/other.zip")), after))
         waitForDescription("일시정지")
 
         rule.runOnIdle { player.finishTrack() }

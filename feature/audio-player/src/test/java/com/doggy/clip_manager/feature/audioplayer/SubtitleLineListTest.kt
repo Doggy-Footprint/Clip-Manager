@@ -67,6 +67,12 @@ class SubtitleLineListTest {
         assertTrue("line $index is $gap dp off the middle", abs(gap) <= 1f)
     }
 
+    private fun reachLine(index: Int) {
+        shown = shown.copy(lineIndex = index)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
     private fun dragLines(by: Float) = rule.onNodeWithTag(SUBTITLE_LINES_TAG).performTouchInput {
         down(center)
         repeat(10) { moveBy(Offset(0f, by / 10)) }
@@ -104,14 +110,25 @@ class SubtitleLineListTest {
     }
 
     @Test
-    fun dragging_showsOtherLinesWithoutMovingPlaybackAndReturnsAfterAPause() {
+    fun afterADrag_theListReturnsToTheCurrentLineWithoutMovingPlayback() {
         rule.mainClock.autoAdvance = false
         dragLines(by = -300f)
         rule.mainClock.advanceTimeBy(1_000)
         line(20).assertIsNotDisplayed()
 
-        shown = shown.copy(lineIndex = 21)
+        rule.mainClock.advanceTimeBy(RETURN_TO_CURRENT_MS + 1_000)
+
+        assertCentered(20)
+        assertEquals(emptyList<Long>(), controls.seeks)
+    }
+
+    @Test
+    fun aLineThatStartsWhileBrowsing_waitsUntilThePauseIsOver() {
+        rule.mainClock.autoAdvance = false
+        dragLines(by = -300f)
         rule.mainClock.advanceTimeBy(1_000)
+
+        reachLine(21)
         line(21).assertIsNotDisplayed()
         rule.mainClock.advanceTimeBy(RETURN_TO_CURRENT_MS)
         rule.mainClock.advanceTimeBy(1_000)
@@ -128,8 +145,9 @@ class SubtitleLineListTest {
             repeat(10) { moveBy(Offset(0f, -30f)) }
         }
         rule.mainClock.advanceTimeBy(RETURN_TO_CURRENT_MS * 3)
+        reachLine(21)
 
-        line(20).assertIsNotDisplayed()
+        line(21).assertIsNotDisplayed()
         rule.onNodeWithTag(SUBTITLE_LINES_TAG).performTouchInput { up() }
     }
 

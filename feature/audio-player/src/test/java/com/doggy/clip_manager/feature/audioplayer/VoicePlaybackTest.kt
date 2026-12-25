@@ -63,9 +63,8 @@ class VoicePlaybackTest {
     fun zipsBesidePlainFiles_neverEnterThePlayer() {
         val before = audio("a.mp3")
         val after = audio("b.mp3")
-        val card = workOf(File("/sdcard/test/audio/work.zip"))
 
-        playback.show(listOf(card, before, card, after), before)
+        playback.show(listOf(work, before, workOf(File("/sdcard/test/audio/other.zip")), after), before)
         ShadowLooper.idleMainLooper()
 
         assertEquals(listOf(before.mediaId, after.mediaId), player.ids())
