@@ -1,9 +1,13 @@
 package com.doggy.clip_manager.core.extension
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ImageAsset
+import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.ViewerKind
 
 enum class BuiltInTab(val tabId: String) {
@@ -58,6 +62,22 @@ interface RailAction {
     fun rememberOnClick(): () -> Unit
 }
 
+interface SelectionAction {
+    val id: String
+    val icon: ImageVector
+    val order: Int
+
+    @Composable
+    fun label(): String
+
+    suspend fun appliesTo(sources: List<FileOperationSource>): Boolean
+
+    @Composable
+    fun rememberOnClick(): (List<FileOperationSource>) -> Unit
+}
+
+val LocalSelectionActions = staticCompositionLocalOf<List<SelectionAction>> { emptyList() }
+
 interface RootContent {
     @Composable
     fun Content()
@@ -94,7 +114,32 @@ interface ImagePicker {
     fun Content(onImageSelected: (ImageAsset) -> Unit, modifier: Modifier)
 }
 
+data class ClipRange(val startUs: Long, val endUs: Long) {
+    init {
+        require(startUs in 0 until endUs) { "a range must start at 0 or later and end after it starts, was $startUs..$endUs" }
+    }
+}
+
 interface VideoEditor {
     @Composable
     fun rememberStartEditing(): (path: String, durationUs: Long) -> Unit
+
+    @Composable
+    fun rememberStartEditingRange(): (path: String, durationUs: Long, range: ClipRange?) -> Unit {
+        val start = rememberStartEditing()
+        return remember(start) { { path, durationUs, _ -> start(path, durationUs) } }
+    }
+}
+
+interface FileInfoEditor {
+    @Composable
+    fun Content(path: String, kind: MediaKind, onDismiss: () -> Unit)
+}
+
+interface BackupPart {
+    val id: String
+
+    suspend fun export(): String
+
+    suspend fun import(content: String)
 }

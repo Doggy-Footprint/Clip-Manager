@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.extension
 
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.multibindings.Multibinds
 import dagger.hilt.InstallIn
@@ -21,6 +22,9 @@ abstract class ExtensionBindingsModule {
     abstract fun railActions(): Set<RailAction>
 
     @Multibinds
+    abstract fun selectionActions(): Set<SelectionAction>
+
+    @Multibinds
     abstract fun rootContents(): Set<RootContent>
 
     @Multibinds
@@ -28,4 +32,10 @@ abstract class ExtensionBindingsModule {
 
     @Multibinds
     abstract fun takeovers(): Set<LayerTakeover>
+
+    @Multibinds
+    abstract fun backupParts(): Set<BackupPart>
+
+    @BindsOptionalOf
+    abstract fun fileInfoEditor(): FileInfoEditor
 }
