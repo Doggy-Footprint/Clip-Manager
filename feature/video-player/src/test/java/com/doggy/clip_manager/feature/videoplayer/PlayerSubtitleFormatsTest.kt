@@ -11,9 +11,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import java.io.File
 import java.util.Locale
 import org.junit.After
@@ -34,8 +31,8 @@ class PlayerSubtitleFormatsTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val viewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val viewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
     private val deviceLocale = Locale.getDefault()
 
     @Before

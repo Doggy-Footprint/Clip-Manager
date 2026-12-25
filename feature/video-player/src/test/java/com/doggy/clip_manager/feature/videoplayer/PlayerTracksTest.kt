@@ -12,9 +12,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import com.doggy.clip_manager.core.ui.ViewerFileActions
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -36,8 +33,8 @@ class PlayerTracksTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val playerViewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val playerViewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
 
     @Before
     fun resetNativePlayer() = ShadowTrackPlayer.reset()
@@ -59,7 +56,7 @@ class PlayerTracksTest {
                     path = video.path,
                     isFullscreen = false,
                     onToggleFullscreen = {},
-                    fileActions = fileActions,
+                    host = PlayerHost(fileActions = fileActions),
                     viewModel = playerViewModel,
                     metadataViewModel = metadataViewModel,
                 )

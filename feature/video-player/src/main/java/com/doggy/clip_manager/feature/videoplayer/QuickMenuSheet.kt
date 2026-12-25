@@ -37,7 +37,7 @@ import com.doggy.clip_manager.core.ui.R as CoreUiR
 
 private const val DISABLED_ALPHA = 0.38f
 
-internal data class VideoInfo(val path: String, val widthPx: Int, val heightPx: Int)
+internal data class VideoInfo(val path: String, val widthPx: Int, val heightPx: Int, val durationMs: Long)
 
 internal fun averageBitrateMbps(sizeBytes: Long?, durationMs: Long): Double? =
     if (sizeBytes == null || sizeBytes <= 0 || durationMs <= 0) null else sizeBytes * 8.0 / durationMs / 1_000.0
@@ -54,12 +54,16 @@ internal fun QuickMenuSheet(
     onOpenSubtitleFile: () -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onSpeedChange: (Float) -> Unit,
+    fileMenu: FileMenu,
+    onShuffleChange: (Boolean) -> Unit,
+    onOpenAbRepeat: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = padding)) {
             fileActions?.let { FileActionsRow(it, onDismiss) }
+            FileMenuRows(fileMenu, uiState.groupPlace, onOpenAbRepeat, onDismiss)
             SectionTitle(R.string.feature_video_player_speed_title)
             SpeedChoices(uiState.speed, onSpeedChange)
             AudioTrackSection(uiState.tracks, onAudioTrackChange)
@@ -71,6 +75,12 @@ internal fun QuickMenuSheet(
                     LabeledChoiceRow(title, summary, selected = uiState.repeatMode == mode) { onRepeatModeChange(mode) }
                 }
             }
+            SwitchRow(
+                title = stringResource(R.string.feature_video_player_shuffle),
+                summary = stringResource(R.string.feature_video_player_shuffle_summary),
+                checked = uiState.shuffle,
+                onCheckedChange = onShuffleChange,
+            )
             SectionTitle(R.string.feature_video_player_aspect_title)
             Column(Modifier.selectableGroup()) {
                 AspectMode.entries.forEach { mode ->
@@ -166,7 +176,7 @@ private fun videoInfoRows(uiState: PlayerUiState): List<Pair<Int, String>> {
     val info = uiState.info ?: return emptyList()
     val file = File(info.path)
     val size = uiState.sizeBytes?.let { formatSize(it) }
-    val bitrate = averageBitrateMbps(uiState.sizeBytes, uiState.durationMs)
+    val bitrate = averageBitrateMbps(uiState.sizeBytes, info.durationMs)
     return buildList {
         add(R.string.feature_video_player_info_name to file.name)
         file.parent?.let { add(R.string.feature_video_player_info_folder to it) }
@@ -174,7 +184,7 @@ private fun videoInfoRows(uiState: PlayerUiState): List<Pair<Int, String>> {
             val resolution = stringResource(R.string.feature_video_player_info_resolution_value, info.widthPx, info.heightPx)
             add(R.string.feature_video_player_info_resolution to resolution)
         }
-        if (uiState.durationMs > 0) add(R.string.feature_video_player_info_duration to formatTime(uiState.durationMs))
+        if (info.durationMs > 0) add(R.string.feature_video_player_info_duration to formatTime(info.durationMs))
         if (size != null) {
             val unit = stringResource(
                 if (size.unit == SizeUnit.GB) CoreUiR.string.core_ui_size_unit_gb else CoreUiR.string.core_ui_size_unit_mb,

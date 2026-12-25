@@ -1,17 +1,12 @@
 package com.doggy.clip_manager.feature.videoplayer
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -22,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -73,26 +67,8 @@ internal fun SubtitleSection(
             TrackRow(track, i + 1, selected = choices.subtitle == choice) { onSelect(choice) }
         }
     }
-    OpenSubtitleFileRow(onOpenFile)
+    MenuRow(ClipIcons.FolderOpen, stringResource(R.string.feature_video_player_subtitle_file_open), onOpenFile)
     if (choices.subtitle != SubtitleChoice.Off) SubtitleSyncRow(choices.subtitleOffsetMs, onOffsetChange)
-}
-
-@Composable
-private fun OpenSubtitleFileRow(onClick: () -> Unit) {
-    val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
-    val label = stringResource(R.string.feature_video_player_subtitle_file_open)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
-            .padding(horizontal = padding, vertical = padding / 4),
-    ) {
-        Icon(ClipIcons.FolderOpen, contentDescription = null)
-        Spacer(Modifier.width(padding))
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
-    }
 }
 
 @Composable

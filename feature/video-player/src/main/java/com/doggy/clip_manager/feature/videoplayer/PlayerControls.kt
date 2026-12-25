@@ -1,45 +1,29 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.ui.formatTime
 
 private const val SKIP_STEP_MS = 5_000L
 private const val CONTROL_BUTTON_COUNT = 7
@@ -50,7 +34,7 @@ internal fun PlayerBottomBar(
     paneWidth: Dp,
     isFullscreen: Boolean,
     onSeekChange: (positionMs: Float) -> Unit,
-    onSeekFinished: () -> Unit,
+    onSeekFinished: (positionMs: Long) -> Unit,
     onSkip: (deltaMs: Long) -> Unit,
     onTogglePlayback: () -> Unit,
     onSeekBack: () -> Unit,
@@ -58,91 +42,22 @@ internal fun PlayerBottomBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    abRepeatActions: AbRepeatActions,
 ) {
-    val scrimColor = colorResource(R.color.feature_video_player_scrim)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, scrimColor)))
+            .background(barBrush(uiState.background, darkestAtTop = false))
             .padding(
                 horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
                 vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
             ),
     ) {
+        if (uiState.abRepeat != AbRepeat.Off) AbRepeatBar(uiState.abRepeat, uiState.positionMs, abRepeatActions)
         SeekRow(uiState, onSeekChange, onSeekFinished)
         ControlRow(
             uiState, paneWidth, isFullscreen, onSkip, onTogglePlayback, onSeekBack, onSeekForward, onPrevious, onNext,
             onToggleFullscreen,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SeekRow(
-    uiState: PlayerUiState,
-    onSeekChange: (positionMs: Float) -> Unit,
-    onSeekFinished: () -> Unit,
-) {
-    val contentColor = colorResource(R.color.feature_video_player_content)
-    val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
-    val markerColor = colorResource(R.color.feature_video_player_bookmark_marker)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = formatTime(uiState.positionMs),
-            style = MaterialTheme.typography.bodySmall,
-            color = contentColor,
-        )
-        Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
-        val valueMax = if (uiState.durationMs > 0) uiState.durationMs.toFloat() else 1f
-        val thumbSize = dimensionResource(R.dimen.feature_video_player_seek_thumb_size)
-        val trackHeight = dimensionResource(R.dimen.feature_video_player_seek_track_height)
-        val markerWidth = dimensionResource(R.dimen.feature_video_player_bookmark_marker_width)
-        val markerHeight = dimensionResource(R.dimen.feature_video_player_bookmark_marker_height)
-        Slider(
-            value = uiState.positionMs.toFloat(),
-            valueRange = 0f..valueMax,
-            enabled = uiState.opened,
-            onValueChange = onSeekChange,
-            onValueChangeFinished = onSeekFinished,
-            thumb = { Spacer(Modifier.size(thumbSize)) },
-            track = {
-                val fraction = (uiState.positionMs / valueMax).coerceIn(0f, 1f)
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(maxOf(trackHeight, markerHeight)),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Canvas(modifier = Modifier.fillMaxWidth().height(trackHeight)) {
-                        val centerY = size.height / 2
-                        val filledX = size.width * fraction
-                        drawLine(seekInactiveColor, Offset(0f, centerY), Offset(size.width, centerY), size.height)
-                        drawLine(contentColor, Offset(0f, centerY), Offset(filledX, centerY), size.height)
-                        drawCircle(contentColor, thumbSize.toPx() / 2, Offset(filledX, centerY))
-                    }
-                    uiState.bookmarks.forEach { bookmark ->
-                        val markerFraction = (bookmark.position / valueMax).coerceIn(0f, 1f)
-                        Box(
-                            Modifier
-                                .offset(x = maxWidth * markerFraction - markerWidth / 2)
-                                .size(markerWidth, markerHeight)
-                                .background(markerColor)
-                                .testTag("bookmarkMarker"),
-                        )
-                    }
-                }
-            },
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(dimensionResource(R.dimen.feature_video_player_seek_time_spacing)))
-        Text(
-            text = formatTime(uiState.durationMs),
-            style = MaterialTheme.typography.bodySmall,
-            color = contentColor,
         )
     }
 }

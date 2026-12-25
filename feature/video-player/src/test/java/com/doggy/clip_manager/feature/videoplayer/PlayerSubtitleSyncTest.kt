@@ -10,9 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -34,8 +31,8 @@ class PlayerSubtitleSyncTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val viewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val viewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
 
     @Before
     fun resetNativePlayer() = ShadowTrackPlayer.reset()
@@ -52,7 +49,7 @@ class PlayerSubtitleSyncTest {
 
     private fun openWithCues() {
         viewModel.open(videoWithCues().path)
-        awaitRunningMain(5_000) { viewModel.subtitleChoice is SubtitleChoice.External }
+        awaitRunningMain(5_000) { viewModel.tracks.subtitle is SubtitleChoice.External }
     }
 
     private fun show(video: File) {
@@ -92,38 +89,38 @@ class PlayerSubtitleSyncTest {
     fun laterOffset_showsTheCueThatWasDueThatMuchEarlier() {
         openWithCues()
 
-        assertEquals("two", viewModel.subtitleAt(2_500))
-        viewModel.subtitleOffsetMs = 1_000
-        assertEquals("one", viewModel.subtitleAt(2_500))
+        assertEquals("two", viewModel.tracks.subtitleAt(2_500))
+        viewModel.tracks.subtitleOffsetMs = 1_000
+        assertEquals("one", viewModel.tracks.subtitleAt(2_500))
     }
 
     @Test
     fun earlierOffset_showsTheCueThatIsDueThatMuchLater() {
         openWithCues()
 
-        assertEquals("one", viewModel.subtitleAt(1_500))
-        viewModel.subtitleOffsetMs = -1_000
-        assertEquals("two", viewModel.subtitleAt(1_500))
+        assertEquals("one", viewModel.tracks.subtitleAt(1_500))
+        viewModel.tracks.subtitleOffsetMs = -1_000
+        assertEquals("two", viewModel.tracks.subtitleAt(1_500))
     }
 
     @Test
     fun embeddedTrack_followsTheOffsetToo() {
         viewModel.open(video().path)
 
-        assertEquals(SubtitleChoice.Embedded(3), viewModel.subtitleChoice)
-        assertNull(viewModel.subtitleAt(ShadowTrackPlayer.POSITION_MS + 500))
-        viewModel.subtitleOffsetMs = 500
-        assertEquals("내장 자막 3", viewModel.subtitleAt(ShadowTrackPlayer.POSITION_MS + 500))
+        assertEquals(SubtitleChoice.Embedded(3), viewModel.tracks.subtitle)
+        assertNull(viewModel.tracks.subtitleAt(ShadowTrackPlayer.POSITION_MS + 500))
+        viewModel.tracks.subtitleOffsetMs = 500
+        assertEquals("내장 자막 3", viewModel.tracks.subtitleAt(ShadowTrackPlayer.POSITION_MS + 500))
     }
 
     @Test
     fun openingAnotherVideo_startsBackInSync() {
         viewModel.open(video("first").path)
-        viewModel.subtitleOffsetMs = 1_000
+        viewModel.tracks.subtitleOffsetMs = 1_000
 
         viewModel.open(video("second").path)
 
-        assertEquals(0L, viewModel.subtitleOffsetMs)
+        assertEquals(0L, viewModel.tracks.subtitleOffsetMs)
     }
 
     @Test

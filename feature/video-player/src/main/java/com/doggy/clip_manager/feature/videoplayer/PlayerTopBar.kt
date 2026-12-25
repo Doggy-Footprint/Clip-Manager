@@ -19,12 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -46,13 +46,12 @@ internal fun PlayerTopBar(
     val contentColor = colorResource(R.color.feature_video_player_content)
     val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
     val favoriteColor = colorResource(R.color.feature_video_player_favorite)
-    val scrimColor = colorResource(R.color.feature_video_player_scrim)
     val iconColors = playerIconColors()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(scrimColor, Color.Transparent)))
+            .background(barBrush(uiState.background, darkestAtTop = true))
             .padding(
                 horizontal = dimensionResource(R.dimen.feature_video_player_overlay_padding_horizontal),
                 vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
@@ -67,8 +66,18 @@ internal fun PlayerTopBar(
             title = uiState.title,
             contentColor = contentColor,
             badges = {
-                uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
-                if (uiState.speed != NORMAL_SPEED) SpeedBadge(uiState.speed, contentColor)
+                val place = uiState.groupPlace
+                if (place == null) {
+                    uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
+                } else {
+                    val description = stringResource(R.string.feature_video_player_group_place_description, place.count, place.number)
+                    TitleBadge(
+                        text = stringResource(R.string.feature_video_player_group_place, place.number, place.count),
+                        color = contentColor,
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
+                }
+                if (uiState.speed != NORMAL_SPEED) TitleBadge(speedLabel(uiState.speed), contentColor)
             },
             actions = {
                 BookmarkButton(
@@ -109,13 +118,13 @@ internal fun PlayerTopBar(
 }
 
 @Composable
-private fun SpeedBadge(speed: Float, color: Color) {
+private fun TitleBadge(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
-        text = speedLabel(speed),
+        text = text,
         style = MaterialTheme.typography.labelMedium,
         color = color,
         maxLines = 1,
-        modifier = Modifier
+        modifier = modifier
             .background(
                 MaterialTheme.colorScheme.secondaryContainer,
                 RoundedCornerShape(dimensionResource(CoreUiR.dimen.core_ui_size_badge_corner_radius)),

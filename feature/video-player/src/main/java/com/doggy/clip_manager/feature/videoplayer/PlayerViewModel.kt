@@ -1,193 +1,252 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.doggy.clip_manager.core.data.operation.NameChange
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
+import com.doggy.clip_manager.core.data.settings.AppSettingsRepository
+import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.RecentPlayback
-import com.doggy.clip_manager.feature.videoplayer.engine.MediaTrack
-import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
+import com.doggy.clip_manager.core.model.ViewerBackground
 import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
-import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
+import com.doggy.clip_manager.feature.videoplayer.engine.videoDurations
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
+import java.io.File
 import javax.inject.Inject
-
-private const val RESUME_LOOKUP_LIMIT = 500
+import kotlin.random.Random
 
 @HiltViewModel
 class PlayerViewModel @Inject internal constructor(
+    private val identities: MediaIdentityRepository,
     private val recents: RecentPlaybackRepository,
     private val speedSession: PlaybackSpeedSession,
+    private val settingsRepository: PlayerSettingsRepository,
+    mergedVideos: MergedVideos,
+    appSettings: AppSettingsRepository,
 ) : ViewModel() {
     var path: String? by mutableStateOf(null)
         private set
-    var player: NativePlayer by mutableStateOf(NativePlayer())
+    var session: Int by mutableIntStateOf(0)
         private set
-    var opened: Boolean by mutableStateOf(false)
+    internal var settings: PlayerSettings by mutableStateOf(PlayerSettings())
         private set
-    var durationMs: Long by mutableStateOf(0L)
-        private set
-    var videoAspectRatio: Float? by mutableStateOf(null)
-        private set
-    var resumedAtMs: Long? by mutableStateOf(null)
-        private set
-    var isPlaying: Boolean by mutableStateOf(false)
-        private set
-    internal var repeatMode: RepeatMode by mutableStateOf(RepeatMode.OFF)
-    private var tracks: List<MediaTrack> by mutableStateOf(emptyList())
-    private var audioTrack: Int? by mutableStateOf(null)
-    private var sidecarSubtitles: List<ExternalSubtitles> by mutableStateOf(emptyList())
-    private var pickedSubtitles: Map<String, List<ExternalSubtitles>> by mutableStateOf(emptyMap())
-    private val externalSubtitles: List<ExternalSubtitles> get() = sidecarSubtitles + pickedSubtitles.values.flatten()
-    internal var subtitleChoice: SubtitleChoice by mutableStateOf(SubtitleChoice.Off)
-    internal var subtitleOffsetMs: Long by mutableLongStateOf(0L)
-    internal var subtitleFileFailure: SubtitleFileFailure? by mutableStateOf(null)
-        private set
-    internal val trackChoices: TrackChoices
-        get() = TrackChoices(
-            audio = tracks.filter { it.kind == TrackKind.AUDIO },
-            selectedAudio = audioTrack,
-            subtitles = tracks.filter { it.kind == TrackKind.SUBTITLE },
-            externalSubtitles = externalSubtitles,
-            subtitle = subtitleChoice,
-            subtitleOffsetMs = subtitleOffsetMs,
-        )
+    internal val playback = TimelinePlayer(viewModelScope, { speedSession.speed }, onFileLeft = ::record, onFileEntered = ::followPlayback)
+    internal val seeking = Seeking(playback)
+    internal val tracks = TrackSession(viewModelScope) { playback.player }
+    internal val background: StateFlow<ViewerBackground> =
+        appSettings.viewerBackground.stateIn(viewModelScope, SharingStarted.Eagerly, ViewerBackground.DARK_CHARCOAL)
     internal val speed: Float get() = speedSession.speed
-    private var startJob: Job? = null
-    private var subtitleJob: Job? = null
-    private var subtitleFileJob: Job? = null
+    internal val hasPrevious: Boolean get() = order.hasPrevious
+    internal val hasNext: Boolean get() = order.hasNext
+    private val random = Random.Default
+    private val groups = MutableStateFlow<VideoGroups?>(null)
+    private var queue: PlayQueue? = null
+    private var order: PlayOrder by mutableStateOf(PlayOrder())
+    private var playJob: Job? = null
+    private var startsPaused = false
 
-    fun open(newPath: String) {
-        if (newPath == path) return
-        close()
-        val next = NativePlayer()
-        val ok = next.open(newPath)
-        path = newPath
-        player = next
-        isPlaying = false
-        opened = ok
-        durationMs = if (ok) next.durationMs() else 0L
-        videoAspectRatio = if (ok && next.videoWidth() > 0 && next.videoHeight() > 0) {
-            next.videoWidth().toFloat() / next.videoHeight()
-        } else {
-            null
+    internal val mergedGroup: VideoGroup?
+        get() = path?.takeIf { queue?.request is OpenRequest.Video }?.let { path ->
+            groups.value?.run { withContent(playback.file?.fingerprint) ?: containing(path) }
         }
-        resumedAtMs = null
-        tracks = if (ok) next.tracks() else emptyList()
-        audioTrack = if (ok) next.audioTrack() else null
-        sidecarSubtitles = emptyList()
-        pickedSubtitles = emptyMap()
-        subtitleChoice = preferredSubtitle(trackChoices.subtitles, Locale.getDefault().language)
-        subtitleOffsetMs = 0L
-        subtitleFileFailure = null
-        if (!ok) return
-        next.setSpeed(speed)
-        startJob = viewModelScope.launch { start(next, newPath) }
-        subtitleJob = viewModelScope.launch {
-            sidecarSubtitles = withContext(Dispatchers.IO) { loadSidecarSubtitles(newPath, Locale.getDefault().language) }
-            val preferred = sidecarSubtitles.firstOrNull() ?: return@launch
-            subtitleChoice = SubtitleChoice.External(preferred.key)
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.settings.collect {
+                settings = it
+                refreshOrder()
+            }
         }
-    }
-
-    fun close() {
-        saveProgress()
-        startJob?.cancel()
-        subtitleJob?.cancel()
-        subtitleFileJob?.cancel()
-        player.release()
-        isPlaying = false
-        path = null
-    }
-
-    internal fun play() {
-        player.play()
-        isPlaying = player.isPlaying()
-    }
-
-    internal fun pause() {
-        player.pause()
-        isPlaying = player.isPlaying()
-    }
-
-    internal fun togglePlayback() {
-        if (isPlaying) return pause()
-        if (player.isEnded()) player.seekTo(0, SeekMode.EXACT)
-        play()
-    }
-
-    internal fun finish(queue: PlayQueue?) {
-        when (endAction(repeatMode, queue?.has(1) == true)) {
-            EndAction.STOP -> pause()
-            EndAction.REPLAY -> player.seekTo(0, SeekMode.EXACT)
-            EndAction.NEXT -> queue?.move(1)
-            EndAction.FIRST -> if (queue?.moveToFirst() != true) player.seekTo(0, SeekMode.EXACT)
-        }
-    }
-
-    internal fun selectAudioTrack(streamIndex: Int) {
-        if (player.selectAudioTrack(streamIndex)) audioTrack = streamIndex
-    }
-
-    internal fun addSubtitleFile(read: () -> SubtitleFile) {
-        subtitleFileJob?.cancel()
-        subtitleFileJob = viewModelScope.launch {
-            when (val file = withContext(Dispatchers.IO) { read() }) {
-                is SubtitleFileFailure -> subtitleFileFailure = file
-                is SubtitleFile.Loaded -> {
-                    val ranked = file.subtitles.sortedByLanguage(Locale.getDefault().language)
-                    pickedSubtitles = pickedSubtitles + (file.uri to ranked)
-                    subtitleChoice = SubtitleChoice.External(ranked.first().key)
-                }
+        viewModelScope.launch {
+            mergedVideos.observe().collect {
+                groups.value = it
+                refreshOrder()
             }
         }
     }
 
-    internal fun consumeSubtitleFileFailure() {
-        subtitleFileFailure = null
+    internal fun open(newPath: String, newQueue: PlayQueue? = null) {
+        queue = newQueue
+        if (newPath != path) {
+            leave()
+            path = newPath
+            session++
+            startsPaused = false
+            playback.open(newPath)
+            seeking.reset()
+            tracks.open(newPath)
+            playJob = viewModelScope.launch { start(newPath) }
+        }
+        refreshOrder()
     }
 
-    internal fun subtitleAt(positionMs: Long): String? {
-        val cueMs = positionMs - subtitleOffsetMs
-        return when (val choice = subtitleChoice) {
-            SubtitleChoice.Off -> null
-            is SubtitleChoice.External -> externalSubtitles.firstOrNull { it.key == choice.key }?.track?.textAt(cueMs)
-            is SubtitleChoice.Embedded -> player.subtitleText(choice.streamIndex, cueMs)
+    fun close() {
+        leave()
+        path = null
+        queue = null
+        order = PlayOrder()
+    }
+
+    internal fun play() = playback.play()
+
+    internal fun pause() {
+        startsPaused = true
+        playback.pause()
+    }
+
+    internal fun togglePlayback() = playback.togglePlayback()
+
+    internal fun playNext() {
+        order.next(random)?.let(::moveTo)
+    }
+
+    internal fun playPrevious() {
+        order.previous()?.let(::moveTo)
+    }
+
+    internal fun finish() {
+        when (endAction(settings.repeat, order.hasNextInRound)) {
+            EndAction.STOP -> playback.pause()
+            EndAction.REPLAY -> replay()
+            EndAction.NEXT -> playNext()
+            EndAction.FIRST -> if (order.anotherRound(random)?.let(::moveTo) != true) replay()
         }
+    }
+
+    internal fun change(edit: PlayerSettings.() -> PlayerSettings) {
+        viewModelScope.launch { settingsRepository.update(edit) }
     }
 
     internal fun changeSpeed(value: Float) {
         speedSession.speed = value
-        player.setSpeed(value)
+        playback.setSpeed(value)
+    }
+
+    internal suspend fun rename(file: File, change: suspend () -> NameChange): NameChange = withContext(NonCancellable) {
+        change().also { if (it is NameChange.Done) follow(file.path, it.file.path) }
     }
 
     fun saveProgress() {
-        val current = path ?: return
-        val positionMs = player.positionMs()
-        if (!opened || positionMs <= 0) return
-        viewModelScope.launch { recents.record(RecentPlayback(current, positionMs, System.currentTimeMillis())) }
+        if (playback.opened) playback.destination()?.let(::record)
     }
 
-    private suspend fun start(next: NativePlayer, newPath: String) {
-        val last = recents.observeRecent(RESUME_LOOKUP_LIMIT).first().firstOrNull { it.path == newPath }
-        val resumeMs = resumePositionMs(last?.lastPositionMs, next.durationMs())
-        if (resumeMs > 0) {
-            next.seekTo(resumeMs, SeekMode.EXACT)
-            resumedAtMs = resumeMs
+    private fun follow(from: String, to: String) {
+        playback.rename(from, to)
+        if (path == from) path = to
+        val old = OpenRequest.Video(from)
+        val new = OpenRequest.Video(to)
+        order = order.replacing(old, new)
+        queue = queue?.run { open(if (request == old) new else request, requests.replacing(old, new)) ?: this }
+    }
+
+    private fun leave() {
+        saveProgress()
+        playJob?.cancel()
+        tracks.close()
+        playback.close()
+    }
+
+    private suspend fun start(openedPath: String) {
+        playback.identify(identities.resolve(openedPath))
+        refreshOrder()
+        if (!playback.opened) return
+        var started = false
+        groups.filterNotNull().map { mergedGroup }.distinctUntilChanged().collectLatest { group ->
+            if (playback.rearrange(if (group == null) Timeline(listOfNotNull(playback.file)) else timelineOf(group))) seeking.forget()
+            if (started) return@collectLatest
+            resume()
+            if (!startsPaused) playback.play()
+            started = true
         }
-        play()
     }
 
-    override fun onCleared() {
-        player.release()
+    private suspend fun timelineOf(group: VideoGroup): Timeline {
+        val known = playback.timeline.files.associateBy { it.fingerprint }
+        val lengths = videoDurations(group.files.filter { it.fingerprint !in known }.map(::pathOf))
+        val files = group.files.mapNotNull { file ->
+            val path = pathOf(file)
+            known[file.fingerprint]?.copy(path = path) ?: lengths[path]?.let { TimelineFile(path, it, file.fingerprint) }
+        }
+        return Timeline(files)
     }
+
+    private suspend fun resume() {
+        val timeline = playback.timeline
+        val opened = playback.fileIndex
+        val resumable = if (opened == 0) timeline.files else listOf(timeline.files[opened])
+        val (file, last) = resumable
+            .mapNotNull { file -> recents.latest(file.path, file.fingerprint)?.let { file to it } }
+            .maxByOrNull { (_, last) -> last.playedAtMs } ?: return
+        val startMs = timeline.startOf(opened)
+        val lengthMs = if (opened == 0) timeline.durationMs else file.durationMs
+        val lastMs = timeline.groupPosition(FilePosition(timeline.files.indexOf(file), last.lastPositionMs))
+        val resumeMs = resumePositionMs(lastMs - startMs, lengthMs)
+        if (resumeMs <= 0) return
+        seeking.resumedFrom(startMs)
+        playback.seekTo(startMs + resumeMs, SeekMode.EXACT)
+    }
+
+    private fun followPlayback() {
+        val entered = playback.file?.path ?: return
+        path = entered
+        tracks.continueInto(entered)
+        queue = queue?.run { open(OpenRequest.Video(entered), requests.withGroupsTogether(::filesOf)) ?: this }
+    }
+
+    private fun moveTo(next: PlayOrder): Boolean {
+        val item = next.current ?: return false
+        val moved = queue?.run { open(item, requests.withGroupsTogether(::filesOf)) } != null
+        if (moved) order = next
+        return moved
+    }
+
+    private fun refreshOrder() {
+        val shown = queue ?: return
+        val items = shown.requests.oncePerGroup(::filesOf)
+        val current = filesOf(shown.request)?.first() ?: shown.request
+        order = when {
+            !settings.shuffle -> PlayOrder.listed(items, current)
+            order.isShuffleOf(items, current) -> order
+            else -> PlayOrder.shuffle(items, current, random)
+        }
+    }
+
+    private fun filesOf(request: OpenRequest): List<OpenRequest>? {
+        if (request !is OpenRequest.Video) return null
+        val group = if (request.path == path) mergedGroup else groups.value?.containing(request.path)
+        return group?.files?.map { OpenRequest.Video(pathOf(it)) }
+    }
+
+    private fun pathOf(file: GroupedFile): String {
+        val playing = playback.file
+        if (playing != null && file.fingerprint == playing.fingerprint) return playing.path
+        return file.pathNear(path?.let { File(it).parent })
+    }
+
+    private fun replay() = playback.seekTo(0L, SeekMode.EXACT)
+
+    private fun record(place: FilePlace) {
+        if (place.positionMs <= 0) return
+        val playback = RecentPlayback(place.file.path, place.positionMs, System.currentTimeMillis(), place.file.fingerprint)
+        viewModelScope.launch { recents.record(playback) }
+    }
+
+    override fun onCleared() = playback.close()
 }
