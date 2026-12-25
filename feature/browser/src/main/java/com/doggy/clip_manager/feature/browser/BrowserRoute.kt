@@ -59,6 +59,7 @@ fun BrowserScreenRoute(
     val search by viewModel.search.collectAsStateWithLifecycle()
     val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val spaces by viewModel.spaces.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
     val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
@@ -165,6 +166,7 @@ fun BrowserScreenRoute(
             nameRequests = viewModel.nameRequests,
             bookmarks = bookmarks,
             onToggleBookmark = viewModel::toggleBookmark,
+            spaces = spaces,
             onOpenComic = { archive -> navigator.open(OpenRequest.File(archive.source, ViewerKind.CBZ, archive.password)) },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))

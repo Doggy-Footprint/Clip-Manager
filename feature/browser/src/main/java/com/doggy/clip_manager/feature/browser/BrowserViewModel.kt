@@ -185,6 +185,10 @@ class BrowserViewModel @Inject constructor(
         dirs.map { Bookmark(it, missing = !reachable(it, volumes)) }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val spaces: StateFlow<Map<File, StorageSpace>> = combine(fileRepository.removableVolumes, reloadCount) { volumes, _ ->
+        (listOf(fileRepository.rootDir) + volumes.map { it.root }).mapNotNull { root -> spaceOf(root)?.let { root to it } }.toMap()
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     private fun reachable(dir: File, volumes: List<StorageVolume> = fileRepository.removableVolumes.value): Boolean =
         (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
 

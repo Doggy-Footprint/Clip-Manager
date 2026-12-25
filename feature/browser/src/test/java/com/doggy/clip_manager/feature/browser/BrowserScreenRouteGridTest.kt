@@ -70,6 +70,7 @@ class BrowserScreenRouteGridTest {
     private fun top(text: String): Float = composeTestRule.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun grid_theToggleLaysEntriesOutSideBySideAndIsSaved() {
         val store = InMemoryListingOptionsStore()
         showRoute(store)

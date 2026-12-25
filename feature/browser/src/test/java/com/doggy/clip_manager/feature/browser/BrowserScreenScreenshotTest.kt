@@ -189,6 +189,33 @@ class BrowserScreenScreenshotTest {
         }
     }
 
+    private val storageEntries = listOf("DCIM", "Download", "Movies").map {
+        FileEntry(File(storage, it), isDirectory = true, isVideo = false, modifiedMillis = MODIFIED, children = ChildCount(12, 1))
+    }
+
+    @Composable
+    private fun StorageRoot() {
+        val card = StorageVolume("SD 카드", File("/storage/1A2B-3C4D"))
+        BrowserScreen(
+            uiState = BrowserUiState.Success(currentDir = storage, root = storage, entries = storageEntries, volumes = listOf(card)),
+            permissionGranted = true,
+            onRequestPermission = {},
+            onEntryClick = {},
+            onNavigateUp = {},
+            spaces = mapOf(
+                storage to StorageSpace(totalBytes = 128_000_000_000L, freeBytes = 18_800_000_000L),
+                card.root to StorageSpace(totalBytes = 64_000_000_000L, freeBytes = 60_000_000_000L),
+            ),
+        )
+    }
+
+    @Test
+    fun storageRoot() = capture("storage_root") { StorageRoot() }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun storageRootOnATabletInTheDark() = capture("storage_root_tablet_dark", dark = true) { StorageRoot() }
+
     @Test
     fun searchResults() = capture("search_results") {
         BrowserScreen(
@@ -233,9 +260,9 @@ class BrowserScreenScreenshotTest {
         )
     }
 
-    private fun capture(name: String, content: @Composable () -> Unit) {
+    private fun capture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         composeTestRule.setContent {
-            ClipTheme(dynamicColor = false) { Surface { content() } }
+            ClipTheme(darkTheme = dark, dynamicColor = false) { Surface { content() } }
         }
         composeTestRule.onRoot().captureRoboImage("src/test/screenshots/BrowserScreen_$name.png")
     }

@@ -144,6 +144,7 @@ class BrowserScreenRouteHandoffTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun tap_opensAFileNoViewerHandlesWithAnotherApp() {
         tap("unknown.xyz")
 

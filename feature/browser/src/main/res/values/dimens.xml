@@ -16,6 +16,10 @@
     <dimen name="feature_browser_bookmarks_padding">8dp</dimen>
     <dimen name="feature_browser_bookmarks_spacing">8dp</dimen>
     <dimen name="feature_browser_playing_mark_size">16dp</dimen>
+    <dimen name="feature_browser_space_horizontal_padding">16dp</dimen>
+    <dimen name="feature_browser_space_vertical_padding">8dp</dimen>
+    <dimen name="feature_browser_space_spacing">8dp</dimen>
+    <dimen name="feature_browser_space_bar_gap">4dp</dimen>
     <dimen name="feature_browser_batch_margin">16dp</dimen>
     <dimen name="feature_browser_batch_spacing">8dp</dimen>
     <dimen name="feature_browser_batch_row_padding">6dp</dimen>

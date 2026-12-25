@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -85,6 +86,7 @@ internal fun BrowserScreen(
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
     bookmarks: List<Bookmark> = emptyList(),
     onToggleBookmark: ((File) -> Unit)? = null,
+    spaces: Map<File, StorageSpace>? = null,
     onOpenComic: (ArchiveLocation) -> Unit = {},
 ) {
     val success = uiState as? BrowserUiState.Success
@@ -139,6 +141,11 @@ internal fun BrowserScreen(
         )
     }
 
+    val storageHeader: (@Composable () -> Unit)? = if (spaces != null && success?.isAtRoot == true && search == null && !compact) {
+        { StorageSpaces(listOf(StorageVolume(internalLabel, success.root)) + success.volumes, spaces) }
+    } else {
+        null
+    }
     val location = success?.location
     val arrangement = success?.options ?: ListingOptions()
     val folderState = remember(location, arrangement) {
@@ -156,7 +163,7 @@ internal fun BrowserScreen(
         val index = entries.indexOfFirst { it.file.absolutePath in reveal }
         if (index < 0) return@LaunchedEffect
         withFrameNanos {}
-        if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(index)
+        if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(if (storageHeader == null) index else index + 1)
         onRevealed()
     }
 
@@ -239,10 +246,10 @@ internal fun BrowserScreen(
                 search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
                     EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
                 }
-                shown.isEmpty() -> EmptyState(
-                    icon = ClipIcons.FolderOpen,
-                    title = stringResource(R.string.feature_browser_empty_title),
-                )
+                shown.isEmpty() -> Column {
+                    storageHeader?.invoke()
+                    EmptyState(icon = ClipIcons.FolderOpen, title = stringResource(R.string.feature_browser_empty_title))
+                }
                 else -> {
                     val grid = !compact && success.layout == EntryLayout.GRID
                     LazyVerticalGrid(
@@ -250,6 +257,7 @@ internal fun BrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                         state = if (search == null) folderState else resultState,
                     ) {
+                        if (storageHeader != null) item(key = STORAGE_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { storageHeader() }
                         items(shown, key = { it.file.absolutePath }) { entry ->
                             val actions = actionsOf(entry)
                             when {
@@ -320,6 +328,8 @@ internal fun BrowserScreen(
         )
     }
 }
+
+private const val STORAGE_HEADER_KEY = "storage"
 
 private fun LazyGridState.fullyShows(key: Any): Boolean = layoutInfo.visibleItemsInfo.any {
     it.key == key && it.offset.y >= layoutInfo.viewportStartOffset && it.offset.y + it.size.height <= layoutInfo.viewportEndOffset
