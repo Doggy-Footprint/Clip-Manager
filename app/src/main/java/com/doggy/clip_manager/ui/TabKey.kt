@@ -3,6 +3,7 @@ package com.doggy.clip_manager.ui
 import androidx.compose.runtime.saveable.Saver
 import com.doggy.clip_manager.core.extension.BuiltInTabOverride
 import com.doggy.clip_manager.core.extension.RailAction
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.extension.ViewerProvider
@@ -31,6 +32,9 @@ fun orderedSettingsSections(set: Set<SettingsSection>): List<SettingsSection> =
     set.sortedWith(compareBy({ it.order }, { it.id }))
 
 fun orderedRailActions(set: Set<RailAction>): List<RailAction> =
+    set.sortedWith(compareBy({ it.order }, { it.id }))
+
+fun orderedSelectionActions(set: Set<SelectionAction>): List<SelectionAction> =
     set.sortedWith(compareBy({ it.order }, { it.id }))
 
 fun overridesByTabId(set: Set<BuiltInTabOverride>): Map<String, BuiltInTabOverride> {

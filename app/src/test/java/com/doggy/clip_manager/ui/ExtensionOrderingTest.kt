@@ -3,6 +3,7 @@ package com.doggy.clip_manager.ui
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.ui.fakes.FakeBuiltInTabOverride
 import com.doggy.clip_manager.ui.fakes.FakeRailAction
+import com.doggy.clip_manager.ui.fakes.FakeSelectionAction
 import com.doggy.clip_manager.ui.fakes.FakeSettingsSection
 import com.doggy.clip_manager.ui.fakes.FakeTabExtension
 import org.junit.Assert.assertEquals
@@ -119,5 +120,17 @@ class OrderedRailActionsTest {
         val result = orderedRailActions(setOf(late, tieB, tieA))
 
         assertEquals(listOf(tieA, tieB, late), result)
+    }
+}
+
+class OrderedSelectionActionsTest {
+
+    @Test
+    fun sortsByOrderThenId() {
+        val late = FakeSelectionAction(id = "a", order = 2)
+        val tieB = FakeSelectionAction(id = "b", order = 1)
+        val tieA = FakeSelectionAction(id = "a", order = 1)
+
+        assertEquals(listOf(tieA, tieB, late), orderedSelectionActions(setOf(late, tieB, tieA)))
     }
 }

@@ -62,6 +62,7 @@ import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.Incoming
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.extension.LocalSelectionActions
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.extension.TakeoverMode
@@ -107,7 +108,7 @@ fun ClipApp() {
     BackHandler(enabled = fullscreen.value) { fullscreen.value = false }
 
     Surface(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
+        CompositionLocalProvider(LocalExtensionNavigator provides navigator, LocalSelectionActions provides registry.selectionActions) {
             val insetColor = if (fullscreen.value) colorResource(R.color.fullscreen_inset) else Color.Transparent
             BoxWithConstraints(Modifier.background(insetColor).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
                 if (takeover != null && takeoverMode == TakeoverMode.WINDOW) {
