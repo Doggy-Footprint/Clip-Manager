@@ -26,6 +26,8 @@ private const val VORBIS_SUFFIX_BYTES = 4
 private const val TIME_TOLERANCE_US = 2_000L
 private const val LONGEST_EXTRA_AFTER_THE_END_US = 200_000L
 private const val LONGEST_START_DELAY_OF_THE_ANDROID_9_WRITER_US = 200_000L
+private const val WEBM_WRITER_KEEPS_ITS_LAST_SAMPLES_SINCE = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+private const val LONGEST_LOSS_OF_THE_OLD_WEBM_WRITER_US = 150_000L
 private val FIRST_COLOR = Color.rgb(255, 0, 0)
 private val SECOND_COLOR = Color.rgb(0, 128, 0)
 private val MIDDLE = TimeRange(1_400_000L, 3 * SEC)
@@ -85,9 +87,15 @@ class LosslessContainersTest {
     private fun assertRefused(asset: String) {
         val input = copyAsset(asset)
 
+        val shownBeforeTheExport = runBlocking { ProbedStreamCopyCheck.check(input.path) }
         val state = cut(input, MIDDLE)
 
-        assertTrue("ended as $state", (state as EditState.Failed).error is UnsupportedStreamCopyException)
+        val refusal = when (val error = (state as EditState.Failed).error) {
+            is UnsupportedStreamCopyException -> StreamCopy.Blocked(error.block)
+            is InputNotReadableException -> UnreadableSource
+            else -> null
+        }
+        assertEquals(refusal, shownBeforeTheExport)
         assertEquals(listOf(asset), workDir.list().orEmpty().toList())
     }
 
@@ -105,16 +113,19 @@ class LosslessContainersTest {
         val startUs = source.first().samples.filter { it.sync }.map { it.timeUs }.lastOrNull { it <= range.startUs } ?: 0L
         val startDelayUs = copy.first().samples.first().timeUs - (source.first().samples.first { it.timeUs >= startUs }.timeUs - startUs)
         assertTrue("the picture starts $startDelayUs us late", abs(startDelayUs) <= longestStartDelayUs())
+        val writerMayDropTheLastSamples = extension == "webm" && Build.VERSION.SDK_INT < WEBM_WRITER_KEEPS_ITS_LAST_SAMPLES_SINCE
+        val completeUntilUs = if (writerMayDropTheLastSamples) range.endUs - LONGEST_LOSS_OF_THE_OLD_WEBM_WRITER_US else range.endUs
         source.zip(copy).forEach { (original, copied) ->
-            assertUnbrokenRun(original.mime, original.samples.filter { it.timeUs >= startUs }, copied.samples, range.endUs)
-            assertSameTimes(original.mime, original.samples.filter { it.timeUs >= startUs }, copied.samples, startDelayUs - startUs)
+            val wanted = original.samples.filter { it.timeUs >= startUs }
+            assertUnbrokenRun(original.mime, wanted, copied.samples, completeUntilUs, range.endUs)
+            assertSameTimes(original.mime, wanted, copied.samples, startDelayUs - startUs)
         }
         assertColorClose(colorNearTheStart, frameColorAt(output, 200_000L))
     }
 
-    private fun assertUnbrokenRun(mime: String, wanted: List<Sample>, written: List<Sample>, endUs: Long) {
+    private fun assertUnbrokenRun(mime: String, wanted: List<Sample>, written: List<Sample>, completeUntilUs: Long, endUs: Long) {
         assertEquals("$mime samples", wanted.take(written.size).map { it.payload }, written.map { it.payload })
-        assertEquals("$mime samples missing before the end", emptyList<Sample>(), wanted.drop(written.size).filter { it.timeUs < endUs })
+        assertEquals("$mime samples missing before the end", emptyList<Sample>(), wanted.drop(written.size).filter { it.timeUs < completeUntilUs })
         assertEquals(
             "$mime samples far after the end",
             emptyList<Sample>(),

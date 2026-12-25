@@ -16,7 +16,11 @@ internal sealed interface CopyBlock {
     data object ReorderedFrames : CopyBlock
 }
 
-internal sealed interface StreamCopy {
+internal sealed interface SourceVerdict
+
+internal data object UnreadableSource : SourceVerdict
+
+internal sealed interface StreamCopy : SourceVerdict {
     data class Possible(val container: CopyContainer) : StreamCopy
     data class Blocked(val block: CopyBlock) : StreamCopy
 }
@@ -110,15 +114,15 @@ internal fun planStreamCopy(path: String, video: SourceTrack, audio: List<Source
 }
 
 internal fun interface StreamCopyCheck {
-    suspend fun check(path: String): StreamCopy?
+    suspend fun check(path: String): SourceVerdict
 }
 
 internal object ProbedStreamCopyCheck : StreamCopyCheck {
-    override suspend fun check(path: String): StreamCopy? = withContext(Dispatchers.IO) {
+    override suspend fun check(path: String): SourceVerdict = withContext(Dispatchers.IO) {
         try {
             MediaProbe.probe(path).streamCopy()
         } catch (_: InputNotReadableException) {
-            null
+            UnreadableSource
         }
     }
 }

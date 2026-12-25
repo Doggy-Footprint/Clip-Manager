@@ -34,7 +34,7 @@ import com.doggy.clip_manager.feature.editor.engine.EditState
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
 import com.doggy.clip_manager.feature.editor.engine.SlowState
-import com.doggy.clip_manager.feature.editor.engine.StreamCopy
+import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.UnsupportedStreamCopyException
 import com.doggy.clip_manager.core.ui.formatTime
@@ -151,7 +151,7 @@ internal fun EditorToolPanel(
         Text(exportStatus(state), color = contentColor, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Button(
             onClick = { viewModel.exportSpec()?.let { EditService.start(context, it) } },
-            enabled = viewModel.path != null && !isExporting(state) && outcome !is CutOutcome.Blocked,
+            enabled = viewModel.path != null && !isExporting(state) && !outcome.refused,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.feature_editor_export))
@@ -164,12 +164,12 @@ internal fun EditorToolPanel(
 private fun rememberCutOutcome(viewModel: EditorViewModel): CutOutcome {
     val check = LocalStreamCopyCheck.current
     val path = viewModel.path
-    val copy by produceState<StreamCopy?>(null, check, path) {
+    val verdict by produceState<SourceVerdict?>(null, check, path) {
         value = null
         value = path?.let { check.check(it) }
     }
     val spec = viewModel.exportSpec() ?: return CutOutcome.Checking
-    return cutOutcome(spec.cutMode, EditPlanner.effectiveCutMode(spec.cutMode, spec.effects), copy)
+    return cutOutcome(spec.cutMode, EditPlanner.effectiveCutMode(spec.cutMode, spec.effects), verdict)
 }
 
 @Composable

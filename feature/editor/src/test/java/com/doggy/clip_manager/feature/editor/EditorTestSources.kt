@@ -6,8 +6,9 @@ import android.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.feature.editor.engine.StreamCopy
+import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.StreamCopyCheck
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -24,12 +25,12 @@ internal val ColoredTrimFrames = TrimFrames { request ->
 @Composable
 internal fun WithEditorSources(
     frames: TrimFrames = NoTrimFrames,
-    copy: StreamCopy? = null,
+    verdict: SourceVerdict? = null,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalTrimFrames provides frames,
-        LocalStreamCopyCheck provides StreamCopyCheck { copy },
+        LocalStreamCopyCheck provides StreamCopyCheck { verdict ?: awaitCancellation() },
     ) {
         ClipTheme(darkTheme = true, content = content)
     }

@@ -16,8 +16,10 @@ import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.feature.editor.engine.CopyBlock
 import com.doggy.clip_manager.feature.editor.engine.CutMode
 import com.doggy.clip_manager.feature.editor.engine.ProbedStreamCopyCheck
+import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.StreamCopy
 import com.doggy.clip_manager.feature.editor.engine.StreamCopyCheck
+import com.doggy.clip_manager.feature.editor.engine.UnreadableSource
 
 internal val LocalStreamCopyCheck = staticCompositionLocalOf<StreamCopyCheck> { ProbedStreamCopyCheck }
 
@@ -27,13 +29,18 @@ internal sealed interface CutOutcome {
     data object Checking : CutOutcome
     data class Copied(val extension: String) : CutOutcome
     data class Blocked(val block: CopyBlock) : CutOutcome
+    data object Unreadable : CutOutcome
+
+    val refused: Boolean
+        get() = this is Blocked || this is Unreadable
 }
 
-internal fun cutOutcome(requested: CutMode, effective: CutMode, copy: StreamCopy?): CutOutcome = when {
+internal fun cutOutcome(requested: CutMode, effective: CutMode, verdict: SourceVerdict?): CutOutcome = when {
+    verdict == UnreadableSource -> CutOutcome.Unreadable
     requested == CutMode.PRECISE -> CutOutcome.Reencoded
     effective == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
-    copy is StreamCopy.Possible -> CutOutcome.Copied(copy.container.extension)
-    copy is StreamCopy.Blocked -> CutOutcome.Blocked(copy.block)
+    verdict is StreamCopy.Possible -> CutOutcome.Copied(verdict.container.extension)
+    verdict is StreamCopy.Blocked -> CutOutcome.Blocked(verdict.block)
     else -> CutOutcome.Checking
 }
 
@@ -66,7 +73,7 @@ internal fun CutModeSection(
     outcomeNote(outcome)?.let { note ->
         Text(
             note,
-            color = if (outcome is CutOutcome.Blocked) MaterialTheme.colorScheme.error else contentColor,
+            color = if (outcome.refused) MaterialTheme.colorScheme.error else contentColor,
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -78,6 +85,7 @@ private fun outcomeNote(outcome: CutOutcome): String? = when (outcome) {
     CutOutcome.ReencodedForEffects -> stringResource(R.string.feature_editor_lossless_effects)
     is CutOutcome.Copied -> stringResource(R.string.feature_editor_lossless_ready, outcome.extension)
     is CutOutcome.Blocked -> losslessBlockedText(outcome.block)
+    CutOutcome.Unreadable -> stringResource(R.string.feature_editor_unreadable)
 }
 
 @Composable

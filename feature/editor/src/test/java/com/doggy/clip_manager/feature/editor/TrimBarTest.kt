@@ -30,8 +30,10 @@ import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.feature.editor.engine.CopyBlock
 import com.doggy.clip_manager.feature.editor.engine.CopyContainer
 import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.StreamCopy
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
+import com.doggy.clip_manager.feature.editor.engine.UnreadableSource
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
@@ -143,6 +145,19 @@ class TrimBarTest {
     }
 
     @Test
+    fun aFileThisDeviceCannotRead_saysSoAndCannotBeExportedInAnyMode() {
+        val viewModel = editorWith(ClipRange(3 * SEC, 7 * SEC), CutMode.FAST)
+        showPanel(viewModel, UnreadableSource)
+
+        CutMode.entries.forEach { mode ->
+            rule.runOnIdle { viewModel.chooseCutMode(mode) }
+
+            rule.onNodeWithText("이 기기에서 읽지 못하는 영상이라 편집할 수 없습니다").assertExists()
+            rule.onNodeWithText("내보내기").assertIsNotEnabled()
+        }
+    }
+
+    @Test
     fun anEffectOnALosslessCut_saysTheClipIsEncodedAgain() {
         val viewModel = editorWith(ClipRange(3 * SEC, 7 * SEC), CutMode.FAST)
         viewModel.addFlip(horizontal = true, vertical = false)
@@ -182,9 +197,9 @@ class TrimBarTest {
         }
     }
 
-    private fun showPanel(viewModel: EditorViewModel, copy: StreamCopy, modifier: Modifier = Modifier) {
+    private fun showPanel(viewModel: EditorViewModel, verdict: SourceVerdict, modifier: Modifier = Modifier) {
         rule.setContent {
-            WithEditorSources(frames = ColoredTrimFrames, copy = copy) {
+            WithEditorSources(frames = ColoredTrimFrames, verdict = verdict) {
                 Box(Modifier.fillMaxSize().background(colorResource(R.color.feature_editor_background))) {
                     EditorToolPanel(viewModel, emptyList(), modifier.fillMaxWidth().testTag(PANEL_TAG))
                 }
@@ -192,8 +207,8 @@ class TrimBarTest {
         }
     }
 
-    private fun capturePanel(name: String, viewModel: EditorViewModel, copy: StreamCopy) {
-        showPanel(viewModel, copy, Modifier.height(PANEL_HEIGHT_DP.dp))
+    private fun capturePanel(name: String, viewModel: EditorViewModel, verdict: SourceVerdict) {
+        showPanel(viewModel, verdict, Modifier.height(PANEL_HEIGHT_DP.dp))
         rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/TrimBar_$name.png")
     }
 }
