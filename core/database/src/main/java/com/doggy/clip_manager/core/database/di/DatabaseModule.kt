@@ -11,6 +11,7 @@ import com.doggy.clip_manager.core.database.dao.FavoriteDao
 import com.doggy.clip_manager.core.database.dao.FileIdentityDao
 import com.doggy.clip_manager.core.database.dao.FileInfoDao
 import com.doggy.clip_manager.core.database.dao.MergeGroupDao
+import com.doggy.clip_manager.core.database.dao.MetadataSnapshotDao
 import com.doggy.clip_manager.core.database.dao.MetadataTransactionDao
 import com.doggy.clip_manager.core.database.dao.RecentPlaybackDao
 import com.doggy.clip_manager.core.database.dao.TagDao
@@ -54,6 +55,9 @@ internal object DatabaseModule {
 
     @Provides
     fun providesMergeGroupDao(database: ClipDatabase): MergeGroupDao = database.mergeGroupDao()
+
+    @Provides
+    fun providesMetadataSnapshotDao(database: ClipDatabase): MetadataSnapshotDao = database.metadataSnapshotDao()
 
     @Provides
     fun providesMetadataTransactionDao(database: ClipDatabase): MetadataTransactionDao =

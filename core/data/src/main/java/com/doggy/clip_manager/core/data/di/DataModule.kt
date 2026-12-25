@@ -1,5 +1,7 @@
 package com.doggy.clip_manager.core.data.di
 
+import com.doggy.clip_manager.core.data.backup.JsonMetadataBackup
+import com.doggy.clip_manager.core.data.backup.MetadataBackup
 import com.doggy.clip_manager.core.data.repository.ActorRepository
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
@@ -52,4 +54,7 @@ internal interface DataModule {
 
     @Binds
     fun bindsMergeGroupRepository(repository: OfflineMergeGroupRepository): MergeGroupRepository
+
+    @Binds
+    fun bindsMetadataBackup(backup: JsonMetadataBackup): MetadataBackup
 }

@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.metadata
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.backup.JsonMetadataBackup
 import com.doggy.clip_manager.core.data.repository.OfflineActorRepository
 import com.doggy.clip_manager.core.data.repository.OfflineFileInfoRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
@@ -87,3 +88,5 @@ internal fun ClipDatabase.actorRepository() = OfflineActorRepository(actorDao())
 internal fun ClipDatabase.mergeGroupRepository() = OfflineMergeGroupRepository(mergeGroupDao())
 
 internal fun named(text: String): LabelName = checkNotNull(LabelName.parse(text))
+
+internal fun ClipDatabase.metadataBackup() = JsonMetadataBackup(metadataSnapshotDao())
