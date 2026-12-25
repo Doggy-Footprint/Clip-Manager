@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.doggy.clip_manager.core.data.operation.FileMoveObserver
 import com.doggy.clip_manager.core.model.ThemeMode
 import com.doggy.clip_manager.core.model.ViewerBackground
 import com.doggy.clip_manager.core.model.folderPath
@@ -25,7 +26,7 @@ private const val NEVER_IN_A_PATH = '\u0000'
 
 internal val emptyWhenCorrupted = ReplaceFileCorruptionHandler { emptyPreferences() }
 
-internal class DataStoreAppSettingsRepository(private val store: DataStore<Preferences>) : AppSettingsRepository {
+internal class DataStoreAppSettingsRepository(private val store: DataStore<Preferences>) : AppSettingsRepository, FileMoveObserver {
     override val themeMode: Flow<ThemeMode> = stored(THEME_MODE) { named(it, ThemeMode.SYSTEM) }
     override val viewerBackground: Flow<ViewerBackground> = stored(VIEWER_BACKGROUND) { named(it, ViewerBackground.DARK_CHARCOAL) }
     override val lastTabId: Flow<String?> = stored(LAST_TAB_ID) { it }
@@ -40,6 +41,10 @@ internal class DataStoreAppSettingsRepository(private val store: DataStore<Prefe
     override suspend fun addVoiceFolder(path: String) = saveVoiceFolders { (it + folderPath(path)).distinct() }
 
     override suspend fun removeVoiceFolder(path: String) = saveVoiceFolders { it - folderPath(path) }
+
+    override suspend fun onMoved(from: String, to: String) = saveVoiceFolders { folders ->
+        folders.map { if (it == from || it.startsWith("$from/")) to + it.removePrefix(from) else it }.distinct()
+    }
 
     private suspend fun saveVoiceFolders(change: (List<String>) -> List<String>) =
         save(VOICE_FOLDERS) { change(folders(it)).joinToString("$NEVER_IN_A_PATH") }

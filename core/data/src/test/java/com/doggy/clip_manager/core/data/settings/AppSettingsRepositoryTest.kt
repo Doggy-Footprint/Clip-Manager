@@ -109,6 +109,29 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun movedFolder_takesTheVoiceFoldersAtAndBelowItAlong() = withStore { store ->
+        val settings = DataStoreAppSettingsRepository(store)
+        listOf("/sdcard/voice", "/sdcard/voice/new", "/sdcard/voices", "/sdcard").forEach { settings.addVoiceFolder(it) }
+
+        settings.onMoved("/sdcard/voice", "/storage/1234-ABCD/asmr")
+
+        assertEquals(
+            listOf("/storage/1234-ABCD/asmr", "/storage/1234-ABCD/asmr/new", "/sdcard/voices", "/sdcard"),
+            settings.voiceFolders.first(),
+        )
+    }
+
+    @Test
+    fun voiceFolderMovedOntoAnother_isKeptOnce() = withStore { store ->
+        val settings = DataStoreAppSettingsRepository(store)
+        listOf("/a", "/b").forEach { settings.addVoiceFolder(it) }
+
+        settings.onMoved("/a", "/b")
+
+        assertEquals(listOf("/b"), settings.voiceFolders.first())
+    }
+
+    @Test
     fun relativeVoiceFolder_isRejectedAndStoresNothing() = withSettings { settings ->
         listOf("", "voice").forEach { path ->
             assertThrows(IllegalArgumentException::class.java) { runBlocking { settings.addVoiceFolder(path) } }
