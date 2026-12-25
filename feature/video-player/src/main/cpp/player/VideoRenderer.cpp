@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <chrono>
 
+#include "PlayerLog.h"
+
 namespace clip {
 
 namespace {
@@ -13,6 +15,11 @@ NalCodec nalCodecOf(AVCodecID id) {
         case AV_CODEC_ID_HEVC: return NalCodec::Hevc;
         default: return NalCodec::Other;
     }
+}
+
+bool sameFormat(const AVCodecParameters &a, const AVCodecParameters &b) {
+    return a.codec_id == b.codec_id && a.profile == b.profile && a.format == b.format && a.width == b.width &&
+           a.height == b.height;
 }
 
 }
@@ -43,6 +50,12 @@ void VideoRenderer::run() {
         }
         process(*next);
     }
+}
+
+void VideoRenderer::inheritDecoderChoice(const VideoRenderer &previous) {
+    if (!previous.hw_.disabled() || !sameFormat(*previous.source_.params, *source_.params)) return;
+    LOGI("hw decoder produced no output for the previous file of the same format, starting with software decoding");
+    hw_.disable();
 }
 
 void VideoRenderer::closeDecoder() {

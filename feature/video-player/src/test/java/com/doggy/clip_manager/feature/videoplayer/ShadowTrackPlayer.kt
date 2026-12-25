@@ -1,9 +1,12 @@
 package com.doggy.clip_manager.feature.videoplayer
 
+import android.view.Surface
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
 
 @Implements(className = "com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer")
@@ -11,11 +14,41 @@ class ShadowTrackPlayer {
     @Implementation
     fun nativeOpen(path: String): Long {
         val name = File(path).name
-        if (name in unreadable) return 0L
+        slowOpening?.await()
+        if (name in unreadable) {
+            calls += "cannot open $name"
+            return 0L
+        }
         val handle = handles.incrementAndGet()
         names[handle] = name
+        opened += handle
+        calls += "open $name"
         return handle
     }
+
+    @Implementation
+    fun nativeInheritDecoderChoice(handle: Long, previous: Long) {
+        check(handle in opened && previous in opened) { "a released player was used" }
+        names[handle]?.let { decodesLike[it] = names.getValue(previous) }
+    }
+
+    @Implementation
+    fun nativeSetSurface(handle: Long, surface: Surface?) {
+        if (surface != null) onScreen += handle else onScreen -= handle
+        mostOnScreen = maxOf(mostOnScreen, onScreen.size)
+        calls += if (surface != null) "draw ${names[handle]}" else "stop drawing ${names[handle]}"
+    }
+
+    @Implementation
+    fun nativeIsSeeking(handle: Long): Boolean = pictureIsLate
+
+    @Implementation
+    fun nativeSetSpeed(handle: Long, speed: Float) {
+        speeds[handle] = speed
+    }
+
+    @Implementation
+    fun nativeViewRotation(handle: Long): Int = turnedBy[names[handle]] ?: 0
 
     @Implementation
     fun nativeDurationMs(handle: Long): Long = durationsMs[names[handle]] ?: durationMs
@@ -30,6 +63,7 @@ class ShadowTrackPlayer {
     fun nativePlay(handle: Long) {
         use(handle)
         playing = true
+        calls += "play ${names[handle]}"
     }
 
     @Implementation
@@ -57,10 +91,10 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
-    fun nativeVideoWidth(handle: Long): Int = videoWidth
+    fun nativeVideoWidth(handle: Long): Int = sizes[names[handle]]?.first ?: videoWidth
 
     @Implementation
-    fun nativeVideoHeight(handle: Long): Int = videoHeight
+    fun nativeVideoHeight(handle: Long): Int = sizes[names[handle]]?.second ?: videoHeight
 
     @Implementation
     fun nativeTrackIds(handle: Long): IntArray = intArrayOf(1, 0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 1, 1, 1, 0)
@@ -81,6 +115,9 @@ class ShadowTrackPlayer {
     @Implementation
     fun nativeRelease(handle: Long) {
         released = true
+        opened -= handle
+        onScreen -= handle
+        calls += "release ${names[handle]}"
         if (handle == active) playing = false
     }
 
@@ -108,6 +145,20 @@ class ShadowTrackPlayer {
                 if (active == NO_PLAYER) startMs = value else positions[active] = value
             }
         val playingFile: String? get() = names[active]
+        val speedOfPlayingFile: Float? get() = speeds[active]
+        private val speeds = ConcurrentHashMap<Long, Float>()
+        private val opened = CopyOnWriteArrayList<Long>()
+        private val onScreen = ConcurrentHashMap.newKeySet<Long>()
+        val openFiles: List<String> get() = opened.mapNotNull(names::get)
+        var mostOnScreen = 0
+        val decodesLike = ConcurrentHashMap<String, String>()
+        val calls = CopyOnWriteArrayList<String>()
+        var pictureIsLate = false
+
+        @Volatile
+        var slowOpening: CountDownLatch? = null
+        val sizes = ConcurrentHashMap<String, Pair<Int, Int>>()
+        val turnedBy = ConcurrentHashMap<String, Int>()
         val durationsMs = ConcurrentHashMap<String, Long>()
         val unreadable = mutableSetOf<String>()
         var videoWidth = 0
@@ -124,6 +175,16 @@ class ShadowTrackPlayer {
             durationMs = DURATION_MS
             active = NO_PLAYER
             startMs = POSITION_MS
+            speeds.clear()
+            opened.clear()
+            onScreen.clear()
+            mostOnScreen = 0
+            decodesLike.clear()
+            calls.clear()
+            pictureIsLate = false
+            slowOpening = null
+            sizes.clear()
+            turnedBy.clear()
             names.clear()
             positions.clear()
             durationsMs.clear()

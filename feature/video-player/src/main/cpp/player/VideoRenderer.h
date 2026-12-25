@@ -35,6 +35,7 @@ public:
     VideoRenderer &operator=(const VideoRenderer &) = delete;
 
     void run();
+    void inheritDecoderChoice(const VideoRenderer &previous);
     void closeDecoder();
 
 private:
