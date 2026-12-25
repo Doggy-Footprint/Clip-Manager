@@ -58,10 +58,10 @@ class MediaGridPropertiesTest {
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             MediaGridScreen(
-                uiState = MediaGridUiState.Success(entries),
+                uiState = loaded(entries),
                 permissionGranted = true,
                 onRequestPermission = {},
-                onEntryClick = {},
+                onOpen = {},
                 operations = operations,
             )
         }

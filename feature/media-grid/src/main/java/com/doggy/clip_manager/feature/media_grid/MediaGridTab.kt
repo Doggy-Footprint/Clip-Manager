@@ -12,10 +12,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.BuiltInTab
-import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
-import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import javax.inject.Inject
 
@@ -32,16 +30,7 @@ internal class MediaGridTab(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        val viewModel: MediaGridViewModel = hiltViewModel()
-        val selectedUri by viewModel.selectedUri.collectAsStateWithLifecycle()
-        val treatAsPathless by viewModel.treatAsPathless.collectAsStateWithLifecycle()
-        MediaGridRoute(
-            kind = kind,
-            selectedUri = selectedUri,
-            treatAsPathless = treatAsPathless,
-            modifier = modifier,
-            viewModel = viewModel,
-        )
+        MediaGridRoute(kind = kind, modifier = modifier)
     }
 }
 
@@ -50,12 +39,6 @@ internal fun MediaKind.tabLabel(): Int = when (this) {
     MediaKind.VIDEO -> R.string.feature_media_grid_tab_videos
     MediaKind.AUDIO -> R.string.feature_media_grid_tab_audio
     MediaKind.IMAGE -> R.string.feature_media_grid_tab_images
-}
-
-internal fun MediaEntry.openRequest(): OpenRequest = when (kind) {
-    MediaKind.IMAGE -> OpenRequest.Image(uri)
-    MediaKind.AUDIO -> OpenRequest.File(toSource())
-    MediaKind.VIDEO -> filePath?.let(OpenRequest::Video) ?: OpenRequest.File(toSource())
 }
 
 internal class PathlessMediaDebugSection @Inject constructor() : SettingsSection {

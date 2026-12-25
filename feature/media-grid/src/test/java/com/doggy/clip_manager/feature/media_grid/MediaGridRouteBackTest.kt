@@ -7,14 +7,11 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
-import androidx.lifecycle.SavedStateHandle
-import com.doggy.clip_manager.core.data.media.MediaRepository
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
@@ -49,9 +46,6 @@ class MediaGridRouteBackTest {
     @Test
     fun back_whileSelecting_endsTheSelectionInsteadOfLeavingTheApp() {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        val media = object : MediaRepository {
-            override suspend fun query(query: MediaQuery): List<MediaEntry> = listOf(clip)
-        }
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
@@ -59,7 +53,7 @@ class MediaGridRouteBackTest {
             MediaGridRoute(
                 kind = MediaKind.VIDEO,
                 navigator = RecordingNavigator(),
-                viewModel = MediaGridViewModel(media, SavedStateHandle()),
+                viewModel = GridBackend(clip).viewModel(),
                 operations = operations,
             )
         }

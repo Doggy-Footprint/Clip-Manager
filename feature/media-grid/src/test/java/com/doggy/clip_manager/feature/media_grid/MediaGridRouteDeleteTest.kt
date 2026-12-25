@@ -1,6 +1,5 @@
 package com.doggy.clip_manager.feature.media_grid
 
-import androidx.lifecycle.SavedStateHandle
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -9,13 +8,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.doggy.clip_manager.core.data.media.MediaRepository
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import org.junit.After
@@ -58,13 +55,9 @@ class MediaGridRouteDeleteTest {
             uri = uriB.toString(), filePath = null, displayName = "route-del-b-video",
             kind = MediaKind.VIDEO, bucketName = null, dateModifiedSeconds = 0, durationMs = null,
         )
-        val mediaRepository = object : MediaRepository {
-            override suspend fun query(query: MediaQuery): List<MediaEntry> =
-                listOf(entryA, entryB).filter {
-                    it.kind in query.kinds && TestPlainMediaContentProvider.stillPresent(it.uri.substringAfterLast('/'))
-                }
-        }
-        val mediaGridViewModel = MediaGridViewModel(mediaRepository, SavedStateHandle())
+        val mediaGridViewModel = GridBackend { kind ->
+            listOf(entryA, entryB).filter { it.kind == kind && TestPlainMediaContentProvider.stillPresent(it.uri.substringAfterLast('/')) }
+        }.viewModel()
         val archives = ArchiveRepository()
         val trash = TrashRepository(context, archives) { System.currentTimeMillis() }
         val operations = OperationViewModel(FileOperationRepository(context, archives), trash)

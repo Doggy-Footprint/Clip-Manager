@@ -54,21 +54,21 @@ class MediaGridScreenScreenshotTest {
     @Test
     fun entries_showEachKindAndMarkTheSelectedCell() = capture("entries") {
         MediaGridScreen(
-            uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
+            uiState = loaded(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = true,
             onRequestPermission = {},
-            onEntryClick = {},
-            selectedUri = videoEntry.uri,
+            onOpen = {},
+            openUris = setOf(videoEntry.uri),
         )
     }
 
     @Test
     fun noEntries_showsTheEmptyState() = capture("empty") {
         MediaGridScreen(
-            uiState = MediaGridUiState.Success(emptyList()),
+            uiState = loaded(emptyList()),
             permissionGranted = true,
             onRequestPermission = {},
-            onEntryClick = {},
+            onOpen = {},
         )
     }
 
@@ -78,28 +78,28 @@ class MediaGridScreenScreenshotTest {
             uiState = MediaGridUiState.Loading,
             permissionGranted = false,
             onRequestPermission = {},
-            onEntryClick = {},
+            onOpen = {},
         )
     }
 
     @Test
     fun permissionRequiredOverLoadedEntries_showsThePromptInsteadOfTheEntries() = capture("permission_with_entries") {
         MediaGridScreen(
-            uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
+            uiState = loaded(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = false,
             onRequestPermission = {},
-            onEntryClick = {},
+            onOpen = {},
         )
     }
 
     @Test
     fun selectedUri_marksThatCell() = capture("selected_second") {
         MediaGridScreen(
-            uiState = MediaGridUiState.Success(listOf(videoEntry, audioEntry, imageEntry)),
+            uiState = loaded(listOf(videoEntry, audioEntry, imageEntry)),
             permissionGranted = true,
             onRequestPermission = {},
-            onEntryClick = {},
-            selectedUri = audioEntry.uri,
+            onOpen = {},
+            openUris = setOf(audioEntry.uri),
         )
     }
 
