@@ -32,6 +32,10 @@ internal abstract class MediaGridModule {
 
     @Binds
     @IntoSet
+    abstract fun settingsSection(section: GridSettingsSection): SettingsSection
+
+    @Binds
+    @IntoSet
     abstract fun backup(backup: MediaGridBackup): BackupPart
 
     companion object {
