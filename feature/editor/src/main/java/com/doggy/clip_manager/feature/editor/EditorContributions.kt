@@ -11,6 +11,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
+import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.extension.ImagePicker
 import com.doggy.clip_manager.core.extension.LayerTakeover
 import com.doggy.clip_manager.core.extension.TakeoverMode
@@ -62,6 +63,12 @@ internal class EditorTakeover @Inject constructor(private val imagePicker: Image
 internal class EditorVideoEditor @Inject constructor() : VideoEditor {
     @Composable
     override fun rememberStartEditing(): (path: String, durationUs: Long) -> Unit {
+        val start = rememberStartEditingRange()
+        return remember(start) { { path, durationUs -> start(path, durationUs, null) } }
+    }
+
+    @Composable
+    override fun rememberStartEditingRange(): (path: String, durationUs: Long, range: ClipRange?) -> Unit {
         val editor: EditorViewModel = hiltViewModel()
         return remember(editor) { editor::begin }
     }
