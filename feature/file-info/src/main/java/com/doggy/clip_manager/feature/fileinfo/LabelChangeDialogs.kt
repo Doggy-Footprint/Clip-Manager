@@ -12,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import com.doggy.clip_manager.core.designsystem.component.KeyboardSafeDialog
 import com.doggy.clip_manager.core.model.LabelName
 
 internal sealed interface LabelChange {
@@ -70,7 +70,7 @@ private fun ChangeDialog(
     onDone: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    AlertDialog(
+    KeyboardSafeDialog(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_file_info_item_spacing))) { content() } },
