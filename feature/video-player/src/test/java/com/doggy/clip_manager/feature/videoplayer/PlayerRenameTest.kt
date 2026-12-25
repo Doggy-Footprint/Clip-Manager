@@ -95,6 +95,25 @@ class PlayerRenameTest {
     }
 
     @Test
+    fun renamingWhileShuffling_goesOnInTheSameRound() {
+        runBlocking { player.fixture.settings.update { copy(shuffle = true) } }
+        showClip()
+        player.tap(Desc.NEXT)
+        player.await { ShadowTrackPlayer.playing && ShadowTrackPlayer.playingFile in listOf(before.name, after.name) }
+        val last = if (ShadowTrackPlayer.playingFile == before.name) after else before
+
+        rename("holiday.mp4")
+
+        player.await { player.shows("holiday.mp4") }
+        player.tap(Desc.PREVIOUS)
+        player.awaitPlaying(clip)
+        player.playToTheEnd()
+        player.awaitPlaying(File(clip.parentFile, "holiday.mp4"))
+        player.playToTheEnd()
+        player.awaitPlaying(last)
+    }
+
+    @Test
     fun aRenamedPartOfAGroup_staysInTheGroup_andKeepsTheRepeatedRange() {
         runBlocking { player.fixture.merge(clip, after) }
         player.show(clip)
