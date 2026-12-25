@@ -21,6 +21,7 @@ open class FileOperationRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
     private val identities: MediaIdentityRepository = NoOpMediaIdentityRepository,
+    private val moveObservers: Set<@JvmSuppressWildcards FileMoveObserver> = emptySet(),
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
@@ -76,7 +77,7 @@ open class FileOperationRepository @Inject constructor(
     ): OperationOutcome {
         val target = File(directory, name)
         if (move && source is FileOperationSource.Local && moveWithinVolume(source.file, target)) {
-            if (target.isFile) identities.onMoved(source.file.path, target.path)
+            reportMove(source.file, target)
             return OperationOutcome(source, destinationName = target.name)
         }
         if (source is FileOperationSource.Local && source.file.isDirectory && target.canonicalFile.startsWith(source.file.canonicalFile)) {
@@ -95,9 +96,15 @@ open class FileOperationRepository @Inject constructor(
         if (move) {
             currentCoroutineContext().ensureActive()
             deleteSource(source)
-            if (source is FileOperationSource.Local && target.isFile) identities.onMoved(source.file.path, target.path)
+            if (source is FileOperationSource.Local) reportMove(source.file, target)
         }
         return OperationOutcome(source, destinationName = target.name)
+    }
+
+    private suspend fun reportMove(from: File, to: File) {
+        if (from == to) return
+        identities.onMoved(from.path, to.path)
+        moveObservers.report(from.path, to.path)
     }
 
     private suspend fun intoArchive(
@@ -180,7 +187,7 @@ open class FileOperationRepository @Inject constructor(
         if (target.exists() && !caseOnly) return NameChange.AlreadyExists
         val renamed = if (caseOnly) renameThroughTemporary(file, target) else file.renameTo(target)
         if (!renamed) return NameChange.Failed
-        if (target.isFile) identities.onMoved(file.path, target.path)
+        reportMove(file, target)
         return NameChange.Done(target)
     }
 
