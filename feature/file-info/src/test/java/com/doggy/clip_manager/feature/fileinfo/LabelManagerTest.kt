@@ -16,9 +16,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.TagGender
+import com.doggy.clip_manager.core.testing.compose.assertAboveKeyboard
+import com.doggy.clip_manager.core.testing.compose.showKeyboardUnderDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -148,6 +151,19 @@ class LabelManagerTest {
         assertEquals(listOf("Kim B"), fixture.actorNames())
         assertEquals(listOf("Kim B"), fixture.actorsOn(FIRST))
         assertEquals(listOf("Kim B"), fixture.actorsOn(SECOND))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun mergeAmongManyTags_leavesTheButtonsAboveTheKeyboard() {
+        (10..40).forEach { fixture.tag(MediaKind.VIDEO, "tag $it") }
+        val viewModel = fixture.manager()
+        rule.setContent { ClipTheme(dynamicColor = false) { LabelManager(viewModel, onClose = {}) } }
+        choose("tag 10", "다른 이름과 합치기")
+
+        rule.showKeyboardUnderDialog(300.dp)
+
+        listOf("합치기", "취소").forEach { rule.assertAboveKeyboard(rule.onNodeWithText(it).assertIsDisplayed(), 300.dp) }
     }
 
     @Test

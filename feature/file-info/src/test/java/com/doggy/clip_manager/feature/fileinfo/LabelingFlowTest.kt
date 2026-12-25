@@ -13,10 +13,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.testing.compose.assertAboveKeyboard
+import com.doggy.clip_manager.core.testing.compose.showKeyboardUnderDialog
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -92,6 +95,19 @@ class LabelingFlowTest {
         assertEquals(emptyList<String>(), fixture.tagsOn(video.path))
         assertEquals(listOf("이미지 2개에 태그를 붙였습니다"), messages)
         assertEquals(false, shows("태그 붙이기"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun manyChosenTags_leaveTheButtonsAboveTheKeyboard() {
+        val viewModel = fixture.labeling()
+        start(viewModel, LabelingPurpose.TAGS, file("a.mp4"))
+        waitFor("동영상 1개에 적용합니다")
+        rule.runOnUiThread { (1..30).mapNotNull { Label.parse("a longer tag $it") }.forEach(viewModel::add) }
+
+        rule.showKeyboardUnderDialog(300.dp)
+
+        listOf("적용", "취소").forEach { rule.assertAboveKeyboard(rule.onNodeWithText(it).assertIsDisplayed(), 300.dp) }
     }
 
     @Test

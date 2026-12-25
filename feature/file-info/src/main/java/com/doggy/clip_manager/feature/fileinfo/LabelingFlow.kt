@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doggy.clip_manager.core.designsystem.component.KeyboardSafeDialog
 import com.doggy.clip_manager.core.model.MediaKind
 
 @Composable
@@ -66,7 +66,7 @@ private fun LabelingDialog(choice: Labeling.Choosing, viewModel: LabelingViewMod
         LabelingPurpose.TAGS -> R.string.feature_file_info_label_tags_title
         LabelingPurpose.ACTORS -> R.string.feature_file_info_label_actors_title
     }
-    AlertDialog(
+    KeyboardSafeDialog(
         onDismissRequest = viewModel::cancel,
         title = { Text(stringResource(title)) },
         text = {
