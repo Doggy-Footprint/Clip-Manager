@@ -12,6 +12,7 @@ dependencies {
     api(libs.kotlinx.coroutines.test)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui.test.junit4)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.robolectric)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)

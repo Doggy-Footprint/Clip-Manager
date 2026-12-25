@@ -13,4 +13,6 @@ dependencies {
     api(libs.androidx.compose.material3.navigationSuite)
     api(libs.androidx.compose.material.iconsExtended)
     api(libs.androidx.compose.ui)
+
+    testImplementation(projects.core.testing)
 }
