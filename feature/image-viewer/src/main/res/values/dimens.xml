@@ -2,4 +2,5 @@
 <resources>
     <dimen name="feature_image_viewer_page_spacing">16dp</dimen>
     <dimen name="feature_image_viewer_info_row_spacing">12dp</dimen>
+    <dimen name="feature_image_viewer_actions_beside_title_min_width">400dp</dimen>
 </resources>

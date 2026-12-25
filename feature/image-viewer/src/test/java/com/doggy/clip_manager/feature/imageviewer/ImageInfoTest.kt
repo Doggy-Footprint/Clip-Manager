@@ -1,11 +1,8 @@
 package com.doggy.clip_manager.feature.imageviewer
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.media.ExifInterface
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
@@ -15,13 +12,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.core.app.ApplicationProvider
-import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.SourceReader
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -38,24 +30,14 @@ import org.robolectric.annotation.GraphicsMode
 class ImageInfoTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val context: Context get() = ApplicationProvider.getApplicationContext()
-
     private fun openInfo(request: OpenRequest.File) {
-        val navigator = QueueNavigator().apply { open(request, emptyList()) }
-        val viewer = ImageViewer(SourceReader(context, ArchiveRepository()))
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-                viewer.Content(navigator.openState.overlay, Modifier)
-            }
-        }
+        val fixture = ImageViewerFixture().apply { navigator.open(request) }
+        composeTestRule.setContent { fixture.Viewer() }
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription(request.source.name), 5_000)
         composeTestRule.onNodeWithContentDescription("정보").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("해상도"), 5_000)
