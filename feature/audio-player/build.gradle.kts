@@ -12,5 +12,6 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.datastore.preferences)
     testImplementation(libs.androidx.test.core)
 }

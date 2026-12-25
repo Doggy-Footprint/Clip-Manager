@@ -1,8 +1,25 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaMetadata
+import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.model.Bookmark
+import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -16,8 +33,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi")
 class AudioPlayerPaneScreenshotTest {
     @get:Rule
-    val rule = createAndroidComposeRule<ComponentActivity>()
+    val rule = mainThreadComposeRule()
 
+    private val tools = TrackTools(canKeepInfo = true, floating = false, canEditInfo = true)
     private val tagged = pausedPane.copy(
         tags = AudioTags(title = "Orange Tone", artist = "Clip Manager", album = "Fixtures"),
         canPrevious = true,
@@ -25,6 +43,8 @@ class AudioPlayerPaneScreenshotTest {
         repeat = RepeatMode.ALL,
         shuffle = true,
         speed = 1.5f,
+        bookmarks = listOf(20_000L, 120_000L).mapIndexed { id, at -> Bookmark(id.toLong(), "fp", MediaKind.AUDIO, at) },
+        tools = tools,
     )
 
     @Test
@@ -34,7 +54,7 @@ class AudioPlayerPaneScreenshotTest {
 
     @Test
     fun tablet_unreadableFile_fallsBackToTheFileName() {
-        capture("S2_tablet_unreadableFile", pausedPane.copy(playback = PlaybackState.Error, positionMs = 0))
+        capture("S2_tablet_unreadableFile", pausedPane.copy(playback = PlaybackState.Error, positionMs = 0, tools = TrackTools(floating = false)))
     }
 
     @Test
@@ -43,13 +63,103 @@ class AudioPlayerPaneScreenshotTest {
     }
 
     @Test
+    fun tablet_dark_keepsBookmarksAndToolsReadable() {
+        capture("tablet_dark", tagged.copy(tools = tools.copy(floating = true)), dark = true)
+    }
+
+    @Test
     @Config(qualifiers = "w891dp-h411dp-420dpi")
     fun phoneLandscape_artworkShrinksToFit() {
         capture("S3_phoneLandscape_artworkShrinks", tagged.copy(playback = PlaybackState.Playing(185_000)))
     }
 
-    private fun capture(name: String, state: AudioPaneState) {
-        rule.setPane(state)
-        rule.onRoot().captureRoboImage("src/test/screenshots/AudioPlayerPane_$name.png")
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun phone_chosenCover_fillsTheArtwork() {
+        val cover = fileOf("cover.png", picture(Color.rgb(230, 140, 40)))
+        rule.setPane(tagged.copy(covers = listOf(cover, cover)))
+        rule.waitRunningMain(5_000) { rule.onAllNodesWithContentDescription("앨범 아트 1/2").fetchSemanticsNodes().isNotEmpty() }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithContentDescription("앨범 아트 1/2").assertExists()
+
+        rule.onRoot().captureRoboImage(path("phone_chosenCover"))
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun halfOfAPhone_putsTheTitleBesideTheArtwork() {
+        captureCard("halfPhone") {
+            Box(Modifier.width(287.dp).height(290.dp)) { AudioPlayerPane(tagged, RecordingControls()) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun miniBar_showsTheTitleAndButtons() {
+        captureCard("miniBar") { MiniBars() }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun miniBar_dark() {
+        captureCard("miniBar_dark", dark = true) { MiniBars() }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun floatingCard_showsTheSubtitleLine() {
+        captureCard("floatingCard") { FloatingCard() }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun floatingCard_dark() {
+        captureCard("floatingCard_dark", dark = true) { FloatingCard() }
+    }
+
+    @Composable
+    private fun MiniBars() {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.padding(16.dp).width(272.dp).height(56.dp),
+        ) {
+            MiniPlayerBar("Orange Tone, the long version", PlaybackState.Playing(185_000), onReturn = {}, onToggle = {}, onClose = {})
+        }
+    }
+
+    @Composable
+    private fun FloatingCard() {
+        val now = NowPlaying(
+            queue = listOf(audio("lesson.mp3")),
+            current = audio("lesson.mp3"),
+            fingerprint = "fp",
+            playback = PlaybackState.Playing(185_000),
+            canPrevious = false,
+            canNext = true,
+            repeat = RepeatMode.OFF,
+            shuffle = false,
+            speed = 1f,
+            metadata = MediaMetadata.EMPTY,
+            subtitleLine = "안녕하세요, 오늘은 두 줄이 넘어갈 만큼 긴 자막이 나옵니다",
+            details = TrackDetails(),
+        )
+        Box(Modifier.padding(16.dp)) { FloatingPlayerCard(now, RecordingControls(), onOpenApp = {}, onTurnOff = {}) }
+    }
+
+    private fun capture(name: String, state: AudioPaneState, dark: Boolean = false) {
+        rule.setPane(state, dark = dark)
+        rule.onRoot().captureRoboImage(path(name))
+    }
+
+    private fun captureCard(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        rule.setContent {
+            ClipTheme(darkTheme = dark, dynamicColor = false) {
+                Surface(Modifier.testTag("card")) { content() }
+            }
+        }
+        rule.onNodeWithTag("card").captureRoboImage(path(name))
+    }
+
+    private fun path(name: String) = "src/test/screenshots/AudioPlayerPane_$name.png"
 }

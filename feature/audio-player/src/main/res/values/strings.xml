@@ -3,6 +3,7 @@
     <string name="feature_audio_player_play">재생</string>
     <string name="feature_audio_player_pause">일시정지</string>
     <string name="feature_audio_player_artwork">앨범 아트</string>
+    <string name="feature_audio_player_artwork_number">앨범 아트 %1$d/%2$d</string>
     <string name="feature_audio_player_previous">이전 파일</string>
     <string name="feature_audio_player_next">다음 파일</string>
     <string name="feature_audio_player_shuffle">셔플</string>
@@ -11,4 +12,28 @@
     <string name="feature_audio_player_repeat_one">한 곡 반복</string>
     <string name="feature_audio_player_speed">재생 속도</string>
     <string name="feature_audio_player_speed_value">%1$sx</string>
+    <string name="feature_audio_player_minimize">최소화</string>
+    <string name="feature_audio_player_return">플레이어로 돌아가기</string>
+    <string name="feature_audio_player_close">닫기</string>
+    <string name="feature_audio_player_edit_info">정보 편집</string>
+    <string name="feature_audio_player_bookmark_add">북마크 추가</string>
+    <string name="feature_audio_player_bookmark_open_list">북마크 목록 보기</string>
+    <string name="feature_audio_player_bookmark_list_title">북마크</string>
+    <string name="feature_audio_player_bookmark_empty">북마크가 없습니다</string>
+    <string name="feature_audio_player_bookmark_delete">북마크 삭제</string>
+    <string name="feature_audio_player_bookmark_edit_note">메모 고치기</string>
+    <string name="feature_audio_player_bookmark_note">메모</string>
+    <string name="feature_audio_player_save">저장</string>
+    <string name="feature_audio_player_cancel">취소</string>
+    <string name="feature_audio_player_cover">표지</string>
+    <string name="feature_audio_player_cover_choose">표지 고르기</string>
+    <string name="feature_audio_player_cover_clear">표지 지우기</string>
+    <string name="feature_audio_player_cover_failed">표지로 쓸 이미지가 없습니다</string>
+    <string name="feature_audio_player_floating">떠 있는 플레이어</string>
+    <string name="feature_audio_player_floating_turn_off">떠 있는 플레이어 끄기</string>
+    <string name="feature_audio_player_floating_open_app">앱으로 돌아가기</string>
+    <string name="feature_audio_player_floating_permission_title">다른 앱 위에 표시</string>
+    <string name="feature_audio_player_floating_permission_reason">다른 앱을 쓰는 동안 작은 창에 자막이나 제목을 보여 주려면 \'다른 앱 위에 표시\' 권한이 필요합니다. 설정에서 이 앱을 허용해 주세요.</string>
+    <string name="feature_audio_player_floating_open_settings">설정 열기</string>
+    <string name="feature_audio_player_floating_no_settings">설정을 열 수 없습니다</string>
 </resources>

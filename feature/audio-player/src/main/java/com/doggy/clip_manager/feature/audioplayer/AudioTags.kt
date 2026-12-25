@@ -1,11 +1,12 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import android.graphics.BitmapFactory
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.media3.common.MediaMetadata
-
-private const val ARTWORK_MAX_PX = 1024
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class AudioTags(
     val title: String? = null,
@@ -18,24 +19,16 @@ internal data class AudioTags(
     val byline: String? get() = listOfNotNull(artist, album).joinToString(" · ").ifEmpty { null }
 }
 
-internal fun audioTags(metadata: MediaMetadata): AudioTags = AudioTags(
+internal fun audioTags(metadata: MediaMetadata, artwork: ImageBitmap? = null): AudioTags = AudioTags(
     title = metadata.title.text(),
     artist = metadata.artist.text(),
     album = metadata.albumTitle.text(),
-    artwork = metadata.artworkData?.let(::decodeArtwork),
+    artwork = artwork,
 )
 
-internal fun artworkSampleSize(width: Int, height: Int, maxPx: Int = ARTWORK_MAX_PX): Int {
-    var size = 1
-    while (maxOf(width, height) / (size * 2) >= maxPx) size *= 2
-    return size
-}
+@Composable
+internal fun rememberEmbeddedArtwork(metadata: MediaMetadata): ImageBitmap? = produceState<ImageBitmap?>(null, metadata.artworkData) {
+    value = metadata.artworkData?.let { withContext(Dispatchers.Default) { decodeImage(it)?.asImageBitmap() } }
+}.value
 
-private fun CharSequence?.text(): String? = this?.toString()?.trim()?.ifEmpty { null }
-
-private fun decodeArtwork(bytes: ByteArray): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    val options = BitmapFactory.Options().apply { inSampleSize = artworkSampleSize(bounds.outWidth, bounds.outHeight) }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-}
+internal fun CharSequence?.text(): String? = this?.toString()?.trim()?.ifEmpty { null }
