@@ -96,7 +96,7 @@ internal fun PlayerPane(
     val toggleFullscreen by rememberUpdatedState(onToggleFullscreen)
     var fullscreenBeforePictureInPicture by remember { mutableStateOf(isFullscreen) }
     val pictureInPicture = if (!allowPictureInPicture) null else rememberPictureInPicture(
-        videoAspect = viewModel.playback.videoAspectRatio,
+        videoAspect = viewModel.playback.display.aspectRatio,
         isPlaying = viewModel.playback.isPlaying,
         onTogglePlayback = viewModel::togglePlayback,
         onSkip = viewModel.seeking::skip,
@@ -176,7 +176,7 @@ private fun PlayerContent(
     val uiState = PlayerUiState(
         title = File(path).name,
         opened = playback.opened,
-        videoAspectRatio = playback.videoAspectRatio,
+        videoAspectRatio = playback.display.aspectRatio,
         aspectMode = viewModel.settings.aspect,
         positionMs = playback.positionMs,
         durationMs = timeline.durationMs,
@@ -250,7 +250,7 @@ private fun PlayerContent(
             onMarkB = touching(playback::markB),
             onClose = playback::clearAbRepeat,
         ),
-        videoContent = { modifier -> PlayerSurface(playback.player, modifier) },
+        videoContent = { modifier -> PlayerSurface(playback.display.screens, modifier) },
         onEnterPictureInPicture = pictureInPicture?.enter,
     )
     if (!uiState.pictureInPicture) dialog?.let { PlayerDialog(it, viewModel, host, onDismiss = { dialog = null }) }

@@ -8,15 +8,13 @@ import androidx.compose.runtime.setValue
 import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
 import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val POSITION_POLL_MS = 200L
 private const val SHORTEST_POLL_MS = 10L
+private const val OPEN_AHEAD_MS = 10_000L
 
 internal data class FilePlace(val file: TimelineFile, val positionMs: Long)
 
@@ -40,12 +38,14 @@ internal class TimelinePlayer(
         private set
     var abRepeat: AbRepeat by mutableStateOf(AbRepeat.Off)
         private set
-    var videoAspectRatio: Float? by mutableStateOf(null)
-        private set
+    val display = VideoDisplay(scope)
+    private val ahead = FileAhead(scope)
     private var heading: Heading? = null
     private var switching: Job? = null
 
     private data class Heading(val target: FilePosition, val mode: SeekMode)
+
+    private data class Jump(val atMs: Long, val target: FilePosition)
 
     val file: TimelineFile? get() = timeline.files.getOrNull(fileIndex)
 
@@ -72,6 +72,8 @@ internal class TimelinePlayer(
     fun close() {
         heading = null
         switching?.cancel()
+        ahead.drop()
+        display.clear()
         player.release()
         isPlaying = false
         timeline = Timeline()
@@ -96,6 +98,7 @@ internal class TimelinePlayer(
         fileIndex = index
         if (moved) {
             switching?.cancel()
+            ahead.drop()
             abRepeat = AbRepeat.Off
             stay()
         }
@@ -169,13 +172,31 @@ internal class TimelinePlayer(
             range != null && (positionMs >= range.bMs || isAtEnd) -> seekTo(range.aMs, SeekMode.EXACT)
             isAtEnd -> return true
             player.isEnded() -> headFor(FilePosition(fileIndex + 1, 0L), SeekMode.EXACT)
+            else -> openAhead()
         }
         return false
     }
 
-    fun untilNextCheckMs(): Long {
-        val b = abRepeat.pointB?.takeIf { it > positionMs } ?: return POSITION_POLL_MS
-        return ((b - positionMs) / speed()).toLong().coerceIn(SHORTEST_POLL_MS, POSITION_POLL_MS)
+    fun untilNextCheckMs(): Long = if (nextJump()?.isWithin(POSITION_POLL_MS) == true) SHORTEST_POLL_MS else POSITION_POLL_MS
+
+    private fun nextJump(): Jump? {
+        if (file == null) return null
+        val fileEndMs = timeline.startOf(fileIndex + 1)
+        val isLastFile = fileIndex == timeline.files.lastIndex
+        val range = abRepeat as? AbRepeat.Range
+        return when {
+            range != null && (isLastFile || range.bMs <= fileEndMs) -> Jump(range.bMs, timeline.locate(range.aMs))
+            isLastFile -> null
+            else -> Jump(fileEndMs, FilePosition(fileIndex + 1, 0L))
+        }
+    }
+
+    private fun Jump.isWithin(wallMs: Long): Boolean = atMs - positionMs <= wallMs * speed()
+
+    private fun openAhead() {
+        if (switching?.isActive == true) return
+        val next = nextJump()?.takeIf { it.target.file != fileIndex && it.isWithin(OPEN_AHEAD_MS) }
+        if (next == null) ahead.drop() else ahead.prepare(timeline.files[next.target.file].path)
     }
 
     private fun stay() {
@@ -191,18 +212,9 @@ internal class TimelinePlayer(
         switching = scope.launch {
             while (true) {
                 val wanted = heading?.target?.file ?: break
-                enter(wanted, openInBackground(timeline.files[wanted].path))
+                val path = timeline.files[wanted].path
+                enter(wanted, ahead.take(path) ?: openPlayer(path))
             }
-        }
-    }
-
-    private suspend fun openInBackground(path: String): NativePlayer? {
-        val next = NativePlayer()
-        try {
-            return next.takeIf { withContext(Dispatchers.IO) { it.open(path) } }
-        } catch (e: CancellationException) {
-            next.release()
-            throw e
         }
     }
 
@@ -214,12 +226,11 @@ internal class TimelinePlayer(
         }
         if (next == null) return skip(index)
         shownFrame()?.let(onFileLeft)
-        val previous = player
+        player.release()
         heading = null
         fileIndex = index
+        next.seekTo(arrival.target.positionMs, arrival.mode)
         show(next, ok = true)
-        previous.release()
-        if (arrival.target.positionMs > 0 || !isPlaying) next.seekTo(arrival.target.positionMs, arrival.mode)
         refreshPosition()
         if (isPlaying) next.play()
         onFileEntered()
@@ -235,9 +246,7 @@ internal class TimelinePlayer(
     private fun show(next: NativePlayer, ok: Boolean) {
         player = next
         opened = ok
-        val width = next.videoWidth()
-        val height = next.videoHeight()
-        videoAspectRatio = if (width > 0 && height > 0) width.toFloat() / height else null
         if (ok) next.setSpeed(speed())
+        display.show(next)
     }
 }
