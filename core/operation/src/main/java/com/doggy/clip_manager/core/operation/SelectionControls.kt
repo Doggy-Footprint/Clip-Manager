@@ -10,8 +10,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,18 +31,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.LocalSelectionActions
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
 import com.doggy.clip_manager.core.model.FileOperationSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val BarPadding = 4.dp
 private val CheckboxRowPadding = 12.dp
@@ -48,7 +59,9 @@ private val BarButtonSpacing = 8.dp
 private val GuideTopGap = 12.dp
 private val GuideLineGap = 4.dp
 
-private class BarAction(val label: String, val enabled: Boolean, val onClick: () -> Unit)
+private class BarAction(val label: String, val icon: ImageVector, val enabled: Boolean, val onClick: () -> Unit)
+
+private class Applicable(val selection: List<FileOperationSource>, val actions: List<SelectionAction>)
 
 @Composable
 fun SelectionTopBar(
@@ -107,16 +120,18 @@ fun SelectionBottomBar(
     val shareable = remember(share) {
         !share.isNullOrEmpty() && share.all { shareableBySource.getOrPut(it) { isShareableFile(it) } }
     }
-    val actions = listOfNotNull(
-        share?.let { sources -> BarAction("공유", shareable) { scope.launch { handoff.share(sources) } } },
-        BarAction("복사", enabled, onCopy),
-        onMove?.let { BarAction("이동", enabled, it) },
-        onDelete?.let { BarAction("삭제", enabled, it) },
-        BarAction("ZIP", enabled, onZip),
-        BarAction("정보", enabled, onInfo),
+    val fileActions = listOfNotNull(
+        share?.let { sources -> BarAction("공유", ClipIcons.Share, shareable) { scope.launch { handoff.share(sources) } } },
+        BarAction("복사", Icons.Rounded.ContentCopy, enabled, onCopy),
+        onMove?.let { BarAction("이동", Icons.AutoMirrored.Rounded.DriveFileMove, enabled, it) },
+        onDelete?.let { BarAction("삭제", ClipIcons.Trash, enabled, it) },
+        BarAction("ZIP", Icons.Rounded.FolderZip, enabled, onZip),
+        BarAction("정보", Icons.Rounded.Info, enabled, onInfo),
     )
+    val actions = fileActions + registeredActions(share.orEmpty())
+    val shownCounts = listOf(actions.size) + (fileActions.size downTo 0)
     FirstFitting(
-        (actions.size downTo 0).map { shown ->
+        shownCounts.distinct().map { shown ->
             @Composable {
                 Row(Modifier.fillMaxWidth().padding(BarPadding), horizontalArrangement = Arrangement.SpaceEvenly) {
                     actions.take(shown).forEach { TextButton(onClick = it.onClick, enabled = it.enabled) { Text(it.label) } }
@@ -126,6 +141,21 @@ fun SelectionBottomBar(
         },
         modifier.fillMaxWidth(),
     )
+}
+
+@Composable
+private fun registeredActions(selection: List<FileOperationSource>): List<BarAction> {
+    val registered = LocalSelectionActions.current
+    val applicable by produceState(Applicable(emptyList(), emptyList()), registered, selection) {
+        val actions = if (selection.isEmpty()) emptyList() else withContext(Dispatchers.IO) { registered.filter { it.appliesTo(selection) } }
+        value = Applicable(selection, actions)
+    }
+    return applicable.actions.map { action ->
+        key(action.id) {
+            val onClick = action.rememberOnClick()
+            BarAction(action.label(), action.icon, enabled = true) { if (applicable.selection == selection) onClick(selection) }
+        }
+    }
 }
 
 @Composable
@@ -139,6 +169,7 @@ private fun MoreMenu(actions: List<BarAction>) {
             actions.forEach { action ->
                 DropdownMenuItem(
                     text = { Text(action.label) },
+                    leadingIcon = { Icon(action.icon, contentDescription = null) },
                     onClick = {
                         expanded = false
                         action.onClick()

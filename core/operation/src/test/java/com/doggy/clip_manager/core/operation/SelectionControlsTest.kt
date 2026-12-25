@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.operation
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -32,13 +34,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.extension.LocalSelectionActions
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -46,7 +52,11 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.ceil
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -276,6 +286,95 @@ class SelectionControlsTest {
         assertEquals(listOf("공유", "복사", "ZIP", "정보"), inBar)
     }
 
+    private fun showRegistered(width: Dp, actions: List<SelectionAction>, sources: () -> List<FileOperationSource>) = showAt(width) {
+        CompositionLocalProvider(LocalSelectionActions provides actions) {
+            SelectionBottomBar(enabled = true, onCopy = {}, onMove = {}, onZip = {}, onDelete = {}, onInfo = {}, share = sources())
+        }
+    }
+
+    private fun video(name: String = "clip.mp4") = FileOperationSource.Local(tempFolder.newFile(name))
+
+    private fun awaitButtons(condition: (List<String>) -> Boolean) = composeTestRule.waitRunningMain(TIMEOUT_MS) {
+        condition(composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map(::labelOf))
+    }
+
+    @Test
+    fun registeredActions_atThePhoneWidth_areAllReachableThroughTheOverflowMenu() {
+        val clip = video()
+        showRegistered(360.dp, REGISTERED_ACTIONS.map { TestSelectionAction(it) }) { listOf(clip) }
+        awaitButtons { MORE in it }
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(BOTTOM_ACTIONS + REGISTERED_ACTIONS, reachableLabels())
+        composeTestRule.onNodeWithText(REGISTERED_ACTIONS.last()).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun registeredActions_atTheTabletWidth_areAllInTheBarAfterTheFileActions() {
+        val clip = video()
+        showRegistered(1280.dp, REGISTERED_ACTIONS.map { TestSelectionAction(it) }) { listOf(clip) }
+        awaitButtons { REGISTERED_ACTIONS.last() in it }
+
+        assertEveryButtonWholeInsideTheBar()
+        val inBar = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().sortedBy { it.boundsInRoot.left }.map(::labelOf)
+        assertEquals(listOf("공유", "복사", "이동", "삭제", "ZIP", "정보") + REGISTERED_ACTIONS, inBar)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun registeredAction_showsOnlyWhileItAppliesToTheSelection_andReceivesThatSelection() {
+        val clip = video()
+        val inZip = FileOperationSource.Archived(File(tempFolder.root, "b.zip"), "c.mp4")
+        var selection by mutableStateOf<List<FileOperationSource>>(listOf(clip))
+        val received = mutableListOf<List<FileOperationSource>>()
+        val onDisk = TestSelectionAction("태그", applies = { sources -> sources.none { it is FileOperationSource.Archived } }, onClick = { received += it })
+        val anything = TestSelectionAction("배우")
+        showRegistered(1280.dp, listOf(onDisk, anything)) { selection }
+        awaitButtons { "태그" in it }
+
+        composeTestRule.onNodeWithText("태그").performClick()
+        assertEquals(listOf(listOf(clip)), received.toList())
+
+        selection = listOf(clip, inZip)
+        awaitButtons { "태그" !in it && "배우" in it }
+
+        selection = emptyList()
+        awaitButtons { "배우" !in it }
+        composeTestRule.onNodeWithText("복사").assertExists()
+    }
+
+    @Test
+    fun registeredAction_checksTheSelectionOffTheMainThread() {
+        val clip = video()
+        val checkedOnMain = CompletableDeferred<Boolean>()
+        val readsDisk = TestSelectionAction("음성 추출", applies = { checkedOnMain.complete(Looper.myLooper() == Looper.getMainLooper()) })
+        showRegistered(360.dp, listOf(readsDisk)) { listOf(clip) }
+
+        assertFalse(runBlocking { withTimeout(TIMEOUT_MS) { checkedOnMain.await() } })
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun registeredAction_clickedBeforeTheNewSelectionIsChecked_doesNotRun() {
+        val clip = video()
+        val folder = FileOperationSource.Local(tempFolder.newFolder("album"))
+        val checked = CompletableDeferred<Boolean>()
+        var selection by mutableStateOf<List<FileOperationSource>>(listOf(clip))
+        val received = mutableListOf<List<FileOperationSource>>()
+        val slow = TestSelectionAction("태그", applies = { folder !in it || checked.await() }, onClick = { received += it })
+        showRegistered(1280.dp, listOf(slow)) { selection }
+        awaitButtons { "태그" in it }
+
+        selection = listOf(clip, folder)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("태그").performClick()
+
+        assertEquals(emptyList<List<FileOperationSource>>(), received.toList())
+        checked.complete(false)
+        awaitButtons { "태그" !in it }
+    }
+
     @Test
     fun selectionTopBar_inThePhoneLandscapeStrip_keepsExitAndSelectAllWhole() {
         showAt(96.dp) { SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {}) }
@@ -418,7 +517,26 @@ class SelectionControlsTest {
 
 }
 
+private class TestSelectionAction(
+    override val id: String,
+    override val order: Int = 0,
+    private val applies: suspend (List<FileOperationSource>) -> Boolean = { true },
+    private val onClick: (List<FileOperationSource>) -> Unit = {},
+) : SelectionAction {
+    override val icon = ClipIcons.Tag
+
+    @Composable
+    override fun label() = id
+
+    override suspend fun appliesTo(sources: List<FileOperationSource>) = applies(sources)
+
+    @Composable
+    override fun rememberOnClick() = onClick
+}
+
 private const val BAR = "bar"
+private const val TIMEOUT_MS = 5_000L
+private val REGISTERED_ACTIONS = listOf("태그", "배우", "이름 바꾸기", "압축에 추가", "GIF로 저장", "음성 추출", "병합")
 private const val MORE = "더보기"
 private val SMALLEST_BUTTON_FACE = 40.dp
 private val BOTTOM_ACTIONS = setOf("공유", "복사", "이동", "ZIP", "삭제", "정보")
