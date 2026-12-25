@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import com.doggy.clip_manager.core.designsystem.component.KeyboardSafeDialog
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.matchKeyOf
 
@@ -60,7 +60,7 @@ internal fun LabelFilterDialog(
     val tags = choices.tags.offered(filter.tagRules.keys, find)
     val actors = choices.actors.offered(filter.actorRules.keys, find)
     val spacing = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_dialog_spacing))
-    AlertDialog(
+    KeyboardSafeDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.feature_media_grid_filter)) },
         text = {

@@ -26,6 +26,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.testing.compose.assertAboveKeyboard
+import com.doggy.clip_manager.core.testing.compose.showKeyboardUnderDialog
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +43,7 @@ class LabelFilterDialogTest {
 
     private var filter by mutableStateOf(GridFilter())
 
-    private val choices = LabelChoices(
+    private var choices = LabelChoices(
         tags = listOf(LabelChoice(1, "여행_2024", 12, starred = true), LabelChoice(2, "바다", 3), LabelChoice(3, "안 쓰는 태그", 0)),
         actors = listOf(LabelChoice(1, "이서준", 7)),
     )
@@ -64,6 +66,17 @@ class LabelFilterDialogTest {
             LabelRule.ANY_OF -> "OR"
             LabelRule.EXCLUDE -> "제외"
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun manyLabels_leaveTheButtonsAboveTheKeyboard() {
+        choices = choices.copy(tags = (1L..40L).map { LabelChoice(it, "tag $it", 1) })
+        open(MediaKind.VIDEO)
+
+        composeTestRule.showKeyboardUnderDialog(300.dp)
+
+        listOf("닫기", "모두 해제").forEach { composeTestRule.assertAboveKeyboard(composeTestRule.onNodeWithText(it).assertIsDisplayed(), 300.dp) }
     }
 
     @Test
