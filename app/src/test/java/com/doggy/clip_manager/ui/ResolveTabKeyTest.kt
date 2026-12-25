@@ -34,5 +34,22 @@ class ResolveTabKeyTest {
 
         assertEquals(TabKey.Settings, result)
     }
+}
 
+class StartTabKeyTest {
+
+    @Test
+    fun storedTab_isTheStart() {
+        assertEquals(TabKey.Tab("a"), startTabKey("a", listOf("files", "a")))
+    }
+
+    @Test
+    fun nothingStored_startsAtTheFirstTab() {
+        assertEquals(TabKey.Tab("files"), startTabKey(null, listOf("files", "a")))
+    }
+
+    @Test
+    fun storedTabThatIsGone_startsAtTheFirstTab() {
+        assertEquals(TabKey.Tab("files"), startTabKey("gone", listOf("files", "a")))
+    }
 }

@@ -57,5 +57,8 @@ fun viewersByKind(set: Set<ViewerProvider>): Map<ViewerKind, ViewerProvider> {
 
 fun firstTabKey(tabIds: List<String>): TabKey = tabIds.firstOrNull()?.let(TabKey::Tab) ?: TabKey.Settings
 
+fun startTabKey(lastTabId: String?, tabIds: List<String>): TabKey =
+    if (lastTabId == null) firstTabKey(tabIds) else resolveTabKey(TabKey.Tab(lastTabId), tabIds)
+
 fun resolveTabKey(key: TabKey, tabIds: List<String>): TabKey =
     if (key is TabKey.Tab && key.id !in tabIds) firstTabKey(tabIds) else key

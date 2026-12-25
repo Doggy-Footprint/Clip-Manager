@@ -75,7 +75,8 @@ private enum class LayerSlot { SIDE, DIVIDER, MAIN }
 @Composable
 fun ClipApp() {
     val registry: ExtensionsViewModel = hiltViewModel()
-    val tab = rememberSaveable(stateSaver = TabKeySaver) { mutableStateOf(firstTabKey(registry.tabIds)) }
+    val settings: AppSettingsViewModel = hiltViewModel()
+    val tab = rememberSaveable(stateSaver = TabKeySaver) { mutableStateOf(startTabKey(settings.storedLastTabId(), registry.tabIds)) }
     val settingsTarget = rememberSaveable { mutableStateOf<String?>(null) }
     val openState = rememberSaveable(stateSaver = OpenState.Saver) { mutableStateOf(OpenState()) }
     val fullscreen = rememberSaveable { mutableStateOf(false) }
@@ -97,6 +98,9 @@ fun ClipApp() {
     var panelOffsetX by rememberSaveable { mutableStateOf(defaultPanelOffsetPx) }
     var panelOffsetY by rememberSaveable { mutableStateOf(defaultPanelOffsetPx) }
     val effectiveTab = resolveTabKey(tab.value, registry.tabIds)
+    LaunchedEffect(effectiveTab) {
+        if (effectiveTab is TabKey.Tab) settings.setLastTabId(effectiveTab.id)
+    }
     val (takeover, takeoverMode) = registry.takeovers.map { it to it.mode() }
         .firstOrNull { (_, mode) -> mode != TakeoverMode.OFF } ?: (null to TakeoverMode.OFF)
 
