@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -24,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.StorageVolume
@@ -86,7 +86,7 @@ internal fun PlacesBar(
                     selected = favorite.dir == current,
                     onClick = { onOpen(favorite.dir) },
                     label = { Text(name, maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+                    leadingIcon = { Icon(ClipIcons.Favorite, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                 )
             }
         }
