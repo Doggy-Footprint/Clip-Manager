@@ -43,4 +43,6 @@ internal class Install(
     val settings = TestAppSettingsRepository()
     val exporter by lazy { BackupExporter(context, metadataBackup, settings, parts.toSet()) }
     val importer by lazy { BackupImporter(context, metadataBackup, settings, parts.toSet()) }
+
+    fun viewModel() = BackupViewModel({ exporter }, { importer })
 }
