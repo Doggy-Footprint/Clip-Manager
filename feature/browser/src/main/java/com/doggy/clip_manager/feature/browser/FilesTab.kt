@@ -50,9 +50,6 @@ internal interface BrowserModule {
     fun listingOptionsStore(store: SharedPreferencesListingOptionsStore): ListingOptionsStore
 
     @Binds
-    fun bookmarkStore(store: SharedPreferencesBookmarkStore): BookmarkStore
-
-    @Binds
     @IntoSet
     fun batchRenameAction(action: BatchRenameAction): SelectionAction
 
@@ -67,6 +64,10 @@ internal interface BrowserModule {
     @Binds
     @IntoSet
     fun addToArchiveHost(action: AddToArchiveAction): RootContent
+
+    @Binds
+    @IntoSet
+    fun pinnedFolderImport(import: PinnedFolderImport): RootContent
 
     companion object {
         @Provides

@@ -151,19 +151,20 @@ class BrowserScreenScreenshotTest {
     }
 
     @Test
-    fun bookmarks() = capture("bookmarks") {
+    fun favoriteFolders() = capture("bookmarks") {
         BrowserScreen(
             uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
             permissionGranted = true,
             onRequestPermission = {},
             onEntryClick = {},
             onNavigateUp = {},
-            bookmarks = listOf(
-                Bookmark(movies, missing = false),
-                Bookmark(File(storage, "DCIM"), missing = false),
-                Bookmark(File(storage, "Old trip"), missing = true),
+            favorites = FavoriteControls(
+                folders = listOf(
+                    FavoriteFolder(movies, missing = false),
+                    FavoriteFolder(File(storage, "DCIM"), missing = false),
+                    FavoriteFolder(File(storage, "Old trip"), missing = true),
+                ),
             ),
-            onToggleBookmark = {},
         )
     }
 
@@ -183,8 +184,7 @@ class BrowserScreenScreenshotTest {
                 onRequestPermission = {},
                 onEntryClick = {},
                 onNavigateUp = {},
-                bookmarks = listOf(Bookmark(movies, missing = false)),
-                onToggleBookmark = {},
+                favorites = FavoriteControls(folders = listOf(FavoriteFolder(movies, missing = false))),
             )
         }
     }
@@ -215,6 +215,24 @@ class BrowserScreenScreenshotTest {
     @Test
     @Config(qualifiers = "w1280dp-h800dp-240dpi")
     fun storageRootOnATabletInTheDark() = capture("storage_root_tablet_dark", dark = true) { StorageRoot() }
+
+    @Composable
+    private fun Favorites(layout: EntryLayout) = BrowserScreen(
+        uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries, layout = layout),
+        permissionGranted = true,
+        onRequestPermission = {},
+        onEntryClick = {},
+        onNavigateUp = {},
+        playingPath = File(movies, "clip.ts").absolutePath,
+        favorites = FavoriteControls(paths = setOf(File(movies, "2025").path, File(movies, "clip.ts").path)),
+        thumbnailLoader = { _, _ -> null },
+    )
+
+    @Test
+    fun favoritesInTheList() = capture("favorites_list") { Favorites(EntryLayout.LIST) }
+
+    @Test
+    fun favoritesInTheGridInTheDark() = capture("favorites_grid_dark", dark = true) { Favorites(EntryLayout.GRID) }
 
     @Test
     fun searchResults() = capture("search_results") {

@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import java.util.zip.ZipEntry
@@ -58,7 +60,7 @@ class BrowserViewModelRestoreTest {
     }
 
     private fun TestScope.browse(saved: SavedStateHandle): BrowserViewModel {
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles, saved).also { viewModels += it }
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), ArchiveRepository(), InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles, saved).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
         return viewModel

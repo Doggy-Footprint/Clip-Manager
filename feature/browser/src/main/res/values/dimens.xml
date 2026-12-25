@@ -13,9 +13,10 @@
     <dimen name="feature_browser_grid_cell_padding">4dp</dimen>
     <dimen name="feature_browser_grid_icon_size">48dp</dimen>
     <dimen name="feature_browser_grid_name_padding">4dp</dimen>
-    <dimen name="feature_browser_bookmarks_padding">8dp</dimen>
-    <dimen name="feature_browser_bookmarks_spacing">8dp</dimen>
+    <dimen name="feature_browser_places_padding">8dp</dimen>
+    <dimen name="feature_browser_places_spacing">8dp</dimen>
     <dimen name="feature_browser_playing_mark_size">16dp</dimen>
+    <dimen name="feature_browser_favorite_mark_size">16dp</dimen>
     <dimen name="feature_browser_space_horizontal_padding">16dp</dimen>
     <dimen name="feature_browser_space_vertical_padding">8dp</dimen>
     <dimen name="feature_browser_space_spacing">8dp</dimen>

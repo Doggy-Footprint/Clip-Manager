@@ -25,6 +25,8 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -77,7 +79,7 @@ class BrowserScreenRouteReceivedTest {
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val files = LocalFiles(SourceReader(context, archives)::localFile)
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), files)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), files)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             if (navigator.openState.overlay != null) BackHandler { navigator.closeOverlay() }

@@ -58,7 +58,10 @@ fun BrowserScreenRoute(
     val created by operations.created.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
-    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val favoriteFolders by viewModel.favoriteFolders.collectAsStateWithLifecycle()
+    val favoritePaths by viewModel.favorites.paths.collectAsStateWithLifecycle()
+    val unreadable by viewModel.favorites.unreadable.collectAsStateWithLifecycle()
+    val unreadableText = unreadable?.let { stringResource(R.string.feature_browser_favorite_failed, it.name) }
     val spaces by viewModel.spaces.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
@@ -76,8 +79,7 @@ fun BrowserScreenRoute(
 
     val received = navigator.browsing
     LaunchedEffect(received) {
-        val archive = received ?: return@LaunchedEffect
-        viewModel.openReceived(archive)
+        viewModel.openReceived(received ?: return@LaunchedEffect)
         navigator.consumeBrowse()
     }
     LaunchedEffect(permission.granted) {
@@ -106,6 +108,11 @@ fun BrowserScreenRoute(
         val text = missingFolderText ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         viewModel.consumeMissingFolder()
+    }
+    LaunchedEffect(unreadableText) {
+        val text = unreadableText ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.favorites.consumeUnreadable()
     }
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect
@@ -164,8 +171,7 @@ fun BrowserScreenRoute(
             onPlaceClick = viewModel::goTo,
             scrollMemory = viewModel.scrollMemory,
             nameRequests = viewModel.nameRequests,
-            bookmarks = bookmarks,
-            onToggleBookmark = viewModel::toggleBookmark,
+            favorites = FavoriteControls(favoriteFolders, favoritePaths, viewModel.favorites::set),
             spaces = spaces,
             onOpenComic = { archive -> navigator.open(OpenRequest.File(archive.source, ViewerKind.CBZ, archive.password)) },
         )

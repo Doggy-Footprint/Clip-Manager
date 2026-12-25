@@ -22,8 +22,8 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 private class MenuItem(@StringRes val label: Int, val run: () -> Unit)
 
 @StringRes
-internal fun bookmarkLabel(bookmarked: Boolean): Int =
-    if (bookmarked) R.string.feature_browser_bookmark_remove else R.string.feature_browser_bookmark_add
+internal fun favoriteLabel(favorite: Boolean): Int =
+    if (favorite) R.string.feature_browser_favorite_remove else R.string.feature_browser_favorite_add
 
 @Composable
 internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntry, actions: EntryActions, operations: OperationViewModel) {
@@ -33,7 +33,7 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
         actions.onOpenWith?.let { MenuItem(HandoffR.string.core_handoff_open_with, it) },
         actions.onShare?.let { MenuItem(HandoffR.string.core_handoff_share, it) },
         actions.onRename?.let { MenuItem(R.string.feature_browser_rename, it) },
-        actions.bookmark?.let { MenuItem(bookmarkLabel(it.bookmarked), it.toggle) },
+        actions.favorite?.let { MenuItem(favoriteLabel(it.favorite), it.toggle) },
         MenuItem(R.string.feature_browser_copy) { operations.stage(move = false, sources = listOf(source)) },
         MenuItem(R.string.feature_browser_move) { operations.stage(move = true, sources = listOf(source)) }.takeUnless { actions.readOnly },
         actions.onZip?.let { MenuItem(R.string.feature_browser_zip, it) },

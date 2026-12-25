@@ -82,6 +82,7 @@ internal fun EntryCell(
                     .weight(1f)
                     .padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding)),
             )
+            if (actions.favorite?.favorite == true) FavoriteMark(Modifier.padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding)))
             if (actions.playing) {
                 PlayingMark(
                     Modifier

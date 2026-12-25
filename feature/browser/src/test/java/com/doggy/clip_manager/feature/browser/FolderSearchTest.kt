@@ -6,6 +6,8 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.StorageVolume
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -57,7 +59,7 @@ class FolderSearchTest {
     private val viewModels = mutableListOf<BrowserViewModel>()
 
     private fun browse(repository: FileRepository): BrowserViewModel =
-        BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles).also { viewModels += it }
+        BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles).also { viewModels += it }
 
     @After
     fun finishViewModelsWhileMainIsStillTheTestDispatcher() = runBlocking {

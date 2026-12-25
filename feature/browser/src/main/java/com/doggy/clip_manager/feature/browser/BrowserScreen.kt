@@ -84,8 +84,7 @@ internal fun BrowserScreen(
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
-    bookmarks: List<Bookmark> = emptyList(),
-    onToggleBookmark: ((File) -> Unit)? = null,
+    favorites: FavoriteControls? = null,
     spaces: Map<File, StorageSpace>? = null,
     onOpenComic: (ArchiveLocation) -> Unit = {},
 ) {
@@ -110,10 +109,6 @@ internal fun BrowserScreen(
 
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
-    val bookmarked = bookmarks.mapTo(HashSet()) { it.dir }
-
-    fun bookmarkOf(dir: File): BookmarkAction? = onToggleBookmark?.let { toggle -> BookmarkAction(dir in bookmarked) { toggle(dir) } }
-
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
 
@@ -135,7 +130,7 @@ internal fun BrowserScreen(
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
-            bookmark = if (local && entry.isDirectory) bookmarkOf(entry.file) else null,
+            favorite = if (local) favorites?.of(entry) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
         )
@@ -185,7 +180,7 @@ internal fun BrowserScreen(
                     },
                     layout = success.layout,
                     onLayoutChange = onLayoutChange,
-                    bookmark = if (success.archive == null && !success.isAtRoot) bookmarkOf(success.currentDir) else null,
+                    favorite = if (success.archive == null && !success.isAtRoot) favorites?.of(success.currentDir, kind = null) else null,
                     onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive) } },
                 )
             }
@@ -218,14 +213,14 @@ internal fun BrowserScreen(
             )
             if (permissionGranted && success != null) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
             val storages = success?.takeIf { it.volumes.isNotEmpty() }?.let { Storages(StorageVolume(internalLabel, it.root), it.volumes, it.volumeRoot) }
-            val pinned = if (onToggleBookmark != null) bookmarks else emptyList()
+            val pinned = favorites?.folders.orEmpty()
             if (permissionGranted && (storages != null || pinned.isNotEmpty())) {
                 PlacesBar(
                     storages = storages,
-                    bookmarks = pinned,
+                    favorites = pinned,
                     current = success?.location,
                     onOpen = { onPlaceClick(Place.Folder(it)) },
-                    onForget = { onToggleBookmark?.invoke(it) },
+                    onForget = { favorites?.onChange?.invoke(it, null, false) },
                 )
             }
         }

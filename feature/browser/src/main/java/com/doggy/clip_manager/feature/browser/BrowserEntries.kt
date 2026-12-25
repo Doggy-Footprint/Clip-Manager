@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -51,7 +52,7 @@ internal class EntryActions(
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
     val onZip: (() -> Unit)?,
-    val bookmark: BookmarkAction?,
+    val favorite: FavoriteAction?,
     val onOpenWith: (() -> Unit)?,
     val onShare: (() -> Unit)?,
 )
@@ -103,6 +104,16 @@ internal fun PlayingMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun FavoriteMark(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.Rounded.Star,
+        contentDescription = stringResource(R.string.feature_browser_favorite),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier.size(dimensionResource(R.dimen.feature_browser_favorite_mark_size)),
+    )
+}
+
+@Composable
 internal fun FileRow(
     entry: FileEntry,
     actions: EntryActions,
@@ -112,6 +123,7 @@ internal fun FileRow(
     location: String? = null,
 ) {
     val (icon, tint) = entryIcon(entry)
+    val favorite = actions.favorite?.favorite == true
     val details = location ?: entryDetails(entry, showHidden)
     ListItem(
         headlineContent = { Text(entry.file.name, color = nameColor(actions.playing), maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
@@ -132,9 +144,10 @@ internal fun FileRow(
                 fallback()
             }
         },
-        trailingContent = if (actions.playing || operations != null) {
+        trailingContent = if (favorite || actions.playing || operations != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (favorite) FavoriteMark()
                     if (actions.playing) PlayingMark()
                     if (operations != null) EntryMenuButton(entry, actions, operations)
                 }
@@ -190,6 +203,7 @@ internal fun CompactFileCell(
                 fallback()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (actions.favorite?.favorite == true) FavoriteMark()
                 if (actions.playing) PlayingMark(Modifier.size(dimensionResource(R.dimen.feature_browser_playing_mark_size)))
                 Text(
                     entry.file.name,

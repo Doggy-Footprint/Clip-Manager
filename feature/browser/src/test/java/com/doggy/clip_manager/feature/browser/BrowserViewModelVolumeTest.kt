@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.StorageVolume
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import kotlinx.coroutines.cancelAndJoin
@@ -68,7 +70,7 @@ class BrowserViewModelVolumeTest {
     }
 
     private fun TestScope.browse(saved: SavedStateHandle = SavedStateHandle()): BrowserViewModel {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles, saved).also { viewModels += it }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles, saved).also { viewModels += it }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         return viewModel
     }
@@ -128,15 +130,16 @@ class BrowserViewModelVolumeTest {
     }
 
     @Test
-    fun volume_unpluggingMarksItsBookmarksMissingWhileTheirPathStillLingers() = runTest {
-        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), InMemoryBookmarkStore(listOf(dcim)), onlyLocalFiles).also { viewModels += it }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bookmarks.collect() }
-        viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = false)) }
+    fun volume_unpluggingMarksItsFavoriteFoldersMissingWhileTheirPathStillLingers() = runTest {
+        val favorites = TestFileInfoRepository().apply { setFavoriteFolder(dcim.path, favorite = true) }
+        val viewModel = BrowserViewModel(repository, ArchiveRepository(), InMemoryListingOptionsStore(), favorites, TestMediaIdentityRepository(), onlyLocalFiles).also { viewModels += it }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.favoriteFolders.collect() }
+        viewModel.favoriteFolders.first { it == listOf(FavoriteFolder(dcim, missing = false)) }
 
         volumes.value = listOf(usb)
 
         assertTrue(dcim.isDirectory)
-        viewModel.bookmarks.first { it == listOf(Bookmark(dcim, missing = true)) }
+        viewModel.favoriteFolders.first { it == listOf(FavoriteFolder(dcim, missing = true)) }
     }
 
     @Test

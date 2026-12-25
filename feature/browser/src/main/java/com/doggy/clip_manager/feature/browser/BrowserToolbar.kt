@@ -49,7 +49,7 @@ internal fun BrowserActions(
     onSearch: (() -> Unit)?,
     layout: EntryLayout,
     onLayoutChange: ((EntryLayout) -> Unit)?,
-    bookmark: BookmarkAction?,
+    favorite: FavoriteAction?,
     onOpenComic: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -64,7 +64,7 @@ internal fun BrowserActions(
         }
         if (onLayoutChange != null) LayoutToggle(layout, onLayoutChange)
         SortMenu(options, onOptionsChange)
-        MoreMenu(options, onOptionsChange, onNewFolder, bookmark)
+        MoreMenu(options, onOptionsChange, onNewFolder, favorite)
     }
 }
 
@@ -87,7 +87,7 @@ private fun MoreMenu(
     options: ListingOptions,
     onOptionsChange: (ListingOptions) -> Unit,
     onNewFolder: (() -> Unit)?,
-    bookmark: BookmarkAction?,
+    favorite: FavoriteAction?,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -104,12 +104,12 @@ private fun MoreMenu(
                     },
                 )
             }
-            if (bookmark != null) {
+            if (favorite != null) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(bookmarkLabel(bookmark.bookmarked))) },
+                    text = { Text(stringResource(favoriteLabel(favorite.favorite))) },
                     onClick = {
                         expanded = false
-                        bookmark.toggle()
+                        favorite.toggle()
                     },
                 )
             }
