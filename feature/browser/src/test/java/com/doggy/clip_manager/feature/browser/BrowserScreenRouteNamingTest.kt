@@ -70,8 +70,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("renamed.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.waitRunningMain(5_000) { File(dir, "renamed.mp4").exists() }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitRunningMain(5_000) { shows("renamed.mp4") && !shows("a.mp4") }
         assertFalse(original.exists())
         assertEquals("clip", File(dir, "renamed.mp4").readText())
         composeTestRule.onNodeWithText("renamed.mp4").assertExists()
