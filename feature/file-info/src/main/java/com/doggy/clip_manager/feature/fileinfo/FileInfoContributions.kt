@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.RootContent
 import com.doggy.clip_manager.core.extension.SelectionAction
+import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
@@ -90,6 +91,17 @@ internal class SelectionFlowsHost @Inject constructor() : RootContent {
     }
 }
 
+internal class LabelManagementSection @Inject constructor() : SettingsSection {
+    override val id = "fileinfo.labels"
+    override val order = FIRST_ACTION_ORDER
+
+    @Composable
+    override fun title() = stringResource(R.string.feature_file_info_manage_section)
+
+    @Composable
+    override fun Content() = LabelManagerEntry(hiltViewModel())
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface FileInfoModule {
@@ -111,4 +123,8 @@ internal interface FileInfoModule {
     @Binds
     @IntoSet
     fun flows(host: SelectionFlowsHost): RootContent
+
+    @Binds
+    @IntoSet
+    fun managementSection(section: LabelManagementSection): SettingsSection
 }

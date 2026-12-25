@@ -46,6 +46,8 @@ internal class FileInfoFixture {
 
     fun favoriting() = FavoritingViewModel(identities, fileInfo)
 
+    fun manager() = LabelManagerViewModel(labels)
+
     fun readable(vararg paths: String) = paths.forEach { identities.setFingerprint(it, "content of $it") }
 
     fun infoOf(path: String): FileInfo = runBlocking { checkNotNull(fileInfo.observeByPath().first()[path]) { "$path has no information" } }
