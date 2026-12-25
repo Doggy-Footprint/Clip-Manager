@@ -3,10 +3,15 @@ package com.doggy.clip_manager.core.data.metadata
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.repository.OfflineActorRepository
+import com.doggy.clip_manager.core.data.repository.OfflineFileInfoRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
+import com.doggy.clip_manager.core.data.repository.OfflineMergeGroupRepository
 import com.doggy.clip_manager.core.data.repository.OfflineRecentPlaybackRepository
+import com.doggy.clip_manager.core.data.repository.OfflineTagRepository
 import com.doggy.clip_manager.core.database.ClipDatabase
+import com.doggy.clip_manager.core.model.LabelName
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -71,3 +76,14 @@ internal fun ClipDatabase.metadataRepository() =
     OfflineMediaMetadataRepository(favoriteDao(), bookmarkDao(), metadataTransactionDao())
 
 internal fun ClipDatabase.recentRepository() = OfflineRecentPlaybackRepository(recentPlaybackDao(), fileIdentityDao())
+
+internal fun ClipDatabase.fileInfoRepository() =
+    OfflineFileInfoRepository(fileInfoDao(), favoriteDao(), bookmarkDao(), identityRepository())
+
+internal fun ClipDatabase.tagRepository() = OfflineTagRepository(tagDao())
+
+internal fun ClipDatabase.actorRepository() = OfflineActorRepository(actorDao())
+
+internal fun ClipDatabase.mergeGroupRepository() = OfflineMergeGroupRepository(mergeGroupDao())
+
+internal fun named(text: String): LabelName = checkNotNull(LabelName.parse(text))
