@@ -46,6 +46,7 @@ internal class PlayerHost(
     val infoEditor: FileInfoEditor? = null,
     val onStartEdit: ((path: String, durationUs: Long, range: ClipRange?) -> Unit)? = null,
     val onRename: (suspend (File, String) -> NameChange)? = null,
+    val onSaveSound: ((file: File, audioStream: Int?) -> Unit)? = null,
     val mergeViewModel: @Composable () -> MergeViewModel = { hiltViewModel() },
 )
 
@@ -221,6 +222,7 @@ private fun PlayerContent(
             onEditInfo = host.infoEditor?.let { opening(DialogKind.FILE_INFO) },
             onRename = host.onRename?.let { opening(DialogKind.RENAME) },
             onMerge = if (host.queue?.request is OpenRequest.Video) opening(DialogKind.MERGE) else null,
+            onSaveSound = host.onSaveSound?.let { save -> { save(File(path), playback.player.audioTrack()) } },
         ),
         onSpeedChange = viewModel::changeSpeed,
         onTogglePlayback = touching(viewModel::togglePlayback),
