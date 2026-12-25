@@ -16,6 +16,7 @@ class OutputNamingTest {
     fun outputFileFor_noCollisionUsesTimestampedName() {
         val result = OutputNaming.outputFileFor(
             input = File("/d/clip.mkv"),
+            extension = "mp4",
             nowMillis = nowMillis,
             zone = zone,
             exists = { false },
@@ -33,6 +34,7 @@ class OutputNamingTest {
 
         val result = OutputNaming.outputFileFor(
             input = File("/d/clip.mkv"),
+            extension = "mp4",
             nowMillis = nowMillis,
             zone = zone,
             exists = { taken.contains(it) },
@@ -45,11 +47,25 @@ class OutputNamingTest {
     fun outputFileFor_onlyLastExtensionIsStripped() {
         val result = OutputNaming.outputFileFor(
             input = File("/d/my.video.v2.mp4"),
+            extension = "mp4",
             nowMillis = nowMillis,
             zone = zone,
             exists = { false },
         )
 
         assertEquals(File("/d/my.video.v2_edit_20260917_130509.mp4"), result)
+    }
+
+    @Test
+    fun outputFileFor_usesTheExtensionOfTheWrittenContainer() {
+        val result = OutputNaming.outputFileFor(
+            input = File("/d/clip.mkv"),
+            extension = "webm",
+            nowMillis = nowMillis,
+            zone = zone,
+            exists = { false },
+        )
+
+        assertEquals(File("/d/clip_edit_20260917_130509.webm"), result)
     }
 }

@@ -22,7 +22,7 @@ class MediaProbeTracksTest {
     }
 
     @Test
-    fun theFirstVideoAndFirstAudioTracksAreUsed() {
+    fun theFirstVideoTrackAndEveryAudioTrackAreUsed() {
         val pick = pickTracks(
             listOf(
                 TrackSummary("audio/mp4a-latm", 5 * SEC),
@@ -32,13 +32,13 @@ class MediaProbeTracksTest {
             ),
         )
 
-        assertEquals(TrackPick(durationUs = 5 * SEC, videoTrack = 1, audioTrack = 0), pick)
+        assertEquals(TrackPick(durationUs = 5 * SEC, videoTrack = 1, audioTracks = listOf(0, 3)), pick)
     }
 
     @Test
     fun aTrackWithoutATypeNeitherCountsNorGetsPicked() {
         val pick = pickTracks(listOf(TrackSummary(null, 60 * SEC), TrackSummary("video/avc", 9 * SEC), TrackSummary("audio/mp4a-latm", null)))
 
-        assertEquals(TrackPick(durationUs = 9 * SEC, videoTrack = 1, audioTrack = 2), pick)
+        assertEquals(TrackPick(durationUs = 9 * SEC, videoTrack = 1, audioTracks = listOf(2)), pick)
     }
 }
