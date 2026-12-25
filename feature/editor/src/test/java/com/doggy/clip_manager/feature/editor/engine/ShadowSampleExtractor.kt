@@ -2,7 +2,9 @@ package com.doggy.clip_manager.feature.editor.engine
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Build
 import java.nio.ByteBuffer
+import kotlin.math.abs
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
@@ -37,9 +39,15 @@ class ShadowSampleExtractor {
 
     @Implementation
     fun seekTo(timeUs: Long, mode: Int) {
+        if (timeUs < 0) return
         positions.keys.toList().forEach { track ->
-            val samples = tracks[track].samples
-            positions[track] = samples.indexOfLast { it.sync && it.timeUs <= timeUs }.coerceAtLeast(0)
+            val syncSamples = tracks[track].samples.withIndex().filter { it.value.sync }
+            val target = when (mode) {
+                MediaExtractor.SEEK_TO_PREVIOUS_SYNC -> syncSamples.lastOrNull { it.value.timeUs <= timeUs }
+                MediaExtractor.SEEK_TO_CLOSEST_SYNC -> syncSamples.minByOrNull { abs(it.value.timeUs - timeUs) }
+                else -> error("seek mode $mode is not faked")
+            }
+            positions[track] = target?.index ?: 0
         }
     }
 
@@ -50,7 +58,11 @@ class ShadowSampleExtractor {
     fun getSampleTrackIndex(): Int = current?.first ?: -1
 
     @Implementation
-    fun getSampleFlags(): Int = if (current?.second?.sync == true) MediaExtractor.SAMPLE_FLAG_SYNC else 0
+    fun getSampleFlags(): Int = when (current?.second?.sync) {
+        true -> MediaExtractor.SAMPLE_FLAG_SYNC
+        false -> 0
+        null -> -1
+    }
 
     @Implementation
     fun readSampleData(buffer: ByteBuffer, offset: Int): Int {
@@ -66,7 +78,7 @@ class ShadowSampleExtractor {
     fun advance(): Boolean {
         val (track, _) = current ?: return false
         positions[track] = positions.getValue(track) + 1
-        return current != null
+        return current != null || Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
     }
 
     @Implementation

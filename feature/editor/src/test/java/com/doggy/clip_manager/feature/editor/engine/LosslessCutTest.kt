@@ -152,6 +152,92 @@ class LosslessCutTest {
         assertEquals(listOf(0L, 300_000L, 100_000L, 200_000L), ShadowRecordingMuxer.samples.map { it.timeUs })
     }
 
+    @Test
+    fun aCutFromTheStartWhoseSoundBeginsBeforeZero_keepsEveryFrameAndTheSoundFromZero() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 2)),
+            FakeTrack(
+                audioFormat(MediaFormat.MIMETYPE_AUDIO_AAC),
+                listOf(FakeSample(-10_000L, "priming"), FakeSample(11_000L, "a1"), FakeSample(32_000L, "a2")),
+            ),
+        )
+
+        cut("clip.mp4", TimeRange(0L, SEC))
+
+        assertEquals(
+            listOf("v0" to 0L, "a1" to 11_000L, "a2" to 32_000L, "v500" to 500_000L),
+            ShadowRecordingMuxer.samples.map { it.payload to it.timeUs },
+        )
+    }
+
+    @Test
+    fun aCutFromTheStartOfAClipWithHiddenFirstFrames_beginsAtTheHiddenKeyframe() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(
+                videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC),
+                listOf(
+                    FakeSample(-400_000L, "hidden"),
+                    FakeSample(100_000L, "shown", sync = false),
+                    FakeSample(300_000L, "nextKeyframe"),
+                    FakeSample(600_000L, "afterTheCut", sync = false),
+                ),
+            ),
+        )
+
+        cut("clip.mp4", TimeRange(0L, 500_000L))
+
+        assertEquals(
+            listOf("hidden" to 0L, "shown" to 500_000L, "nextKeyframe" to 700_000L),
+            ShadowRecordingMuxer.samples.map { it.payload to it.timeUs },
+        )
+    }
+
+    @Test
+    fun aCutThatEndsBetweenReorderedFrames_keepsEveryFrameBeforeTheEndAndTheSoundWithThem() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), reorderedFrames() + FakeSample(400_000L, "p2", sync = false)),
+            FakeTrack(
+                audioFormat(MediaFormat.MIMETYPE_AUDIO_AAC),
+                (0L..500_000L step 50_000L).map { FakeSample(it, "a${it / 1_000}") },
+            ),
+        )
+
+        cut("clip.mp4", TimeRange(0L, 250_000L))
+
+        val (video, audio) = ShadowRecordingMuxer.samples.partition { it.track == 0 }
+        assertEquals(listOf("i", "p", "b1", "b2"), video.map { it.payload })
+        assertEquals("a350", audio.last().payload)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun aWebmCutOnAReleaseThatReportsOneMoreAdvance_isNotTakenForReorderedFrames() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_VP8), framesWithKeyframeEverySecond(seconds = 2)),
+        )
+
+        val state = cut("clip.webm", TimeRange(0L, SEC))
+
+        assertTrue("ended as $state", state is EditState.Completed)
+        assertEquals(listOf("v0", "v500"), ShadowRecordingMuxer.samples.map { it.payload })
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun aCutFromTheStartOnAReleaseThatShowsTheFirstFrameLate_keepsTheStart() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(
+                videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC),
+                listOf(FakeSample(66_000L, "first"), FakeSample(566_000L, "second", sync = false), FakeSample(1_066_000L, "third")),
+            ),
+        )
+
+        val state = cut("clip.mp4", TimeRange(0L, SEC))
+
+        assertTrue("ended as $state", state is EditState.Completed)
+        assertEquals(listOf("first" to 66_000L, "second" to 566_000L), ShadowRecordingMuxer.samples.map { it.payload to it.timeUs })
+    }
+
     private fun cut(name: String, vararg ranges: TimeRange): EditState {
         val input = folder.newFile(name)
         val editor = VideoEditor(ApplicationProvider.getApplicationContext<Context>(), ExpectedTimeModel(NoCoefficients))

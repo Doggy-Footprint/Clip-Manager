@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import java.nio.ByteBuffer
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -18,13 +19,16 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val CUT_START_US = 1_400_000L
-private const val CUT_END_US = 3_000_000L
+private const val SEC = 1_000_000L
 private const val JOB_TIMEOUT_MS = 60_000L
 private const val BUFFER_BYTES = 1024 * 1024
 private const val VORBIS_SUFFIX_BYTES = 4
 private const val TIME_TOLERANCE_US = 2_000L
+private const val LONGEST_EXTRA_AFTER_THE_END_US = 200_000L
+private const val LONGEST_START_DELAY_OF_THE_ANDROID_9_WRITER_US = 200_000L
+private val FIRST_COLOR = Color.rgb(255, 0, 0)
 private val SECOND_COLOR = Color.rgb(0, 128, 0)
+private val MIDDLE = TimeRange(1_400_000L, 3 * SEC)
 
 @RunWith(AndroidJUnit4::class)
 class LosslessContainersTest {
@@ -58,37 +62,83 @@ class LosslessContainersTest {
     fun aPortraitMp4WithTwoAudioTracks_keepsItsRotationAndEverySample() =
         assertCopiedSince("lossless_portrait_two_audio.mp4", Build.VERSION_CODES.O, "mp4")
 
+    @Test
+    fun aCutFromTheStart_keepsTheStart() =
+        assertCopied("lossless_portrait_two_audio.mp4", TimeRange(0L, 2 * SEC), "mp4", FIRST_COLOR)
+
+    @Test
+    fun aCutFromTheStartWhoseSoundBeginsEarlierThanThePicture_keepsTheStart() =
+        assertCopied("lossless_early_audio.mp4", TimeRange(0L, 2 * SEC), "mp4", FIRST_COLOR)
+
+    @Test
+    fun aCutFromTheStartOfAClipWithHiddenFirstFrames_keepsTheStart() =
+        assertCopied("lossless_hidden_start.mp4", TimeRange(0L, 2 * SEC), "mp4", FIRST_COLOR)
+
+    @Test
+    fun aCutThatEndsBetweenReorderedFrames_keepsEveryFrameBeforeTheEnd() =
+        assertCopied("lossless_portrait_two_audio.mp4", TimeRange(1_400_000L, 2_500_000L), "mp4", SECOND_COLOR)
+
     private fun assertCopiedSince(asset: String, sinceSdk: Int, extension: String) {
-        val input = File(workDir, asset)
-        context.assets.open(asset).use { source -> input.outputStream().use { source.copyTo(it) } }
-
-        val state = cut(input)
-
-        if (Build.VERSION.SDK_INT < sinceSdk) {
-            assertTrue("ended as $state", (state as EditState.Failed).error is UnsupportedStreamCopyException)
-            assertEquals(listOf(asset), workDir.list().orEmpty().toList())
-            return
-        }
-        val output = (state as EditState.Completed).outputPath
-        assertEquals(extension, File(output).extension)
-        val probe = MediaProbe.probe(input.path)
-        val startUs = MediaProbe.scanVideo(input.path, probe.video.index).keyframesUs.last { it <= CUT_START_US }
-        val expected = tracksOf(input.path) { timeUs -> timeUs >= startUs }.map { track -> track.until(CUT_END_US, startUs) }
-        val actual = tracksOf(output) { true }
-        assertEquals(expected.map { it.mime to it.rotation }.toSet(), actual.map { it.mime to it.rotation }.toSet())
-        assertEquals(expected.map { it.payloads }.toSet(), actual.map { it.payloads }.toSet())
-        expected.forEach { track ->
-            val copied = actual.first { it.payloads == track.payloads }
-            track.timesUs.zip(copied.timesUs).forEach { (wanted, written) ->
-                assertTrue("${track.mime} sample at $wanted was written at $written", kotlin.math.abs(wanted - written) <= TIME_TOLERANCE_US)
-            }
-        }
-        assertColorClose(SECOND_COLOR, frameColorAt(output, 200_000L))
+        if (Build.VERSION.SDK_INT >= sinceSdk) assertCopied(asset, MIDDLE, extension, SECOND_COLOR) else assertRefused(asset)
     }
 
-    private fun cut(input: File): EditState {
+    private fun assertRefused(asset: String) {
+        val input = copyAsset(asset)
+
+        val state = cut(input, MIDDLE)
+
+        assertTrue("ended as $state", (state as EditState.Failed).error is UnsupportedStreamCopyException)
+        assertEquals(listOf(asset), workDir.list().orEmpty().toList())
+    }
+
+    private fun assertCopied(asset: String, range: TimeRange, extension: String, colorNearTheStart: Int) {
+        val input = copyAsset(asset)
+
+        val state = cut(input, range)
+
+        assertTrue("ended as $state", state is EditState.Completed)
+        val output = (state as EditState.Completed).outputPath
+        assertEquals(extension, File(output).extension)
+        val source = tracksOf(input.path)
+        val copy = tracksOf(output)
+        assertEquals(source.map { it.mime to it.rotation }, copy.map { it.mime to it.rotation })
+        val startUs = source.first().samples.filter { it.sync }.map { it.timeUs }.lastOrNull { it <= range.startUs } ?: 0L
+        val startDelayUs = copy.first().samples.first().timeUs - (source.first().samples.first { it.timeUs >= startUs }.timeUs - startUs)
+        assertTrue("the picture starts $startDelayUs us late", abs(startDelayUs) <= longestStartDelayUs())
+        source.zip(copy).forEach { (original, copied) ->
+            assertUnbrokenRun(original.mime, original.samples.filter { it.timeUs >= startUs }, copied.samples, range.endUs)
+            assertSameTimes(original.mime, original.samples.filter { it.timeUs >= startUs }, copied.samples, startDelayUs - startUs)
+        }
+        assertColorClose(colorNearTheStart, frameColorAt(output, 200_000L))
+    }
+
+    private fun assertUnbrokenRun(mime: String, wanted: List<Sample>, written: List<Sample>, endUs: Long) {
+        assertEquals("$mime samples", wanted.take(written.size).map { it.payload }, written.map { it.payload })
+        assertEquals("$mime samples missing before the end", emptyList<Sample>(), wanted.drop(written.size).filter { it.timeUs < endUs })
+        assertEquals(
+            "$mime samples far after the end",
+            emptyList<Sample>(),
+            wanted.take(written.size).filter { it.timeUs > endUs + LONGEST_EXTRA_AFTER_THE_END_US },
+        )
+    }
+
+    private fun assertSameTimes(mime: String, wanted: List<Sample>, written: List<Sample>, offsetUs: Long) {
+        wanted.zip(written).drop(1).forEach { (original, copied) ->
+            val expectedUs = original.timeUs + offsetUs
+            assertTrue("$mime sample for $expectedUs was written at ${copied.timeUs}", abs(expectedUs - copied.timeUs) <= TIME_TOLERANCE_US)
+        }
+    }
+
+    private fun longestStartDelayUs(): Long =
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) LONGEST_START_DELAY_OF_THE_ANDROID_9_WRITER_US else TIME_TOLERANCE_US
+
+    private fun copyAsset(asset: String): File = File(workDir, asset).also { input ->
+        context.assets.open(asset).use { source -> input.outputStream().use { source.copyTo(it) } }
+    }
+
+    private fun cut(input: File, range: TimeRange): EditState {
         val editor = VideoEditor(context, ExpectedTimeModel(NoCoefficients))
-        val job = editor.start(EditSpec(input.path, listOf(TimeRange(CUT_START_US, CUT_END_US)), CutMode.FAST))
+        val job = editor.start(EditSpec(input.path, listOf(range), CutMode.FAST))
         return runBlocking {
             withTimeout(JOB_TIMEOUT_MS) {
                 job.state.first { it is EditState.Completed || it is EditState.Failed || it is EditState.Cancelled }
@@ -101,23 +151,28 @@ class LosslessContainersTest {
         override fun put(mode: CutMode, msPerOutputSecond: Double) = Unit
     }
 
-    private data class TrackSamples(val mime: String, val rotation: Int, val timesUs: List<Long>, val payloads: List<Int>) {
-        fun until(endUs: Long, originUs: Long): TrackSamples {
-            val kept = timesUs.takeWhile { it < endUs }
-            return copy(timesUs = kept.map { it - originUs }, payloads = payloads.take(kept.size))
+    private data class Sample(val timeUs: Long, val sync: Boolean, val payload: Int)
+
+    private data class Track(val mime: String, val rotation: Int, val samples: List<Sample>)
+
+    private fun tracksOf(path: String): List<Track> {
+        val extractor = MediaExtractor()
+        val formats = try {
+            extractor.setDataSource(path)
+            (0 until extractor.trackCount).map(extractor::getTrackFormat)
+        } finally {
+            extractor.release()
         }
+        return formats
+            .mapIndexed { index, format ->
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+                Track(mime, rotation, samplesOf(path, index, mime))
+            }
+            .sortedByDescending { it.mime.startsWith("video/") }
     }
 
-    private fun tracksOf(path: String, wanted: (Long) -> Boolean): List<TrackSamples> {
-        val probe = MediaProbe.probe(path)
-        return (listOf(probe.video) + probe.audio).map { track ->
-            val mime = track.source().mime
-            val samples = samplesOf(path, track.index, mime).filter { (timeUs, _) -> wanted(timeUs) }
-            TrackSamples(mime, track.format.intOrZero(MediaFormat.KEY_ROTATION), samples.map { it.first }, samples.map { it.second })
-        }
-    }
-
-    private fun samplesOf(path: String, track: Int, mime: String): List<Pair<Long, Int>> {
+    private fun samplesOf(path: String, track: Int, mime: String): List<Sample> {
         val suffix = if (mime == MediaFormat.MIMETYPE_AUDIO_VORBIS) VORBIS_SUFFIX_BYTES else 0
         val extractor = MediaExtractor()
         try {
@@ -125,11 +180,12 @@ class LosslessContainersTest {
             extractor.selectTrack(track)
             val buffer = ByteBuffer.allocate(BUFFER_BYTES)
             return buildList {
-                while (extractor.sampleTime >= 0) {
+                while (extractor.sampleTrackIndex >= 0) {
                     buffer.clear()
                     val size = extractor.readSampleData(buffer, 0) - suffix
-                    add(extractor.sampleTime to buffer.array().copyOf(size).contentHashCode())
-                    if (!extractor.advance()) break
+                    val sync = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                    add(Sample(extractor.sampleTime, sync, buffer.array().copyOf(size).contentHashCode()))
+                    extractor.advance()
                 }
             }
         } finally {

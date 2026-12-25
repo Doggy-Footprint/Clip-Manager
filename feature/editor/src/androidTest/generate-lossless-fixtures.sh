@@ -45,3 +45,12 @@ PY
 "$FFMPEG" -v error -y -f lavfi -i "$COLORS" -f lavfi -i "sine=frequency=1000:sample_rate=48000:duration=4" \
   -c:v libsvtav1 -preset 10 -crf 50 -g 15 -pix_fmt yuv420p -c:a aac -b:a 48k \
   "$ASSET_DIR/lossless_av1_aac.mp4"
+
+"$FFMPEG" -v error -y -f lavfi -i "sine=frequency=1000:sample_rate=48000:duration=4" -c:a aac -b:a 48k "$WORK_DIR/tone.m4a"
+"$FFMPEG" -v error -y -i "$ASSET_DIR/lossless_portrait_two_audio.mp4" -ss 0.01 -i "$WORK_DIR/tone.m4a" \
+  -map 0:v -map 1:a -c copy \
+  "$ASSET_DIR/lossless_early_audio.mp4"
+
+"$FFMPEG" -v error -y -ss 0.4 -i "$ASSET_DIR/lossless_portrait_two_audio.mp4" \
+  -map 0:v -map 0:a:0 -c copy \
+  "$ASSET_DIR/lossless_hidden_start.mp4"
