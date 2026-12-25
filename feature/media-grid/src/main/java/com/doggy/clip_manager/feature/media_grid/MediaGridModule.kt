@@ -11,6 +11,7 @@ import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.BackupPart
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.ImagePicker
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.model.MediaKind
@@ -33,6 +34,14 @@ internal abstract class MediaGridModule {
     @Binds
     @IntoSet
     abstract fun settingsSection(section: GridSettingsSection): SettingsSection
+
+    @Binds
+    @IntoSet
+    abstract fun mergeAction(action: MergeAction): SelectionAction
+
+    @Binds
+    @IntoSet
+    abstract fun dissolveAction(action: DissolveAction): SelectionAction
 
     @Binds
     @IntoSet
