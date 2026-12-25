@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import com.doggy.clip_manager.feature.videoplayer.FakeExporter
@@ -67,6 +68,17 @@ class ExportServiceTest {
         assertEquals("GIF 저장 중", text(Notification.EXTRA_TITLE))
         awaitRunningMain(TIMEOUT_MS) { shownProgress() == 50 }
         assertFalse(shadow.isStoppedBySelf)
+    }
+
+    @Test
+    fun aRunningExport_tellsTheSystemThatItProcessesMedia() {
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, service.get().foregroundServiceType)
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun aRunningExportBeforeAndroid15_tellsTheSystemThatItSyncsData() {
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, service.get().foregroundServiceType)
     }
 
     @Test
