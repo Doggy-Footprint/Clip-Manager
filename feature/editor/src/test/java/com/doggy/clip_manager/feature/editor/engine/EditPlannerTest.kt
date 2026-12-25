@@ -176,6 +176,24 @@ class EditPlannerTest {
     }
 
     @Test
+    fun extendToWholeFrames_movesAnEndOnlyPastTheFramesItNeedsToDecode() {
+        val decodingOrder = listOf(0L, 3L, 1L, 2L, 6L, 4L, 5L, 9L, 7L, 8L)
+
+        val ends = (1L..12L).map { end ->
+            EditPlanner.extendToWholeFrames(listOf(TimeRange(0, end)), decodingOrder, durationUs = 12L).single().endUs
+        }
+
+        assertEquals(listOf(1L, 4L, 4L, 4L, 7L, 7L, 7L, 12L, 12L, 10L, 11L, 12L), ends)
+    }
+
+    @Test
+    fun extendToWholeFrames_framesInDisplayOrderKeepEveryEnd() {
+        val ranges = listOf(TimeRange(0, 15), TimeRange(20, 27))
+
+        assertEquals(ranges, EditPlanner.extendToWholeFrames(ranges, listOf(0L, 10L, 20L, 30L), durationUs = 40L))
+    }
+
+    @Test
     fun outputDurationUs_sumsRangeLengths() {
         val result = EditPlanner.outputDurationUs(
             listOf(

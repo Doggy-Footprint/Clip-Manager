@@ -42,12 +42,8 @@ class ShadowSampleExtractor {
         if (timeUs < 0) return
         positions.keys.toList().forEach { track ->
             val syncSamples = tracks[track].samples.withIndex().filter { it.value.sync }
-            val target = when (mode) {
-                MediaExtractor.SEEK_TO_PREVIOUS_SYNC -> syncSamples.lastOrNull { it.value.timeUs <= timeUs }
-                MediaExtractor.SEEK_TO_CLOSEST_SYNC -> syncSamples.minByOrNull { abs(it.value.timeUs - timeUs) }
-                else -> error("seek mode $mode is not faked")
-            }
-            positions[track] = target?.index ?: 0
+            check(mode == MediaExtractor.SEEK_TO_CLOSEST_SYNC) { "seek mode $mode is not faked" }
+            positions[track] = syncSamples.minByOrNull { abs(it.value.timeUs - timeUs) }?.index ?: 0
         }
     }
 

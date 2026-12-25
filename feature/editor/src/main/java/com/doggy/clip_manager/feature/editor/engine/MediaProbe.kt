@@ -25,7 +25,10 @@ internal data class ProbeResult(
         planStreamCopy(path, video.source(), audio.map { it.source() }, Build.VERSION.SDK_INT)
 }
 
-internal data class VideoScan(val keyframesUs: List<Long>, val framesReordered: Boolean)
+internal data class VideoScan(val frameTimesUs: List<Long>, val keyframesUs: List<Long>) {
+    val framesReordered: Boolean
+        get() = frameTimesUs.asSequence().zipWithNext().any { (decodedFirst, decodedNext) -> decodedNext < decodedFirst }
+}
 
 internal data class TrackSummary(val mime: String?, val durationUs: Long?)
 
@@ -89,18 +92,16 @@ internal object MediaProbe {
         try {
             extractor.setDataSource(path)
             extractor.selectTrack(videoTrackIndex)
-            val keyframes = mutableListOf<Long>()
-            var framesReordered = false
-            var latestUs = Long.MIN_VALUE
-            do {
-                val sampleTimeUs = extractor.sampleTime
+            val frameTimesUs = mutableListOf<Long>()
+            val keyframesUs = mutableListOf<Long>()
+            while (extractor.sampleTrackIndex >= 0) {
+                frameTimesUs.add(extractor.sampleTime)
                 if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-                    keyframes.add(sampleTimeUs)
+                    keyframesUs.add(extractor.sampleTime)
                 }
-                framesReordered = framesReordered || sampleTimeUs < latestUs
-                latestUs = maxOf(latestUs, sampleTimeUs)
-            } while (extractor.advance())
-            return VideoScan(keyframes, framesReordered)
+                extractor.advance()
+            }
+            return VideoScan(frameTimesUs, keyframesUs)
         } finally {
             extractor.release()
         }

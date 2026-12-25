@@ -182,12 +182,16 @@ class LosslessCutTest {
                     FakeSample(600_000L, "afterTheCut", sync = false),
                 ),
             ),
+            FakeTrack(
+                audioFormat(MediaFormat.MIMETYPE_AUDIO_AAC),
+                listOf(FakeSample(-410_000L, "priming"), FakeSample(-390_000L, "hiddenSound"), FakeSample(-10_000L, "sound")),
+            ),
         )
 
         cut("clip.mp4", TimeRange(0L, 500_000L))
 
         assertEquals(
-            listOf("hidden" to 0L, "shown" to 500_000L, "nextKeyframe" to 700_000L),
+            listOf("hidden" to 0L, "hiddenSound" to 10_000L, "sound" to 390_000L, "shown" to 500_000L, "nextKeyframe" to 700_000L),
             ShadowRecordingMuxer.samples.map { it.payload to it.timeUs },
         )
     }

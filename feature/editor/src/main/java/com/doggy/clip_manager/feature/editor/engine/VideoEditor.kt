@@ -70,13 +70,13 @@ class VideoEditor(
                         if (cause is EditException) throw cause
                         throw InputNotReadableException("cannot read input: ${spec.inputPath}", cause)
                     }
-                    val baseKeepRanges = keepRangesResult.getOrThrow()
+                    val keepRanges = keepRangesResult.getOrThrow()
                     val effectiveMode = EditPlanner.effectiveCutMode(spec.cutMode, spec.effects)
-                    val losslessCut = if (effectiveMode == CutMode.FAST) planLosslessCut(probe, baseKeepRanges) else null
-                    val keepRanges = losslessCut?.keepRanges ?: baseKeepRanges
+                    val losslessCut = if (effectiveMode == CutMode.FAST) planLosslessCut(probe, keepRanges) else null
 
                     val segments = EditPlanner.plan(probe.durationUs, keepRanges, spec.effects).segments
-                    val outputDurationUs = EditPlanner.outputDurationUs(segments)
+                    val outputDurationUs = losslessCut?.let { EditPlanner.outputDurationUs(it.keepRanges) }
+                        ?: EditPlanner.outputDurationUs(segments)
                     val overlays = EditPlanner.normalizeOutputOverlays(outputDurationUs, spec.effects.overlays)
                     val expectedMs = timeModel.expectedMs(effectiveMode, outputDurationUs, probe.width, probe.height)
                     val slowDetector = SlowDetector(expectedMs, startMs)
@@ -94,7 +94,7 @@ class VideoEditor(
                     }
 
                     if (losslessCut != null) {
-                        FastMuxEditor.edit(probe, losslessCut.container, keepRanges, output.path, onProgress)
+                        FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, output.path, onProgress)
                     } else {
                         PreciseTransformEditor.edit(
                             context,
@@ -142,7 +142,8 @@ class VideoEditor(
         if (scan.framesReordered && !container.writesReorderedFrames(Build.VERSION.SDK_INT)) {
             throw UnsupportedStreamCopyException(CopyBlock.ReorderedFrames)
         }
-        return LosslessCut(container, EditPlanner.snapToKeyframes(keepRanges, scan.keyframesUs))
+        val wholeFrames = EditPlanner.extendToWholeFrames(keepRanges, scan.frameTimesUs, probe.durationUs)
+        return LosslessCut(container, EditPlanner.snapToKeyframes(wholeFrames, scan.keyframesUs))
     }
 
     private data class LosslessCut(val container: CopyContainer, val keepRanges: List<TimeRange>)

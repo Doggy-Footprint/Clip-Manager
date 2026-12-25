@@ -51,11 +51,11 @@ internal object FastMuxEditor {
         val bufferInfo = MediaCodec.BufferInfo()
         val boundariesUs = EditPlanner.outputBoundariesUs(ranges)
         for ((index, range) in ranges.withIndex()) {
-            extractor.seekTo(range.startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-            while (true) {
+            if (range.startUs > 0) extractor.seekTo(range.startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            while (extractor.sampleTrackIndex >= 0) {
                 currentCoroutineContext().ensureActive()
                 val sampleTime = extractor.sampleTime
-                if (sampleTime < 0 || sampleTime >= range.endUs) break
+                if (sampleTime >= range.endUs) break
                 val track = tracks[extractor.sampleTrackIndex]
                 if (track != null && sampleTime >= range.startUs) {
                     buffer.clear()
@@ -64,7 +64,7 @@ internal object FastMuxEditor {
                     bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - range.startUs), toBufferFlags(extractor.sampleFlags))
                     muxer.writeSampleData(track.muxerTrack, buffer, bufferInfo)
                 }
-                if (!extractor.advance()) break
+                extractor.advance()
             }
             onProgress((boundariesUs[index + 1].toFloat() / boundariesUs.last().coerceAtLeast(1)).coerceIn(0f, 1f))
         }
