@@ -10,6 +10,8 @@ data class MediaEntry(
     val bucketName: String?,
     val dateModifiedSeconds: Long,
     val durationMs: Long?,
+    val sizeBytes: Long = 0L,
+    val opensAs: ViewerKind? = null,
 )
 
 data class MediaQuery(val kinds: Set<MediaKind>)
