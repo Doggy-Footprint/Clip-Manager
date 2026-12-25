@@ -4,12 +4,17 @@ import com.doggy.clip_manager.core.data.ContentFingerprint
 import com.doggy.clip_manager.core.database.dao.FileIdentityDao
 import com.doggy.clip_manager.core.database.dao.MetadataTransactionDao
 import com.doggy.clip_manager.core.database.model.FileIdentityEntity
+import com.doggy.clip_manager.core.model.FileStamp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
+
+private const val PATHS_PER_QUERY = 900
+private const val IDENTITIES_PER_TRANSACTION = 64
 
 internal class OfflineMediaIdentityRepository(
     private val identities: FileIdentityDao,
@@ -21,32 +26,45 @@ internal class OfflineMediaIdentityRepository(
         this(identities, transactions, { it.inputStream() })
 
     override suspend fun resolve(path: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val file = File(path)
-            if (!file.isFile) return@withContext null
-            val size = file.length()
-            val mtime = file.lastModified()
-            val cached = identities.getByPath(path)
-            if (cached != null && cached.size == size && cached.mtimeMs == mtime) {
-                return@withContext cached.fingerprint
+        val stored = identities.getByPath(path)
+        val current = identify(path, stored) { true } ?: return@withContext null
+        if (current != stored) record(listOf(current))
+        current.fingerprint
+    }
+
+    override suspend fun onMoved(from: String, to: String) = transactions.movePaths(from, to)
+
+    suspend fun reconcile(files: Collection<FileStamp>) = withContext(Dispatchers.IO) {
+        val knownSizes = identities.knownSizes().toSet()
+        val candidates = files.filter { it.size in knownSizes }
+        val stored = candidates.map { it.path }.chunked(PATHS_PER_QUERY).flatMap { identities.getByPaths(it) }.associateBy { it.path }
+        val newPathsFirst = candidates.filterNot { stored[it.path]?.describes(it) == true }.sortedBy { it.path in stored }
+        for (batch in newPathsFirst.chunked(IDENTITIES_PER_TRANSACTION)) {
+            val found = batch.mapNotNull { file ->
+                ensureActive()
+                identify(file.path, stored[file.path]) { it in knownSizes }.takeIf { it != stored[file.path] }
             }
-            val fingerprint = ContentFingerprint.of(size) { openStream(file) }
-            transactions.rekey(cached?.fingerprint ?: fingerprint, FileIdentityEntity(fingerprint, path, size, mtime))
-            fingerprint
-        } catch (_: IOException) {
-            null
-        } catch (_: SecurityException) {
-            null
+            if (found.isNotEmpty()) record(found)
         }
     }
 
-    override suspend fun onMoved(from: String, to: String) {
-        withContext(Dispatchers.IO) {
-            val row = identities.getByPath(from) ?: return@withContext
-            val target = File(to)
-            val moved = if (target.isFile) row.copy(lastKnownPath = to, size = target.length(), mtimeMs = target.lastModified())
-            else row.copy(lastKnownPath = to)
-            transactions.rekey(row.fingerprint, moved)
+    private suspend fun record(found: List<FileIdentityEntity>) = transactions.record(found) { File(it).isFile }
+
+    private fun identify(path: String, stored: FileIdentityEntity?, isWorthReading: (Long) -> Boolean): FileIdentityEntity? = try {
+        val file = File(path)
+        val size = file.length()
+        val mtime = file.lastModified()
+        when {
+            !file.isFile -> null
+            stored?.size == size && stored.mtimeMs == mtime -> stored
+            !isWorthReading(size) -> null
+            else -> FileIdentityEntity(path, ContentFingerprint.of(size) { openStream(file) }, size, mtime)
         }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
+
+    private fun FileIdentityEntity.describes(file: FileStamp): Boolean = size == file.size && mtimeMs / 1_000 == file.mtimeMs / 1_000
 }

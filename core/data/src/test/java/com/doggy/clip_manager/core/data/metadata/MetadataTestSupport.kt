@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
+import com.doggy.clip_manager.core.data.repository.OfflineRecentPlaybackRepository
 import com.doggy.clip_manager.core.database.ClipDatabase
 import java.io.File
 import java.io.FileInputStream
@@ -53,7 +54,9 @@ internal fun ClipDatabase.dump(table: String): List<List<String?>> {
 }
 
 internal fun ClipDatabase.dumpAll(): Map<String, List<List<String?>>> =
-    listOf("file_identity", "favorite", "bookmark").associateWith { dump(it) }
+    openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(0)) }
+    }.filterNot { it == "android_metadata" || it.startsWith("room_") }.associateWith { dump(it) }
 
 internal fun File.writeAndStamp(bytes: ByteArray, mtimeMs: Long): File {
     writeBytes(bytes)
@@ -66,3 +69,5 @@ internal fun ClipDatabase.identityRepository(openStream: (File) -> InputStream =
 
 internal fun ClipDatabase.metadataRepository() =
     OfflineMediaMetadataRepository(favoriteDao(), bookmarkDao(), metadataTransactionDao())
+
+internal fun ClipDatabase.recentRepository() = OfflineRecentPlaybackRepository(recentPlaybackDao(), fileIdentityDao())

@@ -4,11 +4,16 @@ import android.content.Context
 import androidx.room.Room
 import com.doggy.clip_manager.core.database.ClipDatabase
 import com.doggy.clip_manager.core.database.MIGRATION_1_2
+import com.doggy.clip_manager.core.database.MIGRATION_2_3
+import com.doggy.clip_manager.core.database.dao.ActorDao
 import com.doggy.clip_manager.core.database.dao.BookmarkDao
 import com.doggy.clip_manager.core.database.dao.FavoriteDao
 import com.doggy.clip_manager.core.database.dao.FileIdentityDao
+import com.doggy.clip_manager.core.database.dao.FileInfoDao
+import com.doggy.clip_manager.core.database.dao.MergeGroupDao
 import com.doggy.clip_manager.core.database.dao.MetadataTransactionDao
 import com.doggy.clip_manager.core.database.dao.RecentPlaybackDao
+import com.doggy.clip_manager.core.database.dao.TagDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,7 +28,7 @@ internal object DatabaseModule {
     @Singleton
     fun providesClipDatabase(@ApplicationContext context: Context): ClipDatabase =
         Room.databaseBuilder(context, ClipDatabase::class.java, "clip-database")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
@@ -37,6 +42,18 @@ internal object DatabaseModule {
 
     @Provides
     fun providesBookmarkDao(database: ClipDatabase): BookmarkDao = database.bookmarkDao()
+
+    @Provides
+    fun providesTagDao(database: ClipDatabase): TagDao = database.tagDao()
+
+    @Provides
+    fun providesActorDao(database: ClipDatabase): ActorDao = database.actorDao()
+
+    @Provides
+    fun providesFileInfoDao(database: ClipDatabase): FileInfoDao = database.fileInfoDao()
+
+    @Provides
+    fun providesMergeGroupDao(database: ClipDatabase): MergeGroupDao = database.mergeGroupDao()
 
     @Provides
     fun providesMetadataTransactionDao(database: ClipDatabase): MetadataTransactionDao =
