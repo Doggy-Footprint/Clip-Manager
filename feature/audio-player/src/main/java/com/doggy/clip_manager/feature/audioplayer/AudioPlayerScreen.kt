@@ -49,7 +49,7 @@ internal fun AudioPlayerScreen(
             repeat = now?.repeat ?: RepeatMode.OFF,
             shuffle = now?.shuffle == true,
             speed = now?.speed ?: 1f,
-            covers = now?.details?.covers.orEmpty(),
+            covers = now?.pictures.orEmpty(),
             bookmarks = now?.details?.bookmarks.orEmpty(),
             tools = TrackTools(
                 canKeepInfo = now?.fingerprint != null,
@@ -57,9 +57,14 @@ internal fun AudioPlayerScreen(
                 changingCover = coverPicker.changing,
                 floating = floatingToggle.on,
                 canEditInfo = infoEditor != null && path != null,
+                subtitles = now?.voice?.subtitles.orEmpty(),
+                subtitle = now?.voice?.subtitle,
             ),
+            lines = now?.voice?.lines.orEmpty(),
+            lineIndex = now?.lineIndex ?: -1,
         ),
         controls = playback,
+        loadPicture = covers::bitmap,
         toolActions = TrackToolActions(
             onAddBookmark = playback::addBookmark,
             onOpenBookmarks = { bookmarksOpen = true },
@@ -67,6 +72,7 @@ internal fun AudioPlayerScreen(
             onClearCover = { now?.fingerprint?.let(covers::clear) },
             onToggleFloating = floatingToggle.onToggle,
             onEditInfo = { editedPath = path },
+            onChooseSubtitle = playback::chooseSubtitle,
         ),
         modifier = modifier,
     )

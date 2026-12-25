@@ -22,21 +22,22 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-internal class AudioTestBed(identities: MediaIdentityRepository? = null) {
+internal class AudioTestBed(identities: MediaIdentityRepository? = null, val archives: ArchiveRepository = ArchiveRepository()) {
     private val store = TestMetadataStore()
-    private val archives = ArchiveRepository()
+    private val sources = SourceReader(appContext, archives)
     val identities = TestMediaIdentityRepository(store = store)
     val recents = TestRecentPlaybackRepository()
     val fileInfo = TestFileInfoRepository(store)
     val metadata = TestMediaMetadataRepository(store)
-    val covers = TrackCovers(appContext, SourceReader(appContext, archives), archives, fileInfo)
+    val covers = TrackCovers(appContext, sources, archives, fileInfo)
+    val voices = VoiceArchives(archives, sources, covers)
     val settings = AudioPlayerSettings(MemoryDataStore())
     val floating = FloatingSwitch(appContext, settings)
     val library = TrackLibrary(identities ?: this.identities, archives, recents, fileInfo, metadata, covers)
 
     fun playback(player: Player) = playback { player }
 
-    fun playback(newPlayer: () -> Player) = AudioPlayback(appContext, library, newPlayer)
+    fun playback(newPlayer: () -> Player) = AudioPlayback(appContext, library, voices, newPlayer)
 
     fun identified(request: OpenRequest.File, fingerprint: String = "fp-${request.source.name}"): String {
         identities.setFingerprint((request.source as FileOperationSource.Local).file.path, fingerprint)

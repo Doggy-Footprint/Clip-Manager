@@ -10,7 +10,7 @@ import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.model.ViewerKind
 import java.util.Optional
 
-internal fun AudioTestBed.viewer(playback: AudioPlayback) = AudioViewer(playback, covers, floating, Optional.empty())
+internal fun AudioTestBed.viewer(playback: AudioPlayback) = AudioViewer(playback, covers, voices, library, floating, Optional.empty())
 
 @Composable
 internal fun PlayerHost(navigator: FakeNavigator, viewer: AudioViewer, miniPlayer: MiniPlayer? = null) {

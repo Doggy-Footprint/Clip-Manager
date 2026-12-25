@@ -8,8 +8,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
@@ -24,6 +26,8 @@ import javax.inject.Inject
 internal class AudioViewer @Inject constructor(
     private val playback: AudioPlayback,
     private val covers: TrackCovers,
+    private val voices: VoiceArchives,
+    private val library: TrackLibrary,
     private val floating: FloatingSwitch,
     private val infoEditor: Optional<FileInfoEditor>,
 ) : ViewerProvider {
@@ -32,13 +36,19 @@ internal class AudioViewer @Inject constructor(
     @Composable
     override fun Content(request: OpenRequest?, modifier: Modifier) {
         if (request !is OpenRequest.File) return
+        if (request.isWork) VoiceWorkScreen(request, playback, voices, library, covers, modifier) else Player(request, modifier)
+    }
+
+    @Composable
+    private fun Player(request: OpenRequest.File, modifier: Modifier) {
         val navigator = LocalExtensionNavigator.current
         EndWhenClosed(playback, navigator)
         ViewerFrame(
             ViewerState.Ready(request),
-            onClose = navigator::closeOverlay,
+            onClose = { navigator.audioQueue(request).workOf(request)?.let(navigator::open) ?: navigator.closeOverlay() },
             modifier = modifier,
             actions = {
+                PlayingFavorite(request, playback)
                 IconButton(
                     onClick = {
                         playback.minimize()
@@ -53,6 +63,18 @@ internal class AudioViewer @Inject constructor(
             AudioPlayerScreen(it, playback, covers, floating, infoEditor.orElse(null), Modifier.fillMaxSize())
         }
     }
+}
+
+@Composable
+private fun PlayingFavorite(request: OpenRequest.File, playback: AudioPlayback) {
+    val state by playback.state.collectAsStateWithLifecycle()
+    val now = state?.takeIf { it.current.mediaId == request.mediaId }
+    FavoriteButton(
+        track = request.source.name,
+        favorite = now?.details?.favorite == true,
+        enabled = now?.fingerprint != null,
+        onToggle = playback::toggleFavorite,
+    )
 }
 
 @Composable

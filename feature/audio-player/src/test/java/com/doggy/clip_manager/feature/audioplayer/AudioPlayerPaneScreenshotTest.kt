@@ -19,6 +19,7 @@ import androidx.media3.common.MediaMetadata
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -76,7 +77,7 @@ class AudioPlayerPaneScreenshotTest {
     @Test
     @Config(qualifiers = "w360dp-h740dp-420dpi")
     fun phone_chosenCover_fillsTheArtwork() {
-        val cover = fileOf("cover.png", picture(Color.rgb(230, 140, 40)))
+        val cover = FileOperationSource.Local(fileOf("cover.png", picture(Color.rgb(230, 140, 40))))
         rule.setPane(tagged.copy(covers = listOf(cover, cover)))
         rule.waitRunningMain(5_000) { rule.onAllNodesWithContentDescription("앨범 아트 1/2").fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(1_000)
@@ -89,7 +90,7 @@ class AudioPlayerPaneScreenshotTest {
     @Config(qualifiers = "w360dp-h740dp-420dpi")
     fun halfOfAPhone_putsTheTitleBesideTheArtwork() {
         captureCard("halfPhone") {
-            Box(Modifier.width(287.dp).height(290.dp)) { AudioPlayerPane(tagged, RecordingControls()) }
+            Box(Modifier.width(287.dp).height(290.dp)) { AudioPlayerPane(tagged, RecordingControls(), loadPicture = ::localPicture) }
         }
     }
 

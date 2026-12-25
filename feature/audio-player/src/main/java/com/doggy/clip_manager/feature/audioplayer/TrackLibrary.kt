@@ -13,6 +13,8 @@ import com.doggy.clip_manager.core.model.archiveEntryKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -22,6 +24,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val FINISHED_WITHIN_MS = 3_000L
+
+internal data class TrackFavorite(val fingerprint: String, val favorite: Boolean)
 
 internal data class Track(val path: String, val fingerprint: String?)
 
@@ -54,10 +58,17 @@ internal class TrackLibrary @Inject constructor(
 
     fun observeDetails(fingerprint: String?): Flow<TrackDetails> {
         if (fingerprint == null) return flowOf(TrackDetails())
-        val named = fileInfo.observe(fingerprint).map { it.alias to it.coverPath }.distinctUntilChanged()
-            .map { (alias, coverPath) -> TrackDetails(alias, covers.imagesOf(coverPath), hasCover = coverPath != null) }
+        val named = fileInfo.observe(fingerprint).map { Triple(it.alias, it.coverPath, it.favorite) }.distinctUntilChanged()
+            .map { (alias, coverPath, favorite) -> TrackDetails(alias, covers.imagesOf(coverPath), hasCover = coverPath != null, favorite = favorite) }
         return combine(named, metadata.observeBookmarks(fingerprint)) { details, bookmarks -> details.copy(bookmarks = bookmarks) }
     }
+
+    fun observeFavorite(source: FileOperationSource): Flow<TrackFavorite?> = flow {
+        val fingerprint = identify(source)?.fingerprint
+        if (fingerprint == null) emit(null) else emitAll(fileInfo.observe(fingerprint).map { TrackFavorite(fingerprint, it.favorite) })
+    }
+
+    suspend fun setFavorite(fingerprint: String, favorite: Boolean) = fileInfo.setFavorite(listOf(fingerprint), MediaKind.AUDIO, favorite)
 
     suspend fun addBookmark(fingerprint: String, positionMs: Long) {
         metadata.addBookmark(fingerprint, MediaKind.AUDIO, positionMs)

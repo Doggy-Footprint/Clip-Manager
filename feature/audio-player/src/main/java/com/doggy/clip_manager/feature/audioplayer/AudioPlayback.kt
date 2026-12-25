@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,18 +38,21 @@ internal const val SAVE_EVERY_MS = 10_000L
 internal class AudioPlayback(
     private val context: Context,
     private val library: TrackLibrary,
+    private val voices: VoiceArchives,
     private val newPlayer: () -> Player,
 ) : AudioControls {
     @Inject
-    constructor(@ApplicationContext context: Context, library: TrackLibrary, sources: SourceReader) :
-        this(context, library, { queuePlayer(context, sources::localFile) })
+    constructor(@ApplicationContext context: Context, library: TrackLibrary, voices: VoiceArchives, sources: SourceReader) :
+        this(context, library, voices, { queuePlayer(context, sources::localFile) })
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val moves = MutableStateFlow(0)
     private val _state = MutableStateFlow<NowPlaying?>(null)
+    private val chosenSubtitle = MutableStateFlow<Subtitle?>(null)
     private var queue: List<OpenRequest.File> = emptyList()
     private var track: Track? = null
     private var details = TrackDetails()
+    private var voice = TrackVoice()
     private var seekedWhileFollowing = false
     private var following: Job? = null
     private var saving: Job? = null
@@ -96,6 +100,7 @@ internal class AudioPlayback(
     }
 
     fun show(queue: List<OpenRequest.File>, request: OpenRequest.File, saved: ResumePoint? = null) {
+        if (request.isWork) return
         val showing = _state.value
         if (showing?.current?.mediaId == request.mediaId && showing.queue.map { it.mediaId } == queue.map { it.mediaId }) return
         val resume = saved?.takeIf { player == null && it.mediaId == request.mediaId }
@@ -109,7 +114,8 @@ internal class AudioPlayback(
             player.shuffleModeEnabled = it.shuffle
         }
         player.playWhenReady = false
-        player.setMediaItems(queue.map { it.mediaItem() }, queue.indexOf(request), resume?.positionMs ?: C.TIME_UNSET)
+        val playable = queue.filterNot { it.isWork }
+        player.setMediaItems(playable.map { it.mediaItem() }, playable.indexOf(request), resume?.positionMs ?: C.TIME_UNSET)
         player.prepare()
         follow(request, resumes = resume == null, plays = resume?.playing ?: true)
         moves.value++
@@ -135,6 +141,16 @@ internal class AudioPlayback(
         this.player = null
         queue = emptyList()
         _state.value = null
+    }
+
+    fun toggleFavorite() {
+        val fingerprint = track?.fingerprint ?: return
+        val favorite = !details.favorite
+        scope.launch { library.setFavorite(fingerprint, favorite) }
+    }
+
+    fun chooseSubtitle(subtitle: Subtitle) {
+        chosenSubtitle.value = subtitle
     }
 
     fun addBookmark() {
@@ -197,6 +213,7 @@ internal class AudioPlayback(
     private fun follow(request: OpenRequest.File, resumes: Boolean = true, plays: Boolean? = null) {
         stopFollowing()
         following = scope.launch {
+            launch { followVoice(request) }
             val found = library.identify(request.source)
             if (found != null && resumes) resume(found)
             track = found
@@ -210,6 +227,13 @@ internal class AudioPlayback(
         publish()
     }
 
+    private suspend fun followVoice(request: OpenRequest.File) = voices.observeVoice(request.source, chosenSubtitle).collectLatest { found ->
+        voice = found
+        describe(request)
+        publish()
+        if (found.lines.isNotEmpty()) positionMs.map { found.lines.indexAt(it) }.distinctUntilChanged().collect { publish() }
+    }
+
     private suspend fun resume(track: Track) {
         val positionMs = library.savedPosition(track)
         if (positionMs > 0 && !seekedWhileFollowing) player?.seekTo(positionMs)
@@ -219,19 +243,20 @@ internal class AudioPlayback(
         following?.cancel()
         track = null
         details = TrackDetails()
+        voice = TrackVoice()
         seekedWhileFollowing = false
     }
 
     private fun describe(request: OpenRequest.File) {
         val player = player ?: return
-        val described = request.mediaItem(details)
+        val described = request.mediaItem(details, voice.cover)
         if (player.currentMediaItem?.mediaMetadata != described.mediaMetadata) player.replaceMediaItem(player.currentMediaItemIndex, described)
     }
 
     private fun publish() {
         val player = player ?: return
         val current = queue.firstOrNull { it.mediaId == player.currentMediaItem?.mediaId } ?: return
-        _state.value = player.nowPlaying(queue, current, track?.fingerprint, details)
+        _state.value = player.nowPlaying(queue, current, track?.fingerprint, details, voice)
     }
 
     private fun saveCurrent() {

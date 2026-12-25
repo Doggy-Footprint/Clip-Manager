@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.audioplayer
 
+import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,8 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,27 +22,32 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import kotlinx.coroutines.Dispatchers
+import com.doggy.clip_manager.core.model.FileOperationSource
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 
 internal const val COVER_SHOWN_MS = 10_000L
+
+internal typealias LoadPicture = suspend (FileOperationSource) -> Bitmap?
 
 private data class ShownCover(val image: ImageBitmap, val number: Int, val count: Int)
 
 @Composable
-internal fun CoverArt(covers: List<File>, embedded: ImageBitmap?, turning: Boolean, modifier: Modifier = Modifier) {
-    var index by remember(covers) { mutableIntStateOf(0) }
+internal fun CoverArt(
+    covers: List<FileOperationSource>,
+    embedded: ImageBitmap?,
+    turning: Boolean,
+    load: LoadPicture,
+    modifier: Modifier = Modifier,
+) {
+    var chosen by remember(covers) { mutableStateOf<ShownCover?>(null) }
     LaunchedEffect(covers, turning) {
+        var showing = chosen ?: covers.firstReadable(from = 0, load) ?: return@LaunchedEffect
+        chosen = showing
         while (turning && covers.size > 1) {
             delay(COVER_SHOWN_MS)
-            index = (index + 1) % covers.size
+            showing = covers.firstReadable(from = showing.number, load) ?: return@LaunchedEffect
+            chosen = showing
         }
-    }
-    val chosen by produceState<ShownCover?>(null, covers, index) {
-        value = covers.getOrNull(index)?.let { file -> loadImage(file)?.let { ShownCover(it, index + 1, covers.size) } }
     }
     val shown = chosen ?: embedded?.let { ShownCover(it, number = 1, count = 1) }
     Crossfade(shown, modifier.clip(MaterialTheme.shapes.large), label = "cover") { cover ->
@@ -76,10 +81,10 @@ private fun NoCover() {
     }
 }
 
-private suspend fun loadImage(file: File): ImageBitmap? = withContext(Dispatchers.IO) {
-    try {
-        decodeImage(file.readBytes())?.asImageBitmap()
-    } catch (_: IOException) {
-        null
+private suspend fun List<FileOperationSource>.firstReadable(from: Int, load: LoadPicture): ShownCover? {
+    for (step in indices) {
+        val index = (from + step) % size
+        load(this[index])?.let { return ShownCover(it.asImageBitmap(), index + 1, size) }
     }
+    return null
 }

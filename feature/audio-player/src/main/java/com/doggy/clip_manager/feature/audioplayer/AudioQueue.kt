@@ -40,7 +40,7 @@ internal val OpenRequest.File.mediaId: String
         is FileOperationSource.Archived -> "${source.archive.absolutePath}!/${source.path}"
     }
 
-internal fun OpenRequest.File.mediaItem(details: TrackDetails = TrackDetails()): MediaItem = MediaItem.Builder()
+internal fun OpenRequest.File.mediaItem(details: TrackDetails = TrackDetails(), voiceCover: ByteArray? = null): MediaItem = MediaItem.Builder()
     .setMediaId(mediaId)
     .setUri(playableUri(source))
     .setTag(source as? FileOperationSource.Archived)
@@ -49,6 +49,7 @@ internal fun OpenRequest.File.mediaItem(details: TrackDetails = TrackDetails()):
             .setDisplayTitle(source.name)
             .setTitle(details.alias)
             .setArtworkUri(details.covers.firstOrNull()?.let(Uri::fromFile))
+            .setArtworkData(voiceCover.takeIf { details.covers.isEmpty() }, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             .build(),
     )
     .build()
@@ -57,6 +58,11 @@ private fun playableUri(source: FileOperationSource): Uri = when (source) {
     is FileOperationSource.Local -> Uri.fromFile(source.file)
     is FileOperationSource.Content -> Uri.parse(source.uri)
     is FileOperationSource.Archived -> Uri.fromFile(source.archive).buildUpon().fragment(source.path).build()
+}
+
+internal fun List<OpenRequest>.workOf(track: OpenRequest.File): OpenRequest.File? {
+    val archive = (track.source as? FileOperationSource.Archived)?.archive ?: return null
+    return filterIsInstance<OpenRequest.File>().firstOrNull { it.isWork && (it.source as? FileOperationSource.Local)?.file == archive }
 }
 
 internal class NavigatorFollowsPlayer(private val navigator: ExtensionNavigator) : Player.Listener {

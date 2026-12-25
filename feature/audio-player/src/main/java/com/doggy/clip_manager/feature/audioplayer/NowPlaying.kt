@@ -4,6 +4,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.Bookmark
+import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 
 internal data class TrackDetails(
@@ -11,6 +12,7 @@ internal data class TrackDetails(
     val covers: List<File> = emptyList(),
     val hasCover: Boolean = false,
     val bookmarks: List<Bookmark> = emptyList(),
+    val favorite: Boolean = false,
 )
 
 internal data class NowPlaying(
@@ -26,8 +28,11 @@ internal data class NowPlaying(
     val metadata: MediaMetadata,
     val subtitleLine: String?,
     val details: TrackDetails,
+    val voice: TrackVoice = TrackVoice(),
+    val lineIndex: Int = -1,
 ) {
     val title: String get() = metadata.title.text() ?: current.source.name
+    val pictures: List<FileOperationSource> get() = details.covers.map(FileOperationSource::Local).ifEmpty { voice.pictures }
 }
 
 internal fun Player.nowPlaying(
@@ -35,17 +40,23 @@ internal fun Player.nowPlaying(
     current: OpenRequest.File,
     fingerprint: String?,
     details: TrackDetails,
-) = NowPlaying(
-    queue = queue,
-    current = current,
-    fingerprint = fingerprint,
-    playback = playback(),
-    canPrevious = hasPreviousMediaItem(),
-    canNext = hasNextMediaItem(),
-    repeat = RepeatMode.of(repeatMode),
-    shuffle = shuffleModeEnabled,
-    speed = playbackParameters.speed,
-    metadata = mediaMetadata,
-    subtitleLine = currentCues.cues.mapNotNull { it.text.text() }.joinToString("\n").ifEmpty { null },
-    details = details,
-)
+    voice: TrackVoice,
+): NowPlaying {
+    val lineIndex = voice.lines.indexAt(currentPosition)
+    return NowPlaying(
+        queue = queue,
+        current = current,
+        fingerprint = fingerprint,
+        playback = playback(),
+        canPrevious = hasPreviousMediaItem(),
+        canNext = hasNextMediaItem(),
+        repeat = RepeatMode.of(repeatMode),
+        shuffle = shuffleModeEnabled,
+        speed = playbackParameters.speed,
+        metadata = mediaMetadata,
+        subtitleLine = voice.lines.getOrNull(lineIndex)?.text ?: currentCues.cues.mapNotNull { it.text.text() }.joinToString("\n").ifEmpty { null },
+        details = details,
+        voice = voice,
+        lineIndex = lineIndex,
+    )
+}

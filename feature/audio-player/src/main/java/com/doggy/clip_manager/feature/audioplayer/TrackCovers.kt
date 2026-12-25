@@ -51,6 +51,16 @@ internal class TrackCovers @Inject constructor(
         }
     }
 
+    suspend fun bitmap(picture: FileOperationSource, maxPx: Int = IMAGE_MAX_PX): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            decodeImage(bytesOf(picture), maxPx)
+        } catch (_: IOException) {
+            null
+        } catch (_: ArchiveException) {
+            null
+        }
+    }
+
     fun choose(fingerprint: String, picked: FileOperationSource) = launchChange {
         val cover = withContext(Dispatchers.IO) { store(picked) }
         if (cover != null) replace(fingerprint, cover.path)
@@ -104,6 +114,11 @@ internal class TrackCovers @Inject constructor(
         return imagePaths(file, "").sortedWith(NaturalOrder)
             .mapIndexedNotNull { index, path -> decodeImage(archives.open(file, path))?.saveIn(set, index) }
             .firstOrNull()
+    }
+
+    private suspend fun bytesOf(picture: FileOperationSource): ByteArray = when (picture) {
+        is FileOperationSource.Archived -> archives.open(picture.archive, picture.path, picture.password)
+        is FileOperationSource.Local, is FileOperationSource.Content -> sources.localFile(picture).readBytes()
     }
 
     private suspend fun imagePaths(archive: File, folder: String): List<String> =
