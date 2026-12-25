@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -18,6 +17,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
@@ -27,13 +28,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.util.UnstableApi
 import androidx.compose.ui.platform.LocalContext
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.EditPlanner
 import com.doggy.clip_manager.feature.editor.engine.EditService
 import com.doggy.clip_manager.feature.editor.engine.EditState
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
 import com.doggy.clip_manager.feature.editor.engine.SlowState
+import com.doggy.clip_manager.feature.editor.engine.StreamCopy
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
+import com.doggy.clip_manager.feature.editor.engine.UnsupportedStreamCopyException
 import com.doggy.clip_manager.core.ui.formatTime
 
 @UnstableApi
@@ -66,7 +69,6 @@ internal fun EditorToolPanel(
                 )
             }
         }
-        val durationMs = (viewModel.durationUs / US_PER_MS).toFloat()
         val selection = viewModel.selection
         Text(
             stringResource(
@@ -77,34 +79,23 @@ internal fun EditorToolPanel(
             color = contentColor,
             style = MaterialTheme.typography.bodySmall,
         )
-        EditorRangeSlider(
+        TrimBar(
+            path = viewModel.path,
             range = selection,
             durationUs = viewModel.durationUs,
-            enabled = viewModel.durationUs > 0L,
             onRangeChange = { start, end -> viewModel.setSelection(start, end) },
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
-            CutMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = viewModel.cutMode == mode,
-                    onClick = { viewModel.chooseCutMode(mode) },
-                    label = {
-                        Text(
-                            stringResource(
-                                if (mode == CutMode.FAST) R.string.feature_editor_cut_fast
-                                else R.string.feature_editor_cut_precise,
-                            ),
-                        )
-                    },
-                )
-            }
-            val defaultText = stringResource(R.string.feature_editor_text_default)
-            AssistChip(
-                onClick = { viewModel.addTextOverlay(defaultText) },
-                label = { Text(stringResource(R.string.feature_editor_add_text)) },
-            )
-        }
+        val outcome = rememberCutOutcome(viewModel)
+        val defaultText = stringResource(R.string.feature_editor_text_default)
+        CutModeSection(
+            selected = viewModel.cutMode,
+            outcome = outcome,
+            contentColor = contentColor,
+            spacing = padding,
+            onSelect = viewModel::chooseCutMode,
+            onAddText = { viewModel.addTextOverlay(defaultText) },
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
             RatioPreset.entries.forEach { preset ->
@@ -160,7 +151,7 @@ internal fun EditorToolPanel(
         Text(exportStatus(state), color = contentColor, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Button(
             onClick = { viewModel.exportSpec()?.let { EditService.start(context, it) } },
-            enabled = viewModel.path != null && !isExporting(state),
+            enabled = viewModel.path != null && !isExporting(state) && outcome !is CutOutcome.Blocked,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.feature_editor_export))
@@ -168,12 +159,28 @@ internal fun EditorToolPanel(
     }
 }
 
+@UnstableApi
+@Composable
+private fun rememberCutOutcome(viewModel: EditorViewModel): CutOutcome {
+    val check = LocalStreamCopyCheck.current
+    val path = viewModel.path
+    val copy by produceState<StreamCopy?>(null, check, path) {
+        value = null
+        value = path?.let { check.check(it) }
+    }
+    val spec = viewModel.exportSpec() ?: return CutOutcome.Checking
+    return cutOutcome(spec.cutMode, EditPlanner.effectiveCutMode(spec.cutMode, spec.effects), copy)
+}
+
 @Composable
 private fun exportStatus(state: EditState): String = when (state) {
     EditState.Idle -> stringResource(R.string.feature_editor_idle)
     is EditState.Running -> stringResource(R.string.feature_editor_running, (state.progress * 100).toInt())
     is EditState.Completed -> stringResource(R.string.feature_editor_completed, state.outputPath)
-    is EditState.Failed -> stringResource(R.string.feature_editor_failed, state.error::class.java.simpleName)
+    is EditState.Failed -> when (val error = state.error) {
+        is UnsupportedStreamCopyException -> losslessBlockedText(error.block)
+        else -> stringResource(R.string.feature_editor_failed, error::class.java.simpleName)
+    }
     EditState.Cancelled -> stringResource(R.string.feature_editor_cancelled)
 }
 

@@ -15,4 +15,10 @@
     <dimen name="feature_editor_swatch_border_width">1dp</dimen>
     <dimen name="feature_editor_swatch_border_width_selected">3dp</dimen>
     <dimen name="feature_editor_toolbox_strip_height">56dp</dimen>
+    <dimen name="feature_editor_trim_height">56dp</dimen>
+    <dimen name="feature_editor_trim_frame_width">48dp</dimen>
+    <dimen name="feature_editor_trim_handle_width">16dp</dimen>
+    <dimen name="feature_editor_trim_grip_height">20dp</dimen>
+    <dimen name="feature_editor_trim_stroke">2dp</dimen>
+    <dimen name="feature_editor_trim_corner">4dp</dimen>
 </resources>

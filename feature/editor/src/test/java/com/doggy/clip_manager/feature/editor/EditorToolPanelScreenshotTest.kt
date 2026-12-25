@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.ImageAsset
 import com.doggy.clip_manager.core.model.ImageSource
 import com.doggy.clip_manager.feature.editor.engine.CutMode
@@ -149,7 +148,7 @@ class EditorToolPanelScreenshotTest {
     private fun capture(name: String, viewModel: EditorViewModel) {
         rule.setContent {
             val overlays by viewModel.overlays.collectAsState()
-            ClipTheme(darkTheme = true) {
+            WithEditorSources {
                 Box(Modifier.fillMaxSize().background(colorResource(R.color.feature_editor_background))) {
                     EditorToolPanel(
                         viewModel = viewModel,

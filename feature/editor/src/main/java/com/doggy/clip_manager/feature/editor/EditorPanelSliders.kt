@@ -22,7 +22,7 @@ internal const val US_PER_MS = 1_000L
 
 private const val CLOSED_EDGE_PX = 1f
 
-private val visibleTouchArea: (LayoutCoordinates) -> Rect = { slider ->
+internal val visibleTouchArea: (LayoutCoordinates) -> Rect = { slider ->
     val root = slider.findRootCoordinates()
     val visible = root.localBoundingBoxOf(slider)
     val laidOut = root.localBoundingBoxOf(slider, clipBounds = false)
@@ -32,6 +32,12 @@ private val visibleTouchArea: (LayoutCoordinates) -> Rect = { slider ->
     )
     Rect(slider.localPositionOf(root, visible.topLeft), slider.localPositionOf(root, visible.bottomRight + touchableFarEdges))
 }
+
+internal fun TimeRange.toSliderRange(): ClosedFloatingPointRange<Float> =
+    (startUs / US_PER_MS).toFloat()..(endUs / US_PER_MS).toFloat()
+
+internal fun sliderBounds(durationUs: Long): ClosedFloatingPointRange<Float> =
+    0f..maxOf((durationUs / US_PER_MS).toFloat(), 1f)
 
 @Composable
 internal fun LabelledSlider(
@@ -55,10 +61,9 @@ internal fun EditorRangeSlider(
     enabled: Boolean,
     onRangeChange: (startUs: Long, endUs: Long) -> Unit,
 ) {
-    val durationMs = (durationUs / US_PER_MS).toFloat()
     RangeSlider(
-        value = (range.startUs / US_PER_MS).toFloat()..(range.endUs / US_PER_MS).toFloat(),
-        valueRange = 0f..maxOf(durationMs, 1f),
+        value = range.toSliderRange(),
+        valueRange = sliderBounds(durationUs),
         enabled = enabled,
         onValueChange = { value -> onRangeChange(value.start.toLong() * US_PER_MS, value.endInclusive.toLong() * US_PER_MS) },
         modifier = Modifier.fillMaxWidth().systemGestureExclusion(visibleTouchArea),
