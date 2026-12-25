@@ -303,7 +303,7 @@ class ClipAppTest {
         compose.waitForIdle()
 
         compose.onNode(railItem("설정")).assertIsSelected()
-        compose.onNodeWithText("hi").assertExists()
+        compose.onNodeWithText("테마").assertExists()
         compose.onNodeWithText(TestSection.LAST_TITLE, useUnmergedTree = true).assertIsDisplayed()
     }
 

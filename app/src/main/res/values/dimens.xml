@@ -11,4 +11,9 @@
     <dimen name="floating_panel_elevation">8dp</dimen>
     <dimen name="floating_panel_toggle_padding">8dp</dimen>
     <dimen name="floating_panel_default_offset">64dp</dimen>
+    <dimen name="settings_padding">16dp</dimen>
+    <dimen name="settings_section_spacing">24dp</dimen>
+    <dimen name="settings_choice_spacing">8dp</dimen>
+    <dimen name="settings_swatch_size">18dp</dimen>
+    <dimen name="settings_swatch_border">1dp</dimen>
 </resources>

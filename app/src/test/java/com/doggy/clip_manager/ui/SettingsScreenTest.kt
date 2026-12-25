@@ -6,11 +6,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.ui.fakes.FakeSettingsSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,68 +26,7 @@ class SettingsScreenTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun initialLabel_isHi() {
-        composeTestRule.setContent {
-            SettingsScreen(sections = emptyList())
-        }
-
-        composeTestRule.onNodeWithText("hi").assertExists()
-    }
-
-    @Test
-    fun oneClick_hiTransitionsToBye() {
-        composeTestRule.setContent {
-            SettingsScreen(sections = emptyList())
-        }
-
-        composeTestRule.onNodeWithText("hi").performClick()
-
-        composeTestRule.onNodeWithText("bye").assertExists()
-    }
-
-    @Test
-    fun twoClicks_returnsToHi() {
-        composeTestRule.setContent {
-            SettingsScreen(sections = emptyList())
-        }
-
-        composeTestRule.onNodeWithText("hi").performClick()
-        composeTestRule.onNodeWithText("bye").performClick()
-
-        composeTestRule.onNodeWithText("hi").assertExists()
-    }
-
-    @Test
-    fun threeClicks_backToBye() {
-        composeTestRule.setContent {
-            SettingsScreen(sections = emptyList())
-        }
-
-        composeTestRule.onNodeWithText("hi").performClick()
-        composeTestRule.onNodeWithText("bye").performClick()
-        composeTestRule.onNodeWithText("hi").performClick()
-
-        composeTestRule.onNodeWithText("bye").assertExists()
-    }
-
-    @Test
-    fun clickThenConfigurationChangeRestore_labelStaysBye() {
-        val restorationTester = StateRestorationTester(composeTestRule)
-
-        restorationTester.setContent {
-            SettingsScreen(sections = emptyList())
-        }
-
-        composeTestRule.onNodeWithText("hi").performClick()
-        composeTestRule.onNodeWithText("bye").assertExists()
-
-        restorationTester.emulateSavedInstanceStateRestore()
-
-        composeTestRule.onNodeWithText("bye").assertExists()
-    }
-
-    @Test
-    fun sectionsRenderBelowClicker_inGivenOrder() {
+    fun sections_renderInTheGivenOrder() {
         val s1 = FakeSettingsSection(id = "s1", order = 1, titleText = "S1")
         val s2 = FakeSettingsSection(id = "s2", order = 2, titleText = "S2")
 
@@ -97,11 +34,9 @@ class SettingsScreenTest {
             SettingsScreen(sections = listOf(s1, s2))
         }
 
-        val clickerTop = composeTestRule.onNodeWithText("hi").getBoundsInRoot().top
         val s1Top = composeTestRule.onNodeWithText("S1", useUnmergedTree = true).getBoundsInRoot().top
         val s2Top = composeTestRule.onNodeWithText("S2", useUnmergedTree = true).getBoundsInRoot().top
 
-        assertTrue("clicker ($clickerTop) should be above S1 ($s1Top)", clickerTop < s1Top)
         assertTrue("S1 ($s1Top) should be above S2 ($s2Top)", s1Top < s2Top)
     }
 
