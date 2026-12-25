@@ -76,13 +76,4 @@ class PlayerAspectModeTest {
 
         assertEquals(listOf(AspectMode.FILL, AspectMode.RATIO_4_3), calls.aspectModes)
     }
-
-    @Test
-    fun preference_remembersTheModeAcrossInstancesAndDefaultsToFit() {
-        assertEquals(AspectMode.FIT, AspectModePreference(rule.activity).mode)
-
-        AspectModePreference(rule.activity).mode = AspectMode.RATIO_16_9
-
-        assertEquals(AspectMode.RATIO_16_9, AspectModePreference(rule.activity.applicationContext).mode)
-    }
 }

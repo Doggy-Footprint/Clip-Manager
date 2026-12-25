@@ -9,9 +9,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,8 +28,8 @@ class PlayerIdlePollTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val playerViewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val playerViewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
     private var path by mutableStateOf<String?>(null)
 
     @Before

@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.annotation.DrawableRes
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,8 +30,21 @@ import kotlin.math.roundToInt
 
 internal class PictureInPicture(val active: Boolean, val enter: () -> Unit)
 
-private const val TOGGLE_PLAYBACK = "com.doggy.clip_manager.feature.videoplayer.PICTURE_IN_PICTURE_TOGGLE_PLAYBACK"
+private const val ACTION_PREFIX = "com.doggy.clip_manager.feature.videoplayer.PICTURE_IN_PICTURE_"
+private const val PICTURE_IN_PICTURE_SKIP_MS = 10_000L
 private const val ASPECT_DENOMINATOR = 10_000
+
+private enum class WindowButton {
+    SKIP_BACK,
+    TOGGLE_PLAYBACK,
+    SKIP_FORWARD,
+    ;
+
+    val action = ACTION_PREFIX + name
+}
+
+private data class ButtonLook(@param:DrawableRes val icon: Int, val label: String)
+
 private val WIDEST_ASPECT = Rational(239, 100)
 private val TALLEST_ASPECT = Rational(100, 239)
 
@@ -43,13 +57,14 @@ internal fun rememberPictureInPicture(
     videoAspect: Float?,
     isPlaying: Boolean,
     onTogglePlayback: () -> Unit,
+    onSkip: (deltaMs: Long) -> Unit,
     onActiveChange: (Boolean) -> Unit,
 ): PictureInPicture? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     val activity = LocalContext.current.findActivity() as? ComponentActivity ?: return null
     val supported = remember(activity) { activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
     if (!supported) return null
-    return rememberPictureInPicture(activity, videoAspect, isPlaying, onTogglePlayback, onActiveChange)
+    return rememberPictureInPicture(activity, videoAspect, isPlaying, onTogglePlayback, onSkip, onActiveChange)
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -59,6 +74,7 @@ private fun rememberPictureInPicture(
     videoAspect: Float?,
     isPlaying: Boolean,
     onTogglePlayback: () -> Unit,
+    onSkip: (deltaMs: Long) -> Unit,
     onActiveChange: (Boolean) -> Unit,
 ): PictureInPicture {
     var active by remember(activity) { mutableStateOf(activity.isInPictureInPictureMode) }
@@ -72,18 +88,35 @@ private fun rememberPictureInPicture(
         onDispose { activity.removeOnPictureInPictureModeChangedListener(listener) }
     }
 
-    val togglePlayback by rememberUpdatedState(onTogglePlayback)
+    val onPress by rememberUpdatedState { button: WindowButton ->
+        when (button) {
+            WindowButton.SKIP_BACK -> onSkip(-PICTURE_IN_PICTURE_SKIP_MS)
+            WindowButton.TOGGLE_PLAYBACK -> onTogglePlayback()
+            WindowButton.SKIP_FORWARD -> onSkip(PICTURE_IN_PICTURE_SKIP_MS)
+        }
+    }
     DisposableEffect(activity) {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = togglePlayback()
+            override fun onReceive(context: Context, intent: Intent) {
+                WindowButton.entries.firstOrNull { it.action == intent.action }?.let(onPress)
+            }
         }
-        ContextCompat.registerReceiver(activity, receiver, IntentFilter(TOGGLE_PLAYBACK), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val pressed = IntentFilter().apply { WindowButton.entries.forEach { addAction(it.action) } }
+        ContextCompat.registerReceiver(activity, receiver, pressed, ContextCompat.RECEIVER_NOT_EXPORTED)
         onDispose { activity.unregisterReceiver(receiver) }
     }
 
-    val toggleLabel = stringResource(if (isPlaying) R.string.feature_video_player_pause else R.string.feature_video_player_play)
-    val params = remember(activity, videoAspect, isPlaying, toggleLabel) {
-        pictureInPictureParams(activity, pictureInPictureAspect(videoAspect), isPlaying, toggleLabel)
+    val looks = mapOf(
+        WindowButton.SKIP_BACK to ButtonLook(R.drawable.feature_video_player_pip_replay10, stringResource(R.string.feature_video_player_pip_back)),
+        WindowButton.TOGGLE_PLAYBACK to if (isPlaying) {
+            ButtonLook(R.drawable.feature_video_player_pip_pause, stringResource(R.string.feature_video_player_pause))
+        } else {
+            ButtonLook(R.drawable.feature_video_player_pip_play, stringResource(R.string.feature_video_player_play))
+        },
+        WindowButton.SKIP_FORWARD to ButtonLook(R.drawable.feature_video_player_pip_forward10, stringResource(R.string.feature_video_player_pip_forward)),
+    )
+    val params = remember(activity, videoAspect, isPlaying, looks) {
+        pictureInPictureParams(activity, pictureInPictureAspect(videoAspect), isPlaying, looks)
     }
     DisposableEffect(activity, params) {
         activity.setPictureInPictureParams(params)
@@ -107,15 +140,19 @@ private fun rememberPictureInPicture(
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-private fun pictureInPictureParams(context: Context, aspect: Rational?, isPlaying: Boolean, toggleLabel: String): PictureInPictureParams {
-    val icon = Icon.createWithResource(
-        context,
-        if (isPlaying) R.drawable.feature_video_player_pip_pause else R.drawable.feature_video_player_pip_play,
-    )
-    val toggle = PendingIntent.getBroadcast(context, 0, Intent(TOGGLE_PLAYBACK).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+private fun pictureInPictureParams(
+    context: Context,
+    aspect: Rational?,
+    isPlaying: Boolean,
+    looks: Map<WindowButton, ButtonLook>,
+): PictureInPictureParams {
+    val actions = looks.map { (button, look) ->
+        val press = PendingIntent.getBroadcast(context, 0, Intent(button.action).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+        RemoteAction(Icon.createWithResource(context, look.icon), look.label, look.label, press)
+    }
     return PictureInPictureParams.Builder()
         .setAspectRatio(aspect)
-        .setActions(listOf(RemoteAction(icon, toggleLabel, toggleLabel, toggle)))
+        .setActions(actions)
         .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(isPlaying) }
         .build()
 }

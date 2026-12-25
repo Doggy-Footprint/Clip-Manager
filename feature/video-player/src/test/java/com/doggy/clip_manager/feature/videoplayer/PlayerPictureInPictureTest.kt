@@ -16,9 +16,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,8 +43,8 @@ class PlayerPictureInPictureTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val playerViewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val playerViewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
     private var path by mutableStateOf<String?>(null)
     private var fullscreen by mutableStateOf(false)
     private val system: ShadowPictureInPictureActivity get() = Shadow.extract(rule.activity)
@@ -97,12 +94,16 @@ class PlayerPictureInPictureTest {
         rule.waitForIdle()
     }
 
-    private fun toggleAction(): RemoteAction = checkNotNull(system.params).actions.single()
+    private fun actions(): List<RemoteAction> = checkNotNull(system.params).actions
+
+    private fun toggleAction(): RemoteAction = actions()[1]
 
     private fun toggleIconName(): String = rule.activity.resources.getResourceEntryName(toggleAction().icon.resId)
 
-    private fun pressToggleInThePictureInPictureWindow() {
-        toggleAction().actionIntent.send()
+    private fun pressToggleInThePictureInPictureWindow() = press(toggleAction())
+
+    private fun press(action: RemoteAction) {
+        action.actionIntent.send()
         shadowOf(Looper.getMainLooper()).idle()
         rule.waitForIdle()
     }
@@ -224,5 +225,27 @@ class PlayerPictureInPictureTest {
 
         assertTrue(ShadowTrackPlayer.playing)
         assertEquals(Desc.PAUSE, toggleAction().contentDescription)
+    }
+
+    @Test
+    fun thePictureInPictureWindow_skipsTenSecondsBackAndForward_andStopsAtTheEnds() {
+        ShadowTrackPlayer.durationMs = 60_000
+        ShadowTrackPlayer.positionMs = 15_000
+        showPlaying()
+        systemSwitchesPictureInPicture(true)
+        val (back, _, forward) = actions()
+        assertEquals(listOf("10초 뒤로", "10초 앞으로"), listOf(back, forward).map { it.contentDescription })
+
+        press(back)
+        assertEquals(5_000L, ShadowTrackPlayer.positionMs)
+        press(back)
+        assertEquals(0L, ShadowTrackPlayer.positionMs)
+        ShadowTrackPlayer.positionMs = 45_000
+        press(forward)
+        assertEquals(55_000L, ShadowTrackPlayer.positionMs)
+        press(forward)
+        assertEquals(60_000L, ShadowTrackPlayer.positionMs)
+
+        assertTrue("skipping stopped the video", ShadowTrackPlayer.playing)
     }
 }

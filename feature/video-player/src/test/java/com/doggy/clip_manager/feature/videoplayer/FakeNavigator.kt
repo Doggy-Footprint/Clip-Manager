@@ -1,11 +1,15 @@
 package com.doggy.clip_manager.feature.videoplayer
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.model.FileOperationSource
 
-internal class FakeNavigator(override var openState: OpenState = OpenState()) : ExtensionNavigator {
+internal class FakeNavigator : ExtensionNavigator {
+    override var openState: OpenState by mutableStateOf(OpenState())
     override val isFullscreen: Boolean = false
 
     override fun open(request: OpenRequest, queue: List<OpenRequest>) {

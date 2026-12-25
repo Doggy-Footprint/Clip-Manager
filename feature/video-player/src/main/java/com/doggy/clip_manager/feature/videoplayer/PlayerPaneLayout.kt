@@ -26,6 +26,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.designsystem.theme.color
 import com.doggy.clip_manager.core.ui.ViewerFileActions
 import kotlinx.coroutines.delay
 
@@ -36,21 +37,22 @@ internal fun PlayerPaneLayout(
     onTogglePlayback: () -> Unit,
     onSkip: (deltaMs: Long) -> Unit,
     onSeekChange: (positionMs: Float) -> Unit,
-    onSeekFinished: () -> Unit,
+    onSeekFinished: (positionMs: Long) -> Unit,
     videoContent: @Composable (Modifier) -> Unit,
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     onStartEdit: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit = {},
-    onAddBookmark: (positionMs: Long) -> Unit = {},
-    onRemoveBookmark: (id: Long) -> Unit = {},
+    bookmarkActions: BookmarkActions = BookmarkActions(),
     onSeekTo: (positionMs: Long) -> Unit = {},
     onSeekBack: () -> Unit = {},
     onSeekForward: () -> Unit = {},
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
     onRepeatModeChange: (RepeatMode) -> Unit = {},
+    onShuffleChange: (Boolean) -> Unit = {},
+    abRepeatActions: AbRepeatActions = AbRepeatActions(),
     onAudioTrackChange: (streamIndex: Int) -> Unit = {},
     onSubtitleChange: (SubtitleChoice) -> Unit = {},
     onSubtitleOffsetChange: (offsetMs: Long) -> Unit = {},
@@ -58,6 +60,7 @@ internal fun PlayerPaneLayout(
     onAspectModeChange: (AspectMode) -> Unit = {},
     onSpeedChange: (Float) -> Unit = {},
     fileActions: ViewerFileActions? = null,
+    fileMenu: FileMenu = FileMenu(),
     onEnterPictureInPicture: (() -> Unit)? = null,
 ) {
     var bookmarkSheetVisible by remember { mutableStateOf(false) }
@@ -96,14 +99,13 @@ internal fun PlayerPaneLayout(
         }
     }
     KeepScreenOn(enabled = uiState.isPlaying)
-    val backgroundColor = colorResource(R.color.feature_video_player_background)
-    val contentColor = colorResource(R.color.feature_video_player_content)
+    val onLight = uiState.background.isLight()
 
     ClipTheme(darkTheme = true) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundColor)
+                .background(uiState.background.color())
                 .clipToBounds()
                 .playerTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap(it) })
                 .playerSwipeGestures(enabled = uiState.opened, onSwipe = { onSwipe(it) }, onSwipeEnd = { onSwipeEnd() }),
@@ -113,11 +115,12 @@ internal fun PlayerPaneLayout(
             if (uiState.opened) {
                 videoContent(Modifier.videoFrame(uiState.aspectMode, uiState.videoAspectRatio))
             } else {
-                Text(stringResource(R.string.feature_video_player_open_failed), color = contentColor)
+                val color = if (onLight) R.color.feature_video_player_content_on_light else R.color.feature_video_player_content
+                Text(stringResource(R.string.feature_video_player_open_failed), color = colorResource(color))
             }
 
             uiState.subtitleText?.let { text ->
-                SubtitleText(text, uiState.subtitlePlacement(), Modifier.align(Alignment.BottomCenter))
+                SubtitleText(text, uiState.subtitlePlacement(), onLight, Modifier.align(Alignment.BottomCenter))
             }
             if (uiState.pictureInPicture) return@BoxWithConstraints
 
@@ -144,7 +147,7 @@ internal fun PlayerPaneLayout(
                     PlayerTopBar(
                         uiState = uiState,
                         onBack = onBack,
-                        onAddBookmark = onAddBookmark,
+                        onAddBookmark = { bookmarkActions.onAdd(it, "") },
                         onOpenBookmarks = { bookmarkSheetVisible = true },
                         onToggleFavorite = onToggleFavorite,
                         onStartEdit = onStartEdit,
@@ -165,6 +168,7 @@ internal fun PlayerPaneLayout(
                         onPrevious = onPrevious,
                         onNext = onNext,
                         onToggleFullscreen = onToggleFullscreen,
+                        abRepeatActions = abRepeatActions,
                     )
                 }
             }
@@ -173,8 +177,9 @@ internal fun PlayerPaneLayout(
         if (bookmarkSheetVisible) {
             BookmarkSheet(
                 bookmarks = uiState.bookmarks,
+                positionMs = uiState.positionMs,
+                actions = bookmarkActions,
                 onSeek = onSeekTo,
-                onRemove = onRemoveBookmark,
                 onDismiss = { bookmarkSheetVisible = false },
             )
         }
@@ -189,6 +194,9 @@ internal fun PlayerPaneLayout(
                 onOpenSubtitleFile = onOpenSubtitleFile,
                 onAspectModeChange = onAspectModeChange,
                 onSpeedChange = onSpeedChange,
+                fileMenu = fileMenu,
+                onShuffleChange = onShuffleChange,
+                onOpenAbRepeat = abRepeatActions.onOpen,
                 onDismiss = { quickMenuVisible = false },
             )
         }
@@ -197,6 +205,7 @@ internal fun PlayerPaneLayout(
 
 private fun PlayerUiState.subtitlePlacement(): SubtitlePlacement = when {
     pictureInPicture -> SubtitlePlacement.PICTURE_IN_PICTURE
+    controlsVisible && abRepeat != AbRepeat.Off -> SubtitlePlacement.ABOVE_AB_REPEAT
     controlsVisible -> SubtitlePlacement.ABOVE_CONTROLS
     else -> SubtitlePlacement.BOTTOM
 }
