@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.browser
 
 import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,11 +10,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.assertAboveKeyboard
+import com.doggy.clip_manager.core.testing.compose.showKeyboardUnderDialog
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -89,6 +93,18 @@ class BatchRenameHostTest {
         assertEquals("2개 이름을 바꿨습니다", operations.shellMessage.value)
         assertFalse(operations.selectionMode.value)
         assertEquals(1, operations.refreshTick.value)
+    }
+
+    @Test
+    fun manyFiles_leaveTheButtonsAboveTheKeyboard() {
+        val many = (10..39).map { File(root, "clip_$it.mp4").apply { writeText(name) } }
+        val renames = showHost()
+        composeTestRule.runOnUiThread { renames.ask(many) }
+        awaitText("30개 이름이 바뀝니다")
+
+        composeTestRule.showKeyboardUnderDialog(300.dp)
+
+        listOf("바꾸기", "취소").forEach { composeTestRule.assertAboveKeyboard(composeTestRule.onNodeWithText(it).assertIsDisplayed(), 300.dp) }
     }
 
     @Test
