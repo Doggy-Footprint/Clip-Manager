@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.BackupPart
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.extension.RootContent
@@ -68,6 +69,10 @@ internal interface BrowserModule {
     @Binds
     @IntoSet
     fun pinnedFolderImport(import: PinnedFolderImport): RootContent
+
+    @Binds
+    @IntoSet
+    fun listingBackup(backup: ListingBackup): BackupPart
 
     companion object {
         @Provides

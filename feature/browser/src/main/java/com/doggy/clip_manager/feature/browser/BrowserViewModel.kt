@@ -313,6 +313,8 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun reload() {
+        options.value = optionsStore.load()
+        layout.value = optionsStore.loadLayout()
         reloadCount.value++
     }
 
