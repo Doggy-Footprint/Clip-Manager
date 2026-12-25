@@ -171,12 +171,14 @@ fun ClipApp() {
                     }
                     return@BoxWithConstraints
                 }
-                val layout = when {
-                    fullscreen.value -> LayerLayout.FULLSCREEN
-                    maxHeight > maxWidth -> LayerLayout.PORTRAIT
-                    maxHeight < dimensionResource(R.dimen.thin_layout_max_height) -> LayerLayout.THIN
-                    else -> LayerLayout.WIDE
-                }
+                val windowed = changedAfterTheResizingFrame(
+                    when {
+                        maxHeight > maxWidth -> LayerLayout.PORTRAIT
+                        maxHeight < dimensionResource(R.dimen.thin_layout_max_height) -> LayerLayout.THIN
+                        else -> LayerLayout.WIDE
+                    },
+                )
+                val layout = if (fullscreen.value) LayerLayout.FULLSCREEN else windowed
                 val settingsShown = layout != LayerLayout.FULLSCREEN && effectiveTab == TabKey.Settings
                 Row(Modifier.fillMaxSize().imePadding()) {
                     if (layout != LayerLayout.FULLSCREEN) {
@@ -233,6 +235,13 @@ fun ClipApp() {
             registry.rootContents.forEach { it.Content() }
         }
     }
+}
+
+@Composable
+private fun changedAfterTheResizingFrame(layout: LayerLayout): LayerLayout {
+    var shown by remember { mutableStateOf(layout) }
+    SideEffect { shown = layout }
+    return shown
 }
 
 @Composable
