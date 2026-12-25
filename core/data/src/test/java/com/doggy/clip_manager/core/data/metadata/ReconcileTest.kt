@@ -143,6 +143,22 @@ class ReconcileTest {
     }
 
     @Test
+    fun reconcile_replacedFileListedLongBeforeTheMovedOne_leavesTheMetadataWithTheMovedFile() = runTest {
+        val slot = file("slot.mp4", content)
+        val fingerprint = checkNotNull(identity.resolve(slot.path))
+        meta.toggleFavorite(fingerprint, MediaKind.VIDEO)
+        val moved = File(tmp.root, "moved.mp4")
+        assertTrue(slot.renameTo(moved))
+        file("slot.mp4", patternBytes(80_000, 3), t0 + 50_000)
+        val between = (1..200).map { file("between-$it.mp4", patternBytes(80_000, 2)) }
+
+        identity.reconcile((listOf(slot) + between + moved).map { it.stamp() })
+
+        assertEquals(fingerprint, fingerprintsByPath()[moved.path])
+        assertTrue(meta.observeFavorite(fingerprint).first())
+    }
+
+    @Test
     fun reconcile_moreFilesThanOneQueryCanName_identifiesThemAll() = runTest {
         val small = patternBytes(10, 1)
         identity.resolve(file("known.bin", small).path)
