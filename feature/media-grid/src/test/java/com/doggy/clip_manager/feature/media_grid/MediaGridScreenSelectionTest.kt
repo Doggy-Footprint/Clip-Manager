@@ -69,10 +69,10 @@ class MediaGridScreenSelectionTest {
     private fun ComposeContentTestRule.setMediaGrid(operations: OperationViewModel, entries: List<MediaEntry>) {
         setContent {
             MediaGridScreen(
-                uiState = MediaGridUiState.Success(entries),
+                uiState = loaded(entries),
                 permissionGranted = true,
                 onRequestPermission = {},
-                onEntryClick = {},
+                onOpen = {},
                 operations = operations,
             )
         }

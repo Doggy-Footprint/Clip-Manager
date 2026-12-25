@@ -68,10 +68,10 @@ class MediaGridScreenRecreationTest {
 
     @Composable
     private fun Grid() = MediaGridScreen(
-        uiState = MediaGridUiState.Success(entries),
+        uiState = loaded(entries),
         permissionGranted = true,
         onRequestPermission = {},
-        onEntryClick = {},
+        onOpen = {},
         operations = operations,
         zipDir = folder.root,
     )
