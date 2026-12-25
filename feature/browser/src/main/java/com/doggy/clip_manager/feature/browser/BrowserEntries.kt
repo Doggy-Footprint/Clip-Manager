@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -106,7 +105,7 @@ internal fun PlayingMark(modifier: Modifier = Modifier) {
 @Composable
 internal fun FavoriteMark(modifier: Modifier = Modifier) {
     Icon(
-        Icons.Rounded.Star,
+        ClipIcons.Favorite,
         contentDescription = stringResource(R.string.feature_browser_favorite),
         tint = MaterialTheme.colorScheme.primary,
         modifier = modifier.size(dimensionResource(R.dimen.feature_browser_favorite_mark_size)),
