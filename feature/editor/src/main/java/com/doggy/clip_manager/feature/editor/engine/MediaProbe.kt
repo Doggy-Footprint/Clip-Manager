@@ -2,34 +2,51 @@ package com.doggy.clip_manager.feature.editor.engine
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Build
 import java.io.File
 
-internal data class ProbeResult(
-    val durationUs: Long,
-    val width: Int,
-    val height: Int,
-    val videoTrackIndex: Int,
-    val videoFormat: MediaFormat,
-    val audioTrackIndex: Int?,
-    val audioFormat: MediaFormat?,
-)
-
-internal data class TrackSummary(val mime: String?, val durationUs: Long?)
-
-internal data class TrackPick(val durationUs: Long, val videoTrack: Int?, val audioTrack: Int?)
-
-internal fun pickTracks(tracks: List<TrackSummary>): TrackPick {
-    val typed = tracks.withIndex().filter { it.value.mime != null }
-    fun firstOf(kind: String) = typed.firstOrNull { it.value.mime.orEmpty().startsWith(kind) }?.index
-    return TrackPick(
-        durationUs = typed.fold(0L) { longestUs, track -> maxOf(longestUs, track.value.durationUs ?: 0L) },
-        videoTrack = firstOf("video/"),
-        audioTrack = firstOf("audio/"),
+internal data class ProbedTrack(val index: Int, val format: MediaFormat) {
+    fun source(): SourceTrack = SourceTrack(
+        mime = format.getString(MediaFormat.KEY_MIME).orEmpty(),
+        channels = format.intOrZero(MediaFormat.KEY_CHANNEL_COUNT),
+        configBytes = CONFIG_KEYS.sumOf { key -> format.getByteBuffer(key)?.remaining() ?: 0 },
     )
 }
 
-internal val MUXER_COPYABLE_VIDEO_MIME = setOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC)
-internal val MUXER_COPYABLE_AUDIO_MIME = setOf(MediaFormat.MIMETYPE_AUDIO_AAC)
+internal data class ProbeResult(
+    val path: String,
+    val durationUs: Long,
+    val width: Int,
+    val height: Int,
+    val video: ProbedTrack,
+    val audio: List<ProbedTrack>,
+) {
+    fun streamCopy(): StreamCopy =
+        planStreamCopy(path, video.source(), audio.map { it.source() }, Build.VERSION.SDK_INT)
+}
+
+internal data class VideoScan(val frameTimesUs: List<Long>, val keyframesUs: List<Long>) {
+    val framesReordered: Boolean
+        get() = frameTimesUs.asSequence().zipWithNext().any { (decodedFirst, decodedNext) -> decodedNext < decodedFirst }
+}
+
+internal data class TrackSummary(val mime: String?, val durationUs: Long?)
+
+internal data class TrackPick(val durationUs: Long, val videoTrack: Int?, val audioTracks: List<Int>)
+
+internal fun pickTracks(tracks: List<TrackSummary>): TrackPick {
+    val typed = tracks.withIndex().filter { it.value.mime != null }
+    fun allOf(kind: String) = typed.filter { it.value.mime.orEmpty().startsWith(kind) }.map { it.index }
+    return TrackPick(
+        durationUs = typed.fold(0L) { longestUs, track -> maxOf(longestUs, track.value.durationUs ?: 0L) },
+        videoTrack = allOf("video/").firstOrNull(),
+        audioTracks = allOf("audio/"),
+    )
+}
+
+internal fun MediaFormat.intOrZero(key: String): Int = if (containsKey(key)) getInteger(key) else 0
+
+private val CONFIG_KEYS = listOf("csd-0", "csd-1")
 
 internal object MediaProbe {
 
@@ -57,26 +74,34 @@ internal object MediaProbe {
             )
             val videoTrack = pick.videoTrack ?: throw InputNotReadableException("no video track: $path")
             val videoFormat = formats[videoTrack]
-            val width = videoFormat.getInteger(MediaFormat.KEY_WIDTH)
-            val height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
-            return ProbeResult(pick.durationUs, width, height, videoTrack, videoFormat, pick.audioTrack, pick.audioTrack?.let(formats::get))
+            return ProbeResult(
+                path = path,
+                durationUs = pick.durationUs,
+                width = videoFormat.getInteger(MediaFormat.KEY_WIDTH),
+                height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT),
+                video = ProbedTrack(videoTrack, videoFormat),
+                audio = pick.audioTracks.map { ProbedTrack(it, formats[it]) },
+            )
         } finally {
             extractor.release()
         }
     }
 
-    fun videoKeyframesUs(path: String, videoTrackIndex: Int): List<Long> {
+    fun scanVideo(path: String, videoTrackIndex: Int): VideoScan {
         val extractor = MediaExtractor()
-        extractor.setDataSource(path)
         try {
+            extractor.setDataSource(path)
             extractor.selectTrack(videoTrackIndex)
-            val keyframes = mutableListOf<Long>()
-            do {
+            val frameTimesUs = mutableListOf<Long>()
+            val keyframesUs = mutableListOf<Long>()
+            while (extractor.sampleTrackIndex >= 0) {
+                frameTimesUs.add(extractor.sampleTime)
                 if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-                    keyframes.add(extractor.sampleTime)
+                    keyframesUs.add(extractor.sampleTime)
                 }
-            } while (extractor.advance())
-            return keyframes
+                extractor.advance()
+            }
+            return VideoScan(frameTimesUs, keyframesUs)
         } finally {
             extractor.release()
         }

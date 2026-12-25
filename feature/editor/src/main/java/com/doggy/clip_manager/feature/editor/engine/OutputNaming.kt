@@ -11,6 +11,7 @@ object OutputNaming {
 
     fun outputFileFor(
         input: File,
+        extension: String,
         nowMillis: Long,
         zone: ZoneId,
         exists: (File) -> Boolean,
@@ -24,7 +25,7 @@ object OutputNaming {
         var suffix = ""
         var counter = 1
         while (true) {
-            val candidate = File(parent, "${base}_edit_$timestamp$suffix.mp4")
+            val candidate = File(parent, "${base}_edit_$timestamp$suffix.$extension")
             if (!exists(candidate)) return candidate
             suffix = "_$counter"
             counter++

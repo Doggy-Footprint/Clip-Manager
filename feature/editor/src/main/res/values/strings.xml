@@ -2,8 +2,16 @@
 <resources>
     <string name="feature_editor_preview_failed">미리보기를 만들 수 없습니다</string>
     <string name="feature_editor_selection">구간 %1$s ~ %2$s</string>
-    <string name="feature_editor_cut_fast">빠르게</string>
+    <string name="feature_editor_cut_lossless">화질 그대로</string>
     <string name="feature_editor_cut_precise">정확하게</string>
+    <string name="feature_editor_lossless_ready">다시 인코딩하지 않고 %1$s 파일로 저장합니다. 시작이 조금 앞당겨질 수 있습니다.</string>
+    <string name="feature_editor_lossless_effects">넣은 효과가 있어 다시 인코딩합니다</string>
+    <string name="feature_editor_lossless_blocked">화질 그대로 자를 수 없는 파일입니다 (%1$s). \'정확하게\'를 고르세요.</string>
+    <string name="feature_editor_unreadable">이 기기에서 읽지 못하는 영상이라 편집할 수 없습니다</string>
+    <string name="feature_editor_lossless_block_video">영상 %1$s</string>
+    <string name="feature_editor_lossless_block_audio">음성 %1$s</string>
+    <string name="feature_editor_lossless_block_audio_tracks">음성 트랙 여러 개</string>
+    <string name="feature_editor_lossless_block_reordered">B프레임 영상</string>
     <string name="feature_editor_add_text">텍스트 추가</string>
     <string name="feature_editor_remove">삭제</string>
     <string name="feature_editor_text_item">텍스트 \"%1$s\" (%2$s~%3$s)</string>

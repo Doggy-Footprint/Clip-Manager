@@ -20,7 +20,6 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -112,7 +111,7 @@ class EditorPanelGestureExclusionTest {
         rule.setContent {
             host = LocalView.current
             val overlays by viewModel.overlays.collectAsState()
-            ClipTheme(darkTheme = true) {
+            WithEditorSources {
                 EditorToolPanel(viewModel = viewModel, overlays = overlays, modifier = modifier)
             }
         }
