@@ -1,5 +1,10 @@
 package com.doggy.clip_manager.feature.browser
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -8,11 +13,14 @@ import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
+import com.doggy.clip_manager.core.extension.RootContent
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.extension.TabExtension
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
@@ -44,8 +52,25 @@ internal interface BrowserModule {
     @Binds
     fun bookmarkStore(store: SharedPreferencesBookmarkStore): BookmarkStore
 
+    @Binds
+    @IntoSet
+    fun batchRenameAction(action: BatchRenameAction): SelectionAction
+
+    @Binds
+    @IntoSet
+    fun batchRenameHost(action: BatchRenameAction): RootContent
+
     companion object {
         @Provides
         fun localFiles(reader: SourceReader): LocalFiles = LocalFiles(reader::localFile)
+
+        @Provides
+        fun storageAccess(@ApplicationContext context: Context): StorageAccess = StorageAccess {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Environment.isExternalStorageManager()
+            } else {
+                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            }
+        }
     }
 }
