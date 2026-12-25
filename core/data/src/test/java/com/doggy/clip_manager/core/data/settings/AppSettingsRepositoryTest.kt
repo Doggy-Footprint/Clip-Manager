@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -46,10 +47,11 @@ class AppSettingsRepositoryTest {
         withStore(file) { use(DataStoreAppSettingsRepository(it)) }
 
     @Test
-    fun nothingStored_followsTheSystemWithDarkCharcoalAndNoTab() = withSettings { settings ->
+    fun nothingStored_followsTheSystemWithDarkCharcoalAndNoTabOrVoiceFolder() = withSettings { settings ->
         assertEquals(ThemeMode.SYSTEM, settings.themeMode.first())
         assertEquals(ViewerBackground.DARK_CHARCOAL, settings.viewerBackground.first())
         assertNull(settings.lastTabId.first())
+        assertEquals(emptyList<String>(), settings.voiceFolders.first())
     }
 
     @Test
@@ -74,6 +76,45 @@ class AppSettingsRepositoryTest {
 
         assertEquals(ThemeMode.entries, themes)
         assertEquals(ViewerBackground.entries, backgrounds)
+    }
+
+    @Test
+    fun voiceFolders_keepTheOrderTheyWereAddedInAfterTheAppRestarts() {
+        withSettings { settings ->
+            listOf("/sdcard/voice", "/sdcard/asmr\nold", "/storage/1234-ABCD/a, b").forEach { settings.addVoiceFolder(it) }
+        }
+
+        withSettings { settings ->
+            assertEquals(listOf("/sdcard/voice", "/sdcard/asmr\nold", "/storage/1234-ABCD/a, b"), settings.voiceFolders.first())
+        }
+    }
+
+    @Test
+    fun voiceFolderAddedTwice_isKeptOnceInItsFirstPlaceWithoutTrailingSlashes() = withSettings { settings ->
+        listOf("/sdcard/voice//", "/sdcard/asmr", "/sdcard/voice", "/").forEach { settings.addVoiceFolder(it) }
+
+        assertEquals(listOf("/sdcard/voice", "/sdcard/asmr", "/"), settings.voiceFolders.first())
+    }
+
+    @Test
+    fun removedVoiceFolder_leavesTheOthersInOrder() = withSettings { settings ->
+        listOf("/a", "/b", "/c").forEach { settings.addVoiceFolder(it) }
+
+        settings.removeVoiceFolder("/b/")
+        settings.removeVoiceFolder("/missing")
+        assertEquals(listOf("/a", "/c"), settings.voiceFolders.first())
+
+        listOf("/a", "/c").forEach { settings.removeVoiceFolder(it) }
+        assertEquals(emptyList<String>(), settings.voiceFolders.first())
+    }
+
+    @Test
+    fun relativeVoiceFolder_isRejectedAndStoresNothing() = withSettings { settings ->
+        listOf("", "voice").forEach { path ->
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { settings.addVoiceFolder(path) } }
+        }
+
+        assertEquals(emptyList<String>(), settings.voiceFolders.first())
     }
 
     @Test
