@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +25,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.DialogProperties
+import com.doggy.clip_manager.core.designsystem.component.KeyboardSafeDialog
 
 private const val MAX_NUMBER_LENGTH = 6
-private val singleWidthWindow = DialogProperties(usePlatformDefaultWidth = false)
 
 @Composable
 internal fun BatchRenameDialog(
@@ -44,10 +42,8 @@ internal fun BatchRenameDialog(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    KeyboardSafeDialog(
         onDismissRequest = { if (progress == null) onDismiss() },
-        properties = singleWidthWindow,
-        modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.feature_browser_batch_margin)),
         title = { Text(stringResource(R.string.feature_browser_batch_title, count)) },
         text = { if (progress == null) RenameChoices(form, preview, undone, onEdit) else Renaming(progress) },
         confirmButton = {
