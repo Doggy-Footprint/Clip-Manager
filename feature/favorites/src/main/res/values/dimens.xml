@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="feature_favorites_tile_min_width">92dp</dimen>
+    <dimen name="feature_favorites_tile_padding">4dp</dimen>
+    <dimen name="feature_favorites_tile_icon_size">32dp</dimen>
+    <dimen name="feature_favorites_row_picture_size">40dp</dimen>
+    <dimen name="feature_favorites_corner_heart_touch_size">48dp</dimen>
+    <dimen name="feature_favorites_corner_heart_size">28dp</dimen>
+    <dimen name="feature_favorites_corner_heart_gap">4dp</dimen>
+    <dimen name="feature_favorites_chip_spacing">8dp</dimen>
+    <dimen name="feature_favorites_chips_padding">8dp</dimen>
+    <dimen name="feature_favorites_header_padding">8dp</dimen>
+    <dimen name="feature_favorites_notice_padding">8dp</dimen>
+    <dimen name="feature_favorites_dialog_margin">16dp</dimen>
+    <dimen name="feature_favorites_dialog_spacing">8dp</dimen>
+</resources>
