@@ -11,7 +11,15 @@ foreach(FF_LIB avformat avcodec avutil swresample swscale)
 endforeach()
 
 add_library(clipplayer SHARED
+    export_jni.cpp
     jni_bridge.cpp
+    export/FrameExport.cpp
+    export/GifExport.cpp
+    export/GifPalette.cpp
+    export/MediaOutput.cpp
+    export/Mp3Export.cpp
+    export/UprightScaler.cpp
+    export/VideoFrames.cpp
     player/Player.cpp
     player/AudioDecoder.cpp
     player/AudioOutput.cpp
