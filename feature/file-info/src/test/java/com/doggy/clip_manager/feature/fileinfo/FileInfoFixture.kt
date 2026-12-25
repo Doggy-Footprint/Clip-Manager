@@ -1,8 +1,13 @@
 package com.doggy.clip_manager.feature.fileinfo
 
+import com.doggy.clip_manager.core.data.FileListing
+import com.doggy.clip_manager.core.data.repository.FileRepository
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
+import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileInfo
 import com.doggy.clip_manager.core.model.LabelName
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.Tag
 import com.doggy.clip_manager.core.model.TagGender
 import com.doggy.clip_manager.core.testing.repository.TestActorRepository
@@ -10,8 +15,21 @@ import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMetadataStore
 import com.doggy.clip_manager.core.testing.repository.TestTagRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
+
+internal class DiskFiles(private val beforeListing: suspend (File) -> Unit = {}) : FileRepository {
+    override val rootDir = File("/")
+    override val removableVolumes: StateFlow<List<StorageVolume>> = MutableStateFlow(emptyList())
+
+    override suspend fun list(dir: File): List<FileEntry> {
+        beforeListing(dir)
+        return FileListing.list(dir)
+    }
+}
 
 internal class FileInfoFixture {
     private val store = TestMetadataStore()
@@ -22,6 +40,11 @@ internal class FileInfoFixture {
     private val labels = LabelStore(tags, actors)
 
     fun sheet() = FileInfoViewModel(identities, fileInfo, labels)
+
+    fun labeling(files: FileRepository = DiskFiles(), identities: MediaIdentityRepository = this.identities) =
+        LabelingViewModel(files, identities, labels)
+
+    fun favoriting() = FavoritingViewModel(identities, fileInfo)
 
     fun readable(vararg paths: String) = paths.forEach { identities.setFingerprint(it, "content of $it") }
 
