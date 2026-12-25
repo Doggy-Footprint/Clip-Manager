@@ -71,15 +71,18 @@ internal fun File.writeAndStamp(bytes: ByteArray, mtimeMs: Long): File {
 }
 
 internal fun ClipDatabase.identityRepository(openStream: (File) -> InputStream = { FileInputStream(it) }) =
-    OfflineMediaIdentityRepository(fileIdentityDao(), metadataTransactionDao(), openStream)
+    OfflineMediaIdentityRepository(fileIdentityDao(), metadataTransactionDao(), isOnMountedVolume = { true }, openStream)
+
+internal fun ClipDatabase.deviceIdentityRepository() =
+    OfflineMediaIdentityRepository(ApplicationProvider.getApplicationContext(), fileIdentityDao(), metadataTransactionDao())
 
 internal fun ClipDatabase.metadataRepository() =
     OfflineMediaMetadataRepository(favoriteDao(), bookmarkDao(), metadataTransactionDao())
 
 internal fun ClipDatabase.recentRepository() = OfflineRecentPlaybackRepository(recentPlaybackDao(), fileIdentityDao())
 
-internal fun ClipDatabase.fileInfoRepository() =
-    OfflineFileInfoRepository(fileInfoDao(), favoriteDao(), bookmarkDao(), identityRepository())
+internal fun ClipDatabase.fileInfoRepository(identities: OfflineMediaIdentityRepository = identityRepository()) =
+    OfflineFileInfoRepository(fileInfoDao(), favoriteDao(), bookmarkDao(), identities)
 
 internal fun ClipDatabase.tagRepository() = OfflineTagRepository(tagDao())
 

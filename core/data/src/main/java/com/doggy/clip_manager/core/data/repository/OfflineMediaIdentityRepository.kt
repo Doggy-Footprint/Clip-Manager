@@ -1,10 +1,12 @@
 package com.doggy.clip_manager.core.data.repository
 
+import android.content.Context
 import com.doggy.clip_manager.core.data.ContentFingerprint
 import com.doggy.clip_manager.core.database.dao.FileIdentityDao
 import com.doggy.clip_manager.core.database.dao.MetadataTransactionDao
 import com.doggy.clip_manager.core.database.model.FileIdentityEntity
 import com.doggy.clip_manager.core.model.FileStamp
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -19,11 +21,12 @@ private const val IDENTITIES_PER_TRANSACTION = 64
 internal class OfflineMediaIdentityRepository(
     private val identities: FileIdentityDao,
     private val transactions: MetadataTransactionDao,
+    private val isOnMountedVolume: (File) -> Boolean,
     private val openStream: (File) -> InputStream,
 ) : MediaIdentityRepository {
     @Inject
-    constructor(identities: FileIdentityDao, transactions: MetadataTransactionDao) :
-        this(identities, transactions, { it.inputStream() })
+    constructor(@ApplicationContext context: Context, identities: FileIdentityDao, transactions: MetadataTransactionDao) :
+        this(identities, transactions, { isOnMountedVolume(context, it) }, { it.inputStream() })
 
     override suspend fun resolve(path: String): String? = withContext(Dispatchers.IO) {
         val stored = identities.getByPath(path)
@@ -48,7 +51,9 @@ internal class OfflineMediaIdentityRepository(
         }
     }
 
-    private suspend fun record(found: List<FileIdentityEntity>) = transactions.record(found) { File(it).isFile }
+    private suspend fun record(found: List<FileIdentityEntity>) = transactions.record(found) { isPresentOrOutOfReach(File(it)) }
+
+    private fun isPresentOrOutOfReach(file: File): Boolean = file.isFile || !isOnMountedVolume(file)
 
     private fun identify(path: String, stored: FileIdentityEntity?, isWorthReading: (Long) -> Boolean): FileIdentityEntity? = try {
         val file = File(path)
