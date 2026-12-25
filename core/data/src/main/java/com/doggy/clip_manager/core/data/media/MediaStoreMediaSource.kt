@@ -28,6 +28,7 @@ internal class MediaStoreMediaSource @Inject constructor(
             add(MediaStore.MediaColumns.DISPLAY_NAME)
             add(MediaStore.MediaColumns.DATA)
             add(MediaStore.MediaColumns.DATE_MODIFIED)
+            add(MediaStore.MediaColumns.SIZE)
             if (extendedColumns) {
                 add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
                 if (kind != MediaKind.IMAGE) add(MediaStore.MediaColumns.DURATION)
@@ -45,6 +46,7 @@ internal class MediaStoreMediaSource @Inject constructor(
             val dataIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
             val bucketIndex = if (extendedColumns) cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME) else -1
             val modifiedIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+            val sizeIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
             val durationIndex = if (extendedColumns) cursor.getColumnIndex(MediaStore.MediaColumns.DURATION) else -1
             buildList {
                 while (cursor.moveToNext()) {
@@ -57,6 +59,7 @@ internal class MediaStoreMediaSource @Inject constructor(
                             bucketName = bucketIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString),
                             dateModifiedSeconds = cursor.getLong(modifiedIndex),
                             durationMs = durationIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong),
+                            sizeBytes = cursor.getLong(sizeIndex),
                         ),
                     )
                 }
