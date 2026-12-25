@@ -27,6 +27,12 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
+    fun nativeInheritDecoderChoice(handle: Long, previous: Long) {
+        check(handle in opened && previous in opened) { "a released player was used" }
+        names[handle]?.let { decodesLike[it] = names.getValue(previous) }
+    }
+
+    @Implementation
     fun nativeSetSurface(handle: Long, surface: Surface?) {
         if (surface != null) onScreen += handle else onScreen -= handle
         mostOnScreen = maxOf(mostOnScreen, onScreen.size)
@@ -145,6 +151,7 @@ class ShadowTrackPlayer {
         private val onScreen = ConcurrentHashMap.newKeySet<Long>()
         val openFiles: List<String> get() = opened.mapNotNull(names::get)
         var mostOnScreen = 0
+        val decodesLike = ConcurrentHashMap<String, String>()
         val calls = CopyOnWriteArrayList<String>()
         var pictureIsLate = false
 
@@ -172,6 +179,7 @@ class ShadowTrackPlayer {
             opened.clear()
             onScreen.clear()
             mostOnScreen = 0
+            decodesLike.clear()
             calls.clear()
             pictureIsLate = false
             slowOpening = null

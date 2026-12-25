@@ -226,6 +226,7 @@ internal class TimelinePlayer(
         }
         if (next == null) return skip(index)
         shownFrame()?.let(onFileLeft)
+        next.inheritDecoderChoice(player)
         player.release()
         heading = null
         fileIndex = index

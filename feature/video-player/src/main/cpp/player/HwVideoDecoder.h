@@ -3,6 +3,7 @@
 #include <media/NdkMediaCodec.h>
 #include <sys/types.h>
 
+#include <atomic>
 #include <cstdint>
 
 extern "C" {
@@ -27,6 +28,8 @@ public:
 
     bool open(const AVCodecParameters *params, AVRational timeBase, bool annexB, int rotationDegrees);
     bool active() const { return codec_ != nullptr; }
+    bool disabled() const { return disabled_; }
+    void disable() { disabled_ = true; }
     void flush();
     void decode(AVPacket *packet, uint64_t generation);
     void endStream(uint64_t generation);
@@ -54,7 +57,7 @@ private:
     AVRational timeBase_{1, 1};
     DecodeTimestamps timestamps_;
     FirstOutputWatchdog watchdog_;
-    bool disabled_ = false;
+    std::atomic<bool> disabled_{false};
     bool streamEnded_ = false;
     ssize_t heldOutput_ = -1;
 };

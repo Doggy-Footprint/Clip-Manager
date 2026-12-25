@@ -110,6 +110,10 @@ void Player::startThreads(int videoStream, const VideoSource &video, int audioSt
     if (hasAudio) audioThread_ = std::thread([this] { audio_->run(); });
 }
 
+void Player::inheritDecoderChoice(const Player &previous) {
+    if (opened_ && previous.opened_) video_->inheritDecoderChoice(*previous.video_);
+}
+
 void Player::setSurface(JNIEnv *env, jobject surface) {
     ANativeWindow *newWindow = surface != nullptr ? ANativeWindow_fromSurface(env, surface) : nullptr;
     window_.set(newWindow);

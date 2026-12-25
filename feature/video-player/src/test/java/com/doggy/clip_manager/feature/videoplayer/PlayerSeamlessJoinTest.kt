@@ -372,6 +372,18 @@ class PlayerSeamlessJoinTest {
     }
 
     @Test
+    fun eachPart_learnsWhichDecoderWorkedFromThePartBefore() {
+        showGroup()
+
+        player.playToTheEnd()
+        player.awaitPlaying(tall)
+        player.seekTo(45_000)
+        player.awaitPlaying(last)
+
+        assertEquals(mapOf(tall.name to wide.name, last.name to tall.name), ShadowTrackPlayer.decodesLike.toMap())
+    }
+
+    @Test
     fun aScreenThatGoesAwayAndComesBack_isDrawnByThePartThatPlaysNow() {
         showGroup()
         player.playToTheEnd()

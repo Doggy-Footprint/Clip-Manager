@@ -40,6 +40,11 @@ Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeOpen(
 }
 
 JNIEXPORT void JNICALL
+Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeInheritDecoderChoice(JNIEnv *, jobject, jlong handle, jlong previous) {
+    playerOf(handle)->inheritDecoderChoice(*playerOf(previous));
+}
+
+JNIEXPORT void JNICALL
 Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeSetSurface(JNIEnv *env, jobject, jlong handle, jobject surface) {
     reinterpret_cast<clip::Player *>(handle)->setSurface(env, surface);
 }

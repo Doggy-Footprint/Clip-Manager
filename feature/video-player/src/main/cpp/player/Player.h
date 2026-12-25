@@ -32,6 +32,7 @@ public:
     ~Player();
 
     bool open(const std::string &path);
+    void inheritDecoderChoice(const Player &previous);
     void setSurface(JNIEnv *env, jobject surface);
     void play();
     void pause();
