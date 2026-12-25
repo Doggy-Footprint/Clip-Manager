@@ -50,6 +50,4 @@ private:
     bool endOfStreamQueued_ = false;
 };
 
-bool isMpegTs(const AVFormatContext *fmt);
-
 }

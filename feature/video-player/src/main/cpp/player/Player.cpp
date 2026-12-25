@@ -8,11 +8,8 @@
 
 #include "CodecMap.h"
 #include "DisplayGeometry.h"
+#include "DisplayRotation.h"
 #include "PlayerLog.h"
-
-extern "C" {
-#include <libavutil/display.h>
-}
 
 namespace clip {
 
@@ -23,13 +20,6 @@ constexpr double kMaxSpeed = 2.0;
 constexpr int kFallbackSampleRate = 44100;
 
 const char *kindName(StreamKind kind) { return kind == StreamKind::Audio ? "audio" : "subtitle"; }
-
-double displayMatrixRotation(const AVStream *stream) {
-    size_t size = 0;
-    const uint8_t *matrix = av_stream_get_side_data(stream, AV_PKT_DATA_DISPLAYMATRIX, &size);
-    if (matrix == nullptr || size < 9 * sizeof(int32_t)) return NAN;
-    return av_display_rotation_get(reinterpret_cast<const int32_t *>(matrix));
-}
 
 int64_t streamEndMs(const AVStream *stream, const MediaTimeline &timeline, int64_t containerDurationMs) {
     if (stream->start_time == AV_NOPTS_VALUE || stream->duration == AV_NOPTS_VALUE) return containerDurationMs;

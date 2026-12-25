@@ -53,6 +53,19 @@ internal fun pictureInPictureAspect(videoAspect: Float?): Rational? = videoAspec
 }
 
 @Composable
+internal fun rememberInPictureInPicture(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val activity = LocalContext.current.findActivity() as? ComponentActivity ?: return false
+    var active by remember(activity) { mutableStateOf(activity.isInPictureInPictureMode) }
+    DisposableEffect(activity) {
+        val listener = Consumer<PictureInPictureModeChangedInfo> { active = it.isInPictureInPictureMode }
+        activity.addOnPictureInPictureModeChangedListener(listener)
+        onDispose { activity.removeOnPictureInPictureModeChangedListener(listener) }
+    }
+    return active
+}
+
+@Composable
 internal fun rememberPictureInPicture(
     videoAspect: Float?,
     isPlaying: Boolean,

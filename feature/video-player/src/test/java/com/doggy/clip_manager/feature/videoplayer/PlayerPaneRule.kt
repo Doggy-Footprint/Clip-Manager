@@ -33,6 +33,7 @@ internal class ShownPlayer(private val rule: AndroidComposeTestRule<*, Component
     val edits = mutableListOf<EditStart>()
     var infoEditor: FileInfoEditor? = null
     var onRename: (suspend (File, String) -> NameChange)? = null
+    var onSaveSound: ((File, Int?) -> Unit)? = null
     private var viewModel by mutableStateOf(fixture.viewModel())
     private val metadataViewModel = fixture.metadataViewModel()
 
@@ -51,6 +52,8 @@ internal class ShownPlayer(private val rule: AndroidComposeTestRule<*, Component
                         onStartEdit = { path, durationUs, range -> edits += EditStart(path, durationUs, range) },
                         onRename = onRename,
                         infoEditor = infoEditor,
+                        onSaveSound = onSaveSound,
+                        coverViewModel = { remember { fixture.coverViewModel() } },
                         mergeViewModel = { remember { fixture.mergeViewModel() } },
                     ),
                     viewModel = viewModel,

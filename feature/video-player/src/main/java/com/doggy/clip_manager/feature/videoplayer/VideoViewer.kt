@@ -15,6 +15,9 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.LocalViewerFileActions
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.rememberViewerState
+import com.doggy.clip_manager.feature.videoplayer.export.ExportFormat
+import com.doggy.clip_manager.feature.videoplayer.export.ExportRequest
+import com.doggy.clip_manager.feature.videoplayer.export.rememberStartExport
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -50,6 +53,7 @@ internal class VideoViewer @Inject constructor(
             }
             is OpenRequest.Video, null -> {
                 val operations = hiltViewModel<OperationViewModel>()
+                val startExport = rememberStartExport()
                 PlayerPane(
                     path = (request as? OpenRequest.Video)?.path,
                     isFullscreen = navigator.isFullscreen,
@@ -62,6 +66,7 @@ internal class VideoViewer @Inject constructor(
                         infoEditor = infoEditor.orElse(null),
                         onStartEdit = videoEditor.rememberStartEditingRange(),
                         onRename = operations::rename,
+                        onSaveSound = { file, audioStream -> startExport(ExportRequest(ExportFormat.MP3, listOf(file), audioStream)) },
                     ),
                     modifier = modifier,
                 )

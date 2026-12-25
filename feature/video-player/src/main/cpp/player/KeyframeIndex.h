@@ -11,6 +11,8 @@ extern "C" {
 
 namespace clip {
 
+bool isMpegTs(const AVFormatContext *fmt);
+
 struct KeyframeEntry {
     int64_t pts;
     int64_t pos;

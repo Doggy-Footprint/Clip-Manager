@@ -1,5 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.media.MediaRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
@@ -11,6 +13,8 @@ import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepositor
 import com.doggy.clip_manager.core.testing.repository.TestMergeGroupRepository
 import com.doggy.clip_manager.core.testing.repository.TestMetadataStore
 import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
+import com.doggy.clip_manager.feature.videoplayer.cover.CoverStore
+import com.doggy.clip_manager.feature.videoplayer.cover.CoverViewModel
 import java.io.File
 
 private class LibraryOf(private val videos: List<File>) : MediaRepository {
@@ -43,6 +47,10 @@ internal class PlayerFixture {
     val library = mutableListOf<File>()
 
     fun mergeViewModel() = MergeViewModel(LibraryOf(library), identities, groups)
+
+    val exporter = FakeExporter()
+
+    fun coverViewModel() = CoverViewModel(exporter, CoverStore(ApplicationProvider.getApplicationContext<Context>()), fileInfo)
 
     fun metadataViewModel() = MediaMetadataViewModel(metadata, fileInfo)
 
