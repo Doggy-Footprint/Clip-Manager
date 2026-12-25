@@ -31,6 +31,8 @@ import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.ViewerFileActions
+import com.doggy.clip_manager.feature.videoplayer.cover.CoverViewModel
+import com.doggy.clip_manager.feature.videoplayer.cover.VideoCoverDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,9 +50,10 @@ internal class PlayerHost(
     val onRename: (suspend (File, String) -> NameChange)? = null,
     val onSaveSound: ((file: File, audioStream: Int?) -> Unit)? = null,
     val mergeViewModel: @Composable () -> MergeViewModel = { hiltViewModel() },
+    val coverViewModel: @Composable () -> CoverViewModel = { hiltViewModel() },
 )
 
-private enum class DialogKind { FILE_INFO, RENAME, MERGE }
+private enum class DialogKind { FILE_INFO, RENAME, MERGE, COVER }
 
 private data class OpenDialog(val kind: DialogKind, val file: File)
 
@@ -222,6 +225,7 @@ private fun PlayerContent(
             onEditInfo = host.infoEditor?.let { opening(DialogKind.FILE_INFO) },
             onRename = host.onRename?.let { opening(DialogKind.RENAME) },
             onMerge = if (host.queue?.request is OpenRequest.Video) opening(DialogKind.MERGE) else null,
+            onChangeCover = if (host.queue?.request is OpenRequest.Video && fingerprint != null) opening(DialogKind.COVER) else null,
             onSaveSound = host.onSaveSound?.let { save -> { save(File(path), playback.player.audioTrack()) } },
         ),
         onSpeedChange = viewModel::changeSpeed,
@@ -258,6 +262,7 @@ private fun PlayerDialog(dialog: OpenDialog, viewModel: PlayerViewModel, host: P
         DialogKind.FILE_INFO -> host.infoEditor?.let { VideoInfoDialog(dialog.file, it, onDismiss) }
         DialogKind.RENAME -> host.onRename?.let { RenameVideoDialog(dialog.file, viewModel, it, onDismiss) }
         DialogKind.MERGE -> MergeVideosDialog(viewModel, host.mergeViewModel(), onDismiss)
+        DialogKind.COVER -> VideoCoverDialog(viewModel.playback, host.coverViewModel(), onDismiss)
     }
 }
 

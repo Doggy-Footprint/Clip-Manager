@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ internal class FileMenu(
     val onEditInfo: (() -> Unit)? = null,
     val onRename: (() -> Unit)? = null,
     val onMerge: (() -> Unit)? = null,
+    val onChangeCover: (() -> Unit)? = null,
     val onSaveSound: (() -> Unit)? = null,
 )
 
@@ -52,6 +54,14 @@ internal fun FileMenuRows(menu: FileMenu, groupPlace: GroupPlace?, onOpenAbRepea
             stringResource(R.string.feature_video_player_merge_summary_grouped, groupPlace.count)
         }
         MenuRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.feature_video_player_merge_title), closingWith(onMerge), summary)
+    }
+    menu.onChangeCover?.let {
+        MenuRow(
+            Icons.Rounded.Image,
+            stringResource(R.string.feature_video_player_cover_title),
+            closingWith(it),
+            stringResource(R.string.feature_video_player_cover_summary),
+        )
     }
     menu.onSaveSound?.let {
         MenuRow(

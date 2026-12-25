@@ -100,7 +100,7 @@ class PlayerFeatureScreenshotTest {
             harnessBaseState.copy(shuffle = true, groupPlace = GroupPlace(1, 3), tracks = fixtureTracks),
             Calls(),
             withFileActions = true,
-            fileMenu = FileMenu(onEditInfo = {}, onRename = {}, onMerge = {}),
+            fileMenu = FileMenu(onEditInfo = {}, onRename = {}, onMerge = {}, onChangeCover = {}, onSaveSound = {}),
         )
         rule.onNode(desc(Desc.MORE)).performClick()
         rule.waitForIdle()
