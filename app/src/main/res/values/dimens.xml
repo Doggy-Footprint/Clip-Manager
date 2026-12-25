@@ -5,6 +5,7 @@
     <dimen name="side_layer_thin_width">96dp</dimen>
     <dimen name="tab_layer_width">96dp</dimen>
     <dimen name="tab_layer_compact_width">72dp</dimen>
+    <dimen name="tab_layer_item_spacing">4dp</dimen>
     <dimen name="tab_layer_divider_padding">8dp</dimen>
     <dimen name="floating_panel_width">280dp</dimen>
     <dimen name="floating_panel_height">360dp</dimen>
