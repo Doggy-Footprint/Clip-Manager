@@ -29,7 +29,7 @@
     <string name="feature_video_player_bookmark_unnamed_hint">비워 두면 %1$s로 표시합니다</string>
     <string name="feature_video_player_bookmark_delete">북마크 삭제</string>
     <string name="feature_video_player_bookmark_open_list">북마크 목록 보기</string>
-    <string name="feature_video_player_favorite">좋아요</string>
+    <string name="feature_video_player_favorite">즐겨찾기</string>
     <string name="feature_video_player_history_back">이전 탐색 위치로</string>
     <string name="feature_video_player_history_forward">다음 탐색 위치로</string>
     <string name="feature_video_player_double_tap_back">−%d초</string>

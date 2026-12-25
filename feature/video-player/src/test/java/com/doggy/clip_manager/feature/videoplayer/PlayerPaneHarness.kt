@@ -18,7 +18,7 @@ import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
 
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
-    const val FAVORITE = "좋아요"
+    const val FAVORITE = "즐겨찾기"
     const val EDIT = "편집"
     const val MORE = "퀵 메뉴"
     const val REWIND = "5초 뒤로"
