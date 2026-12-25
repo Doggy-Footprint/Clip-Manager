@@ -47,6 +47,8 @@
     <string name="feature_browser_open_as_comic">만화로 보기</string>
     <string name="feature_browser_folder_missing">%1$s 폴더가 없습니다</string>
     <string name="feature_browser_bookmark_missing">%1$s 폴더가 없습니다. 눌러서 즐겨찾기에서 삭제</string>
+    <string name="feature_browser_add_to_archive">압축 파일에 추가</string>
+    <string name="feature_browser_add_to_archive_title">%1$d개 항목을 추가할 압축 파일</string>
     <string name="feature_browser_batch_title">%1$d개 이름 바꾸기</string>
     <string name="feature_browser_batch_number">번호 붙이기</string>
     <string name="feature_browser_batch_prefix">앞에 붙이기</string>

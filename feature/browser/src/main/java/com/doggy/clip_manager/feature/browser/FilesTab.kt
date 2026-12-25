@@ -60,6 +60,14 @@ internal interface BrowserModule {
     @IntoSet
     fun batchRenameHost(action: BatchRenameAction): RootContent
 
+    @Binds
+    @IntoSet
+    fun addToArchiveAction(action: AddToArchiveAction): SelectionAction
+
+    @Binds
+    @IntoSet
+    fun addToArchiveHost(action: AddToArchiveAction): RootContent
+
     companion object {
         @Provides
         fun localFiles(reader: SourceReader): LocalFiles = LocalFiles(reader::localFile)

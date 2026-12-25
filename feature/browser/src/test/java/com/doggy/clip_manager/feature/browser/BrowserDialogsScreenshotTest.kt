@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import org.junit.Rule
@@ -55,6 +56,13 @@ class BrowserDialogsScreenshotTest {
     @Test
     fun rename_inProgress() = capture("rename_progress") { Rename(numbered, RenameProgress(done = 1, total = 3)) }
 
+    @Test
+    fun archives_onAPhone() = capture("add_to_archive_phone") { Archives() }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun archives_onATablet() = capture("add_to_archive_tablet") { Archives() }
+
     @Composable
     private fun Rename(preview: RenamePreview, progress: RenameProgress? = null) = BatchRenameDialog(
         count = preview.rows.size,
@@ -66,6 +74,16 @@ class BrowserDialogsScreenshotTest {
         onEdit = {},
         onApply = {},
         onCancel = {},
+        onDismiss = {},
+    )
+
+    @Composable
+    private fun Archives() = ArchiveChoiceDialog(
+        ArchiveChoice(
+            sources = listOf("a.jpg", "b.jpg").map { FileOperationSource.Local(File(trip, it)) },
+            archives = listOf("book 1.cbz", "a_very_long_archive_name_from_the_family_trip_to_the_mountains_2025.zip").map { File(trip, it) },
+        ),
+        onChoose = {},
         onDismiss = {},
     )
 
