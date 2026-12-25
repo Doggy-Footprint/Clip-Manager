@@ -219,7 +219,16 @@ class BrowserViewModel @Inject constructor(
     fun openArchive(file: File, password: CharArray? = null, path: String = "") =
         openSource(FileOperationSource.Local(file), password, path)
 
-    fun openReceived(source: FileOperationSource) = openSource(source, null, "")
+    fun openReceived(source: FileOperationSource) {
+        if (source !is FileOperationSource.Local) return openSource(source, null, "")
+        cancelArchiveOpening()
+        archiveOpening = viewModelScope.launch {
+            val dir = source.file
+            val (isArchive, found) = withContext(Dispatchers.IO) { (isArchiveName(dir.name) && !dir.isDirectory) to reachable(dir) }
+            archiveOpening = null
+            if (isArchive) openSource(source, null, "") else enter(dir, found)
+        }
+    }
 
     private fun openSource(source: FileOperationSource, password: CharArray?, path: String) {
         archiveOpening?.cancel()
@@ -316,14 +325,15 @@ class BrowserViewModel @Inject constructor(
 
     internal fun goTo(place: Place) {
         when (place) {
-            is Place.Folder -> if (reachable(place.dir)) {
-                moveTo(place.dir, null)
-            } else {
-                _missingFolder.value = place.dir
-                reload()
-            }
+            is Place.Folder -> enter(place.dir, reachable(place.dir))
             is Place.InArchive -> archiveState.value?.let { moveTo(currentDir.value, it.copy(path = place.path)) }
         }
+    }
+
+    private fun enter(dir: File, found: Boolean) {
+        if (found) return moveTo(dir, null)
+        _missingFolder.value = dir
+        reload()
     }
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
