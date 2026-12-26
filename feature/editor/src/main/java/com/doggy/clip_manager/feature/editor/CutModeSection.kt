@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.feature.editor.engine.CopyBlock
@@ -47,8 +45,6 @@ internal fun cutOutcome(requested: CutMode, effective: CutMode, verdict: SourceV
 @Composable
 internal fun CutModeSection(
     selected: CutMode,
-    outcome: CutOutcome,
-    contentColor: Color,
     spacing: Dp,
     onSelect: (CutMode) -> Unit,
     onAddText: () -> Unit,
@@ -70,17 +66,10 @@ internal fun CutModeSection(
         }
         AssistChip(onClick = onAddText, label = { Text(stringResource(R.string.feature_editor_add_text)) })
     }
-    outcomeNote(outcome)?.let { note ->
-        Text(
-            note,
-            color = if (outcome.refused) MaterialTheme.colorScheme.error else contentColor,
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
 }
 
 @Composable
-private fun outcomeNote(outcome: CutOutcome): String? = when (outcome) {
+internal fun outcomeNote(outcome: CutOutcome): String? = when (outcome) {
     CutOutcome.Reencoded, CutOutcome.Checking -> null
     CutOutcome.ReencodedForEffects -> stringResource(R.string.feature_editor_lossless_effects)
     is CutOutcome.Copied -> stringResource(R.string.feature_editor_lossless_ready, outcome.extension)

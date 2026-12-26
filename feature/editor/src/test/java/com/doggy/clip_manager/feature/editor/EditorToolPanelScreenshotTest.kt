@@ -5,11 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -17,6 +20,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.core.model.ImageAsset
@@ -67,7 +73,6 @@ class EditorToolPanelScreenshotTest {
 
         capture("newClip", viewModel)
 
-        rule.onNodeWithText("대기 중").assertExists()
         rule.onNodeWithText("채우기").assertIsNotEnabled()
         rule.onNodeWithText("내보내기").assertIsEnabled()
     }
@@ -175,6 +180,16 @@ class EditorToolPanelScreenshotTest {
     }
 
     @Test
+    fun theExportButton_isInViewInAPanelTooShortForTheTools() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel, height = 260.dp)
+
+        rule.onNodeWithText("내보내기").assertIsDisplayed().assertHeightIsAtLeast(40.dp)
+        rule.onNodeWithText("반전 추가").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("내보내기").assertIsDisplayed()
+    }
+
+    @Test
     fun theTopOfThePanel_namesTheFileAndEndsTheEditing() {
         val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
         show(viewModel)
@@ -190,7 +205,7 @@ class EditorToolPanelScreenshotTest {
         rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/EditorToolPanel_$name.png")
     }
 
-    private fun show(viewModel: EditorViewModel, onOpen: (String) -> Unit = {}) {
+    private fun show(viewModel: EditorViewModel, height: Dp = Dp.Unspecified, onOpen: (String) -> Unit = {}) {
         rule.setContent {
             val overlays by viewModel.overlays.collectAsState()
             WithEditorSources {
@@ -199,7 +214,7 @@ class EditorToolPanelScreenshotTest {
                         viewModel = viewModel,
                         overlays = overlays,
                         onOpen = onOpen,
-                        modifier = Modifier.fillMaxWidth().testTag(PANEL_TAG),
+                        modifier = Modifier.fillMaxWidth().height(height).testTag(PANEL_TAG),
                     )
                 }
             }

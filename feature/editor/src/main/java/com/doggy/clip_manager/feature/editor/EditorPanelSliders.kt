@@ -20,7 +20,7 @@ import com.doggy.clip_manager.feature.editor.engine.TimeRange
 
 internal const val US_PER_MS = 1_000L
 
-private const val CLOSED_EDGE_PX = 1f
+internal const val CLOSED_EDGE_PX = 1f
 
 internal val visibleTouchArea: (LayoutCoordinates) -> Rect = { slider ->
     val root = slider.findRootCoordinates()

@@ -54,7 +54,7 @@ internal class EditorTakeover @Inject constructor(private val imagePicker: Image
                 modifier = Modifier.padding(dimensionResource(R.dimen.feature_editor_picker_title_padding)).semantics { heading() },
             )
             imagePicker.Content(onImageSelected = { editor.addImageOverlay(it) }, modifier = Modifier.weight(1f))
-            EditorToolboxStrip(
+            if (overlays.isNotEmpty()) EditorToolboxStrip(
                 overlays = overlays,
                 stowedOverlayIds = editor.stowedOverlayIds,
                 onUnstow = editor::unstow,

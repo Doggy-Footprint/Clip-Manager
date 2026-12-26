@@ -87,7 +87,7 @@ class EditorPanelGestureExclusionTest {
         val host = showPanel(viewModel, Modifier.height(PANEL_HEIGHT_DP.dp))
         val panel = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
         val panelBounds = panel.fetchSemanticsNode().boundsInRoot.let {
-            Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+            Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), (it.bottom + CLOSED_EDGE_PX).roundToInt())
         }
 
         val outsideThePanel = (0..PANEL_SCROLL_STEPS).flatMap { step ->

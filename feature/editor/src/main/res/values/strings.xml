@@ -23,7 +23,6 @@
     <string name="feature_editor_position_x">가로</string>
     <string name="feature_editor_position_y">세로</string>
     <string name="feature_editor_export">내보내기</string>
-    <string name="feature_editor_idle">대기 중</string>
     <string name="feature_editor_running">내보내는 중 %1$d%%</string>
     <string name="feature_editor_completed">‘%1$s’ 폴더에 %2$s 파일로 저장했습니다</string>
     <string name="feature_editor_failed">실패: %1$s</string>

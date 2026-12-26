@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -52,104 +53,110 @@ internal fun EditorToolPanel(
     modifier: Modifier = Modifier,
     onOpen: (path: String) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val padding = dimensionResource(R.dimen.feature_editor_overlay_padding_horizontal)
     val contentColor = colorResource(R.color.feature_editor_content)
 
-    Column(
-        modifier
-            .background(colorResource(R.color.feature_editor_scrim))
-            .verticalScroll(rememberScrollState())
-            .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(padding),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = viewModel::end) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.feature_editor_close), tint = contentColor)
-            }
-            Text(
-                viewModel.path?.let { File(it).name }.orEmpty(),
-                color = contentColor,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { viewModel.toggleFullscreen() }) {
-                Icon(
-                    imageVector = if (viewModel.fullscreen) ClipIcons.FullscreenExit else ClipIcons.Fullscreen,
-                    contentDescription = stringResource(
-                        if (viewModel.fullscreen) R.string.feature_editor_exit_fullscreen else R.string.feature_editor_fullscreen,
+    val outcome = rememberCutOutcome(viewModel)
+    val selection = viewModel.selection
+    Column(modifier.background(colorResource(R.color.feature_editor_scrim))) {
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(padding),
+            verticalArrangement = Arrangement.spacedBy(padding),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = viewModel::end) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.feature_editor_close), tint = contentColor)
+                }
+                Text(
+                    viewModel.path?.let { File(it).name }.orEmpty(),
+                    color = contentColor,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(
+                        R.string.feature_editor_selection,
+                        formatTime(selection.startUs / US_PER_MS),
+                        formatTime(selection.endUs / US_PER_MS),
                     ),
-                    tint = contentColor,
+                    color = contentColor,
+                    style = MaterialTheme.typography.bodySmall,
                 )
+                IconButton(onClick = { viewModel.toggleFullscreen() }) {
+                    Icon(
+                        imageVector = if (viewModel.fullscreen) ClipIcons.FullscreenExit else ClipIcons.Fullscreen,
+                        contentDescription = stringResource(
+                            if (viewModel.fullscreen) R.string.feature_editor_exit_fullscreen else R.string.feature_editor_fullscreen,
+                        ),
+                        tint = contentColor,
+                    )
+                }
             }
-        }
-        val selection = viewModel.selection
-        Text(
-            stringResource(
-                R.string.feature_editor_selection,
-                formatTime(selection.startUs / US_PER_MS),
-                formatTime(selection.endUs / US_PER_MS),
-            ),
-            color = contentColor,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        TrimBar(
-            path = viewModel.path,
-            range = selection,
-            durationUs = viewModel.durationUs,
-            onRangeChange = { start, end -> viewModel.setSelection(start, end) },
-        )
-
-        val outcome = rememberCutOutcome(viewModel)
-        val defaultText = stringResource(R.string.feature_editor_text_default)
-        CutModeSection(
-            selected = viewModel.cutMode,
-            outcome = outcome,
-            contentColor = contentColor,
-            spacing = padding,
-            onSelect = viewModel::chooseCutMode,
-            onAddText = { viewModel.addTextOverlay(defaultText) },
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
-            RatioPreset.entries.forEach { preset ->
-                FilterChip(
-                    selected = viewModel.ratioPreset == preset,
-                    onClick = { viewModel.chooseRatio(preset) },
-                    label = { Text(stringResource(ratioLabel(preset))) },
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
-            FrameMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = viewModel.frameMode == mode,
-                    onClick = { viewModel.chooseFrameMode(mode) },
-                    enabled = viewModel.ratioPreset != RatioPreset.ORIGINAL,
-                    label = { Text(stringResource(frameModeLabel(mode))) },
-                )
-            }
-        }
-
-        SpeedSection(viewModel, contentColor, padding)
-        FlipSection(viewModel, contentColor, padding)
-
-        overlays.forEach { overlay ->
-            OverlayRow(
-                overlay = overlay,
-                selected = overlay.id == viewModel.selectedOverlayId,
-                contentColor = contentColor,
-                onSelect = { viewModel.select(if (overlay.id == viewModel.selectedOverlayId) null else overlay.id) },
-                onRemove = { viewModel.remove(overlay.id) },
+            TrimBar(
+                path = viewModel.path,
+                range = selection,
+                durationUs = viewModel.durationUs,
+                onRangeChange = { start, end -> viewModel.setSelection(start, end) },
             )
-            val selectedText = overlay as? TextOverlay
-            if (selectedText != null && overlay.id == viewModel.selectedOverlayId) {
-                TextOverlayControls(selectedText, contentColor) { viewModel.update(it) }
+
+            val defaultText = stringResource(R.string.feature_editor_text_default)
+            CutModeSection(
+                selected = viewModel.cutMode,
+                spacing = padding,
+                onSelect = viewModel::chooseCutMode,
+                onAddText = { viewModel.addTextOverlay(defaultText) },
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
+                RatioPreset.entries.forEach { preset ->
+                    FilterChip(
+                        selected = viewModel.ratioPreset == preset,
+                        onClick = { viewModel.chooseRatio(preset) },
+                        label = { Text(stringResource(ratioLabel(preset))) },
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
+                FrameMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = viewModel.frameMode == mode,
+                        onClick = { viewModel.chooseFrameMode(mode) },
+                        enabled = viewModel.ratioPreset != RatioPreset.ORIGINAL,
+                        label = { Text(stringResource(frameModeLabel(mode))) },
+                    )
+                }
+            }
+
+            SpeedSection(viewModel, contentColor, padding)
+            FlipSection(viewModel, contentColor, padding)
+
+            overlays.forEach { overlay ->
+                OverlayRow(
+                    overlay = overlay,
+                    selected = overlay.id == viewModel.selectedOverlayId,
+                    contentColor = contentColor,
+                    onSelect = { viewModel.select(if (overlay.id == viewModel.selectedOverlayId) null else overlay.id) },
+                    onRemove = { viewModel.remove(overlay.id) },
+                )
+                val selectedText = overlay as? TextOverlay
+                if (selectedText != null && overlay.id == viewModel.selectedOverlayId) {
+                    TextOverlayControls(selectedText, contentColor) { viewModel.update(it) }
+                }
             }
         }
 
+        ExportFooter(viewModel, outcome, contentColor, onOpen, Modifier.padding(start = padding, end = padding, bottom = padding))
+    }
+}
+
+@UnstableApi
+@Composable
+private fun ExportFooter(viewModel: EditorViewModel, outcome: CutOutcome, contentColor: Color, onOpen: (path: String) -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val spacing = dimensionResource(R.dimen.feature_editor_overlay_padding_horizontal)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
         val state = viewModel.exportState
         if (state is EditState.Running) {
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
@@ -164,9 +171,10 @@ internal fun EditorToolPanel(
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val status = exportStatus(state)
+        if (status != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                exportStatus(state),
+                status,
                 color = contentColor,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
@@ -179,12 +187,23 @@ internal fun EditorToolPanel(
                 else -> Unit
             }
         }
-        Button(
-            onClick = { viewModel.exportSpec()?.let { EditService.start(context, it) } },
-            enabled = viewModel.path != null && !isExporting(state) && !outcome.refused,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.feature_editor_export))
+        val note = outcomeNote(outcome)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            if (note != null) {
+                Text(
+                    note,
+                    color = if (outcome.refused) MaterialTheme.colorScheme.error else contentColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Button(
+                onClick = { viewModel.exportSpec()?.let { EditService.start(context, it) } },
+                enabled = viewModel.path != null && !isExporting(state) && !outcome.refused,
+                modifier = if (note == null) Modifier.fillMaxWidth() else Modifier,
+            ) {
+                Text(stringResource(R.string.feature_editor_export))
+            }
         }
     }
 }
@@ -203,8 +222,8 @@ private fun rememberCutOutcome(viewModel: EditorViewModel): CutOutcome {
 }
 
 @Composable
-private fun exportStatus(state: EditState): String = when (state) {
-    EditState.Idle -> stringResource(R.string.feature_editor_idle)
+private fun exportStatus(state: EditState): String? = when (state) {
+    EditState.Idle -> null
     is EditState.Running -> stringResource(R.string.feature_editor_running, (state.progress * 100).toInt())
     is EditState.Completed -> {
         val output = File(state.outputPath)
