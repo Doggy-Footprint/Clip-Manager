@@ -358,7 +358,7 @@ class FavoritesRouteTest {
         waitFor("01.mp3", "02.mp3")
         select("01.mp3")
 
-        runBarAction("삭제")
+        runBarAction("파일 삭제")
 
         waitGone("01.mp3")
         waitFor("02.mp3", "선택")
@@ -549,7 +549,7 @@ class FavoritesRouteTest {
         waitFor("a.mp4", "b.mp4")
         select("a.mp4")
 
-        runBarAction("삭제")
+        runBarAction("파일 삭제")
         waitGone("a.mp4")
         waitFor("b.mp4", "선택")
         assertFalse(clip.exists())

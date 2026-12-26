@@ -30,12 +30,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.operation.SelectionMark
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 
 private const val HEART_BACKDROP_ALPHA = 0.8f
 
 internal class ItemActions(
     val selected: Boolean,
+    val selecting: Boolean,
     val open: Boolean,
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
@@ -73,6 +75,9 @@ internal fun FavoriteTile(item: FavoriteItem, actions: ItemActions) {
             actions.onUnfavorite?.let {
                 CornerHeart(item, onClick = it, modifier = Modifier.align(Alignment.TopEnd))
             }
+            if (actions.selecting) {
+                SelectionMark(actions.selected, Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.feature_favorites_corner_heart_gap)))
+            }
         }
         Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -91,7 +96,11 @@ internal fun FavoriteRow(item: FavoriteItem, actions: ItemActions) {
                 Picture(item, Modifier.fillMaxSize(), iconSize = Dp.Unspecified)
             }
         },
-        trailingContent = actions.onUnfavorite?.let { { IconButton(onClick = it) { HeartIcon(item) } } },
+        trailingContent = when {
+            actions.selecting -> { { SelectionMark(actions.selected) } }
+            actions.onUnfavorite != null -> { { IconButton(onClick = actions.onUnfavorite) { HeartIcon(item) } } }
+            else -> null
+        },
         colors = ListItemDefaults.colors(containerColor = actions.color()),
         modifier = Modifier.itemGestures(actions),
     )

@@ -44,6 +44,7 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import kotlin.math.ceil
 
 internal const val SECTION_CHIPS_TAG = "favoriteSections"
 
@@ -95,6 +96,7 @@ internal fun FavoritesScreen(
                 SectionGrid(shelf.shown, compact, gridState) { item ->
                     ItemActions(
                         selected = item.source in selected,
+                        selecting = selectionMode && item.selectable,
                         open = item is FavoriteItem.Media && item.request == openRequest,
                         onClick = {
                             when {
@@ -117,6 +119,7 @@ internal fun FavoritesScreen(
                 onDelete = { operations.deleteOfferingShellUndo(selected) },
                 onInfo = { operations.showProperties(selected) },
                 share = selected,
+                deleteLabel = stringResource(R.string.feature_favorites_delete_files),
             )
         }
     }
@@ -170,15 +173,17 @@ private fun SectionChips(only: FavoriteSection?, onShowOnly: (FavoriteSection?) 
 
 @Composable
 private fun SectionGrid(shown: List<FavoriteItem>, compact: Boolean, gridState: LazyGridState, actionsOf: (FavoriteItem) -> ItemActions) {
+    val tileWidth = dimensionResource(R.dimen.feature_favorites_tile_min_width)
+    val rowTiles = ceil(dimensionResource(R.dimen.feature_favorites_row_min_width) / tileWidth).toInt()
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(dimensionResource(R.dimen.feature_favorites_tile_min_width)),
+        columns = GridCells.Adaptive(tileWidth),
         modifier = Modifier.fillMaxSize(),
         state = gridState,
     ) {
         shown.groupBy { it.section }.forEach { (section, items) ->
             val asRows = !compact && (section == FavoriteSection.AUDIO || section == FavoriteSection.FOLDERS)
             item(key = section.name, span = { GridItemSpan(maxLineSpan) }) { SectionHeader(section, items.size) }
-            items(items, key = { it.file.path }, span = { GridItemSpan(if (asRows) maxLineSpan else 1) }) { item ->
+            items(items, key = { it.file.path }, span = { GridItemSpan(if (asRows) minOf(rowTiles, maxLineSpan) else 1) }) { item ->
                 if (asRows) FavoriteRow(item, actionsOf(item)) else FavoriteTile(item, actionsOf(item))
             }
         }
