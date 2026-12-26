@@ -3,4 +3,20 @@
     <dimen name="feature_media_grid_compact_icon_size">40dp</dimen>
     <dimen name="feature_media_grid_image_cell_size">96dp</dimen>
     <dimen name="feature_media_grid_image_cell_spacing">4dp</dimen>
+    <dimen name="feature_media_grid_touch_target">48dp</dimen>
+    <dimen name="feature_media_grid_row_image_size">56dp</dimen>
+    <dimen name="feature_media_grid_row_gap">12dp</dimen>
+    <dimen name="feature_media_grid_heart_size">20dp</dimen>
+    <dimen name="feature_media_grid_heart_padding">4dp</dimen>
+    <dimen name="feature_media_grid_detail_icon_size">12dp</dimen>
+    <dimen name="feature_media_grid_detail_gap">2dp</dimen>
+    <dimen name="feature_media_grid_dialog_spacing">8dp</dimen>
+    <dimen name="feature_media_grid_rule_width">32dp</dimen>
+    <dimen name="feature_media_grid_folder_indent">16dp</dimen>
+    <dimen name="feature_media_grid_scrollbar_width">8dp</dimen>
+    <dimen name="feature_media_grid_scrollbar_margin">2dp</dimen>
+    <dimen name="feature_media_grid_row_min_width">300dp</dimen>
+    <dimen name="feature_media_grid_played_height">4dp</dimen>
+    <dimen name="feature_media_grid_resume_image_width">80dp</dimen>
+    <dimen name="feature_media_grid_thumbnail_size">144dp</dimen>
 </resources>

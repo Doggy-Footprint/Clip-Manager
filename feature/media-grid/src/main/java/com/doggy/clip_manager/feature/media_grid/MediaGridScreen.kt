@@ -1,28 +1,19 @@
 package com.doggy.clip_manager.feature.media_grid
 
-import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Environment
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,20 +21,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.suggestZipName
 import com.doggy.clip_manager.core.data.operation.zipBaseOf
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
@@ -52,9 +38,8 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import com.doggy.clip_manager.core.ui.RoomyGridCells
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal fun MediaEntry.toSource(): FileOperationSource =
     filePath?.let { FileOperationSource.Local(File(it)) } ?: FileOperationSource.Content(uri, displayName)
@@ -64,13 +49,19 @@ internal fun MediaGridScreen(
     uiState: MediaGridUiState,
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
-    onEntryClick: (MediaEntry) -> Unit,
+    onOpen: (MediaCard) -> Unit,
     modifier: Modifier = Modifier,
-    selectedUri: String? = null,
+    kind: MediaKind = MediaKind.VIDEO,
+    openUris: Set<String> = emptySet(),
+    viewerOpen: Boolean = false,
     operations: OperationViewModel? = null,
     zipDir: File = Environment.getExternalStorageDirectory(),
+    filter: GridFilter = GridFilter(),
+    events: GridEvents = GridEvents(),
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
-    val success = uiState as? MediaGridUiState.Success
+    val success = (uiState as? MediaGridUiState.Success)?.takeIf { permissionGranted }
+    val compact = LocalCompactSideLayer.current
 
     var enteredBefore by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -78,23 +69,40 @@ internal fun MediaGridScreen(
         enteredBefore = true
     }
 
+    success?.query?.let { StartFromTheTopWhenItChanges(it, gridState) }
+
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
-    val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by rememberSaveable { mutableStateOf(false) }
     var zipName by rememberSaveable { mutableStateOf<String?>(null) }
-    val tabName = stringResource((success?.entries?.firstOrNull()?.kind ?: MediaKind.VIDEO).tabLabel())
-    val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name, isDirectory = false) } ?: tabName
+    var choosingLabels by rememberSaveable { mutableStateOf(false) }
+    val zipBase = selected.singleOrNull()?.let { zipBaseOf(it.name, isDirectory = false) } ?: stringResource(kind.tabLabel())
 
     Column(modifier.fillMaxSize()) {
-        if (operations != null) {
+        if (operations != null && selectionMode) {
             SelectionTopBar(
-                selectionMode = selectionMode,
+                selectionMode = true,
                 count = selected.size,
                 onSelect = { operations.enterSelection() },
                 onExit = { operations.clearSelection() },
+                onSelectAll = success?.let { shown -> { operations.selectAll(shown.cards.flatMap { it.sources }) } },
             )
+        } else if (success != null) {
+            val active = filter.knownIn(success.choices)
+            GridToolbar(
+                kind = kind,
+                filter = active,
+                sort = success.query.sort,
+                layout = success.layout,
+                events = events,
+                onOpenFilter = { choosingLabels = true },
+                onSelect = operations?.let { it::enterSelection },
+                compact = compact,
+            )
+            if (active.ruleCount > 0) FilterBar(active, success.choices, compact, events.onFilter)
+            val resumable = success.resumable?.takeIf { shown -> !viewerOpen && !compact && active == GridFilter() && shown.card.files.none { it.entry.uri in openUris } }
+            if (resumable != null) ResumeRow(resumable, onOpen = { onOpen(resumable.card) }, onHide = { events.onHideResumable(resumable) })
         }
         Box(Modifier.weight(1f)) {
             when {
@@ -108,48 +116,33 @@ internal fun MediaGridScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                success.entries.isEmpty() -> EmptyState(
+                success.cards.isEmpty() -> EmptyState(
                     icon = ClipIcons.FolderOpen,
-                    title = stringResource(R.string.feature_media_grid_media_empty),
+                    title = stringResource(
+                        if (success.query.filter == GridFilter()) R.string.feature_media_grid_media_empty else R.string.feature_media_grid_no_match,
+                    ),
+                    body = success.query.filter.search?.takeUnless { it.isBlank() }?.let {
+                        stringResource(if (kind == MediaKind.AUDIO) R.string.feature_media_grid_no_match_body_audio else R.string.feature_media_grid_no_match_body)
+                    },
                 )
-                else -> {
-                    val cellSize = dimensionResource(R.dimen.feature_media_grid_image_cell_size)
-                    val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = cellSize),
-                        horizontalArrangement = Arrangement.spacedBy(spacing),
-                        verticalArrangement = Arrangement.spacedBy(spacing),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(success.entries, key = { it.uri }) { entry ->
-                            val entrySelected = entry.uri == selectedUri ||
-                                (operations != null && selected.contains(entry.toSource()))
-                            MediaGridCell(
-                                entry = entry,
-                                selected = entrySelected,
-                                onClick = {
-                                    if (operations != null && selectionMode) operations.toggle(entry.toSource()) else onEntryClick(entry)
-                                },
-                                onLongClick = operations?.let { { it.beginSelection(entry.toSource()) } },
-                            )
-                        }
-                    }
-                }
+                else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
             }
         }
-        if (operations != null) {
-            if (selectionMode) {
-                SelectionBottomBar(
-                    enabled = selected.isNotEmpty(),
-                    onCopy = { operations.stage(move = false) },
-                    onMove = { operations.stage(move = true) },
-                    onZip = { zipName = suggestZipName(zipBase, zipDir) },
-                    onDelete = { operations.delete(selected) },
-                    onInfo = { operations.showProperties(selected) },
-                    share = selected,
-                )
-            }
+        if (operations != null && selectionMode) {
+            SelectionBottomBar(
+                enabled = selected.isNotEmpty(),
+                onCopy = { operations.stage(move = false) },
+                onMove = { operations.stage(move = true) },
+                onZip = { zipName = suggestZipName(zipBase, zipDir) },
+                onDelete = { operations.deleteOfferingShellUndo(selected) },
+                onInfo = { operations.showProperties(selected) },
+                share = selected,
+            )
         }
+    }
+
+    if (choosingLabels && success != null) {
+        LabelFilterDialog(kind, filter.knownIn(success.choices), success.choices, events.onFilter, onDismiss = { choosingLabels = false })
     }
 
     if (operations != null) PropertiesHost(operations)
@@ -183,63 +176,61 @@ internal fun MediaGridScreen(
 }
 
 @Composable
-private fun MediaGridCell(
-    entry: MediaEntry,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
+private fun CardGrid(
+    shown: MediaGridUiState.Success,
+    layout: CardLayout,
+    openUris: Set<String>,
+    operations: OperationViewModel?,
+    selectionMode: Boolean,
+    selected: List<FileOperationSource>,
+    onOpen: (MediaCard) -> Unit,
+    onFavorite: ((MediaCard) -> Unit)?,
+    gridState: LazyGridState,
 ) {
     val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(spacing),
-    ) {
-        MediaThumbnailImage(entry, Modifier.fillMaxWidth().aspectRatio(1f))
-        Text(
-            entry.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = when (layout) {
+                CardLayout.GRID -> RoomyGridCells(dimensionResource(R.dimen.feature_media_grid_image_cell_size))
+                CardLayout.LIST -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_row_min_width))
+            },
+            state = gridState,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(shown.cards, key = { it.entry.uri }) { card ->
+                val sources = remember(card) { card.sources }
+                val picked = sources.all { it in selected }
+                MediaGridCell(
+                    card = card,
+                    parts = shown.parts,
+                    layout = layout,
+                    selected = card.files.any { it.entry.uri in openUris } || picked,
+                    onClick = {
+                        if (operations != null && selectionMode) operations.toggleTogether(sources, selected) else onOpen(card)
+                    },
+                    onLongClick = operations?.let { { sources.forEach(it::beginSelection) } },
+                    onFavorite = onFavorite?.takeIf { !selectionMode && card.files.all { it.entry.filePath != null } }?.let { { it(card) } },
+                    marked = picked.takeIf { selectionMode },
+                    played = shown.played[card.entry.uri],
+                )
+            }
+        }
+        FastScrollbar(gridState, Modifier.align(Alignment.TopEnd))
     }
 }
 
+private fun OperationViewModel.toggleTogether(sources: List<FileOperationSource>, selected: List<FileOperationSource>) {
+    val missing = sources.filterNot { it in selected }
+    missing.ifEmpty { sources }.forEach(::toggle)
+}
+
 @Composable
-private fun MediaThumbnailImage(entry: MediaEntry, modifier: Modifier = Modifier) {
-    val resolver = LocalContext.current.contentResolver
-    val thumbnailPx = with(LocalDensity.current) {
-        dimensionResource(R.dimen.feature_media_grid_image_cell_size).roundToPx()
-    }
-    var thumbnail: Bitmap? by remember(entry.uri) { mutableStateOf(null) }
-    LaunchedEffect(entry.uri, thumbnailPx) {
-        thumbnail = withContext(Dispatchers.IO) {
-            runCatching { loadThumbnail(resolver, Uri.parse(entry.uri), thumbnailPx) }.getOrNull()
-        }
-    }
-    val bitmap = thumbnail
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = entry.displayName,
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
-        return
-    }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = when (entry.kind) {
-                MediaKind.VIDEO -> ClipIcons.Video
-                MediaKind.AUDIO -> ClipIcons.Audio
-                MediaKind.IMAGE -> ClipIcons.Image
-            },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(dimensionResource(R.dimen.feature_media_grid_compact_icon_size)),
-        )
+private fun StartFromTheTopWhenItChanges(query: GridQuery, gridState: LazyGridState) {
+    var placedFor by remember { mutableStateOf(query) }
+    SideEffect {
+        if (placedFor != query) gridState.requestScrollToItem(0)
+        placedFor = query
     }
 }
