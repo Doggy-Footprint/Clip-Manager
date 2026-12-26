@@ -93,6 +93,7 @@ class CbzReaderTest {
             }
         }
         composeTestRule.waitForIdle()
+        tapCenter()
     }
 
     private fun dp(v: Float): Float = with(density) { v.dp.toPx() }
@@ -413,7 +414,6 @@ class CbzReaderTest {
     @Test
     fun viewerScreen_pages_topBarHasCloseControlThatCloses() {
         openTwoPageBook()
-        tapCenter()
 
         composeTestRule.onNode(hasContentDescription(CLOSE) and hasAnyAncestor(hasTestTag(TOP_BAR))).performClick()
         composeTestRule.waitForIdle()
@@ -428,8 +428,6 @@ class CbzReaderTest {
         composeTestRule.waitUntilAtLeastOneExists(badgeMatcher("1/2"), 5_000)
         composeTestRule.onAllNodes(navLabelMatcher, useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)
-        root().performTouchInput { click(center) }
-        settleTap()
         composeTestRule.onNode(hasTestTag(TOP_BAR) and (hasText("my.book") or hasAnyDescendant(hasText("my.book")))).assertExists()
         composeTestRule.onAllNodes(hasText("my.book.cbz"), useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(clickOutsideReader).assertCountEquals(0)

@@ -1,4 +1,7 @@
 <resources>
     <string name="feature_cbz_reader_right_to_left">오른쪽에서 왼쪽으로 읽기</string>
     <string name="feature_cbz_reader_page_unreadable">이 페이지를 열 수 없습니다</string>
+    <string name="feature_cbz_reader_pages">페이지 목록</string>
+    <string name="feature_cbz_reader_fullscreen">전체 화면</string>
+    <string name="feature_cbz_reader_exit_fullscreen">전체 화면 끝내기</string>
 </resources>

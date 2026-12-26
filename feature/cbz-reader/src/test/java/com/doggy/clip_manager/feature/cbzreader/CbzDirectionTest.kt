@@ -150,7 +150,6 @@ class CbzDirectionTest {
         val second = writeCbz(File(tempFolder.root, "second.cbz"), 3)
         val reopen = reader.showReopenableViewer { session -> FileOperationSource.Local(if (session == 0) first else second) }
         reader.awaitBadge("1/3")
-        reader.tapCenter()
         toggle().performClick()
         composeTestRule.waitForIdle()
 
