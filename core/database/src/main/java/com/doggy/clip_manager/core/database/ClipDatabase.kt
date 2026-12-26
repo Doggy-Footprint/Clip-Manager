@@ -14,6 +14,7 @@ import com.doggy.clip_manager.core.database.dao.RecentPlaybackDao
 import com.doggy.clip_manager.core.database.dao.TagDao
 import com.doggy.clip_manager.core.database.model.ActorEntity
 import com.doggy.clip_manager.core.database.model.AliasEntity
+import com.doggy.clip_manager.core.database.model.ArchiveEntryEntity
 import com.doggy.clip_manager.core.database.model.BookmarkEntity
 import com.doggy.clip_manager.core.database.model.CoverEntity
 import com.doggy.clip_manager.core.database.model.FavoriteEntity
@@ -45,8 +46,9 @@ import com.doggy.clip_manager.core.database.model.VoteEntity
         CoverEntity::class,
         MergeGroupEntity::class,
         MergeMemberEntity::class,
+        ArchiveEntryEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class ClipDatabase : RoomDatabase() {

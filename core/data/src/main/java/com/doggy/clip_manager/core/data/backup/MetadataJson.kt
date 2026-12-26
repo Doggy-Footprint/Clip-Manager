@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.backup
 import com.doggy.clip_manager.core.database.model.ActorEntity
 import com.doggy.clip_manager.core.database.model.ActorFiles
 import com.doggy.clip_manager.core.database.model.AliasEntity
+import com.doggy.clip_manager.core.database.model.ArchiveEntryEntity
 import com.doggy.clip_manager.core.database.model.BookmarkEntity
 import com.doggy.clip_manager.core.database.model.CoverEntity
 import com.doggy.clip_manager.core.database.model.FavoriteEntity
@@ -73,6 +74,10 @@ internal object MetadataJson {
                 )
             },
         )
+        .put(
+            "archiveEntries",
+            snapshot.archiveEntries.toArray { of("archive" to it.archiveFingerprint, "path" to it.entryPath, "fingerprint" to it.entryKey) },
+        )
         .toString()
 
     fun read(json: String): ParsedBackup = try {
@@ -112,6 +117,9 @@ internal object MetadataJson {
         groups = root.objects("groups") { GroupedFiles(kind(), strings("files")) },
         recents = root.objects("recents") {
             RecentPlaybackEntity(getString("path"), getLong("position"), getLong("playedAt"), stringOrNull("fingerprint"))
+        },
+        archiveEntries = if (!root.has("archiveEntries")) emptyList() else root.objects("archiveEntries") {
+            ArchiveEntryEntity(getString("archive"), getString("path"), getString("fingerprint"))
         },
     )
 

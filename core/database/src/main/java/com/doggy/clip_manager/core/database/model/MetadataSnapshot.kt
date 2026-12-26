@@ -20,4 +20,5 @@ data class MetadataSnapshot(
     val covers: List<CoverEntity>,
     val groups: List<GroupedFiles>,
     val recents: List<RecentPlaybackEntity>,
+    val archiveEntries: List<ArchiveEntryEntity>,
 )

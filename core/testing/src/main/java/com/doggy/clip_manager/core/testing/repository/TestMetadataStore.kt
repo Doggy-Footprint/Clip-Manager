@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.testing.repository
 import com.doggy.clip_manager.core.model.Actor
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.FileInfo
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MergeGroup
 import com.doggy.clip_manager.core.model.Tag
@@ -25,6 +26,7 @@ internal data class StoredMetadata(
     val aliases: Map<String, String> = emptyMap(),
     val covers: Map<String, String> = emptyMap(),
     val groups: List<MergeGroup> = emptyList(),
+    val archived: Map<FileOperationSource.Archived, String> = emptyMap(),
 ) {
     fun infoOf(fingerprint: String) = FileInfo(
         fingerprint = fingerprint,

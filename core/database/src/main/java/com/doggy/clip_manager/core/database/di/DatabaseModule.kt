@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.doggy.clip_manager.core.database.ClipDatabase
 import com.doggy.clip_manager.core.database.MIGRATION_1_2
 import com.doggy.clip_manager.core.database.MIGRATION_2_3
+import com.doggy.clip_manager.core.database.MIGRATION_3_4
 import com.doggy.clip_manager.core.database.dao.ActorDao
 import com.doggy.clip_manager.core.database.dao.BookmarkDao
 import com.doggy.clip_manager.core.database.dao.FavoriteDao
@@ -29,7 +30,7 @@ internal object DatabaseModule {
     @Singleton
     fun providesClipDatabase(@ApplicationContext context: Context): ClipDatabase =
         Room.databaseBuilder(context, ClipDatabase::class.java, "clip-database")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     @Provides

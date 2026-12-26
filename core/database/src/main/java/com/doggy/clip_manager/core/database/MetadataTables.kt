@@ -18,6 +18,7 @@ internal enum class FingerprintTable(
     ALIAS("alias", "name"),
     COVER("cover", "path"),
     MERGE_MEMBER("merge_member", "group_id, position"),
+    ARCHIVE_ENTRY("archive_entry", "entry_path, entry_key"),
     ;
 
     val copy: String

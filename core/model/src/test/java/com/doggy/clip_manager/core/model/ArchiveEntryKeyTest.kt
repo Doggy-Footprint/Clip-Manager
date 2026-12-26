@@ -59,4 +59,11 @@ class ArchiveEntryKeyTest {
     fun key_readsACrcThatWasWidenedFromASignedIntTheSameWay() {
         assertEquals(archiveEntryKey(0xFFFFFFFEL, 3), archiveEntryKey(-2L, 3))
     }
+
+    @Test
+    fun key_tellsWhetherAnEntryHasItsSize() {
+        val key = archiveEntryKey(crc = 7, size = 1_234)
+        assertEquals(listOf(1_234L), listOf(1_234L, 234L, 1_235L, 0L).filter { isArchiveEntryKeyOf(key, it) })
+        assertFalse(isArchiveEntryKeyOf("some fingerprint:1234", 1_234))
+    }
 }

@@ -4,6 +4,7 @@ import android.database.SQLException
 import com.doggy.clip_manager.core.data.backup.MetadataImport
 import com.doggy.clip_manager.core.database.ClipDatabase
 import com.doggy.clip_manager.core.model.FileInfo
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.RecentPlayback
@@ -76,6 +77,7 @@ class MetadataBackupTest {
         db.actorRepository().attach(listOf(fingerprint), listOf(db.actorRepository().create(named("Kim \"K\" 민"))).map { it.id })
         info.setFavorite(listOf(fingerprint), MediaKind.IMAGE, true)
         info.setFavoriteFolder("/pictures", true)
+        info.rememberInArchive(FileOperationSource.Archived(originalFile, "inside.jpg"), fingerprint)
         info.setAlias(fingerprint, "Holiday\n1")
         info.setCover(fingerprint, "/covers/1.gif")
         info.vote(listOf(fingerprint), VoteSide.LIKE, VoteStep.PLUS_TEN)

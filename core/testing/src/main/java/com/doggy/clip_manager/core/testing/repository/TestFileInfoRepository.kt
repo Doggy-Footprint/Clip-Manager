@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.testing.repository
 
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.model.FileInfo
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.VoteSide
@@ -17,6 +18,13 @@ class TestFileInfoRepository(private val store: TestMetadataStore = TestMetadata
         store.state.map { state -> state.fingerprints.mapValues { state.infoOf(it.value) } }
 
     override fun observe(fingerprint: String): Flow<FileInfo> = store.state.map { it.infoOf(fingerprint) }
+
+    override fun observeFavoritesInArchives(): Flow<Map<FileOperationSource.Archived, FileInfo>> =
+        store.state.map { state -> state.archived.filterValues { it in state.favorites }.mapValues { state.infoOf(it.value) } }
+
+    override suspend fun rememberInArchive(entry: FileOperationSource.Archived, fingerprint: String) = store.change {
+        copy(archived = archived + (FileOperationSource.Archived(entry.archive, entry.path.trim('/')) to fingerprint))
+    }
 
     override suspend fun reconcile(files: Collection<FileStamp>) {
         reconciled += files

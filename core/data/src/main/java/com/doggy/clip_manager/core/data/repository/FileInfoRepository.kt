@@ -9,6 +9,7 @@ import com.doggy.clip_manager.core.database.model.FavoriteEntity
 import com.doggy.clip_manager.core.database.model.FavoriteFolderEntity
 import com.doggy.clip_manager.core.database.model.asExternalModel
 import com.doggy.clip_manager.core.model.FileInfo
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.VoteSide
@@ -17,12 +18,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import java.io.File
 import javax.inject.Inject
 
 interface FileInfoRepository {
     fun observeByPath(): Flow<Map<String, FileInfo>>
 
     fun observe(fingerprint: String): Flow<FileInfo>
+
+    fun observeFavoritesInArchives(): Flow<Map<FileOperationSource.Archived, FileInfo>>
+
+    suspend fun rememberInArchive(entry: FileOperationSource.Archived, fingerprint: String)
 
     suspend fun reconcile(files: Collection<FileStamp>)
 
@@ -51,6 +57,15 @@ internal class OfflineFileInfoRepository @Inject constructor(
         dao.observeByPath().map { rows -> rows.associate { it.path to it.info.asExternalModel() } }.flowOn(Dispatchers.Default)
 
     override fun observe(fingerprint: String): Flow<FileInfo> = dao.observe(fingerprint).map { it.asExternalModel() }
+
+    override fun observeFavoritesInArchives(): Flow<Map<FileOperationSource.Archived, FileInfo>> = dao.observeFavoritesInArchives()
+        .map { rows -> rows.associate { FileOperationSource.Archived(File(it.archivePath), it.entryPath) to it.info.asExternalModel() } }
+        .flowOn(Dispatchers.Default)
+
+    override suspend fun rememberInArchive(entry: FileOperationSource.Archived, fingerprint: String) {
+        val archive = identities.resolve(entry.archive.absolutePath) ?: return
+        dao.rememberInArchive(archive, entry.path.trim('/'), fingerprint)
+    }
 
     override suspend fun reconcile(files: Collection<FileStamp>) = identities.reconcile(files)
 

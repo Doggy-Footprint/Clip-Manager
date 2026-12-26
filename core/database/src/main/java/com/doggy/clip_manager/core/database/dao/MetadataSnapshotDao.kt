@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.database.ClipDatabase
 import com.doggy.clip_manager.core.database.model.ActorEntity
 import com.doggy.clip_manager.core.database.model.ActorFiles
 import com.doggy.clip_manager.core.database.model.AliasEntity
+import com.doggy.clip_manager.core.database.model.ArchiveEntryEntity
 import com.doggy.clip_manager.core.database.model.BookmarkEntity
 import com.doggy.clip_manager.core.database.model.CoverEntity
 import com.doggy.clip_manager.core.database.model.FavoriteEntity
@@ -71,6 +72,9 @@ abstract class MetadataSnapshotDao(private val database: ClipDatabase) {
     @Query("SELECT * FROM recent_playback ORDER BY path")
     protected abstract suspend fun recents(): List<RecentPlaybackEntity>
 
+    @Query("SELECT * FROM archive_entry WHERE entry_key IN (SELECT fingerprint FROM favorite) ORDER BY fingerprint, entry_path")
+    protected abstract suspend fun favoritesInArchives(): List<ArchiveEntryEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun addContents(contents: List<FileContentEntity>)
 
@@ -82,6 +86,9 @@ abstract class MetadataSnapshotDao(private val database: ClipDatabase) {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun addCovers(covers: List<CoverEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun addArchiveEntries(entries: List<ArchiveEntryEntity>)
 
     @Upsert
     protected abstract suspend fun replaceVotes(votes: List<VoteEntity>)
@@ -121,6 +128,7 @@ abstract class MetadataSnapshotDao(private val database: ClipDatabase) {
             covers = covers(),
             groups = groups().map { it.asExternalModel() }.map { GroupedFiles(it.kind, it.fingerprints) },
             recents = recents(),
+            archiveEntries = favoritesInArchives(),
         )
     }
 
@@ -130,6 +138,7 @@ abstract class MetadataSnapshotDao(private val database: ClipDatabase) {
         addFavorites(snapshot.favorites)
         addFavoriteFolders(snapshot.favoriteFolders)
         addCovers(snapshot.covers)
+        addArchiveEntries(snapshot.archiveEntries)
         replaceVotes(snapshot.votes)
         replaceAliases(snapshot.aliases)
         for (bookmark in snapshot.bookmarks) {

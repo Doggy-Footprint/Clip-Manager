@@ -34,6 +34,12 @@ data class PathInfoRow(
     @Embedded val info: FileInfoRow,
 )
 
+data class ArchivedInfoRow(
+    @ColumnInfo(name = "archive_path") val archivePath: String,
+    @ColumnInfo(name = "entry_path") val entryPath: String,
+    @Embedded val info: FileInfoRow,
+)
+
 private val TAG_ORDER = compareByDescending<TagEntity> { it.starred }.thenBy { it.matchKey }.thenBy { it.gender }
 
 fun FileInfoRow.asExternalModel() = FileInfo(

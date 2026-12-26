@@ -52,6 +52,7 @@ class MigrationV2ToV3Test {
     private fun opened(): ClipDatabase {
         migrated().close()
         return Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), ClipDatabase::class.java, name)
+            .addMigrations(MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
     }

@@ -48,6 +48,16 @@ val MIGRATION_2_3: Migration = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `archive_entry` (`fingerprint` TEXT NOT NULL, `entry_path` TEXT NOT NULL, " +
+                "`entry_key` TEXT NOT NULL, PRIMARY KEY(`fingerprint`, `entry_path`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_archive_entry_entry_key` ON `archive_entry` (`entry_key`)")
+    }
+}
+
 private val LABEL_AND_DETAIL_TABLES = listOf(
     "CREATE TABLE IF NOT EXISTS `file_content` (`fingerprint` TEXT NOT NULL, `size` INTEGER NOT NULL, PRIMARY KEY(`fingerprint`))",
     "CREATE TABLE IF NOT EXISTS `favorite_folder` (`path` TEXT NOT NULL, PRIMARY KEY(`path`))",
