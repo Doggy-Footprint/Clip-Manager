@@ -32,13 +32,19 @@ internal val gridJson = Json {
 internal data class CardParts(val thumbnail: Boolean = true, val name: Boolean = true, val size: Boolean = true)
 
 @Serializable
+internal enum class CardLayout { GRID, LIST }
+
+@Serializable
 internal data class MediaGridSettings(
     val sorts: Map<MediaKind, SortOrder> = emptyMap(),
+    val layouts: Map<MediaKind, CardLayout> = emptyMap(),
     val folders: Map<MediaKind, Set<String>> = emptyMap(),
     val card: CardParts = CardParts(),
     val lastOpened: Map<MediaKind, String> = emptyMap(),
 ) {
     fun sortOf(kind: MediaKind): SortOrder = sorts[kind] ?: SortOrder.startingFor(kind)
+
+    fun layoutOf(kind: MediaKind): CardLayout = layouts[kind] ?: CardLayout.GRID
 
     fun foldersOf(kind: MediaKind): Set<String> = folders[kind].orEmpty()
 
@@ -51,6 +57,7 @@ internal data class MediaGridSettings(
 
     fun takingIn(backup: MediaGridSettings): MediaGridSettings = copy(
         sorts = sorts + backup.sorts,
+        layouts = layouts + backup.layouts,
         folders = (folders.keys + backup.folders.keys).associateWith { kind ->
             foldersOf(kind) + backup.foldersOf(kind).filter { it.startsWith('/') }.map(::folderPath)
         },

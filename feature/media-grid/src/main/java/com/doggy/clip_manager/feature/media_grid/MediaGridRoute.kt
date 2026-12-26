@@ -96,6 +96,7 @@ internal fun MediaGridRoute(
             events = GridEvents(
                 onFilter = { change -> viewModel.changeFilter(kind, change) },
                 onSort = { viewModel.chooseSort(kind, it) },
+                onLayout = { viewModel.chooseLayout(kind, it) },
                 onFavorite = { card -> viewModel.toggleFavorite(card) { operations.filesChanged(favoriteFailed) } },
             ),
             gridState = gridState,

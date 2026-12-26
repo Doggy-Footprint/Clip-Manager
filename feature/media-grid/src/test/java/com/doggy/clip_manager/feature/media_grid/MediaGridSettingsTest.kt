@@ -33,11 +33,12 @@ class MediaGridSettingsTest {
     }
 
     @Test
-    fun backup_bringsSortCardAndFoldersToAnotherInstall() = runTest {
+    fun backup_bringsSortLayoutCardAndFoldersToAnotherInstall() = runTest {
         val exported = MediaGridBackup(
             storeWith(
                 MediaGridSettings(
                     sorts = mapOf(MediaKind.VIDEO to SortOrder(GridSort.SIZE, descending = true)),
+                    layouts = mapOf(MediaKind.VIDEO to CardLayout.LIST),
                     folders = mapOf(MediaKind.VIDEO to setOf(movies)),
                     card = CardParts(size = false),
                     lastOpened = mapOf(MediaKind.VIDEO to "$movies/a.mp4"),
@@ -47,6 +48,7 @@ class MediaGridSettingsTest {
         val here = storeWith(
             MediaGridSettings(
                 sorts = mapOf(MediaKind.VIDEO to SortOrder(GridSort.NAME), MediaKind.AUDIO to SortOrder(GridSort.LENGTH)),
+                layouts = mapOf(MediaKind.VIDEO to CardLayout.GRID, MediaKind.AUDIO to CardLayout.LIST),
                 folders = mapOf(MediaKind.VIDEO to setOf(trip), MediaKind.AUDIO to setOf(music)),
                 lastOpened = mapOf(MediaKind.VIDEO to "$trip/b.mp4"),
             ),
@@ -57,6 +59,7 @@ class MediaGridSettingsTest {
         assertEquals(
             MediaGridSettings(
                 sorts = mapOf(MediaKind.VIDEO to SortOrder(GridSort.SIZE, descending = true), MediaKind.AUDIO to SortOrder(GridSort.LENGTH)),
+                layouts = mapOf(MediaKind.VIDEO to CardLayout.LIST, MediaKind.AUDIO to CardLayout.LIST),
                 folders = mapOf(MediaKind.VIDEO to setOf(trip, movies), MediaKind.AUDIO to setOf(music)),
                 card = CardParts(size = false),
                 lastOpened = mapOf(MediaKind.VIDEO to "$trip/b.mp4"),

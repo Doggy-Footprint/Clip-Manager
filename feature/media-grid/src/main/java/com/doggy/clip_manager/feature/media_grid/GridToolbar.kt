@@ -14,9 +14,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,6 +58,7 @@ internal const val GRID_SEARCH_FIELD_TAG = "gridSearchField"
 internal class GridEvents(
     val onFilter: ((GridFilter) -> GridFilter) -> Unit = {},
     val onSort: (GridSort) -> Unit = {},
+    val onLayout: (CardLayout) -> Unit = {},
     val onFavorite: ((MediaCard) -> Unit)? = null,
 )
 
@@ -64,6 +67,7 @@ internal fun GridToolbar(
     kind: MediaKind,
     filter: GridFilter,
     sort: SortOrder,
+    layout: CardLayout,
     events: GridEvents,
     onOpenFilter: () -> Unit,
     onSelect: (() -> Unit)?,
@@ -86,6 +90,7 @@ internal fun GridToolbar(
             SearchButton(events)
             filterButton()
             SortMenu(kind, sort, events.onSort, iconOnly = false)
+            LayoutToggle(layout, events.onLayout)
             Spacer(Modifier.weight(1f))
             if (onSelect != null) TextButton(onClick = onSelect) { Text(stringResource(R.string.feature_media_grid_select), maxLines = 1) }
         }
@@ -101,6 +106,18 @@ internal fun GridToolbar(
             SearchField(search, events, Modifier.weight(1f))
             filterButton()
             SortMenu(kind, sort, events.onSort, iconOnly = true)
+        }
+    }
+}
+
+@Composable
+private fun LayoutToggle(layout: CardLayout, onLayout: (CardLayout) -> Unit) {
+    when (layout) {
+        CardLayout.GRID -> IconButton(onClick = { onLayout(CardLayout.LIST) }) {
+            Icon(Icons.AutoMirrored.Rounded.ViewList, contentDescription = stringResource(R.string.feature_media_grid_layout_list))
+        }
+        CardLayout.LIST -> IconButton(onClick = { onLayout(CardLayout.GRID) }) {
+            Icon(Icons.Rounded.GridView, contentDescription = stringResource(R.string.feature_media_grid_layout_grid))
         }
     }
 }

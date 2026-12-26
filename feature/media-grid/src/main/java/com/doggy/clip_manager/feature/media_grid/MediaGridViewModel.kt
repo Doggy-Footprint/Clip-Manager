@@ -39,6 +39,7 @@ internal sealed interface MediaGridUiState {
         val query: GridQuery = GridQuery(),
         val choices: LabelChoices = LabelChoices(),
         val parts: CardParts = CardParts(),
+        val layout: CardLayout = CardLayout.GRID,
     ) : MediaGridUiState
 }
 
@@ -77,10 +78,10 @@ internal class MediaGridViewModel @Inject constructor(
         val labelled = combine(arranged, tags.observeTags(kind), actors.observeActors()) { all, tagUses, actorUses ->
             all.copy(choices = labelChoices(all.cards, tagUses, actorUses))
         }
-        val parts = store.settings.map { it.card }.distinctUntilChanged()
-        return combine(labelled, filters.getValue(kind), parts) { all, filter, shownParts ->
+        val looks = store.settings.map { it.card to it.layoutOf(kind) }.distinctUntilChanged()
+        return combine(labelled, filters.getValue(kind), looks) { all, filter, (parts, layout) ->
             val known = filter.knownIn(all.choices)
-            all.copy(cards = all.cards.matching(known), query = all.query.copy(filter = known), parts = shownParts)
+            all.copy(cards = all.cards.matching(known), query = all.query.copy(filter = known), parts = parts, layout = layout)
         }.flowOn(Dispatchers.Default)
     }
 
@@ -104,6 +105,10 @@ internal class MediaGridViewModel @Inject constructor(
 
     fun chooseSort(kind: MediaKind, key: GridSort) {
         viewModelScope.launch { store.update { it.choosingSort(kind, key) } }
+    }
+
+    fun chooseLayout(kind: MediaKind, layout: CardLayout) {
+        viewModelScope.launch { store.update { it.copy(layouts = it.layouts + (kind to layout)) } }
     }
 
     fun toggleFavorite(card: MediaCard, onUnreadable: () -> Unit) {

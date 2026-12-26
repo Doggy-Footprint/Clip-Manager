@@ -85,8 +85,14 @@ class MediaGridScreenshotTest {
     }
 
     @Composable
-    private fun Grid(filter: GridFilter = GridFilter(), parts: CardParts = CardParts(), kind: MediaKind = MediaKind.VIDEO) = MediaGridScreen(
-        uiState = MediaGridUiState.Success(cards(), GridQuery(filter, SortOrder.startingFor(kind)), choices, parts),
+    private fun Grid(
+        filter: GridFilter = GridFilter(),
+        parts: CardParts = CardParts(),
+        kind: MediaKind = MediaKind.VIDEO,
+        layout: CardLayout = CardLayout.GRID,
+        cards: List<MediaCard> = cards(),
+    ) = MediaGridScreen(
+        uiState = MediaGridUiState.Success(cards, GridQuery(filter, SortOrder.startingFor(kind)), choices, parts, layout),
         permissionGranted = true,
         onRequestPermission = {},
         onOpen = {},
@@ -116,6 +122,16 @@ class MediaGridScreenshotTest {
 
     @Test
     fun cardsWithoutThumbnails() = captureSide("cards_text", DpSize(311.dp, 387.dp)) { Grid(parts = CardParts(thumbnail = false)) }
+
+    private val longName = MediaCard(mediaEntry("2024-08-15 강릉 바다 여행 둘째 날 오후 드론 촬영 원본 part 07.mp4", sizeBytes = 2_100_000_000, lengthMs = 1_805_000))
+
+    @Test
+    fun list_onAPhone() = captureSide("list_phone", DpSize(360.dp, 560.dp)) { Grid(layout = CardLayout.LIST, cards = cards() + longName) }
+
+    @Test
+    fun list_inTheDarkWithoutThumbnails() = captureSide("list_text_dark", DpSize(311.dp, 387.dp), dark = true) {
+        Grid(layout = CardLayout.LIST, parts = CardParts(thumbnail = false), cards = cards() + longName)
+    }
 
     @Test
     fun search_onANarrowSide() = captureSide("search_narrow", DpSize(288.dp, 387.dp)) { Grid(narrowed.copy(search = "바다 여행")) }

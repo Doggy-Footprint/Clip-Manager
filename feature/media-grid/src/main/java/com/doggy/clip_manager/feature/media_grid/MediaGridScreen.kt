@@ -59,6 +59,7 @@ internal fun MediaGridScreen(
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val success = (uiState as? MediaGridUiState.Success)?.takeIf { permissionGranted }
+    val compact = LocalCompactSideLayer.current
 
     var enteredBefore by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -86,11 +87,11 @@ internal fun MediaGridScreen(
             )
         } else if (success != null) {
             val active = filter.knownIn(success.choices)
-            val compact = LocalCompactSideLayer.current
             GridToolbar(
                 kind = kind,
                 filter = active,
                 sort = success.query.sort,
+                layout = success.layout,
                 events = events,
                 onOpenFilter = { choosingLabels = true },
                 onSelect = operations?.let { it::enterSelection },
@@ -116,7 +117,7 @@ internal fun MediaGridScreen(
                         if (success.query.filter == GridFilter()) R.string.feature_media_grid_media_empty else R.string.feature_media_grid_no_match,
                     ),
                 )
-                else -> CardGrid(success, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
+                else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
             }
         }
         if (operations != null && selectionMode) {
@@ -169,6 +170,7 @@ internal fun MediaGridScreen(
 @Composable
 private fun CardGrid(
     shown: MediaGridUiState.Success,
+    layout: CardLayout,
     openUris: Set<String>,
     operations: OperationViewModel?,
     selectionMode: Boolean,
@@ -180,7 +182,10 @@ private fun CardGrid(
     val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_image_cell_size)),
+            columns = when (layout) {
+                CardLayout.GRID -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_image_cell_size))
+                CardLayout.LIST -> GridCells.Fixed(1)
+            },
             state = gridState,
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalArrangement = Arrangement.spacedBy(spacing),
@@ -191,6 +196,7 @@ private fun CardGrid(
                 MediaGridCell(
                     card = card,
                     parts = shown.parts,
+                    layout = layout,
                     selected = card.files.any { it.entry.uri in openUris } || sources.all { it in selected },
                     onClick = {
                         if (operations != null && selectionMode) operations.toggleTogether(sources, selected) else onOpen(card)

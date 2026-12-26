@@ -41,6 +41,7 @@ private const val HEART_BACKDROP_ALPHA = 0.6f
 internal fun MediaGridCell(
     card: MediaCard,
     parts: CardParts,
+    layout: CardLayout,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
@@ -48,15 +49,22 @@ internal fun MediaGridCell(
 ) {
     val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     val title = cardTitle(card)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .semantics { if (selected) this.selected = true }
-            .padding(spacing),
-    ) {
-        val heart: @Composable (Modifier) -> Unit = { modifier -> if (onFavorite != null) FavoriteButton(card, title, onFavorite, modifier) }
+    val behavior = Modifier
+        .fillMaxWidth()
+        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        .semantics { if (selected) this.selected = true }
+        .padding(spacing)
+    val heart: @Composable (Modifier) -> Unit = { modifier -> if (onFavorite != null) FavoriteButton(card, title, onFavorite, modifier) }
+    when (layout) {
+        CardLayout.GRID -> CardTile(card, title, parts, heart, behavior)
+        CardLayout.LIST -> CardRow(card, title, parts, heart, behavior)
+    }
+}
+
+@Composable
+private fun CardTile(card: MediaCard, title: String, parts: CardParts, heart: @Composable (Modifier) -> Unit, modifier: Modifier) {
+    Column(modifier) {
         if (parts.thumbnail) {
             Box {
                 CardImage(card, title, Modifier.fillMaxWidth().aspectRatio(1f))
@@ -67,7 +75,7 @@ internal fun MediaGridCell(
                 Modifier.fillMaxWidth().heightIn(min = dimensionResource(R.dimen.feature_media_grid_touch_target)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(card.kind.icon(), contentDescription = title.takeUnless { parts.name }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                KindIcon(card, title, parts)
                 Spacer(Modifier.weight(1f))
                 heart(Modifier)
             }
@@ -82,6 +90,38 @@ internal fun MediaGridCell(
         }
         CardDetails(card, parts)
     }
+}
+
+@Composable
+private fun CardRow(card: MediaCard, title: String, parts: CardParts, heart: @Composable (Modifier) -> Unit, modifier: Modifier) {
+    Row(
+        modifier.heightIn(min = dimensionResource(R.dimen.feature_media_grid_touch_target)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_row_gap)),
+    ) {
+        if (parts.thumbnail) {
+            CardImage(card, title, Modifier.size(dimensionResource(R.dimen.feature_media_grid_row_image_size)))
+        } else {
+            KindIcon(card, title, parts)
+        }
+        Column(Modifier.weight(1f)) {
+            if (parts.name) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (card.otherFiles > 0) 1 else 2,
+                    overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                )
+            }
+            CardDetails(card, parts)
+        }
+        heart(Modifier)
+    }
+}
+
+@Composable
+private fun KindIcon(card: MediaCard, title: String, parts: CardParts) {
+    Icon(card.kind.icon(), contentDescription = title.takeUnless { parts.name }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

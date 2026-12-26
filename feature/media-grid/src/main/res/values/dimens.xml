@@ -4,6 +4,8 @@
     <dimen name="feature_media_grid_image_cell_size">96dp</dimen>
     <dimen name="feature_media_grid_image_cell_spacing">4dp</dimen>
     <dimen name="feature_media_grid_touch_target">48dp</dimen>
+    <dimen name="feature_media_grid_row_image_size">56dp</dimen>
+    <dimen name="feature_media_grid_row_gap">12dp</dimen>
     <dimen name="feature_media_grid_heart_size">20dp</dimen>
     <dimen name="feature_media_grid_heart_padding">4dp</dimen>
     <dimen name="feature_media_grid_detail_icon_size">12dp</dimen>
