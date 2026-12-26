@@ -47,7 +47,24 @@ internal fun soundFilesIn(folder: File): List<File> = folder.listFiles().orEmpty
     .filter { it.extension.lowercase() in FOLDER_SOUND_EXTENSIONS && !it.name.startsWith('.') && it.isFile }
     .sortedWith(compareBy(NaturalOrder) { it.name })
 
-private data class ExportItem(val source: File, val skipIfSaved: Boolean)
+private fun namesThatDifferOnlyInTheirExtension(sounds: List<File>): Set<String> =
+    sounds.groupBy { it.nameWithoutExtension.lowercase() }.values.filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.name }
+
+private class ExportItem(val source: File, format: ExportFormat, inFull: Set<String>, val skipIfSaved: Boolean) {
+    val fullName = "${source.name}.${format.extension}"
+    val name = if (source.name in inFull) fullName else "${source.nameWithoutExtension}.${format.extension}"
+}
+
+private fun ExportRequest.items(): List<ExportItem> = sources.flatMap { source ->
+    if (source.isDirectory) {
+        val sounds = soundFilesIn(source)
+        val inFull = namesThatDifferOnlyInTheirExtension(sounds)
+        sounds.map { ExportItem(it, format, inFull, skipIfSaved = true) }
+    } else {
+        val beside = if (format == ExportFormat.MP3) source.absoluteFile.parentFile?.let(::soundFilesIn).orEmpty() else emptyList()
+        listOf(ExportItem(source, format, namesThatDifferOnlyInTheirExtension(beside), skipIfSaved = false))
+    }
+}
 
 @Singleton
 internal class ExportJobs @Inject constructor(
@@ -88,9 +105,7 @@ internal class ExportJobs @Inject constructor(
     }
 
     private fun saveAll(request: ExportRequest): ExportSummary {
-        val items = request.sources.flatMap { source ->
-            if (source.isDirectory) soundFilesIn(source).map { ExportItem(it, skipIfSaved = true) } else listOf(ExportItem(source, skipIfSaved = false))
-        }
+        val items = request.items()
         var summary = ExportSummary(request.format)
         items.forEachIndexed { position, item ->
             if (stopping) return summary.copy(cancelled = true)
@@ -106,12 +121,11 @@ internal class ExportJobs @Inject constructor(
 
     private fun save(item: ExportItem, request: ExportRequest, summary: ExportSummary): ExportSummary {
         val folder = item.source.absoluteFile.parentFile ?: throw IOException("${item.source} has no folder")
-        val name = "${item.source.nameWithoutExtension}.${request.format.extension}"
-        if (item.skipIfSaved && name in namesIn(folder)) return summary.copy(skipped = summary.skipped + 1)
+        if (item.skipIfSaved && namesIn(folder).let { item.name in it || item.fullName in it }) return summary.copy(skipped = summary.skipped + 1)
         return pending.use(folder) { unfinished ->
             when (val status = write(item.source, request, unfinished)) {
                 ExportStatus.DONE -> {
-                    val saved = saveUnderFreeName(unfinished, folder, name, item.skipIfSaved)
+                    val saved = saveUnderFreeName(unfinished, folder, item.name, item.skipIfSaved)
                     if (saved != null) summary.copy(saved = summary.saved + saved) else summary.copy(skipped = summary.skipped + 1)
                 }
                 ExportStatus.CANCELLED -> summary.copy(cancelled = true)

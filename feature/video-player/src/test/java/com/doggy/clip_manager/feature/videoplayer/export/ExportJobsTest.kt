@@ -123,8 +123,62 @@ class ExportJobsTest {
     }
 
     @Test
+    fun aWavAndAnMp4OfTheSameName_areEachSavedUnderTheirWholeName() {
+        listOf("a.wav", "A.mp4", "b.wav").forEach { file(it) }
+        val before = contentsOf(movies)
+
+        val summary = export(ExportFormat.MP3, movies)
+
+        assertEquals(0, summary.skipped)
+        assertEquals(
+            before + mapOf("a.wav.mp3" to "made from a.wav", "A.mp4.mp3" to "made from A.mp4", "b.mp3" to "made from b.wav"),
+            contentsOf(movies),
+        )
+    }
+
+    @Test
+    fun aSecondFileOfTheSameName_isSavedEvenIfTheFirstHasAnMp3() {
+        file("a.wav")
+        export(ExportFormat.MP3, movies)
+        jobs.consumeSummary()
+        file("a.mp4")
+
+        val summary = export(ExportFormat.MP3, movies)
+
+        assertEquals(setOf("a.wav.mp3", "a.mp4.mp3"), summary.saved.map { it.name }.toSet())
+        assertEquals("made from a.wav", File(movies, "a.mp3").readText())
+    }
+
+    @Test
+    fun aFileLeftAlone_isNotConvertedAgainUnderItsShortName() {
+        file("a.wav")
+        val video = file("a.mp4")
+        export(ExportFormat.MP3, movies)
+        jobs.consumeSummary()
+        video.delete()
+        val after = contentsOf(movies)
+
+        assertEquals(ExportSummary(ExportFormat.MP3, skipped = 1), export(ExportFormat.MP3, movies))
+        assertEquals(after, contentsOf(movies))
+    }
+
+    @Test
+    fun oneVideoBesideAWavOfItsName_isSavedUnderItsWholeName() {
+        val video = file("a.mp4")
+        file("a.wav")
+        val other = file("a.mkv")
+
+        assertEquals(listOf("a.mp4.mp3"), export(ExportFormat.MP3, video).saved.map { it.name })
+        jobs.consumeSummary()
+        assertEquals(listOf("a.mp3"), export(ExportFormat.MP3, other).saved.map { it.name })
+        jobs.consumeSummary()
+        assertEquals(listOf("a.gif"), export(ExportFormat.GIF, video).saved.map { it.name })
+    }
+
+    @Test
     fun convertingAFolderAgain_changesNothing() {
         file("a.wav")
+        file("a.mp4")
         file("b.mp4")
         export(ExportFormat.MP3, movies)
         val after = contentsOf(movies)
@@ -132,7 +186,7 @@ class ExportJobsTest {
 
         val again = export(ExportFormat.MP3, movies)
 
-        assertEquals(ExportSummary(ExportFormat.MP3, skipped = 2), again)
+        assertEquals(ExportSummary(ExportFormat.MP3, skipped = 3), again)
         assertEquals(after, contentsOf(movies))
     }
 
