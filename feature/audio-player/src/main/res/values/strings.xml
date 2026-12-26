@@ -1,6 +1,7 @@
 <resources>
     <string name="feature_audio_player_open_failed">파일을 열 수 없습니다</string>
     <string name="feature_audio_player_play">재생</string>
+    <string name="feature_audio_player_opening">여는 중</string>
     <string name="feature_audio_player_pause">일시정지</string>
     <string name="feature_audio_player_artwork">앨범 아트</string>
     <string name="feature_audio_player_artwork_number">앨범 아트 %1$d/%2$d</string>

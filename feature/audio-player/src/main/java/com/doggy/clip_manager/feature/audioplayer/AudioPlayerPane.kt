@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
@@ -28,10 +29,14 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -39,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.FileOperationSource
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 private val SHORT_PANE = 400.dp
 private val SHORT_PANE_WITH_LINES = 560.dp
@@ -48,6 +55,7 @@ private val SHORT_PANE_WITHOUT_ITS_LINES = 300.dp
 private val SHORT_ART = 64.dp
 private val SHORT_ART_LEAVING_ROOM_FOR_LINES = 48.dp
 private val NARROW_PANE = 320.dp
+private val OPENING_NOTICE_DELAY = 400.milliseconds
 
 internal data class AudioPaneState(
     val fileName: String,
@@ -234,10 +242,27 @@ private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
 
 @Composable
 internal fun PlayPauseIcon(playback: PlaybackState, modifier: Modifier = Modifier) {
+    if (takesLong(playback == PlaybackState.Preparing)) {
+        val opening = stringResource(R.string.feature_audio_player_opening)
+        CircularProgressIndicator(modifier.size(24.dp).semantics { contentDescription = opening })
+        return
+    }
     val playing = playback is PlaybackState.Playing
     Icon(
         if (playing) ClipIcons.Pause else ClipIcons.Play,
         contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
         modifier = modifier,
     )
+}
+
+@Composable
+private fun takesLong(waiting: Boolean): Boolean {
+    val shown by produceState(false, waiting) {
+        value = false
+        if (waiting) {
+            delay(OPENING_NOTICE_DELAY)
+            value = true
+        }
+    }
+    return shown && waiting
 }
