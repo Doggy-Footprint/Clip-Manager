@@ -1,14 +1,18 @@
 package com.doggy.clip_manager.feature.trash
 
+import android.os.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.TrashEntry
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,7 +66,36 @@ class TrashDialogTest {
         }
 
         composeTestRule.onNodeWithText("비우기").performClick()
+        assertFalse(emptied)
+        composeTestRule.onNodeWithText("2개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("취소").performClick()
+        composeTestRule.onNodeWithText("one.txt").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("비우기").performClick()
+        composeTestRule.onNodeWithText("비우기").performClick()
 
         assertTrue(emptied)
+    }
+
+    @Test
+    fun anEmptyTrash_cannotBeEmptied() {
+        composeTestRule.setContent { TrashDialog(entries = emptyList(), onRestore = {}, onEmpty = {}, onDismiss = {}) }
+
+        composeTestRule.onNodeWithText("비우기").assertIsNotEnabled()
+    }
+
+    @Test
+    fun everyItem_saysWhereItWasAndHowLongItIsKept() {
+        val now = TimeUnit.DAYS.toMillis(100)
+        val shown = listOf(
+            entries[0].copy(deletedAtMillis = now - TimeUnit.HOURS.toMillis(3)),
+            entries[0].copy(id = "id-3", originalParent = Environment.getExternalStorageDirectory().path, deletedAtMillis = now - TimeUnit.DAYS.toMillis(2)),
+            entries[1].copy(deletedAtMillis = now - TimeUnit.DAYS.toMillis(7) - 1, archiveOrigin = "/storage/books/book.zip"),
+        )
+        composeTestRule.setContent { TrashDialog(entries = shown, onRestore = {}, onEmpty = {}, onDismiss = {}, now = now) }
+
+        composeTestRule.onNodeWithText("one · 7일 남음").assertIsDisplayed()
+        composeTestRule.onNodeWithText("내장 저장소 · 5일 남음").assertIsDisplayed()
+        composeTestRule.onNodeWithText("book.zip · 오늘 지워짐").assertIsDisplayed()
     }
 }
