@@ -70,6 +70,15 @@ class SourceReaderCacheTest {
     }
 
     @Test
+    fun askingWhetherAFileIsACopy_deletesNothing() {
+        val left = File(viewerCache, "earlier/a.jpg").apply { parentFile?.mkdirs() }.apply { writeText("photo") }
+
+        assertTrue(SourceReader(context, archives).isCopy(left))
+
+        assertTrue(left.exists())
+    }
+
+    @Test
     fun localFile_ofTheSameArchivedEntryTwice_keepsOneCopy() = runTest {
         val reader = SourceReader(context, archives)
         val source = FileOperationSource.Archived(photoZip(), "a.jpg")

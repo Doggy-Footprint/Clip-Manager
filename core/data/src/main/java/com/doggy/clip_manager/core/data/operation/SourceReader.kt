@@ -19,7 +19,8 @@ class SourceReader @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
 ) {
-    private val cacheDir: File by lazy { File(context.cacheDir, "viewer_cache").apply { deleteRecursively() } }
+    private val copies: File get() = File(context.cacheDir, "viewer_cache")
+    private val cacheDir: File by lazy { copies.apply { deleteRecursively() } }
 
     suspend fun localFile(source: FileOperationSource): File = when (source) {
         is FileOperationSource.Local -> source.file
@@ -36,7 +37,7 @@ class SourceReader @Inject constructor(
         }
     }
 
-    fun isCopy(file: File): Boolean = file.startsWith(cacheDir)
+    fun isCopy(file: File): Boolean = file.startsWith(copies)
 
     suspend fun uri(source: FileOperationSource): String = when (source) {
         is FileOperationSource.Content -> source.uri
