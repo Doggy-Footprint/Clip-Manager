@@ -33,7 +33,7 @@ internal class AudioTestBed(identities: MediaIdentityRepository? = null, val arc
     val voices = VoiceArchives(archives, sources, covers)
     val settings = AudioPlayerSettings(MemoryDataStore())
     val floating = FloatingSwitch(appContext, settings)
-    val library = TrackLibrary(identities ?: this.identities, archives, recents, fileInfo, metadata, covers)
+    val library = TrackLibrary(identities ?: this.identities, archives, sources, recents, fileInfo, metadata, covers)
 
     fun playback(player: Player) = playback { player }
 

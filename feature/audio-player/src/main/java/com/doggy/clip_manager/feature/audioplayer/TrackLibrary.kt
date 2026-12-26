@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.audioplayer
 
 import com.doggy.clip_manager.core.data.operation.ArchiveException
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.MediaMetadataRepository
@@ -36,6 +37,7 @@ internal fun resumePositionMs(positionMs: Long, durationMs: Long): Long =
 internal class TrackLibrary @Inject constructor(
     private val identities: MediaIdentityRepository,
     private val archives: ArchiveRepository,
+    private val sources: SourceReader,
     private val recents: RecentPlaybackRepository,
     private val fileInfo: FileInfoRepository,
     private val metadata: MediaMetadataRepository,
@@ -47,7 +49,7 @@ internal class TrackLibrary @Inject constructor(
         is FileOperationSource.Local -> source.file.absolutePath.let { Track(it, identities.resolve(it)) }
         is FileOperationSource.Content -> Track(source.uri, null)
         is FileOperationSource.Archived -> keyOf(source)?.let { key ->
-            fileInfo.rememberInArchive(source, key)
+            if (!sources.isCopy(source.archive)) fileInfo.rememberInArchive(source, key)
             Track(key, key)
         }
     }
@@ -85,7 +87,7 @@ internal class TrackLibrary @Inject constructor(
         val path = source.path.trim('/')
         val folder = archives.list(source.archive, path.substringBeforeLast('/', ""), source.password)
         folder.entries.firstOrNull { it.path == path }?.let { entry ->
-            archives.checksum(source.archive, source.path, source.password)?.let { archiveEntryKey(it, entry.size) }
+            (entry.crc ?: archives.checksum(source.archive, source.path, source.password))?.let { archiveEntryKey(it, entry.size) }
         }
     } catch (_: ArchiveException) {
         null

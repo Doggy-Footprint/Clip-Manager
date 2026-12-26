@@ -188,4 +188,17 @@ class VoicePlaybackTest {
 
         assertEquals(setOf(first.source), runBlocking { bed.fileInfo.observeFavoritesInArchives().first() }.keys)
     }
+
+    @Test
+    fun favoriteTrackOfAZipInsideAZip_isNotLookedForInTheTemporaryCopy() {
+        val outer = zipOf("outer.zip", "work.zip" to zip.readBytes())
+        val track = runBlocking { bed.voices.work(FileOperationSource.Archived(outer, "work.zip")) }.tracks.first()
+        playback.show(listOf(track), track)
+        awaitUntil { now.fingerprint != null }
+
+        playback.toggleFavorite()
+        awaitUntil { now.details.favorite }
+
+        assertEquals(emptyMap<Any, Any>(), runBlocking { bed.fileInfo.observeFavoritesInArchives().first() })
+    }
 }
