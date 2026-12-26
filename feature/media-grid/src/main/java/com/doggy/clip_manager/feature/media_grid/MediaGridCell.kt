@@ -141,7 +141,7 @@ private fun CardRow(
                     overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 )
             }
-            CardDetails(card, parts)
+            CardDetails(card, parts, origin = card.entry.artist ?: card.entry.folderNames.lastOrNull())
         }
         corner(Modifier)
     }
@@ -179,10 +179,10 @@ internal fun cardTitle(card: MediaCard): String =
     if (card.otherFiles == 0) card.name else stringResource(R.string.feature_media_grid_group_name, card.name, card.otherFiles)
 
 @Composable
-private fun CardDetails(card: MediaCard, parts: CardParts) {
+private fun CardDetails(card: MediaCard, parts: CardParts, origin: String? = null) {
     val length = card.lengthMs?.let { formatTime(it) }
     val size = if (parts.size && card.sizeBytes > 0) Formatter.formatShortFileSize(LocalContext.current, card.sizeBytes) else null
-    val measures = listOfNotNull(length, size)
+    val measures = listOfNotNull(length, size, origin)
     if (measures.isNotEmpty()) DetailText(measures.joinToString(" · "))
     if (card.tags.isNotEmpty()) {
         DetailLine(ClipIcons.Tag, R.string.feature_media_grid_filter_tags, card.tags.map { labelText(it.name, it.gender) })

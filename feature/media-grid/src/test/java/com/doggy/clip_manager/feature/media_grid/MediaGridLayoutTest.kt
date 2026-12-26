@@ -86,6 +86,17 @@ class MediaGridLayoutTest {
     }
 
     @Test
+    fun rows_tellTheArtistOrTheFolderAFileIsIn() {
+        val named = mediaEntry("01.mp3", MediaKind.AUDIO, "/storage/emulated/0/Music/Blue Hours/01.mp3", lengthMs = 61_000).copy(artist = "Night Bus")
+        val unnamed = mediaEntry("02.mp3", MediaKind.AUDIO, "/storage/emulated/0/Music/Recordings/02.mp3", lengthMs = 62_000)
+        val grid = GridRouteHarness(composeTestRule, GridBackend(named, unnamed).viewModel())
+        grid.open(MediaKind.AUDIO)
+
+        grid.awaitText("1:01 · Night Bus")
+        composeTestRule.onNodeWithText("1:02 · Recordings").assertIsDisplayed()
+    }
+
+    @Test
     fun sounds_startAsAList() {
         val viewModel = backend.viewModel()
 
@@ -109,13 +120,13 @@ class MediaGridLayoutTest {
     @Config(qualifiers = "w1184dp-h700dp")
     fun theOpenedFile_staysInViewWhenTheListMakesRoomForIt() {
         val grid = GridRouteHarness(composeTestRule, backend.viewModel())
-        grid.awaitText("video60.mp4")
+        grid.awaitText("video40.mp4")
 
-        composeTestRule.onNodeWithText("video60.mp4").performClick()
+        composeTestRule.onNodeWithText("video40.mp4").performClick()
         composeTestRule.runOnUiThread { grid.width = 360.dp }
 
-        grid.awaitText("video60.mp4")
-        composeTestRule.onNodeWithText("video60.mp4").assertIsDisplayed()
+        grid.awaitText("video40.mp4")
+        composeTestRule.onNodeWithText("video40.mp4").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("video10.mp4").assertCountEquals(0)
     }
 

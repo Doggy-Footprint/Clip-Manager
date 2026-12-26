@@ -82,7 +82,7 @@ private object FileAnimatedCoverLoader : AnimatedCoverLoader {
 }
 
 @Composable
-private fun thumbnailPx(): Int = with(LocalDensity.current) { dimensionResource(R.dimen.feature_media_grid_image_cell_size).roundToPx() }
+private fun thumbnailPx(): Int = with(LocalDensity.current) { dimensionResource(R.dimen.feature_media_grid_thumbnail_size).roundToPx() }
 
 @Composable
 private fun OwnThumbnail(entry: MediaEntry, description: String, modifier: Modifier = Modifier) {

@@ -38,6 +38,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import com.doggy.clip_manager.core.ui.RoomyGridCells
 import java.io.File
 
 internal fun MediaEntry.toSource(): FileOperationSource =
@@ -187,7 +188,7 @@ private fun CardGrid(
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = when (layout) {
-                CardLayout.GRID -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_image_cell_size))
+                CardLayout.GRID -> RoomyGridCells(dimensionResource(R.dimen.feature_media_grid_image_cell_size))
                 CardLayout.LIST -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_row_min_width))
             },
             state = gridState,

@@ -42,7 +42,7 @@ internal data class MediaCard(val files: List<CardFile>) {
 
     val searchKey: String by lazy {
         val names = files.flatMap { listOfNotNull(it.entry.displayName, it.info?.alias) }
-        (names + files.flatMap { it.entry.folderNames } + tags.map { it.name } + actors.map { it.name }).joinToString("\n") { matchKeyOf(it) }
+        (names + files.flatMap { it.entry.folderNames + listOfNotNull(it.entry.artist) } + tags.map { it.name } + actors.map { it.name }).joinToString("\n") { matchKeyOf(it) }
     }
 }
 
@@ -68,7 +68,7 @@ internal data class MediaLibrary(
 
 private val VOLUME_ROOT = Regex("^/storage/(emulated/)?[^/]+/")
 
-private val MediaEntry.folderNames: List<String>
+internal val MediaEntry.folderNames: List<String>
     get() = filePath?.replaceFirst(VOLUME_ROOT, "")?.split('/')?.dropLast(1)?.filter { it.isNotEmpty() }.orEmpty()
 
 private fun MediaEntry.isInside(folders: Set<String>): Boolean {
