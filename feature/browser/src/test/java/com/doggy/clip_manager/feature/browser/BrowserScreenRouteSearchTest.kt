@@ -23,6 +23,8 @@ import com.doggy.clip_manager.core.extension.OpenSlot
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +64,7 @@ class BrowserScreenRouteSearchTest {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(compact = compact.value, navigator = navigator, viewModel = browserViewModel, operations = operations)
