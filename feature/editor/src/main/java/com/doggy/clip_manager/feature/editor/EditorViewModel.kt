@@ -232,6 +232,10 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
         fullscreen = !fullscreen
     }
 
+    fun stopExport() {
+        EditJobs.current.value?.cancel()
+    }
+
     fun exportSpec(): EditSpec? {
         val input = path ?: return null
         return editorExportSpec(input, selection, cutMode, overlays.value, frameLayout, flips, speeds)

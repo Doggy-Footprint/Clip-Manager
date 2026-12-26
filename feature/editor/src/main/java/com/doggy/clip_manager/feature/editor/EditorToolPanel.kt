@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -16,18 +18,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.util.UnstableApi
-import androidx.compose.ui.platform.LocalContext
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.ui.formatTime
 import com.doggy.clip_manager.feature.editor.engine.EditPlanner
 import com.doggy.clip_manager.feature.editor.engine.EditService
 import com.doggy.clip_manager.feature.editor.engine.EditState
@@ -37,7 +41,7 @@ import com.doggy.clip_manager.feature.editor.engine.SlowState
 import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.UnsupportedStreamCopyException
-import com.doggy.clip_manager.core.ui.formatTime
+import java.io.File
 
 @UnstableApi
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +50,7 @@ internal fun EditorToolPanel(
     viewModel: EditorViewModel,
     overlays: List<OverlaySpec>,
     modifier: Modifier = Modifier,
+    onOpen: (path: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val padding = dimensionResource(R.dimen.feature_editor_overlay_padding_horizontal)
@@ -58,7 +63,18 @@ internal fun EditorToolPanel(
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(padding),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = viewModel::end) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.feature_editor_close), tint = contentColor)
+            }
+            Text(
+                viewModel.path?.let { File(it).name }.orEmpty(),
+                color = contentColor,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                modifier = Modifier.weight(1f),
+            )
             IconButton(onClick = { viewModel.toggleFullscreen() }) {
                 Icon(
                     imageVector = if (viewModel.fullscreen) ClipIcons.FullscreenExit else ClipIcons.Fullscreen,
@@ -148,7 +164,21 @@ internal fun EditorToolPanel(
                 )
             }
         }
-        Text(exportStatus(state), color = contentColor, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                exportStatus(state),
+                color = contentColor,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            when (state) {
+                is EditState.Running -> TextButton(onClick = viewModel::stopExport) { Text(stringResource(R.string.feature_editor_stop)) }
+                is EditState.Completed -> TextButton(onClick = { onOpen(state.outputPath) }) { Text(stringResource(R.string.feature_editor_open)) }
+                else -> Unit
+            }
+        }
         Button(
             onClick = { viewModel.exportSpec()?.let { EditService.start(context, it) } },
             enabled = viewModel.path != null && !isExporting(state) && !outcome.refused,
@@ -176,7 +206,10 @@ private fun rememberCutOutcome(viewModel: EditorViewModel): CutOutcome {
 private fun exportStatus(state: EditState): String = when (state) {
     EditState.Idle -> stringResource(R.string.feature_editor_idle)
     is EditState.Running -> stringResource(R.string.feature_editor_running, (state.progress * 100).toInt())
-    is EditState.Completed -> stringResource(R.string.feature_editor_completed, state.outputPath)
+    is EditState.Completed -> {
+        val output = File(state.outputPath)
+        stringResource(R.string.feature_editor_completed, output.parentFile?.name.orEmpty(), output.name)
+    }
     is EditState.Failed -> when (val error = state.error) {
         is UnsupportedStreamCopyException -> losslessBlockedText(error.block)
         else -> stringResource(R.string.feature_editor_failed, error::class.java.simpleName)

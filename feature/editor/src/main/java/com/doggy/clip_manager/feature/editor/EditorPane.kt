@@ -58,6 +58,7 @@ private data class EditorPreviewSnapshot(
 fun EditorPane(
     viewModel: EditorViewModel,
     modifier: Modifier = Modifier,
+    onOpen: (path: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val overlays by viewModel.overlays.collectAsStateWithLifecycle()
@@ -139,6 +140,7 @@ fun EditorPane(
             EditorToolPanel(
                 viewModel = viewModel,
                 overlays = overlays,
+                onOpen = onOpen,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(dimensionResource(R.dimen.feature_editor_panel_height)),

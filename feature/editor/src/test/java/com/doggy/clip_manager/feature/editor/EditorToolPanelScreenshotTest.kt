@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.core.model.ImageAsset
@@ -32,6 +33,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -145,7 +149,48 @@ class EditorToolPanelScreenshotTest {
         rule.onNodeWithText("내보내기").assertIsNotEnabled()
     }
 
+    @Test
+    fun runningExport_canBeStopped() {
+        val job = FixedStateJob(EditState.Running(progress = 0.1f, slowState = SlowState.NORMAL))
+        EditJobs.setCurrent(job)
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel)
+
+        rule.onNodeWithText("멈추기").performClick()
+
+        assertTrue(job.cancelled)
+    }
+
+    @Test
+    fun finishedExport_saysWhereItIsAndOpensIt() {
+        EditJobs.setCurrent(FixedStateJob(EditState.Completed("/sdcard/DCIM/Camera/clip_edit.mp4", elapsedMs = 5)))
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        val opened = mutableListOf<String>()
+        show(viewModel) { opened += it }
+
+        rule.onNodeWithText("‘Camera’ 폴더에 clip_edit.mp4 파일로 저장했습니다").assertExists()
+        rule.onNodeWithText("열기").performClick()
+
+        assertEquals(listOf("/sdcard/DCIM/Camera/clip_edit.mp4"), opened)
+    }
+
+    @Test
+    fun theTopOfThePanel_namesTheFileAndEndsTheEditing() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel)
+
+        rule.onNodeWithText("clip.mp4").assertExists()
+        rule.onNodeWithContentDescription("편집 그만두기").performClick()
+
+        assertFalse(viewModel.editing)
+    }
+
     private fun capture(name: String, viewModel: EditorViewModel) {
+        show(viewModel)
+        rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/EditorToolPanel_$name.png")
+    }
+
+    private fun show(viewModel: EditorViewModel, onOpen: (String) -> Unit = {}) {
         rule.setContent {
             val overlays by viewModel.overlays.collectAsState()
             WithEditorSources {
@@ -153,18 +198,23 @@ class EditorToolPanelScreenshotTest {
                     EditorToolPanel(
                         viewModel = viewModel,
                         overlays = overlays,
+                        onOpen = onOpen,
                         modifier = Modifier.fillMaxWidth().testTag(PANEL_TAG),
                     )
                 }
             }
         }
-        rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/EditorToolPanel_$name.png")
     }
 
     private class FixedStateJob(state: EditState) : EditJob {
         override val id: String = "fixed"
         override val spec: EditSpec = EditSpec(CLIP_PATH, listOf(TimeRange(0L, 10 * SEC)), CutMode.PRECISE)
         override val state: StateFlow<EditState> = MutableStateFlow(state)
-        override fun cancel() = Unit
+        var cancelled = false
+            private set
+
+        override fun cancel() {
+            cancelled = true
+        }
     }
 }
