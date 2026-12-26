@@ -421,8 +421,8 @@ class SelectionControlsTest {
             }
         }
 
-        composeTestRule.onNodeWithText("2개 이동 중").assertExists()
-        composeTestRule.onNodeWithText("3개 복사 중").assertExists()
+        composeTestRule.onNodeWithText("옮길 항목 2개").assertExists()
+        composeTestRule.onNodeWithText("복사할 항목 3개").assertExists()
         composeTestRule.onNodeWithText("여기로 이동").performClick()
         composeTestRule.onNodeWithText("여기에 복사").performClick()
         composeTestRule.onAllNodesWithText("취소")[0].performClick()
