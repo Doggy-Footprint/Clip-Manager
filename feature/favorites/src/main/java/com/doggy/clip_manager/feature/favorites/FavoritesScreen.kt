@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.favorites
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +45,7 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import com.doggy.clip_manager.core.ui.roomyIn
 import kotlin.math.ceil
 
 internal const val SECTION_CHIPS_TAG = "favoriteSections"
@@ -173,22 +175,26 @@ private fun SectionChips(only: FavoriteSection?, onShowOnly: (FavoriteSection?) 
 
 @Composable
 private fun SectionGrid(shown: List<FavoriteItem>, compact: Boolean, gridState: LazyGridState, actionsOf: (FavoriteItem) -> ItemActions) {
-    val tileWidth = dimensionResource(R.dimen.feature_favorites_tile_min_width)
-    val rowTiles = ceil(dimensionResource(R.dimen.feature_favorites_row_min_width) / tileWidth).toInt()
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(tileWidth),
-        modifier = Modifier.fillMaxSize(),
-        state = gridState,
-    ) {
-        shown.groupBy { it.section }.forEach { (section, items) ->
-            val asRows = !compact && (section == FavoriteSection.AUDIO || section == FavoriteSection.FOLDERS)
-            item(key = section.name, span = { GridItemSpan(maxLineSpan) }) { SectionHeader(section, items.size) }
-            items(items, key = { it.file.path }, span = { GridItemSpan(if (asRows) minOf(rowTiles, maxLineSpan) else 1) }) { item ->
-                if (asRows) FavoriteRow(item, actionsOf(item)) else FavoriteTile(item, actionsOf(item))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tileWidth = dimensionResource(R.dimen.feature_favorites_tile_min_width).roomyIn(maxWidth)
+        val rowTiles = ceil(dimensionResource(R.dimen.feature_favorites_row_min_width) / tileWidth).toInt()
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(tileWidth),
+            modifier = Modifier.fillMaxSize(),
+            state = gridState,
+        ) {
+            shown.groupBy { it.section }.forEach { (section, items) ->
+                val asRows = !compact && (section == FavoriteSection.AUDIO || section == FavoriteSection.FOLDERS)
+                item(key = section.name, span = { GridItemSpan(maxLineSpan) }) { SectionHeader(section, items.size) }
+                items(items, key = { it.file.path }, span = { GridItemSpan(if (asRows) rowSpan(rowTiles, maxLineSpan) else 1) }) { item ->
+                    if (asRows) FavoriteRow(item, actionsOf(item)) else FavoriteTile(item, actionsOf(item))
+                }
             }
         }
     }
 }
+
+private fun rowSpan(rowTiles: Int, columns: Int): Int = if (columns < 2 * rowTiles) columns else rowTiles
 
 @Composable
 private fun SectionHeader(section: FavoriteSection, count: Int) {
