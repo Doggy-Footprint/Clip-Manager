@@ -2,7 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
 
-data class ArchiveEntry(val path: String, val isDirectory: Boolean, val size: Long)
+data class ArchiveEntry(val path: String, val isDirectory: Boolean, val size: Long, val crc: Long? = null)
 
 data class ArchiveListing(
     val entries: List<ArchiveEntry>,

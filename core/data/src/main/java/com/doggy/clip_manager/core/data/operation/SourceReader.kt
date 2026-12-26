@@ -36,6 +36,8 @@ class SourceReader @Inject constructor(
         }
     }
 
+    fun isCopy(file: File): Boolean = file.startsWith(cacheDir)
+
     suspend fun uri(source: FileOperationSource): String = when (source) {
         is FileOperationSource.Content -> source.uri
         is FileOperationSource.Local, is FileOperationSource.Archived -> Uri.fromFile(localFile(source)).toString()

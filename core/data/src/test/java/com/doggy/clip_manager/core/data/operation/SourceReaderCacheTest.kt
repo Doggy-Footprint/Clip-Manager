@@ -61,6 +61,15 @@ class SourceReaderCacheTest {
         ArchiveFixtures.buildZip(File(tempFolder.root, name), mapOf("a.jpg" to bytes))
 
     @Test
+    fun fileMadeForReading_isToldApartFromTheUsersOwn() = runTest {
+        val reader = SourceReader(context, archives)
+        val zip = photoZip()
+
+        assertTrue(reader.isCopy(reader.localFile(FileOperationSource.Archived(zip, archives.list(zip).entries.first().path))))
+        assertFalse(reader.isCopy(zip))
+    }
+
+    @Test
     fun localFile_ofTheSameArchivedEntryTwice_keepsOneCopy() = runTest {
         val reader = SourceReader(context, archives)
         val source = FileOperationSource.Archived(photoZip(), "a.jpg")

@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.metadata
 import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
 import com.doggy.clip_manager.core.database.ClipDatabase
+import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.RecentPlayback
 import kotlinx.coroutines.flow.first
@@ -118,6 +119,31 @@ class IdentityCopiesTest {
 
         assertEquals(2_000L, recents.latest("/elsewhere/b.mp4", changed)?.lastPositionMs)
         assertEquals(1_000L, recents.latest("/elsewhere/a.mp4", shared)?.lastPositionMs)
+    }
+
+    @Test
+    fun reconcile_bothCopiesChangedByAnotherApp_eachKeepsTheMetadataAndItsOwnResumePosition() = runTest {
+        val a = file("a.mp4", original)
+        val b = file("b.mp4", original)
+        val shared = resolved(a)
+        resolved(b)
+        meta.toggleFavorite(shared, MediaKind.VIDEO)
+        meta.addBookmark(shared, MediaKind.VIDEO, 4_000)
+        val recents = db.recentRepository()
+        recents.record(RecentPlayback(a.path, 1_000, playedAtMs = 1, fingerprint = shared))
+        recents.record(RecentPlayback(b.path, 2_000, playedAtMs = 2, fingerprint = shared))
+        a.writeAndStamp(patternBytes(100_000, 6), t0 + 9_000)
+        b.writeAndStamp(patternBytes(100_000, 7), t0 + 9_000)
+
+        identity.reconcile(listOf(a, b).map { FileStamp(it.path, it.length(), it.lastModified()) })
+
+        for ((file, position) in listOf(a to 1_000L, b to 2_000L)) {
+            val fingerprint = resolved(file)
+            assertTrue(file.name, meta.observeFavorite(fingerprint).first())
+            assertEquals(file.name, listOf(4_000L), positions(fingerprint))
+            assertEquals(file.name, position, recents.latest("/elsewhere/${file.name}", fingerprint)?.lastPositionMs)
+        }
+        assertFalse(meta.observeFavorite(shared).first())
     }
 
     @Test

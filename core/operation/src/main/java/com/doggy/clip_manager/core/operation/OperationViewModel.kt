@@ -132,7 +132,7 @@ class OperationViewModel @Inject constructor(
 
     fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
         if (sources.isEmpty()) return
-        staging.set(sources, move)
+        staging.set(if (move) sources.withoutContentsOfOthers() else sources, move)
         clearSelection()
     }
 
@@ -223,8 +223,10 @@ class OperationViewModel @Inject constructor(
 
     private fun startDelete(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean): Boolean {
         if (refusedWhileBusy(inShell = undoInShell)) return false
+        val outermost = sources.withoutContentsOfOthers()
+        deselect(sources - outermost.toSet())
         work.begin(TransferKind.DELETE)
-        stoppable = viewModelScope.launch { runDeleteQueue(sources, restorable, undoInShell) }
+        stoppable = viewModelScope.launch { runDeleteQueue(outermost, restorable, undoInShell) }
         return true
     }
 

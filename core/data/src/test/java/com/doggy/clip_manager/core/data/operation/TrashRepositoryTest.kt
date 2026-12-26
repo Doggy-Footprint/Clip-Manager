@@ -40,7 +40,7 @@ class TrashRepositoryTest {
     private var currentTime = 0L
     private val clock: () -> Long = { currentTime }
 
-    private fun newRepository() = TrashRepository(context, archives, clock)
+    private fun newRepository() = TrashRepository(context, archives, clock = clock)
 
     @Test
     fun expire_boundaryAges_retainsUnderSevenDaysAndExpiresAtAndOverSevenDays() = runTest {

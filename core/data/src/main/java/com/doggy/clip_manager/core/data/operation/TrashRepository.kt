@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.readRemovableVolumes
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.StorageVolume
@@ -60,6 +61,7 @@ private inline fun <T> writingTrash(write: () -> T): T = try {
 class TrashRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
+    private val identities: MediaIdentityRepository = NoOpMediaIdentityRepository,
     private val clock: () -> Long,
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
@@ -140,6 +142,7 @@ class TrashRepository @Inject constructor(
                 archives.unpack(source.archive, source.path, source.password, payload, TransferMeter())
                 val editResult = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
                 editResult.exceptionOrNull()?.let { throw it }
+                identities.resolve(source.archive.path)
             }
         }
     }

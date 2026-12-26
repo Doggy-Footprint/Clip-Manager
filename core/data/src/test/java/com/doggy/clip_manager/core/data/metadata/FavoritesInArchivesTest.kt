@@ -1,6 +1,14 @@
 package com.doggy.clip_manager.core.data.metadata
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.backup.MetadataImport
+import com.doggy.clip_manager.core.data.operation.ArchiveFixtures
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
+import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.OperationDestination
+import com.doggy.clip_manager.core.data.operation.TrashOutcome
+import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.database.ClipDatabase
 import com.doggy.clip_manager.core.model.FileInfo
@@ -31,6 +39,8 @@ class FavoritesInArchivesTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val archives = ArchiveRepository()
     private lateinit var db: ClipDatabase
     private lateinit var info: FileInfoRepository
 
@@ -127,6 +137,44 @@ class FavoritesInArchivesTest {
         info.setFavorite(listOf("k2"), MediaKind.AUDIO, true)
 
         assertEquals(mapOf((work.path to "01.mp3") to "k1", (work.path to "02.mp3") to "k2"), info.places())
+    }
+
+    private suspend fun assertFoundUnderANewNameAfter(edit: suspend (File) -> Unit) {
+        val work = ArchiveFixtures.buildZip(File(tmp.root, "work.zip"), mapOf("01.mp3" to patternBytes(9_000, 1), "02.mp3" to patternBytes(8_000, 2)))
+        info.keep(work, "01.mp3", "k1")
+        edit(work)
+        val renamed = File(tmp.root, "renamed.zip")
+        assertTrue(work.renameTo(renamed))
+
+        info.reconcile(listOf(FileStamp(renamed.path, renamed.length(), renamed.lastModified())))
+
+        assertEquals(mapOf((renamed.path to "01.mp3") to "k1"), info.places())
+    }
+
+    @Test
+    fun archiveATrackWasDeletedFrom_isFoundWhenAnotherAppRenamesIt() = runTest {
+        assertFoundUnderANewNameAfter { work ->
+            val trash = TrashRepository(context, archives, db.identityRepository()) { 0L }
+            assertTrue(trash.delete(listOf(FileOperationSource.Archived(work, "02.mp3"))).single() is TrashOutcome.Trashed)
+        }
+    }
+
+    @Test
+    fun archiveATrackWasMovedOutOf_isFoundWhenAnotherAppRenamesIt() = runTest {
+        assertFoundUnderANewNameAfter { work ->
+            val files = FileOperationRepository(context, archives, db.identityRepository())
+            val out = OperationDestination.Directory(tmp.newFolder("out"))
+            assertTrue(files.copyOrMove(listOf(FileOperationSource.Archived(work, "02.mp3")), out, move = true).single().succeeded)
+        }
+    }
+
+    @Test
+    fun archiveATrackWasAddedTo_isFoundWhenAnotherAppRenamesIt() = runTest {
+        assertFoundUnderANewNameAfter { work ->
+            val files = FileOperationRepository(context, archives, db.identityRepository())
+            val added = FileOperationSource.Local(tmp.newFile("03.mp3").apply { writeBytes(patternBytes(7_000, 3)) })
+            assertTrue(files.copyOrMove(listOf(added), OperationDestination.ArchiveDirectory(work, "")).single().succeeded)
+        }
     }
 
     @Test

@@ -1,6 +1,18 @@
 package com.doggy.clip_manager.core.operation
 
 import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
+
+private fun FileOperationSource.asPath(): File? = when (this) {
+    is FileOperationSource.Local -> file
+    is FileOperationSource.Archived -> File(archive, path)
+    is FileOperationSource.Content -> null
+}
+
+internal fun List<FileOperationSource>.withoutContentsOfOthers(): List<FileOperationSource> {
+    val paths = mapNotNullTo(HashSet()) { it.asPath() }
+    return filterNot { source -> generateSequence(source.asPath()?.parentFile) { it.parentFile }.any { it in paths } }
+}
 
 internal class Selection(sources: Collection<FileOperationSource> = emptyList()) : AbstractList<FileOperationSource>() {
     private val members = LinkedHashSet(sources)

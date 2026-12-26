@@ -65,20 +65,20 @@ abstract class MetadataTransactionDao(private val database: ClipDatabase) {
         }
         insertContents(identities.map { FileContentEntity(it.fingerprint, it.size) })
         upsertIdentities(identities)
-        changes.forEach { rekey(it, isLive) }
+        for (change in changes) {
+            FingerprintTable.entries.forEach { execute(it.copy, change.from, change.to) }
+            rekeyRecent(change.path, change.from, change.to)
+        }
+        changes.distinctBy { it.from }.filter { pathsOf(it.from).none(isLive) }.forEach { leaveBehind(it.from, it.to) }
+        if (changes.isNotEmpty()) database.mergeGroupDao().dissolveSmall()
         forgetMissingCopies(identities, isLive)
     }
 
-    private suspend fun rekey(change: ContentChange, isLive: (String) -> Boolean) {
-        FingerprintTable.entries.forEach { execute(it.copy, change.from, change.to) }
-        rekeyRecent(change.path, change.from, change.to)
-        if (pathsOf(change.from).none(isLive)) {
-            FingerprintTable.entries.forEach { execute(it.clear, change.from) }
-            rekeyRecents(change.from, change.to)
-            forgetPathsOf(change.from)
-            forgetContent(change.from)
-        }
-        database.mergeGroupDao().dissolveSmall()
+    private suspend fun leaveBehind(content: String, newContent: String) {
+        FingerprintTable.entries.forEach { execute(it.clear, content) }
+        rekeyRecents(content, newContent)
+        forgetPathsOf(content)
+        forgetContent(content)
     }
 
     private suspend fun forgetMissingCopies(identities: List<FileIdentityEntity>, isLive: (String) -> Boolean) {

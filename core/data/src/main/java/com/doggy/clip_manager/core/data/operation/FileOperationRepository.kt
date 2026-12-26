@@ -119,7 +119,7 @@ open class FileOperationRepository @Inject constructor(
         try {
             val payload = (source as? FileOperationSource.Local)?.file
                 ?: File(staging, name).also { materialize(source, it, TransferMeter()) }
-            archives.edit(destination.archive, pasteEdits(payload, destination.path, name), meter).exceptionOrNull()?.let { throw it }
+            editArchive(destination.archive, pasteEdits(payload, destination.path, name), meter)
         } finally {
             staging.deleteRecursively()
         }
@@ -281,11 +281,13 @@ open class FileOperationRepository @Inject constructor(
         when (source) {
             is FileOperationSource.Local -> source.file.deleteRecursively()
             is FileOperationSource.Content -> resolver.deleteWithConsent(Uri.parse(source.uri))
-            is FileOperationSource.Archived -> {
-                val result = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
-                result.exceptionOrNull()?.let { throw it }
-            }
+            is FileOperationSource.Archived -> editArchive(source.archive, listOf(ArchiveEdit.Delete(source.path)))
         }
+    }
+
+    private suspend fun editArchive(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()) {
+        archives.edit(archive, edits, meter).exceptionOrNull()?.let { throw it }
+        identities.resolve(archive.path)
     }
 
     suspend fun zip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
@@ -359,7 +361,7 @@ private inline fun outcomeOf(source: FileOperationSource, block: () -> Operation
 private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
 private const val ZIP_FAILED = "ZIP 파일을 만들지 못했습니다"
 
-private object NoOpMediaIdentityRepository : MediaIdentityRepository {
+internal object NoOpMediaIdentityRepository : MediaIdentityRepository {
     override suspend fun resolve(path: String): String? = null
 
     override suspend fun onMoved(from: String, to: String) = Unit

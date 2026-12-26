@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -63,7 +64,16 @@ class ArchiveEntryKeyTest {
     @Test
     fun key_tellsWhetherAnEntryHasItsSize() {
         val key = archiveEntryKey(crc = 7, size = 1_234)
-        assertEquals(listOf(1_234L), listOf(1_234L, 234L, 1_235L, 0L).filter { isArchiveEntryKeyOf(key, it) })
-        assertFalse(isArchiveEntryKeyOf("some fingerprint:1234", 1_234))
+        assertEquals(listOf(1_234L), listOf(1_234L, 234L, 1_235L, 0L).filter { isArchiveEntryKeyOf(key, it, crc = null) })
+        assertFalse(isArchiveEntryKeyOf("some fingerprint:1234", 1_234, crc = null))
+    }
+
+    @Test
+    fun keyOfAnEntryWhoseChecksumIsKnown_isComparedWhole() {
+        val key = archiveEntryKey(crc = 7, size = 1_234)
+
+        assertTrue(isArchiveEntryKeyOf(key, 1_234, crc = 7))
+        assertFalse(isArchiveEntryKeyOf(key, 1_234, crc = 8))
+        assertFalse(isArchiveEntryKeyOf(key, 1_235, crc = 7))
     }
 }

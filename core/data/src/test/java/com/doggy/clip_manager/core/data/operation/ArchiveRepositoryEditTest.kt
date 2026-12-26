@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.util.zip.CRC32
 import kotlinx.coroutines.test.runTest
 import net.lingala.zip4j.ZipFile
 import org.junit.Assert.assertArrayEquals
@@ -115,7 +116,8 @@ class ArchiveRepositoryEditTest {
             mapOf("a/x.txt" to origBytes, "ab/y.txt" to nestedBytes),
         )
 
-        assertEquals(listOf(ArchiveEntry("a/x.txt", false, origBytes.size.toLong())), repository.list(archive, "a").entries)
+        val crc = CRC32().apply { update(origBytes) }.value
+        assertEquals(listOf(ArchiveEntry("a/x.txt", false, origBytes.size.toLong(), crc)), repository.list(archive, "a").entries)
 
         val result = repository.edit(archive, listOf(ArchiveEdit.Delete("a")))
 
