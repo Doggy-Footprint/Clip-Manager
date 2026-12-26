@@ -25,8 +25,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.operation.NameChange
-import com.doggy.clip_manager.core.designsystem.component.EmptyState
-import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -72,11 +70,6 @@ internal fun PlayerPane(
     HideSystemBars(hidden = isFullscreen)
     if (path == null) {
         SideEffect(viewModel::close)
-        EmptyState(
-            icon = ClipIcons.Video,
-            title = stringResource(R.string.feature_video_player_empty_title),
-            modifier = modifier,
-        )
         return
     }
     val onBack = onClose?.let { close -> if (isFullscreen) onToggleFullscreen else close }

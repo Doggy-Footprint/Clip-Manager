@@ -29,4 +29,5 @@
     <dimen name="feature_video_player_subtitle_bottom_above_ab_repeat">184dp</dimen>
     <dimen name="feature_video_player_subtitle_shadow_radius">4dp</dimen>
     <dimen name="feature_video_player_subtitle_inset_picture_in_picture">8dp</dimen>
+    <dimen name="feature_video_player_top_bar_one_line_min_width">480dp</dimen>
 </resources>

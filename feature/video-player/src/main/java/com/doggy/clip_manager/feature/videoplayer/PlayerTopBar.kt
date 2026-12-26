@@ -4,7 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,9 +31,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.ui.R as CoreUiR
 import com.doggy.clip_manager.core.ui.SizeBadge
 import com.doggy.clip_manager.core.ui.ViewerTopBar
-import com.doggy.clip_manager.core.ui.R as CoreUiR
 
 @Composable
 internal fun PlayerTopBar(
@@ -47,9 +50,55 @@ internal fun PlayerTopBar(
     val seekInactiveColor = colorResource(R.color.feature_video_player_seek_inactive)
     val favoriteColor = colorResource(R.color.feature_video_player_favorite)
     val iconColors = playerIconColors()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+    val badges: @Composable RowScope.() -> Unit = {
+        val place = uiState.groupPlace
+        if (place == null) {
+            uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
+        } else {
+            val description = stringResource(R.string.feature_video_player_group_place_description, place.count, place.number)
+            TitleBadge(
+                text = stringResource(R.string.feature_video_player_group_place, place.number, place.count),
+                color = contentColor,
+                modifier = Modifier.semantics { contentDescription = description },
+            )
+        }
+        if (uiState.speed != NORMAL_SPEED) TitleBadge(speedLabel(uiState.speed), contentColor)
+    }
+    val actions: @Composable RowScope.() -> Unit = {
+        BookmarkButton(
+            enabled = uiState.metadataEnabled,
+            color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
+            onClick = { onAddBookmark(uiState.positionMs) },
+            onLongClick = onOpenBookmarks,
+        )
+        IconButton(
+            onClick = onToggleFavorite,
+            enabled = uiState.metadataEnabled,
+            colors = iconColors,
+            modifier = Modifier.semantics { selected = uiState.isFavorite },
+        ) {
+            Icon(
+                imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
+                contentDescription = stringResource(R.string.feature_video_player_favorite),
+                tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
+            )
+        }
+        if (onStartEdit != null) {
+            IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
+                Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
+            }
+        }
+        if (onEnterPictureInPicture != null) {
+            IconButton(onClick = onEnterPictureInPicture, enabled = uiState.opened, colors = iconColors) {
+                Icon(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.feature_video_player_picture_in_picture))
+            }
+        }
+        IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
+            Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
+        }
+    }
+    BoxWithConstraints(
+        Modifier
             .fillMaxWidth()
             .background(barBrush(uiState.background, darkestAtTop = true))
             .padding(
@@ -57,63 +106,26 @@ internal fun PlayerTopBar(
                 vertical = dimensionResource(R.dimen.feature_video_player_overlay_padding_vertical),
             ),
     ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, colors = iconColors) {
-                Icon(ClipIcons.ArrowBack, stringResource(CoreUiR.string.core_ui_viewer_close))
+        val oneLine = maxWidth >= dimensionResource(R.dimen.feature_video_player_top_bar_one_line_min_width)
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, colors = iconColors) {
+                        Icon(ClipIcons.ArrowBack, stringResource(CoreUiR.string.core_ui_viewer_close))
+                    }
+                }
+                ViewerTopBar(
+                    title = uiState.title,
+                    contentColor = contentColor,
+                    badges = badges,
+                    actions = { if (oneLine) actions() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (!oneLine) {
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
             }
         }
-        ViewerTopBar(
-            title = uiState.title,
-            contentColor = contentColor,
-            badges = {
-                val place = uiState.groupPlace
-                if (place == null) {
-                    uiState.sizeBytes?.let { SizeBadge(bytes = it, contentColor = contentColor) }
-                } else {
-                    val description = stringResource(R.string.feature_video_player_group_place_description, place.count, place.number)
-                    TitleBadge(
-                        text = stringResource(R.string.feature_video_player_group_place, place.number, place.count),
-                        color = contentColor,
-                        modifier = Modifier.semantics { contentDescription = description },
-                    )
-                }
-                if (uiState.speed != NORMAL_SPEED) TitleBadge(speedLabel(uiState.speed), contentColor)
-            },
-            actions = {
-                BookmarkButton(
-                    enabled = uiState.metadataEnabled,
-                    color = if (uiState.metadataEnabled) contentColor else seekInactiveColor,
-                    onClick = { onAddBookmark(uiState.positionMs) },
-                    onLongClick = onOpenBookmarks,
-                )
-                IconButton(
-                    onClick = onToggleFavorite,
-                    enabled = uiState.metadataEnabled,
-                    colors = iconColors,
-                    modifier = Modifier.semantics { selected = uiState.isFavorite },
-                ) {
-                    Icon(
-                        imageVector = if (uiState.isFavorite) ClipIcons.Favorite else ClipIcons.FavoriteBorder,
-                        contentDescription = stringResource(R.string.feature_video_player_favorite),
-                        tint = if (uiState.isFavorite) favoriteColor else LocalContentColor.current,
-                    )
-                }
-                if (onStartEdit != null) {
-                    IconButton(onClick = onStartEdit, enabled = uiState.opened, colors = iconColors) {
-                        Icon(ClipIcons.Edit, stringResource(R.string.feature_video_player_edit))
-                    }
-                }
-                if (onEnterPictureInPicture != null) {
-                    IconButton(onClick = onEnterPictureInPicture, enabled = uiState.opened, colors = iconColors) {
-                        Icon(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.feature_video_player_picture_in_picture))
-                    }
-                }
-                IconButton(onClick = onOpenQuickMenu, colors = iconColors) {
-                    Icon(ClipIcons.MoreVert, stringResource(R.string.feature_video_player_quick_menu))
-                }
-            },
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 

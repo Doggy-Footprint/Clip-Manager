@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
@@ -66,7 +65,7 @@ class PlayerCloseTest {
         pressBack()
 
         assertEquals(null, path)
-        rule.onNodeWithText(EMPTY_TITLE).assertExists()
+        rule.onNode(desc(Desc.CLOSE)).assertDoesNotExist()
     }
 
     @Test
@@ -105,9 +104,5 @@ class PlayerCloseTest {
         path = clip
         rule.waitForIdle()
         rule.waitRunningMain(5_000) { ShadowTrackPlayer.playing }
-    }
-
-    private companion object {
-        const val EMPTY_TITLE = "재생할 동영상을 선택하세요"
     }
 }
