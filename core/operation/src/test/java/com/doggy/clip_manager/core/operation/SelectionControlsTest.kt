@@ -393,25 +393,6 @@ class SelectionControlsTest {
     }
 
     @Test
-    fun pasteBar_inThePhoneLandscapeStrip_keepsPasteAndCancelWhole() {
-        showAt(96.dp, fontScale = 1.3f) { PasteBar(onPaste = {}, onCancel = {}) }
-
-        assertEveryButtonWholeInsideTheBar()
-        assertEquals(setOf("붙여넣기", "취소"), reachableLabels())
-    }
-
-    @Test
-    fun pasteBar_cancel_reportsTheCancelAndNotAPaste() {
-        var pastes = 0
-        var cancels = 0
-        showAt(360.dp) { PasteBar(onPaste = { pastes++ }, onCancel = { cancels++ }) }
-
-        composeTestRule.onNodeWithText("취소").performClick()
-
-        assertEquals(0 to 1, pastes to cancels)
-    }
-
-    @Test
     fun transferBar_saysHowManyAreMovedOrCopied_andReportsTheChosenButton() {
         val chosen = mutableListOf<String>()
         showAt(360.dp) {
@@ -501,7 +482,7 @@ class SelectionControlsTest {
                         SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {})
                         SelectionTopBar(selectionMode = false, count = 0, onSelect = {}, onExit = {})
                         SelectionBottomBar(true, {}, {}, {}, {}, {}, share = emptyList())
-                        PasteBar(onPaste = {}, onCancel = {})
+                        TransferBar(count = 12, move = true, onConfirm = {}, onCancel = {})
                     }
                 }
             }

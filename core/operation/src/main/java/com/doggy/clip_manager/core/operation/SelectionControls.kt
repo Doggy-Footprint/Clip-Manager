@@ -13,17 +13,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +52,6 @@ private val BarPadding = 4.dp
 private val CheckboxRowPadding = 12.dp
 private val CheckboxLabelGap = 8.dp
 private val DialogButtonSpacing = 8.dp
-private val BarButtonSpacing = 8.dp
 private val GuideTopGap = 12.dp
 private val GuideLineGap = 4.dp
 
@@ -187,45 +182,6 @@ private fun isShareableFile(source: FileOperationSource): Boolean = when (source
     is FileOperationSource.Local -> !source.file.isDirectory
     is FileOperationSource.Content -> true
     is FileOperationSource.Archived -> false
-}
-
-@Composable
-fun PasteBar(onPaste: () -> Unit, modifier: Modifier = Modifier, onCancel: (() -> Unit)? = null) {
-    val label = "붙여넣기"
-    val cancelLabel = "취소"
-    val cancelText = @Composable { if (onCancel != null) TextButton(onClick = onCancel) { Text(cancelLabel) } }
-    FirstFitting(
-        listOf(
-            @Composable {
-                PasteRow {
-                    cancelText()
-                    Button(onClick = onPaste) { Text(label) }
-                }
-            },
-            @Composable {
-                PasteRow {
-                    cancelText()
-                    Button(onClick = onPaste, contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(label) }
-                }
-            },
-            @Composable {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (onCancel != null) IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, contentDescription = cancelLabel) }
-                    FilledIconButton(onClick = onPaste) { Icon(Icons.Rounded.ContentPaste, contentDescription = label) }
-                }
-            },
-        ),
-        modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun PasteRow(buttons: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(BarPadding),
-        horizontalArrangement = Arrangement.spacedBy(BarButtonSpacing, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { buttons() }
 }
 
 private val conflictChoices = listOf(
