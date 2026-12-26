@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -408,6 +409,41 @@ class SelectionControlsTest {
         composeTestRule.onNodeWithText("취소").performClick()
 
         assertEquals(0 to 1, pastes to cancels)
+    }
+
+    @Test
+    fun transferBar_saysHowManyAreMovedOrCopied_andReportsTheChosenButton() {
+        val chosen = mutableListOf<String>()
+        showAt(360.dp) {
+            Column {
+                TransferBar(count = 2, move = true, onConfirm = { chosen += "move" }, onCancel = { chosen += "keep" })
+                TransferBar(count = 3, move = false, onConfirm = { chosen += "copy" }, onCancel = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("2개 이동 중").assertExists()
+        composeTestRule.onNodeWithText("3개 복사 중").assertExists()
+        composeTestRule.onNodeWithText("여기로 이동").performClick()
+        composeTestRule.onNodeWithText("여기에 복사").performClick()
+        composeTestRule.onAllNodesWithText("취소")[0].performClick()
+
+        assertEquals(listOf("move", "copy", "keep"), chosen)
+    }
+
+    @Test
+    fun transferBar_inThePhoneLandscapeStrip_keepsBothButtonsWhole() {
+        showAt(96.dp, fontScale = 1.3f) { TransferBar(count = 12, move = true, onConfirm = {}, onCancel = {}) }
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("여기로 이동", "취소"), reachableLabels())
+    }
+
+    @Test
+    fun aScreenCanSayWhatDeleteDeletes() {
+        composeTestRule.setContent { SelectionBottomBar(true, {}, {}, {}, {}, {}, deleteLabel = "파일 삭제") }
+
+        composeTestRule.onNodeWithText("파일 삭제").assertExists()
+        composeTestRule.onNodeWithText("삭제").assertDoesNotExist()
     }
 
     @Test

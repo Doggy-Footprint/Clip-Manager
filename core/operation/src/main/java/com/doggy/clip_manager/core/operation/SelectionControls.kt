@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -113,6 +114,7 @@ fun SelectionBottomBar(
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
     share: List<FileOperationSource>? = null,
+    deleteLabel: String = stringResource(R.string.core_operation_delete),
 ) {
     val handoff = rememberFileHandoff()
     val scope = rememberCoroutineScope()
@@ -124,7 +126,7 @@ fun SelectionBottomBar(
         share?.let { sources -> BarAction("공유", ClipIcons.Share, shareable) { scope.launch { handoff.share(sources) } } },
         BarAction("복사", Icons.Rounded.ContentCopy, enabled, onCopy),
         onMove?.let { BarAction("이동", Icons.AutoMirrored.Rounded.DriveFileMove, enabled, it) },
-        onDelete?.let { BarAction("삭제", ClipIcons.Trash, enabled, it) },
+        onDelete?.let { BarAction(deleteLabel, ClipIcons.Trash, enabled, it) },
         BarAction("ZIP", Icons.Rounded.FolderZip, enabled, onZip),
         BarAction("정보", Icons.Rounded.Info, enabled, onInfo),
     )

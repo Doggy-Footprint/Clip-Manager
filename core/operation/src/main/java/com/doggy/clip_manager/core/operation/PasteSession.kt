@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.operation
 
+import android.os.Environment
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.ConsentRequiredException
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -79,9 +80,18 @@ internal class PasteSession(
     fun summary(cancelled: Boolean): String {
         val parts = mutableListOf<String>()
         if (cancelled) parts += "취소됨"
-        parts += "완료 ${completed}건"
+        if (completed > 0) parts += transferred()
         if (skipped > 0) parts += "건너뜀 ${skipped}건"
         if (failed > 0) parts += "실패 ${failed}건" + (lastError?.let { ": $it" } ?: "")
-        return parts.joinToString(", ")
+        return parts.ifEmpty { listOf(if (move) "옮긴 항목이 없습니다" else "복사한 항목이 없습니다") }.joinToString(", ")
+    }
+
+    private fun transferred(): String {
+        val folder = (destination as? OperationDestination.Directory)?.directory?.takeIf { it != Environment.getExternalStorageDirectory() }?.name
+        return if (move) {
+            listOfNotNull(folder?.let { "‘$it’ 폴더로" }, "${completed}개를 옮겼습니다").joinToString(" ")
+        } else {
+            listOfNotNull(folder?.let { "‘$it’ 폴더에" }, "${completed}개를 복사했습니다").joinToString(" ")
+        }
     }
 }
