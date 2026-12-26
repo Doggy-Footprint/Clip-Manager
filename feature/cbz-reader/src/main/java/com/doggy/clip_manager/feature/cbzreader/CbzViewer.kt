@@ -54,8 +54,10 @@ internal class CbzViewer @Inject constructor(private val books: CbzBooks) : View
             CbzViewerScreen(
                 source = request.source,
                 password = request.password,
-                onClose = navigator::closeOverlay,
+                onClose = { if (navigator.isFullscreen) navigator.setFullscreen(false) else navigator.closeOverlay() },
                 books = books,
+                fullscreen = navigator.isFullscreen,
+                onFullscreenChange = navigator::setFullscreen,
                 modifier = modifier,
             )
         }
@@ -116,6 +118,8 @@ internal fun CbzViewerScreen(
     books: CbzBooks,
     modifier: Modifier = Modifier,
     password: CharArray? = null,
+    fullscreen: Boolean = false,
+    onFullscreenChange: ((Boolean) -> Unit)? = null,
 ) {
     var state by remember(source, password) { mutableStateOf<ViewerState<CbzContent>>(ViewerState.Loading) }
     val scope = rememberCoroutineScope()
@@ -126,7 +130,7 @@ internal fun CbzViewerScreen(
     val immersive = pages != null && pages.entries.isNotEmpty()
     ViewerFrame(current, onClose = onClose, modifier = modifier, title = source.name, immersive = immersive) { content ->
         when (content) {
-            is CbzContent.Pages -> CbzPages(content, books, onClose) { books.savePage(source, it) }
+            is CbzContent.Pages -> CbzPages(content, books, onClose, fullscreen, onFullscreenChange) { books.savePage(source, it) }
             is CbzContent.PasswordRequired -> {
                 var input by remember(content.archive) { mutableStateOf("") }
                 AlertDialog(
@@ -156,7 +160,14 @@ internal fun CbzViewerScreen(
 }
 
 @Composable
-private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Unit, onPageChange: (Int) -> Unit) {
+private fun CbzPages(
+    pages: CbzContent.Pages,
+    books: CbzBooks,
+    onClose: () -> Unit,
+    fullscreen: Boolean,
+    onFullscreenChange: ((Boolean) -> Unit)?,
+    onPageChange: (Int) -> Unit,
+) {
     if (pages.entries.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("이미지가 없습니다") }
         return
@@ -174,6 +185,8 @@ private fun CbzPages(pages: CbzContent.Pages, books: CbzBooks, onClose: () -> Un
         onClose = onClose,
         onPageChange = onPageChange,
         onDirectionChange = { books.direction = it },
+        fullscreen = fullscreen,
+        onFullscreenChange = onFullscreenChange,
     )
 }
 
