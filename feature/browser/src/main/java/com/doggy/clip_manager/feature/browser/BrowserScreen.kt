@@ -53,6 +53,7 @@ import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.operation.TransferBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
+import com.doggy.clip_manager.core.ui.RoomyGridCells
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import java.io.File
 import kotlinx.coroutines.flow.drop
@@ -268,7 +269,7 @@ internal fun BrowserScreen(
                     LazyVerticalGrid(
                         columns = when {
                             compact -> GridCells.Fixed(1)
-                            grid -> GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_grid_cell_min_width))
+                            grid -> RoomyGridCells(dimensionResource(R.dimen.feature_browser_grid_cell_min_width))
                             else -> GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_row_min_width))
                         },
                         modifier = Modifier.fillMaxSize(),
