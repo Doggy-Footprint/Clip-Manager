@@ -180,6 +180,8 @@ fun ClipApp() {
                 )
                 val layout = if (fullscreen.value) LayerLayout.FULLSCREEN else windowed
                 val settingsShown = layout != LayerLayout.FULLSCREEN && effectiveTab == TabKey.Settings
+                val request = openState.value.current
+                val sideFills = takeover == null && request == null && layout != LayerLayout.FULLSCREEN
                 Row(Modifier.fillMaxSize().imePadding()) {
                     if (layout != LayerLayout.FULLSCREEN) {
                         TabLayer(
@@ -188,14 +190,15 @@ fun ClipApp() {
                             tabs = registry.tabs,
                             actions = registry.railActions,
                             compact = layout != LayerLayout.WIDE,
+                            labelled = layout != LayerLayout.THIN,
                         )
                         VerticalDivider()
                     }
                     Box(Modifier.weight(1f)) {
-                        Layers(layout) {
+                        Layers(layout, sideFills) {
                             if (layout != LayerLayout.FULLSCREEN && !settingsShown) {
                                 Box(Modifier.layoutId(LayerSlot.SIDE)) {
-                                    CompositionLocalProvider(LocalCompactSideLayer provides (layout == LayerLayout.THIN)) {
+                                    CompositionLocalProvider(LocalCompactSideLayer provides (layout == LayerLayout.THIN && !sideFills)) {
                                         if (takeover != null) {
                                             takeover.Side(Modifier.fillMaxSize())
                                         } else {
@@ -209,12 +212,11 @@ fun ClipApp() {
                                     }
                                 }
                             }
-                            if (layout == LayerLayout.WIDE || layout == LayerLayout.THIN) VerticalDivider(Modifier.layoutId(LayerSlot.DIVIDER))
+                            if (!sideFills && (layout == LayerLayout.WIDE || layout == LayerLayout.THIN)) VerticalDivider(Modifier.layoutId(LayerSlot.DIVIDER))
                             CoveredWhen(settingsShown, Modifier.layoutId(LayerSlot.MAIN)) {
                                 if (takeover != null) {
                                     takeover.Main(Modifier.fillMaxSize())
                                 } else {
-                                    val request = openState.value.current
                                     ViewerFileActionsHost(request, navigator) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
                                 }
                             }
@@ -245,17 +247,18 @@ private fun changedAfterTheResizingFrame(layout: LayerLayout): LayerLayout {
 }
 
 @Composable
-private fun Layers(layerLayout: LayerLayout, content: @Composable () -> Unit) {
+private fun Layers(layerLayout: LayerLayout, sideFills: Boolean, content: @Composable () -> Unit) {
     val sideWidth = dimensionResource(if (layerLayout == LayerLayout.THIN) R.dimen.side_layer_thin_width else R.dimen.side_layer_width)
     Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         fun slot(id: LayerSlot) = measurables.firstOrNull { it.layoutId == id }
         val divider = slot(LayerSlot.DIVIDER)?.measure(Constraints.fixedHeight(height))
-        val sideSize = when (layerLayout) {
-            LayerLayout.FULLSCREEN -> IntSize.Zero
-            LayerLayout.PORTRAIT -> IntSize(width, height / 2)
-            LayerLayout.WIDE, LayerLayout.THIN -> IntSize(sideWidth.roundToPx().coerceAtMost(width), height)
+        val sideSize = when {
+            sideFills -> IntSize(width, height)
+            layerLayout == LayerLayout.FULLSCREEN -> IntSize.Zero
+            layerLayout == LayerLayout.PORTRAIT -> IntSize(width, height / 2)
+            else -> IntSize(sideWidth.roundToPx().coerceAtMost(width), height)
         }
         val mainOffset = when (layerLayout) {
             LayerLayout.PORTRAIT -> IntOffset(0, sideSize.height)
@@ -268,7 +271,7 @@ private fun Layers(layerLayout: LayerLayout, content: @Composable () -> Unit) {
         layout(width, height) {
             side?.place(0, 0)
             divider?.place(sideSize.width, 0)
-            main?.place(mainOffset)
+            if (!sideFills) main?.place(mainOffset)
         }
     }
 }

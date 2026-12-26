@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -117,10 +118,38 @@ class ShellWindowTest {
     }
 
     @Test
+    @Config(sdk = [35], qualifiers = UNFOLDED)
+    fun theFilesFillTheWindow_andMakeRoomOnlyWhileAFileIsOpen() {
+        waitForRow(SONG)
+        val nothingOpen = listWidth(SONG)
+
+        compose.onNode(row(SONG)).performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(CLOSE)).fetchSemanticsNodes().isNotEmpty() }
+        val open = listWidth(SONG)
+        compose.onNodeWithContentDescription(CLOSE).performClick()
+        compose.waitForIdle()
+
+        assertTrue("the list is $nothingOpen wide", nothingOpen > SIDE_COLUMN)
+        assertTrue("the list is $open wide beside the open file", open <= SIDE_COLUMN)
+        assertEquals(nothingOpen, listWidth(SONG))
+    }
+
+    @Test
+    fun onAPhone_theFilesFillTheWindow_andTheTabsAreNamed() {
+        waitForRow(SONG)
+        val list = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(SONG))).getUnclippedBoundsInRoot()
+
+        assertTrue("the list ends at ${list.bottom}", list.bottom > 800.dp)
+        compose.onNode(hasText(FILES) and isSelectable()).assertIsDisplayed()
+    }
+
+    @Test
     fun turningThePhoneOnItsSideAndBack_keepsShowingTheFilesOfAFolder() {
         waitForRow(ALBUM)
         compose.onNode(row(ALBUM)).performClick()
         waitForRow(SONG_IN_ALBUM)
+        compose.onNode(row(SONG_IN_ALBUM)).performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(CLOSE)).fetchSemanticsNodes().isNotEmpty() }
 
         resize(ON_ITS_SIDE)
         val onItsSide = rowWidth(SONG_IN_ALBUM)
@@ -162,6 +191,9 @@ class ShellWindowTest {
 
     private fun waitForRow(name: String) = compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(row(name)).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun listWidth(name: String): Dp =
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(name))).assertIsDisplayed().getUnclippedBoundsInRoot().width
+
     private fun rowWidth(name: String): Dp = compose.onNode(row(name)).assertIsDisplayed().getUnclippedBoundsInRoot().width
 
     private fun speedButton(): SemanticsMatcher = hasContentDescription(SPEED)
@@ -180,6 +212,7 @@ class ShellWindowTest {
         const val UPRIGHT = "w411dp-h891dp-port-mdpi"
         const val ON_ITS_SIDE = "w891dp-h411dp-land-mdpi"
         val THIN_COLUMN = 96.dp
+        val SIDE_COLUMN = 360.dp
         const val ALBUM = "album"
         const val SONG_IN_ALBUM = "track.mp3"
         const val SONG = "song.mp3"

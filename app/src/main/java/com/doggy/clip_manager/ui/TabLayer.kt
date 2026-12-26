@@ -35,6 +35,7 @@ fun TabLayer(
     actions: List<RailAction>,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    labelled: Boolean = !compact,
 ) {
     NavigationRail(modifier = modifier.fillMaxHeight().width(dimensionResource(if (compact) R.dimen.tab_layer_compact_width else R.dimen.tab_layer_width))) {
         val scroll = rememberScrollState()
@@ -50,7 +51,7 @@ fun TabLayer(
                 RailItem(
                     icon = tab.icon,
                     label = tab.label(),
-                    compact = compact,
+                    labelled = labelled,
                     selected = isSelected,
                     onClick = { onSelect(TabKey.Tab(tab.id)) },
                     modifier = Modifier.bringIntoViewRequester(position),
@@ -62,7 +63,7 @@ fun TabLayer(
             RailItem(
                 icon = action.icon,
                 label = action.label(),
-                compact = compact,
+                labelled = labelled,
                 selected = false,
                 onClick = action.rememberOnClick(),
             )
@@ -70,7 +71,7 @@ fun TabLayer(
         RailItem(
             icon = ClipIcons.Settings,
             label = stringResource(R.string.tab_settings),
-            compact = compact,
+            labelled = labelled,
             selected = selected == TabKey.Settings,
             onClick = { onSelect(TabKey.Settings) },
         )
@@ -81,7 +82,7 @@ fun TabLayer(
 private fun RailItem(
     icon: ImageVector,
     label: String,
-    compact: Boolean,
+    labelled: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -91,7 +92,7 @@ private fun RailItem(
         onClick = onClick,
         modifier = modifier,
         icon = { Icon(icon, contentDescription = label) },
-        label = if (compact) null else { { Text(label, maxLines = 1) } },
-        alwaysShowLabel = !compact,
+        label = if (labelled) { { Text(label, maxLines = 1) } } else null,
+        alwaysShowLabel = labelled,
     )
 }

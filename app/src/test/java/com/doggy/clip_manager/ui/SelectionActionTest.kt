@@ -8,14 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -106,10 +104,7 @@ class SelectionActionTest {
     private fun openTheActionOn(name: String) {
         compose.waitRunningMain(TIMEOUT_MS) { inTheList(name) }
         compose.onNode(listItem(name)).performTouchInput { longClick() }
-        compose.waitRunningMain(TIMEOUT_MS) {
-            shows(ONE_SELECTED) && compose.onAllNodes(hasContentDescription(MORE)).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription(MORE).performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { shows(ONE_SELECTED) && shows(LABEL) }
         compose.onNodeWithText(LABEL).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(dialogTitle(name)).assertIsDisplayed()
@@ -186,7 +181,6 @@ class SelectionActionTest {
         const val LABEL = "사본 만들기"
         const val CONFIRM = "만들기"
         const val DONE = "사본을 만들었습니다"
-        const val MORE = "더보기"
         const val ONE_SELECTED = "선택 해제 (1)"
 
         fun dialogTitle(name: String) = "$name 사본"
