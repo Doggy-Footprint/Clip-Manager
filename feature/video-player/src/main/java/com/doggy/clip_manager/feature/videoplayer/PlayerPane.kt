@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,10 +33,11 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.ui.ViewerFileActions
 import com.doggy.clip_manager.feature.videoplayer.cover.CoverViewModel
 import com.doggy.clip_manager.feature.videoplayer.cover.VideoCoverDialog
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private const val CONTROLS_AUTO_HIDE_MS = 5_000L
 private const val SUBTITLE_POLL_MS = 50L
@@ -54,6 +57,12 @@ internal class PlayerHost(
 private enum class DialogKind { FILE_INFO, RENAME, MERGE, COVER }
 
 private data class OpenDialog(val kind: DialogKind, val file: File)
+
+@Stable
+internal class PlayerSheets {
+    var bookmarks by mutableStateOf(false)
+    var quickMenu by mutableStateOf(false)
+}
 
 @Composable
 internal fun PlayerPane(
@@ -144,6 +153,7 @@ private fun PlayerContent(
         interactionCount++
     }
     var dialog by remember { mutableStateOf<OpenDialog?>(null) }
+    val sheets = remember { PlayerSheets() }
     fun opening(kind: DialogKind): () -> Unit = { dialog = OpenDialog(kind, File(path)) }
 
     val isPlaying = playback.isPlaying
@@ -151,7 +161,10 @@ private fun PlayerContent(
         if (seeking.isDragging) return@LaunchedEffect
         playback.refreshPosition()
         while (isPlaying) {
-            if (playback.reachedEnd()) viewModel.finish()
+            if (playback.reachedEnd()) {
+                snapshotFlow { dialog == null && !sheets.quickMenu && !sheets.bookmarks }.first { it }
+                if (playback.reachedEnd()) viewModel.finish()
+            }
             delay(playback.untilNextCheckMs())
             playback.refreshPosition()
         }
@@ -245,6 +258,7 @@ private fun PlayerContent(
         ),
         videoContent = { modifier -> PlayerSurface(playback.display.screens, modifier) },
         onEnterPictureInPicture = pictureInPicture?.enter,
+        sheets = sheets,
     )
     if (!uiState.pictureInPicture) dialog?.let { PlayerDialog(it, viewModel, host, onDismiss = { dialog = null }) }
 }

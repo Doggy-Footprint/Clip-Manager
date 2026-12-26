@@ -62,9 +62,8 @@ internal fun PlayerPaneLayout(
     fileActions: ViewerFileActions? = null,
     fileMenu: FileMenu = FileMenu(),
     onEnterPictureInPicture: (() -> Unit)? = null,
+    sheets: PlayerSheets = remember { PlayerSheets() },
 ) {
-    var bookmarkSheetVisible by remember { mutableStateOf(false) }
-    var quickMenuVisible by remember { mutableStateOf(false) }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     LaunchedEffect(seekFeedback) {
         if (seekFeedback == null) return@LaunchedEffect
@@ -148,11 +147,11 @@ internal fun PlayerPaneLayout(
                         uiState = uiState,
                         onBack = onBack,
                         onAddBookmark = { bookmarkActions.onAdd(it, "") },
-                        onOpenBookmarks = { bookmarkSheetVisible = true },
+                        onOpenBookmarks = { sheets.bookmarks = true },
                         onToggleFavorite = onToggleFavorite,
                         onStartEdit = onStartEdit,
                         onEnterPictureInPicture = onEnterPictureInPicture,
-                        onOpenQuickMenu = { quickMenuVisible = true },
+                        onOpenQuickMenu = { sheets.quickMenu = true },
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     PlayerBottomBar(
@@ -174,16 +173,16 @@ internal fun PlayerPaneLayout(
             }
         }
         if (uiState.pictureInPicture) return@ClipTheme
-        if (bookmarkSheetVisible) {
+        if (sheets.bookmarks) {
             BookmarkSheet(
                 bookmarks = uiState.bookmarks,
                 positionMs = uiState.positionMs,
                 actions = bookmarkActions,
                 onSeek = onSeekTo,
-                onDismiss = { bookmarkSheetVisible = false },
+                onDismiss = { sheets.bookmarks = false },
             )
         }
-        if (quickMenuVisible) {
+        if (sheets.quickMenu) {
             QuickMenuSheet(
                 uiState = uiState,
                 fileActions = fileActions,
@@ -197,7 +196,7 @@ internal fun PlayerPaneLayout(
                 fileMenu = fileMenu,
                 onShuffleChange = onShuffleChange,
                 onOpenAbRepeat = abRepeatActions.onOpen,
-                onDismiss = { quickMenuVisible = false },
+                onDismiss = { sheets.quickMenu = false },
             )
         }
     }

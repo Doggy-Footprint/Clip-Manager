@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.pressBack
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,7 +24,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi", shadows = [ShadowTrackPlayer::class])
@@ -82,6 +83,42 @@ class MergeSheetTest {
         assertEquals(listOf(contentOf(series[0], trip, series[1])), groups())
         assertTrue(player.shows("1/3"))
         assertTrue(ShadowTrackPlayer.playing)
+    }
+
+    @Test
+    fun theNextVideo_waitsUntilTheSheetIsClosed() {
+        player.show(series[0], series[0], trip)
+        openPicker()
+        pick(series[1])
+
+        player.playToTheEnd()
+        letTimePass()
+
+        assertTrue(player.shows("2개 이어서 보기"))
+        assertEquals(series[0].name, player.shownName)
+
+        pressBack()
+        player.awaitPlaying(trip)
+    }
+
+    @Test
+    fun theNextVideo_waitsUntilTheMenuIsClosed() {
+        player.show(series[0], series[0], trip)
+        player.tap(Desc.MORE)
+
+        player.playToTheEnd()
+        letTimePass()
+
+        assertTrue(player.shows("이어서 볼 파일"))
+        assertEquals(series[0].name, player.shownName)
+
+        pressBack()
+        player.awaitPlaying(trip)
+    }
+
+    private fun letTimePass() {
+        val end = System.nanoTime() + 1_000_000_000L
+        player.await { System.nanoTime() > end }
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso.pressBack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -102,6 +103,7 @@ class PlayerShuffleTest {
 
         player.chooseInMenu("무작위 재생")
         player.await { runBlocking { !player.fixture.settings.settings.first().shuffle } }
+        pressBack()
         rule.waitForIdle()
 
         assertEquals("video4.mp4", finishAndSeeWhatFollows())
