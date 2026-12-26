@@ -63,6 +63,8 @@ private sealed interface CbzPageImage {
     data object Unreadable : CbzPageImage
 }
 
+private enum class BarState { OPENING, SHOWN, HIDDEN }
+
 @Composable
 internal fun CbzReader(
     title: String,
@@ -79,7 +81,7 @@ internal fun CbzReader(
 ) {
     var pageIndex by remember { mutableIntStateOf(initialPage) }
     var direction by remember { mutableStateOf(initialDirection) }
-    var uiVisible by remember { mutableStateOf(false) }
+    var bar by remember { mutableStateOf(BarState.OPENING) }
     var previewOpen by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val stripHeightDp = 24.dp
@@ -91,8 +93,11 @@ internal fun CbzReader(
     ).toFloat()
     val bottomInsetDp = with(density) { bottomInsetPx.toDp() }
 
-    fun next() { if (pageIndex < pageCount - 1) pageIndex++ }
-    fun prev() { if (pageIndex > 0) pageIndex-- }
+    fun turnTo(page: Int) {
+        if (page !in 0..<pageCount) return
+        pageIndex = page
+        if (bar == BarState.OPENING) bar = BarState.HIDDEN
+    }
 
     var page by remember(pageIndex) { mutableStateOf<CbzPageImage>(CbzPageImage.Loading) }
     LaunchedEffect(pageIndex) {
@@ -107,9 +112,9 @@ internal fun CbzReader(
             if (press is CbzPress.Tap) previewOpen = false
         } else {
             when (cbzCommand(press, zoom.isZoomed, swipeThresholdPx, direction)) {
-                CbzCommand.Previous -> prev()
-                CbzCommand.Next -> next()
-                CbzCommand.ToggleBar -> uiVisible = !uiVisible
+                CbzCommand.Previous -> turnTo(pageIndex - 1)
+                CbzCommand.Next -> turnTo(pageIndex + 1)
+                CbzCommand.ToggleBar -> bar = if (bar == BarState.HIDDEN) BarState.SHOWN else BarState.HIDDEN
                 CbzCommand.OpenPreview -> previewOpen = true
                 null -> Unit
             }
@@ -135,7 +140,7 @@ internal fun CbzReader(
             }
         }
 
-        if (uiVisible) {
+        if (bar != BarState.HIDDEN) {
             ViewerCloseBar(
                 title = title,
                 onClose = onClose,

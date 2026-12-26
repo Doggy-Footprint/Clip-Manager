@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -26,9 +27,31 @@ class CbzBarTest {
     private val robot = CbzReaderRobot(rule)
 
     @Test
-    fun theBar_opensThePageList() {
+    fun theBar_isThereWhenABookOpens_andLeavesWithTheFirstTurnOfAPage() {
+        robot.show(pageCount = 5, openingBar = true)
+        robot.assertTopBar(shown = true)
+        rule.onNodeWithText("book").assertExists()
+
+        robot.tapRight()
+
+        robot.assertBadge("2/5")
+        robot.assertTopBar(shown = false)
+    }
+
+    @Test
+    fun aBarThatWasAskedFor_staysWhilePagesAreTurned() {
         robot.show(pageCount = 5)
         robot.tapCenter()
+
+        robot.tapRight()
+
+        robot.assertBadge("2/5")
+        robot.assertTopBar(shown = true)
+    }
+
+    @Test
+    fun theBar_opensThePageList() {
+        robot.show(pageCount = 5, openingBar = true)
 
         rule.onNodeWithContentDescription("페이지 목록").performClick()
 
@@ -39,7 +62,7 @@ class CbzBarTest {
     fun theBar_entersAndLeavesFullScreen() {
         var fullscreen by mutableStateOf(false)
         val asked = mutableListOf<Boolean>()
-        robot.show(pageCount = 5) { count, load ->
+        robot.show(pageCount = 5, openingBar = true) { count, load ->
             CbzReader(
                 title = "book",
                 pageCount = count,
@@ -52,7 +75,6 @@ class CbzBarTest {
                 },
             )
         }
-        robot.tapCenter()
 
         rule.onNodeWithContentDescription("전체 화면").performClick()
         rule.onNodeWithContentDescription("전체 화면 끝내기").performClick()
@@ -62,8 +84,7 @@ class CbzBarTest {
 
     @Test
     fun withoutAShellThatCanFillTheScreen_theBarDoesNotOfferIt() {
-        robot.show(pageCount = 5)
-        robot.tapCenter()
+        robot.show(pageCount = 5, openingBar = true)
 
         rule.onNodeWithContentDescription("전체 화면").assertDoesNotExist()
     }
