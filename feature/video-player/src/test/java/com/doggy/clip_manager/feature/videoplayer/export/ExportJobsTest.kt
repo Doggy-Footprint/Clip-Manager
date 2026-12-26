@@ -190,8 +190,8 @@ class ExportJobsTest {
     }
 
     @Test
-    fun threeNamesThatRunIntoEachOther_areAllSavedApart() {
-        val sources = listOf("a.mp4", "a.wav", "a.wav.mp4").onEach { file(it) }
+    fun namesThatRunIntoEachOther_areAllSavedApart() {
+        val sources = listOf("a.mp4", "a.wav", "a.wav.mp4", "a.wav.mp4.wav").onEach { file(it) }
 
         repeat(2) {
             jobs.consumeSummary()

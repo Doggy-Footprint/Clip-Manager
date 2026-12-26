@@ -13,14 +13,23 @@ private fun nameOf(stem: String, ending: String): String {
 }
 
 internal class ExportNames(private val format: ExportFormat, sounds: List<File>) {
-    private val sharingAName = sounds.groupBy { it.nameWithoutExtension.lowercase() }.values
+    private val namedInFull = sounds.groupBy { it.nameWithoutExtension.lowercase() }.values
         .filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.name }
-    private val fullNamesInUse = sharingAName.mapTo(HashSet()) { fullNameOf(File(it)).lowercase() }
-    private val shortNames = sounds.filterNot { it.name in sharingAName }.mapTo(HashSet()) { shortNameOf(it).lowercase() }
+    private val fullNamesInUse = namedInFull.mapTo(HashSet()) { fullNameOf(File(it)).lowercase() }
+
+    init {
+        do {
+            val displaced = sounds.filter { it.name !in namedInFull && shortNameOf(it).lowercase() in fullNamesInUse }
+            namedInFull += displaced.map { it.name }
+            fullNamesInUse += displaced.map { fullNameOf(it).lowercase() }
+        } while (displaced.isNotEmpty())
+    }
+
+    private val shortNames = sounds.filterNot { it.name in namedInFull }.mapTo(HashSet()) { shortNameOf(it).lowercase() }
 
     fun of(source: File): String {
         val short = shortNameOf(source)
-        return if (source.name in sharingAName || short.lowercase() in fullNamesInUse) fullNameOf(source) else short
+        return if (source.name in namedInFull || short.lowercase() in fullNamesInUse) fullNameOf(source) else short
     }
 
     fun savedNamesOf(source: File): Set<String> =
