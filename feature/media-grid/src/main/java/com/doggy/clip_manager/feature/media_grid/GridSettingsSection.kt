@@ -66,10 +66,10 @@ internal class GridSettingsViewModel @Inject constructor(
         viewModelScope.launch { store.update { it.copy(folders = it.folders + (kind to folders)) } }
     }
 
-    suspend fun foldersWith(kind: MediaKind, chosen: Set<String>): List<MediaFolder> {
+    suspend fun foldersWith(kind: MediaKind, chosen: Set<String>): List<MediaFolder> = withContext(Dispatchers.Default) {
         val entries = media.query(MediaQuery(setOf(kind)))
         val volumes = listOf(files.rootDir) + files.removableVolumes.value.map { it.root }
-        return withContext(Dispatchers.Default) { foldersHolding(entries, volumes, chosen) }
+        foldersHolding(entries, volumes, chosen)
     }
 
     fun nameOf(folder: String): String =

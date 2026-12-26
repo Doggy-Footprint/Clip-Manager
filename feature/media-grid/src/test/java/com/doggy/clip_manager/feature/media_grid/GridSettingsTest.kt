@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.media_grid
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
@@ -69,6 +70,20 @@ class GridSettingsTest {
     }
 
     private fun awaitFolders() = composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(isToggleable()).fetchSemanticsNodes().size > 1 }
+
+    @Test
+    fun wholeLibrary_isNotReadOnTheMainThread() {
+        val readOnMain = mutableListOf<Boolean>()
+        val watched = GridBackend { _ ->
+            readOnMain += Looper.myLooper() == Looper.getMainLooper()
+            emptyList()
+        }
+        val viewModel = GridSettingsViewModel(watched.media, TestFileRepository(File("/storage/emulated/0")), watched.settings)
+
+        runBlocking { viewModel.foldersWith(MediaKind.VIDEO, emptySet()) }
+
+        assertEquals(listOf(false), readOnMain)
+    }
 
     @Test
     fun cardParts_areTurnedOffOneByOne() {
