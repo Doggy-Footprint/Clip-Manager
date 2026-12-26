@@ -87,7 +87,7 @@ internal fun FavoritesScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(shelf.only, onShowOnly, compact, selectionMode, selected.size, operations) { operations.selectAll(shelf.shown.map { it.source }) }
+        TopBar(shelf.only, onShowOnly, compact, selectionMode, selected.size, operations) { operations.selectAll(shelf.shown.filter { it.selectable }.map { it.source }) }
         Box(Modifier.weight(1f)) {
             if (shelf.only != null && shelf.shown.isEmpty()) {
                 Notice(compact, shelf.only.icon, stringResource(R.string.feature_favorites_empty_section, stringResource(shelf.only.label)))
@@ -96,8 +96,13 @@ internal fun FavoritesScreen(
                     ItemActions(
                         selected = item.source in selected,
                         open = item is FavoriteItem.Media && item.request == openRequest,
-                        onClick = { if (selectionMode) operations.toggle(item.source) else onOpen(item) },
-                        onLongClick = { operations.beginSelection(item.source) },
+                        onClick = {
+                            when {
+                                !selectionMode -> onOpen(item)
+                                item.selectable -> operations.toggle(item.source)
+                            }
+                        },
+                        onLongClick = { if (item.selectable) operations.beginSelection(item.source) },
                         onUnfavorite = if (selectionMode) null else { { onUnfavorite(item) } },
                     )
                 }

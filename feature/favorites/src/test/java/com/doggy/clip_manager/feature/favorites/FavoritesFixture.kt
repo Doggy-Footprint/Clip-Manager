@@ -23,7 +23,7 @@ import net.lingala.zip4j.model.enums.EncryptionMethod
 import java.io.File
 import java.util.zip.CRC32
 
-internal class FavoritesFixture(private val root: File) {
+internal class FavoritesFixture(private val root: File, private val archives: ArchiveRepository = ArchiveRepository()) {
     private val store = TestMetadataStore()
     private val identities = TestMediaIdentityRepository(store = store)
     private val metadata = TestMediaMetadataRepository(store)
@@ -36,7 +36,7 @@ internal class FavoritesFixture(private val root: File) {
     }
 
     fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        FavoritesViewModel(infos, metadata, media, TestFileRepository(root, removableVolumes = volumes), ArchiveRepository(), savedState)
+        FavoritesViewModel(infos, metadata, media, TestFileRepository(root, removableVolumes = volumes), archives, savedState)
 
     fun file(path: String, content: String = path): File = File(root, path).also {
         it.parentFile?.mkdirs()

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.doggy.clip_manager.core.data.NaturalOrder
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
+import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -15,6 +16,7 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.model.holding
 import com.doggy.clip_manager.core.model.isArchiveEntryKeyOf
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 internal enum class FavoriteSection(@StringRes val label: Int, val icon: ImageVector) {
     VIDEOS(R.string.feature_favorites_videos, ClipIcons.Video),
@@ -29,6 +31,7 @@ internal sealed interface FavoriteItem {
     val location: String
     val section: FavoriteSection
     val source: FileOperationSource get() = FileOperationSource.Local(file)
+    val selectable: Boolean get() = true
 
     data class Media(
         override val file: File,
@@ -42,6 +45,7 @@ internal sealed interface FavoriteItem {
     ) : FavoriteItem {
         override val source: FileOperationSource =
             if (archive == null) FileOperationSource.Local(file) else FileOperationSource.Archived(archive, file.path.removePrefix(archive.path).trim('/'))
+        override val selectable get() = !locked
         override val section = when (kind) {
             MediaKind.VIDEO -> FavoriteSection.VIDEOS
             MediaKind.IMAGE -> FavoriteSection.IMAGES
@@ -74,7 +78,22 @@ internal data class FavoritesShelf(val items: List<FavoriteItem>, val only: Favo
 private val shelfOrder: Comparator<FavoriteItem> =
     compareBy<FavoriteItem> { it.section }.then(compareBy(NaturalOrder) { it.name }).thenBy { it.file.path }
 
-internal class FavoritesOnDisk(private val root: File, private val volumes: List<StorageVolume>, private val archives: ArchiveRepository) {
+internal class ArchiveFolders(private val archives: ArchiveRepository) {
+    private data class ReadFolder(val archive: File, val folder: String, val size: Long, val modifiedMillis: Long)
+
+    private val read = ConcurrentHashMap<ReadFolder, ArchiveListing>()
+
+    suspend fun list(archive: File, folder: String): ArchiveListing {
+        val asItIsNow = ReadFolder(archive, folder, archive.length(), archive.lastModified())
+        read[asItIsNow]?.let { return it }
+        val listing = archives.list(archive, folder)
+        read.keys.removeAll { it.archive == archive && it.folder == folder }
+        if (listing.failureReason != ArchiveFailure.CORRUPT) read[asItIsNow] = listing
+        return listing
+    }
+}
+
+internal class FavoritesOnDisk(private val root: File, private val volumes: List<StorageVolume>, private val archives: ArchiveFolders) {
     suspend fun find(
         infos: Map<String, FileInfo>,
         archived: Map<FileOperationSource.Archived, FileInfo>,
@@ -96,9 +115,9 @@ internal class FavoritesOnDisk(private val root: File, private val volumes: List
         if (!archive.isFile) return emptyList()
         val listing = archives.list(archive, folder)
         val locked = listing.failureReason == ArchiveFailure.PASSWORD_REQUIRED
-        val sizes = listing.entries.filterNot { it.isDirectory }.associate { it.path to it.size }
+        val files = listing.entries.filterNot { it.isDirectory }.associateBy { it.path }
         return entries.mapNotNull { (entry, info) ->
-            val held = locked || sizes[entry.path]?.let { isArchiveEntryKeyOf(info.fingerprint, it) } == true
+            val held = locked || files[entry.path]?.let { isArchiveEntryKeyOf(info.fingerprint, it.size, it.crc) } == true
             val kind = kinds[info.fingerprint]
             if (!held || kind == null) return@mapNotNull null
             val place = File(archive, entry.path)

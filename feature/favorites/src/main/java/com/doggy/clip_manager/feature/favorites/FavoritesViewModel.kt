@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
@@ -45,15 +46,16 @@ internal class FavoritesViewModel @Inject constructor(
     private val reloads = MutableStateFlow(0)
     private var following: Job? = null
     private val gridStates = HashMap<FavoriteSection?, LazyGridState>()
+    private val archiveFolders = ArchiveFolders(archives)
 
     private val items: Flow<List<FavoriteItem>> = combine(
-        combine(infos.observeByPath(), infos.observeFavoritesInArchives(), ::Pair),
+        combine(infos.observeByPath(), infos.observeFavoritesInArchives().distinctUntilChanged(), ::Pair),
         metadata.observeAllFavorites(),
         infos.observeFavoriteFolders(),
         files.removableVolumes,
         reloads,
     ) { (byPath, inArchives), favorites, folders, volumes, _ ->
-        FavoritesOnDisk(root, volumes, archives).find(byPath, inArchives, favorites.associate { it.fingerprint to it.kind }, folders)
+        FavoritesOnDisk(root, volumes, archiveFolders).find(byPath, inArchives, favorites.associate { it.fingerprint to it.kind }, folders)
     }.flowOn(Dispatchers.IO)
 
     val shelf: StateFlow<FavoritesShelf?> = combine(items, savedState.getStateFlow<FavoriteSection?>(KEY_ONLY, null), ::FavoritesShelf)

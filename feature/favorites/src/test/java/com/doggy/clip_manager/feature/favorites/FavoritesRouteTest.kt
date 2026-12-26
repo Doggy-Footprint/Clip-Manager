@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
+import com.doggy.clip_manager.core.data.operation.ArchiveListing
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -50,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 private const val TIMEOUT_MS = 5_000L
 
@@ -66,11 +68,17 @@ class FavoritesRouteTest {
     private lateinit var operations: OperationViewModel
     private val navigator = RecordingNavigator()
     private val savedState = SavedStateHandle()
+    private val read = CopyOnWriteArrayList<String>()
+    private val archives = object : ArchiveRepository() {
+        override suspend fun list(archive: File, path: String, password: CharArray?): ArchiveListing {
+            read += archive.name
+            return super.list(archive, path, password)
+        }
+    }
 
     @Before
     fun setUp() {
-        fixture = FavoritesFixture(folder.root)
-        val archives = ArchiveRepository()
+        fixture = FavoritesFixture(folder.root, archives)
         operations = OperationViewModel(FileOperationRepository(compose.activity, archives), TrashRepository(compose.activity, archives) { 0L })
     }
 
@@ -104,6 +112,9 @@ class FavoritesRouteTest {
     }
 
     private fun select(name: String) = compose.onNodeWithText(name).performTouchInput { longClick() }
+
+    private fun selectAll() =
+        compose.onNode(hasClickAction() and (hasText("전체 선택") or hasContentDescription("전체 선택"))).performClick()
 
     private fun runBarAction(label: String) {
         if (count(label) == 0) compose.onNodeWithContentDescription("더보기").performClick()
@@ -251,6 +262,56 @@ class FavoritesRouteTest {
 
         val request = OpenRequest.File(FileOperationSource.Local(song))
         assertEquals(listOf(OpenSlot(request, listOf(request))), navigator.opened)
+    }
+
+    @Test
+    fun trackInALockedZip_isLeftOutOfTheSelectionThatNeedsItsBytes() {
+        fixture.favoriteInZip(fixture.zip("locked.zip", "01.mp3" to "one", password = "1234"), "01.mp3", "one")
+        val open = fixture.zip("open.zip", "02.mp3" to "two")
+        fixture.favoriteInZip(open, "02.mp3", "two")
+        val song = fixture.favorite("song.mp3", MediaKind.AUDIO)
+        show()
+        waitFor("01.mp3", "02.mp3", "song.mp3")
+
+        select("01.mp3")
+        assertFalse(operations.selectionMode.value)
+        compose.onNodeWithText("선택").performClick()
+        compose.onNodeWithText("01.mp3").performClick()
+        assertEquals(emptyList<FileOperationSource>(), operations.selected.value)
+        selectAll()
+
+        assertEquals(listOf(FileOperationSource.Archived(open, "02.mp3"), FileOperationSource.Local(song)), operations.selected.value)
+        assertEquals(null, navigator.browsing)
+    }
+
+    @Test
+    fun zipsThatDidNotChange_areReadOnce() {
+        (1..6).forEach { fixture.favoriteInZip(fixture.zip("$it.zip", "0$it.mp3" to "track $it"), "0$it.mp3", "track $it") }
+        val song = fixture.favorite("song.mp3", MediaKind.AUDIO)
+        show()
+        waitFor("01.mp3", "06.mp3", song.name)
+
+        unfavorite("song.mp3")
+        waitGone("song.mp3")
+        compose.runOnUiThread { operations.filesChanged() }
+        fixture.zip("6.zip", "other.mp3" to "something else")
+        compose.runOnUiThread { operations.filesChanged() }
+        waitGone("06.mp3")
+
+        assertEquals((1..6).map { "$it.zip" } + "6.zip", read.sorted())
+    }
+
+    @Test
+    fun trackReplacedByOneOfTheSameSize_isHidden() {
+        val zip = fixture.zip("work.zip", "01.mp3" to "one", "02.mp3" to "two")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        fixture.favoriteInZip(zip, "02.mp3", "two")
+        fixture.zip("work.zip", "01.mp3" to "ONE", "02.mp3" to "two")
+
+        show()
+
+        waitFor("02.mp3")
+        assertEquals(0, count("01.mp3"))
     }
 
     @Test
@@ -450,7 +511,7 @@ class FavoritesRouteTest {
         waitGone("a.mp4")
 
         compose.onNodeWithText("선택").performClick()
-        compose.onNode(hasClickAction() and (hasText("전체 선택") or hasContentDescription("전체 선택"))).performClick()
+        selectAll()
 
         assertEquals(listOf(FileOperationSource.Local(song)), operations.selected.value)
     }
