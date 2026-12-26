@@ -176,4 +176,16 @@ class VoicePlaybackTest {
         playback.toggleFavorite()
         awaitUntil { !now.details.favorite }
     }
+
+    @Test
+    fun favoriteTrack_canBeFoundInItsArchive() {
+        playWork()
+        awaitUntil { now.fingerprint != null }
+        assertEquals(emptyMap<Any, Any>(), runBlocking { bed.fileInfo.observeFavoritesInArchives().first() })
+
+        playback.toggleFavorite()
+        awaitUntil { now.details.favorite }
+
+        assertEquals(setOf(first.source), runBlocking { bed.fileInfo.observeFavoritesInArchives().first() }.keys)
+    }
 }

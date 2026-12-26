@@ -46,7 +46,10 @@ internal class TrackLibrary @Inject constructor(
     suspend fun identify(source: FileOperationSource): Track? = when (source) {
         is FileOperationSource.Local -> source.file.absolutePath.let { Track(it, identities.resolve(it)) }
         is FileOperationSource.Content -> Track(source.uri, null)
-        is FileOperationSource.Archived -> keyOf(source)?.let { Track(it, it) }
+        is FileOperationSource.Archived -> keyOf(source)?.let { key ->
+            fileInfo.rememberInArchive(source, key)
+            Track(key, key)
+        }
     }
 
     suspend fun savedPosition(track: Track): Long =
