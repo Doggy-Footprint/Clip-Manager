@@ -26,6 +26,8 @@ import com.doggy.clip_manager.core.data.operation.suggestZipName
 import com.doggy.clip_manager.core.data.operation.zipBaseOf
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
+import com.doggy.clip_manager.core.extension.OpenRequest
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
@@ -88,7 +90,10 @@ internal fun FavoritesRoute(
             onOpen = { item ->
                 when (item) {
                     is FavoriteItem.Folder -> navigator.browse(item.source)
-                    is FavoriteItem.Media -> navigator.open(item.request, shown.filter { it.section == item.section }.mediaRequests())
+                    is FavoriteItem.Media -> {
+                        val lockedIn = item.archive?.takeIf { item.locked }
+                        if (lockedIn != null) navigator.browse(FileOperationSource.Local(lockedIn)) else navigator.open(item.request, shown.playedWith(item))
+                    }
                 }
             },
             onUnfavorite = viewModel::unfavorite,
@@ -116,7 +121,11 @@ internal fun FavoritesRoute(
     ConflictHost(operations)
 }
 
-private fun List<FavoriteItem>.mediaRequests() = filterIsInstance<FavoriteItem.Media>().map { it.request }
+private fun List<FavoriteItem>.playedWith(item: FavoriteItem.Media): List<OpenRequest> {
+    val sameKind = filterIsInstance<FavoriteItem.Media>().filter { it.section == item.section && !it.locked }
+    val archives = sameKind.mapNotNull { it.archive }.toSet()
+    return sameKind.filterNot { it.file in archives }.map { it.request }
+}
 
 @Composable
 private fun OperationMessages(operations: OperationViewModel, snackbars: SnackbarHostState) {

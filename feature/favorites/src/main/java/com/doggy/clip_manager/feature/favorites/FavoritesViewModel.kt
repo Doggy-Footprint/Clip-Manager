@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doggy.clip_manager.core.data.media.MediaRepository
+import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.data.repository.MediaMetadataRepository
@@ -36,6 +37,7 @@ internal class FavoritesViewModel @Inject constructor(
     metadata: MediaMetadataRepository,
     private val media: MediaRepository,
     files: FileRepository,
+    archives: ArchiveRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     val root: File = files.rootDir
@@ -45,13 +47,13 @@ internal class FavoritesViewModel @Inject constructor(
     private val gridStates = HashMap<FavoriteSection?, LazyGridState>()
 
     private val items: Flow<List<FavoriteItem>> = combine(
-        infos.observeByPath(),
+        combine(infos.observeByPath(), infos.observeFavoritesInArchives(), ::Pair),
         metadata.observeAllFavorites(),
         infos.observeFavoriteFolders(),
         files.removableVolumes,
         reloads,
-    ) { byPath, favorites, folders, volumes, _ ->
-        FavoritesOnDisk(root, volumes).find(byPath, favorites.associate { it.fingerprint to it.kind }, folders)
+    ) { (byPath, inArchives), favorites, folders, volumes, _ ->
+        FavoritesOnDisk(root, volumes, archives).find(byPath, inArchives, favorites.associate { it.fingerprint to it.kind }, folders)
     }.flowOn(Dispatchers.IO)
 
     val shelf: StateFlow<FavoritesShelf?> = combine(items, savedState.getStateFlow<FavoriteSection?>(KEY_ONLY, null), ::FavoritesShelf)

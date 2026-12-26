@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.favorites
 import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -202,6 +203,105 @@ class FavoritesRouteTest {
         compose.onNodeWithText("drama.zip").performClick()
 
         assertEquals(OpenRequest.File(FileOperationSource.Local(drama), ViewerKind.AUDIO), navigator.opened.single().request)
+    }
+
+    @Test
+    fun trackInAZip_isShownWithTheZipItIsInAndPlaysWithTheOtherSounds() {
+        val zip = fixture.zip("voice/work.zip", "disc 1/01.mp3" to "one", "disc 1/02.mp3" to "two")
+        fixture.favoriteInZip(zip, "disc 1/01.mp3", "one")
+        val song = fixture.favorite("Music/song.mp3", MediaKind.AUDIO)
+        show()
+        waitFor("01.mp3", "voice/work.zip/disc 1", "song.mp3", "음성 2개")
+        compose.onNodeWithText("02.mp3").assertDoesNotExist()
+
+        compose.onNodeWithText("01.mp3").performClick()
+
+        val track = OpenRequest.File(FileOperationSource.Archived(zip, "disc 1/01.mp3"))
+        assertEquals(listOf(OpenSlot(track, listOf(track, OpenRequest.File(FileOperationSource.Local(song))))), navigator.opened)
+    }
+
+    @Test
+    fun trackWhoseZipIsAlsoAFavorite_isNotQueuedWithTheZip() {
+        val zip = fixture.zip("work.zip", "01.mp3" to "one")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        fixture.identify(zip, "whole work")
+        fixture.setFavorite("whole work", MediaKind.AUDIO, true)
+        show()
+        waitFor("01.mp3", "음성 2개")
+
+        compose.onNode(hasText("01.mp3")).performClick()
+        compose.onAllNodes(hasText("work.zip") and hasClickAction()).filterToOne(!hasText("01.mp3")).performClick()
+
+        val track = OpenRequest.File(FileOperationSource.Archived(zip, "01.mp3"))
+        val work = OpenRequest.File(FileOperationSource.Local(zip), ViewerKind.AUDIO)
+        assertEquals(listOf(OpenSlot(track, listOf(track)), OpenSlot(work, listOf(track))), navigator.opened)
+    }
+
+    @Test
+    fun trackInALockedZip_opensTheZipInTheFilesTabWhichAsksForThePassword() {
+        val zip = fixture.zip("locked.zip", "01.mp3" to "one", password = "1234")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        val song = fixture.favorite("song.mp3", MediaKind.AUDIO)
+        show()
+        waitFor("01.mp3", "song.mp3")
+
+        compose.onNodeWithText("01.mp3").performClick()
+        assertEquals(FileOperationSource.Local(zip), navigator.browsing)
+        compose.onNodeWithText("song.mp3").performClick()
+
+        val request = OpenRequest.File(FileOperationSource.Local(song))
+        assertEquals(listOf(OpenSlot(request, listOf(request))), navigator.opened)
+    }
+
+    @Test
+    fun trackThatLeftItsZip_isHidden() {
+        val zip = fixture.zip("work.zip", "01.mp3" to "one", "02.mp3" to "two", "03.mp3" to "three")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        fixture.favoriteInZip(zip, "02.mp3", "two")
+        fixture.favoriteInZip(zip, "03.mp3", "three")
+        show()
+        waitFor("01.mp3", "02.mp3", "03.mp3")
+
+        fixture.zip("work.zip", "02.mp3" to "other content", "03.mp3" to "three")
+        compose.runOnUiThread { operations.filesChanged() }
+
+        waitGone("01.mp3", "02.mp3")
+        waitFor("03.mp3")
+
+        zip.delete()
+        compose.runOnUiThread { operations.filesChanged() }
+        waitFor("즐겨찾기가 없습니다")
+    }
+
+    @Test
+    fun heartOfATrackInAZip_removesItAndUndoBringsItBack() {
+        val zip = fixture.zip("work.zip", "01.mp3" to "one")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        fixture.favorite("song.mp3", MediaKind.AUDIO)
+        show()
+        waitFor("01.mp3")
+
+        unfavorite("01.mp3")
+        waitGone("01.mp3")
+
+        compose.onNodeWithText("실행 취소").performClick()
+        waitFor("01.mp3")
+    }
+
+    @Test
+    fun trackDeletedFromItsZip_leavesTheListAndTheZip() {
+        val zip = fixture.zip("work.zip", "01.mp3" to "one", "02.mp3" to "two")
+        fixture.favoriteInZip(zip, "01.mp3", "one")
+        fixture.favoriteInZip(zip, "02.mp3", "two")
+        show()
+        waitFor("01.mp3", "02.mp3")
+        select("01.mp3")
+
+        runBarAction("삭제")
+
+        waitGone("01.mp3")
+        waitFor("02.mp3", "선택")
+        assertEquals(listOf("02.mp3"), runBlocking { ArchiveRepository().list(zip) }.entries.map { it.path })
     }
 
     @Test
