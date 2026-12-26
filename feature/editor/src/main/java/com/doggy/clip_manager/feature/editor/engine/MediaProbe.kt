@@ -57,12 +57,7 @@ internal object MediaProbe {
         }
         val extractor = MediaExtractor()
         try {
-            try {
-                extractor.setDataSource(path)
-            } catch (e: Exception) {
-                throw InputNotReadableException("cannot open input: $path", e)
-            }
-
+            extractor.setDataSource(path)
             val formats = (0 until extractor.trackCount).map(extractor::getTrackFormat)
             val pick = pickTracks(
                 formats.map { format ->
@@ -82,6 +77,10 @@ internal object MediaProbe {
                 video = ProbedTrack(videoTrack, videoFormat),
                 audio = pick.audioTracks.map { ProbedTrack(it, formats[it]) },
             )
+        } catch (e: InputNotReadableException) {
+            throw e
+        } catch (e: Exception) {
+            throw InputNotReadableException("cannot open input: $path", e)
         } finally {
             extractor.release()
         }

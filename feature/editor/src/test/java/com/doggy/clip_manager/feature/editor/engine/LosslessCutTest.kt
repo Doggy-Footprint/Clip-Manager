@@ -242,6 +242,14 @@ class LosslessCutTest {
         assertEquals(listOf("first" to 66_000L, "second" to 566_000L), ShadowRecordingMuxer.samples.map { it.payload to it.timeUs })
     }
 
+    @Test
+    fun aVideoWhoseFormatLacksItsSize_isUnreadableInsteadOfACrash() {
+        ShadowSampleExtractor.tracks = listOf(FakeTrack(MediaFormat().apply { setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_VIDEO_AVC) }, emptyList()))
+
+        assertEquals(UnreadableSource, runBlocking { ProbedStreamCopyCheck.check(folder.newFile("clip.mp4").path) })
+        assertTrue((cut("other.mp4", TimeRange(0L, SEC)) as EditState.Failed).error is InputNotReadableException)
+    }
+
     private fun cut(name: String, vararg ranges: TimeRange): EditState {
         val input = folder.newFile(name)
         val editor = VideoEditor(ApplicationProvider.getApplicationContext<Context>(), ExpectedTimeModel(NoCoefficients))
