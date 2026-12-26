@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
@@ -79,13 +80,18 @@ class ImageFileInfoTest {
     }
 
     private fun swipeToNext(from: String, to: String) {
-        composeTestRule.onNodeWithContentDescription(from).performTouchInput { swipeLeft() }
+        awaitPicture(from).performTouchInput { swipeLeft() }
         awaitTitle(to)
     }
 
     private fun swipeToPrevious(from: String, to: String) {
-        composeTestRule.onNodeWithContentDescription(from).performTouchInput { swipeRight() }
+        awaitPicture(from).performTouchInput { swipeRight() }
         awaitTitle(to)
+    }
+
+    private fun awaitPicture(name: String): SemanticsNodeInteraction {
+        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription(name), 5_000)
+        return composeTestRule.onNodeWithContentDescription(name)
     }
 
     private fun awaitTitle(title: String) = composeTestRule.waitUntilAtLeastOneExists(hasText(title), 5_000)
@@ -140,7 +146,7 @@ class ImageFileInfoTest {
         show(a, listOf(a, b))
         awaitFavorite(on = false)
 
-        composeTestRule.onNodeWithContentDescription("a.png").performTouchInput { swipeLeft() }
+        awaitPicture("a.png").performTouchInput { swipeLeft() }
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription(FAVORITE) and isNotEnabled(), 5_000)
         toggleFavorite()
         reading.complete(Unit)
