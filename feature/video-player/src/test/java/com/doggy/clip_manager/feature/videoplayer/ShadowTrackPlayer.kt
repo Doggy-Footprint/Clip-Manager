@@ -27,6 +27,13 @@ class ShadowTrackPlayer {
     }
 
     @Implementation
+    fun nativeLengthMs(path: String): Long {
+        val name = File(path).name
+        slowOpening?.await()
+        return if (name in unreadable) NOT_A_VIDEO else durationsMs[name] ?: durationMs
+    }
+
+    @Implementation
     fun nativeInheritDecoderChoice(handle: Long, previous: Long) {
         check(handle in opened && previous in opened) { "a released player was used" }
         names[handle]?.let { decodesLike[it] = names.getValue(previous) }
@@ -129,6 +136,7 @@ class ShadowTrackPlayer {
         const val POSITION_MS = 1_000L
         const val DURATION_MS = 7_000L
         private const val NO_PLAYER = 0L
+        private const val NOT_A_VIDEO = -1L
         private val handles = AtomicLong()
         private val names = ConcurrentHashMap<Long, String>()
         private val positions = ConcurrentHashMap<Long, Long>()

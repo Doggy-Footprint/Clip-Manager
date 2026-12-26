@@ -75,6 +75,13 @@ class PlayerMergedGroupTest {
     }
 
     @Test
+    fun aGroup_isMeasuredWithoutStartingAPlayerForEveryPart() {
+        showGroup()
+
+        assertEquals(0, ShadowTrackPlayer.calls.count { it == "open part3.mp4" })
+    }
+
+    @Test
     fun whenAPartEnds_theNextPartPlaysByItself_andTheSeekBarGoesOn() {
         showGroup()
 

@@ -90,7 +90,7 @@ build_ffmpeg_test seek_start_gate_test
 build_ffmpeg_test keyframe_index_test KeyframeIndex.cpp
 "$TMP_DIR/keyframe_index_test" "$(keyframe_index_fixture)"
 build_ffmpeg_test media_streams_test MediaStreams.cpp SubtitleCues.cpp
-"$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)"
+"$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)" "$TMP_DIR/stereo.ts"
 run_test gif_palette_test ../export/GifPalette.cpp
 build_ffmpeg_test media_export_test AudioDecoder.cpp KeyframeIndex.cpp ../export/FrameExport.cpp ../export/GifExport.cpp \
     ../export/GifPalette.cpp ../export/MediaOutput.cpp ../export/Mp3Export.cpp ../export/UprightScaler.cpp ../export/VideoFrames.cpp

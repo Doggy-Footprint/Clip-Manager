@@ -11,6 +11,8 @@ class NativePlayer {
         return handle != 0L
     }
 
+    fun lengthMs(path: String): Long? = nativeLengthMs(path).takeIf { it >= 0 }
+
     fun inheritDecoderChoice(previous: NativePlayer) {
         if (handle != 0L && previous.handle != 0L) nativeInheritDecoderChoice(handle, previous.handle)
     }
@@ -69,6 +71,7 @@ class NativePlayer {
     }
 
     private external fun nativeOpen(path: String): Long
+    private external fun nativeLengthMs(path: String): Long
     private external fun nativeInheritDecoderChoice(handle: Long, previous: Long)
     private external fun nativeSetSurface(handle: Long, surface: Surface?)
     private external fun nativePlay(handle: Long)

@@ -2,6 +2,9 @@
 
 #include <string>
 
+#include "../export/FfmpegPtr.h"
+#include "CodecMap.h"
+
 extern "C" {
 #include <libavcodec/codec_desc.h>
 #include <libavutil/dict.h>
@@ -53,6 +56,18 @@ std::vector<StreamInfo> probeStreams(const AVFormatContext *fmt) {
                            (stream->disposition & AV_DISPOSITION_FORCED) != 0});
     }
     return streams;
+}
+
+bool canShow(AVCodecID video) { return mediaCodecMimeFor(video) != nullptr || avcodec_find_decoder(video) != nullptr; }
+
+int64_t lengthMs(const AVFormatContext *fmt) { return fmt->duration > 0 ? fmt->duration / 1000 : 0; }
+
+std::optional<int64_t> videoLengthMs(const std::string &path) {
+    InputPtr input = openInput(path);
+    if (!input) return std::nullopt;
+    int video = av_find_best_stream(input.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    if (video < 0 || !canShow(input->streams[video]->codecpar->codec_id)) return std::nullopt;
+    return lengthMs(input.get());
 }
 
 void SubtitleDecoders::open(const AVFormatContext *fmt, const TrackTable &tracks) {

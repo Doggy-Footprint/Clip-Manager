@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 using clip::StreamInfo;
@@ -35,11 +36,19 @@ void subtitleTracksCarryTheirLanguageAndWhetherToShowThem(const char *path) {
     assert(!signs.isDefault && signs.forced);
 }
 
+void aVideoIsMeasuredWithoutPlayingIt(const char *video, const char *sound) {
+    std::optional<int64_t> length = clip::videoLengthMs(video);
+    assert(length && *length >= 1900 && *length <= 2100);
+    assert(!clip::videoLengthMs(sound));
+    assert(!clip::videoLengthMs("missing.mp4"));
+}
+
 }
 
 int main(int argc, char **argv) {
-    assert(argc == 2);
+    assert(argc == 3);
     subtitleTracksCarryTheirLanguageAndWhetherToShowThem(argv[1]);
+    aVideoIsMeasuredWithoutPlayingIt(argv[1], argv[2]);
     std::puts("MediaStreams tests: all passed");
     return 0;
 }

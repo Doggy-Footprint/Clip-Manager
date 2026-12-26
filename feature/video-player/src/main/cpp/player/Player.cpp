@@ -6,7 +6,6 @@
 #include <chrono>
 #include <cmath>
 
-#include "CodecMap.h"
 #include "DisplayGeometry.h"
 #include "DisplayRotation.h"
 #include "PlayerLog.h"
@@ -52,7 +51,7 @@ bool Player::open(const std::string &path) {
     }
     int audioStream = openTracks(videoStream);
 
-    durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
+    durationMs_ = lengthMs(fmt_);
     playback_.timeline = MediaTimeline(fmt_->start_time != AV_NOPTS_VALUE ? fmt_->start_time : 0);
     video->durationMs = durationMs_;
     video->endMs = streamEndMs(fmt_->streams[videoStream], playback_.timeline, durationMs_);
@@ -75,7 +74,7 @@ std::optional<VideoSource> Player::describeVideo(int videoStream) {
     viewRotation_ = VideoWindow::rotatesBuffers() ? 0 : rotation;
     LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d view_rotation=%d", params->width, params->height,
          videoWidth_, videoHeight_, rotation, viewRotation_);
-    if (!mediaCodecMimeFor(params->codec_id) && !avcodec_find_decoder(params->codec_id)) return std::nullopt;
+    if (!canShow(params->codec_id)) return std::nullopt;
     return VideoSource{params, stream->time_base, isMpegTs(fmt_), rotation, viewRotation_, 0, 0};
 }
 
