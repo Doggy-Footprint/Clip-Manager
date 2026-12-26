@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.operation
 
 import android.content.Context
+import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
@@ -68,6 +69,28 @@ class PasteSessionTest {
         assertTrue(conflict.conflict)
         assertEquals(measured, afterConflict)
         assertEquals(TransferProgress(100L, 100L, 2, 2), updates.last().copy(currentName = null))
-        assertEquals("완료 0건, 건너뜀 1건", session.summary(cancelled = false))
+        assertEquals("건너뜀 1건", session.summary(cancelled = false))
+    }
+
+    @Test
+    fun theSummary_namesTheFolderAndWhetherTheFilesWereMovedOrCopied() = runTest {
+        val destination = tempFolder.newFolder("여행")
+        val moving = session(destination, move = true, album("album"))
+        val copying = session(destination, move = false, album("other"))
+
+        moving.transferNext(ConflictPolicy.ASK)
+        copying.transferNext(ConflictPolicy.ASK)
+
+        assertEquals("‘여행’ 폴더로 1개를 옮겼습니다", moving.summary(cancelled = false))
+        assertEquals("취소됨, ‘여행’ 폴더에 1개를 복사했습니다", copying.summary(cancelled = true))
+    }
+
+    @Test
+    fun theSummary_leavesOutTheNameOfTheStorageItself() = runTest {
+        val session = session(Environment.getExternalStorageDirectory(), move = true, album("album"))
+
+        session.transferNext(ConflictPolicy.ASK)
+
+        assertEquals("1개를 옮겼습니다", session.summary(cancelled = false))
     }
 }

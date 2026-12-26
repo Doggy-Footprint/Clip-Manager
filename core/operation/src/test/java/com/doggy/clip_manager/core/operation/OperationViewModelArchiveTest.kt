@@ -6,6 +6,7 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.InvalidNameReason
 import com.doggy.clip_manager.core.data.operation.NameChange
+import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.util.awaitRunningMain
@@ -85,6 +86,65 @@ class OperationViewModelArchiveTest {
 
         assertEquals(setOf("clip.mp4", "taken.zip"), dir.list().orEmpty().toSet())
         assertEquals("keep", File(dir, "taken.zip").readText())
+    }
+
+    private fun chooseAWorkWithOneOfItsTracks(dir: File): File {
+        val work = zipOf(File(dir, "work.zip"), mapOf("01.mp3" to Random(1).nextBytes(4096), "02.mp3" to Random(2).nextBytes(4096)))
+        val loose = File(dir, "loose.mp3").apply { writeText("loose") }
+        viewModel.selectAll(listOf(FileOperationSource.Archived(work, "01.mp3"), FileOperationSource.Local(work), FileOperationSource.Local(loose)))
+        return work
+    }
+
+    @Test
+    fun delete_anArchiveTogetherWithATrackInIt_putsTheWholeArchiveInTheTrash() {
+        val work = chooseAWorkWithOneOfItsTracks(tempFolder.newFolder("delete-both"))
+
+        viewModel.delete(viewModel.selected.value, offerUndo = true)
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+
+        assertEquals(listOf("work.zip", "loose.mp3"), viewModel.undoableTrash.value.map { it.name })
+        assertEquals(emptyList<FileOperationSource>(), viewModel.selected.value)
+        viewModel.undoTrash(viewModel.undoableTrash.value)
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+        assertEquals(setOf("01.mp3", "02.mp3"), entriesOf(work))
+    }
+
+    @Test
+    fun move_anArchiveTogetherWithATrackInIt_movesTheWholeArchive() {
+        val work = chooseAWorkWithOneOfItsTracks(tempFolder.newFolder("move-both"))
+        val target = tempFolder.newFolder("move-target")
+
+        viewModel.stage(move = true)
+        viewModel.paste(OperationDestination.Directory(target))
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+
+        assertEquals(setOf("work.zip", "loose.mp3"), target.list().orEmpty().toSet())
+        assertEquals(setOf("01.mp3", "02.mp3"), entriesOf(File(target, work.name)))
+    }
+
+    @Test
+    fun copy_anArchiveTogetherWithATrackInIt_copiesBoth() {
+        chooseAWorkWithOneOfItsTracks(tempFolder.newFolder("copy-both"))
+        val target = tempFolder.newFolder("copy-target")
+
+        viewModel.stage(move = false)
+        viewModel.paste(OperationDestination.Directory(target))
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+
+        assertEquals(setOf("01.mp3", "work.zip", "loose.mp3"), target.list().orEmpty().toSet())
+    }
+
+    @Test
+    fun delete_aFolderTogetherWithAFileInIt_asksForTheFolderOnly() {
+        val dir = tempFolder.newFolder("delete-folder")
+        val inside = File(File(dir, "kept/deep").apply { mkdirs() }, "a.mp4").apply { writeText("a") }
+        val beside = File(dir, "kept.mp4").apply { writeText("b") }
+
+        viewModel.delete(listOf(FileOperationSource.Local(inside), FileOperationSource.Local(File(dir, "kept")), FileOperationSource.Local(beside)), offerUndo = true)
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+
+        assertEquals(listOf("kept", "kept.mp4"), viewModel.undoableTrash.value.map { it.name })
+        assertNull(viewModel.message.value)
     }
 
     @Test

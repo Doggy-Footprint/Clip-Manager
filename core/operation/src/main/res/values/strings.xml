@@ -5,5 +5,11 @@
     <string name="core_operation_name_illegal_character">이름에 \" * / : &lt; &gt; ? \\ | 기호와 제어 문자를 쓸 수 없습니다</string>
     <string name="core_operation_name_too_long">이름이 너무 깁니다</string>
     <string name="core_operation_trashed">%1$d개 항목을 휴지통으로 옮겼습니다</string>
+    <string name="core_operation_delete">삭제</string>
+    <string name="core_operation_cancel">취소</string>
+    <string name="core_operation_staged_move">옮길 항목 %1$d개</string>
+    <string name="core_operation_staged_copy">복사할 항목 %1$d개</string>
+    <string name="core_operation_move_here">여기로 이동</string>
+    <string name="core_operation_copy_here">여기에 복사</string>
     <string name="core_operation_undo">실행 취소</string>
 </resources>

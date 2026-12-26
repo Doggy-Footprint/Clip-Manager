@@ -1,22 +1,20 @@
 package com.doggy.clip_manager.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.dimensionResource
 import com.doggy.clip_manager.R
 import com.doggy.clip_manager.core.extension.SettingsSection
 
@@ -40,18 +38,17 @@ fun SettingsScreen(
             onScrolledToSection()
         }
     }
-    Column(modifier.verticalScroll(scrollState)) {
-        Text(stringResource(R.string.settings_public_section_title))
-        var isHi by rememberSaveable { mutableStateOf(true) }
-        Button(onClick = { isHi = !isHi }) {
-            Text(stringResource(if (isHi) R.string.settings_clicker_hi else R.string.settings_clicker_bye))
-        }
+    Column(
+        modifier.verticalScroll(scrollState).padding(dimensionResource(R.dimen.settings_padding)),
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.settings_section_spacing)),
+    ) {
         sections.forEach { section ->
             Column(
                 Modifier.onGloballyPositioned { sectionOffsets[section.id] = it.positionInParent().y.toInt() },
+                verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.settings_choice_spacing)),
             ) {
                 val title = section.title()
-                if (title.isNotBlank()) Text(title)
+                if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge)
                 section.Content()
             }
         }

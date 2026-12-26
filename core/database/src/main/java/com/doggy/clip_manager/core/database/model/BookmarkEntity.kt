@@ -13,6 +13,7 @@ data class BookmarkEntity(
     @ColumnInfo(name = "fingerprint") val fingerprint: String,
     @ColumnInfo(name = "kind") val kind: String,
     @ColumnInfo(name = "position") val position: Long,
+    @ColumnInfo(name = "name") val name: String? = null,
 )
 
-fun BookmarkEntity.asExternalModel() = Bookmark(id, fingerprint, MediaKind.valueOf(kind), position)
+fun BookmarkEntity.asExternalModel() = Bookmark(id, fingerprint, MediaKind.valueOf(kind), position, name)

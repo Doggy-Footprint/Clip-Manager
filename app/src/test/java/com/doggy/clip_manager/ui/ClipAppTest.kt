@@ -114,12 +114,11 @@ class ClipAppTest {
 
     @Test
     fun browserVideo_opensInPlayer_andHighlightsOnlyItsRow() {
-        compose.onNodeWithText(PLAYER_EMPTY).assertIsDisplayed()
+        compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
         val unselected = backgroundOf(listItem(BROWSER_VIDEO))
 
         click(listItem(BROWSER_VIDEO))
 
-        compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
         compose.onNode(hasText(BROWSER_VIDEO) and !hasAnyAncestor(hasScrollAction())).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertIsDisplayed()
         clickRail("동영상")
@@ -135,7 +134,6 @@ class ClipAppTest {
 
         click(listItem(IMAGE))
 
-        compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
         compose.onNodeWithContentDescription(BACK).assertIsDisplayed()
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
         clickRail("동영상")
@@ -145,7 +143,7 @@ class ClipAppTest {
     }
 
     @Test
-    fun gridAudio_opensInViewerScreen_andBackReturnsToPlayer() {
+    fun gridAudio_opensInViewerScreen_andBackReturnsToTheList() {
         clickRail("음성")
 
         click(listItem(AUDIO))
@@ -155,7 +153,8 @@ class ClipAppTest {
         compose.onNodeWithContentDescription(EDIT).assertDoesNotExist()
 
         compose.onNodeWithContentDescription(BACK).performClick()
-        compose.onNodeWithText(PLAYER_EMPTY).assertIsDisplayed()
+        compose.onNodeWithContentDescription(BACK).assertDoesNotExist()
+        compose.onNode(listItem(AUDIO)).assertIsDisplayed()
     }
 
     @Test
@@ -194,7 +193,7 @@ class ClipAppTest {
         compose.waitForIdle()
 
         compose.onNodeWithText(ADD_TEXT).assertIsDisplayed()
-        compose.onNodeWithText(BROWSER_VIDEO).assertDoesNotExist()
+        compose.onNode(listItem(BROWSER_VIDEO)).assertDoesNotExist()
         click(pickerImage())
         compose.onNodeWithText(IMAGE_OVERLAY, substring = true).assertExists()
 
@@ -303,7 +302,7 @@ class ClipAppTest {
         compose.waitForIdle()
 
         compose.onNode(railItem("설정")).assertIsSelected()
-        compose.onNodeWithText("hi").assertExists()
+        compose.onNodeWithText("테마").assertExists()
         compose.onNodeWithText(TestSection.LAST_TITLE, useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -330,7 +329,6 @@ class ClipAppTest {
 
         compose.onNodeWithText("일반").assertIsDisplayed()
         compose.onNodeWithText(BROWSER_VIDEO).assertDoesNotExist()
-        compose.onNodeWithText(PLAYER_EMPTY).assertDoesNotExist()
     }
 
     private fun click(matcher: SemanticsMatcher) {
@@ -486,7 +484,6 @@ class ClipAppTest {
         const val URI_ONLY_VIDEO = "uri-only.mp4"
         const val AUDIO = "song.mp3"
         const val IMAGE = "photo.png"
-        const val PLAYER_EMPTY = "재생할 동영상을 선택하세요"
         const val OPEN_FAILED = "파일을 열 수 없습니다"
         const val EDIT = "편집"
         const val BACK = "뒤로"

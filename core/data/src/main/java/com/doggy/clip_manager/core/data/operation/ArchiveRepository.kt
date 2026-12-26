@@ -40,7 +40,7 @@ open class ArchiveRepository @Inject constructor() {
                         continue
                     }
                     direct[childPath] = if (isDirectChild) {
-                        ArchiveEntry(childPath, entry.isDirectory, entry.size)
+                        ArchiveEntry(childPath, entry.isDirectory, entry.size, entry.crc)
                     } else {
                         ArchiveEntry(childPath, true, 0)
                     }
