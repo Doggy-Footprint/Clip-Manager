@@ -1,8 +1,10 @@
 #include <jni.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "player/MediaStreams.h"
 #include "player/Player.h"
 #include "player/Utf16.h"
 
@@ -10,6 +12,7 @@ namespace {
 JavaVM *g_vm = nullptr;
 constexpr int kTrackIdFields = 5;
 constexpr int kTrackLabelFields = 2;
+constexpr jlong kNoVideo = -1;
 
 clip::Player *playerOf(jlong handle) { return reinterpret_cast<clip::Player *>(handle); }
 
@@ -37,6 +40,19 @@ Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeOpen(
         return 0;
     }
     return reinterpret_cast<jlong>(player);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeLengthMs(JNIEnv *env, jobject, jstring path) {
+    const char *pathChars = env->GetStringUTFChars(path, nullptr);
+    std::optional<int64_t> length = clip::videoLengthMs(pathChars);
+    env->ReleaseStringUTFChars(path, pathChars);
+    return length.value_or(kNoVideo);
+}
+
+JNIEXPORT void JNICALL
+Java_com_doggy_clip_1manager_feature_videoplayer_engine_NativePlayer_nativeInheritDecoderChoice(JNIEnv *, jobject, jlong handle, jlong previous) {
+    playerOf(handle)->inheritDecoderChoice(*playerOf(previous));
 }
 
 JNIEXPORT void JNICALL

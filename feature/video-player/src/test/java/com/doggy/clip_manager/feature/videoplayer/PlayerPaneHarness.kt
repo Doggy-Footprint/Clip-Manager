@@ -18,7 +18,7 @@ import com.doggy.clip_manager.feature.videoplayer.engine.TrackKind
 
 internal object Desc {
     const val BOOKMARK = "북마크 추가"
-    const val FAVORITE = "좋아요"
+    const val FAVORITE = "즐겨찾기"
     const val EDIT = "편집"
     const val MORE = "퀵 메뉴"
     const val REWIND = "5초 뒤로"
@@ -38,7 +38,11 @@ internal object Desc {
 internal fun desc(d: String): SemanticsMatcher = hasContentDescription(d)
 
 internal class Calls {
-    val added = mutableListOf<Long>()
+    val added = mutableListOf<Pair<Long, String>>()
+    val renamed = mutableListOf<Pair<Long, String>>()
+    val abRepeat = mutableListOf<String>()
+    val shuffles = mutableListOf<Boolean>()
+    val seekEnds = mutableListOf<Long>()
     val sought = mutableListOf<Long>()
     val removed = mutableListOf<Long>()
     var favoriteToggles = 0
@@ -74,7 +78,7 @@ internal val harnessBaseState = PlayerUiState(
     metadataEnabled = true,
     canSeekBack = false,
     canSeekForward = false,
-    info = VideoInfo("/sdcard/test/video/Test Video.mp4", 1920, 1080),
+    info = VideoInfo("/sdcard/test/video/Test Video.mp4", 1920, 1080, 185_000),
 )
 
 internal val fixtureTracks = TrackChoices(
@@ -93,14 +97,15 @@ internal val fixtureTracks = TrackChoices(
     subtitle = SubtitleChoice.Embedded(3),
 )
 
-internal fun bookmark(id: Long, positionMs: Long) =
-    Bookmark(id = id, fingerprint = "fp", kind = MediaKind.VIDEO, position = positionMs)
+internal fun bookmark(id: Long, positionMs: Long, name: String? = null) =
+    Bookmark(id = id, fingerprint = "fp", kind = MediaKind.VIDEO, position = positionMs, name = name)
 
 internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
     state: PlayerUiState,
     calls: Calls,
     withEdit: Boolean = true,
     withFileActions: Boolean = false,
+    fileMenu: FileMenu = FileMenu(),
 ) {
     setContent {
         ClipTheme(dynamicColor = false) {
@@ -111,14 +116,24 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onTogglePlayback = { calls.playbackToggles++ },
                     onSkip = { calls.skips += it },
                     onSeekChange = {},
-                    onSeekFinished = {},
+                    onSeekFinished = { calls.seekEnds += it },
                     videoContent = { modifier -> Box(modifier.fillMaxSize().background(Color.DarkGray)) },
                     isFullscreen = false,
                     onToggleFullscreen = {},
                     onStartEdit = if (withEdit) ({}) else null,
                     onToggleFavorite = { calls.favoriteToggles++ },
-                    onAddBookmark = { calls.added += it },
-                    onRemoveBookmark = { calls.removed += it },
+                    bookmarkActions = BookmarkActions(
+                        onAdd = { positionMs, name -> calls.added += positionMs to name },
+                        onRename = { id, name -> calls.renamed += id to name },
+                        onRemove = { calls.removed += it },
+                    ),
+                    abRepeatActions = AbRepeatActions(
+                        onOpen = { calls.abRepeat += "open" },
+                        onMarkA = { calls.abRepeat += "a" },
+                        onMarkB = { calls.abRepeat += "b" },
+                        onClose = { calls.abRepeat += "close" },
+                    ),
+                    onShuffleChange = { calls.shuffles += it },
                     onSeekTo = { calls.sought += it },
                     onSeekBack = { calls.backs++ },
                     onSeekForward = { calls.forwards++ },
@@ -127,6 +142,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onRepeatModeChange = { calls.repeatModes += it },
                     onAudioTrackChange = { calls.audioTracks += it },
                     onSubtitleChange = { calls.subtitleChoices += it },
+                    fileMenu = fileMenu,
                     fileActions = if (withFileActions) calls.fileActions else null,
                     onAspectModeChange = { calls.aspectModes += it },
                     onSpeedChange = { calls.speeds += it },

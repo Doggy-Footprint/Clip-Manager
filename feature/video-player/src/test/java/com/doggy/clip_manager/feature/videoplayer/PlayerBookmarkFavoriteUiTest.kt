@@ -83,7 +83,7 @@ class PlayerBookmarkFavoriteUiTest {
 
         rule.onNode(desc(Desc.BOOKMARK)).performClick()
 
-        assertEquals(listOf(65_000L), calls.added)
+        assertEquals(listOf(65_000L to ""), calls.added)
         rule.onNodeWithText("0:12").assertDoesNotExist()
     }
 
@@ -95,7 +95,7 @@ class PlayerBookmarkFavoriteUiTest {
         rule.onNode(desc(Desc.BOOKMARK)).performTouchInput { longClick() }
         rule.waitForIdle()
 
-        assertEquals(emptyList<Long>(), calls.added)
+        assertEquals(emptyList<Pair<Long, String>>(), calls.added)
         rule.onNodeWithText("0:12").assertExists()
         rule.onNodeWithText("1:30").assertExists()
     }

@@ -68,7 +68,7 @@ class PlayerQuickMenuTest {
 
     @Test
     fun unknownResolution_omitsTheResolutionRow() {
-        openMenu(harnessBaseState.copy(info = VideoInfo("/sdcard/test/video/a.mp4", 0, 0)))
+        openMenu(harnessBaseState.copy(info = VideoInfo("/sdcard/test/video/a.mp4", 0, 0, 0L)))
 
         rule.onNodeWithText("해상도").assertDoesNotExist()
         rule.onNodeWithText("a.mp4").assertExists()

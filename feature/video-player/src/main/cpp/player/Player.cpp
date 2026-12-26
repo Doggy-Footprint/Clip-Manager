@@ -6,13 +6,9 @@
 #include <chrono>
 #include <cmath>
 
-#include "CodecMap.h"
 #include "DisplayGeometry.h"
+#include "DisplayRotation.h"
 #include "PlayerLog.h"
-
-extern "C" {
-#include <libavutil/display.h>
-}
 
 namespace clip {
 
@@ -23,13 +19,6 @@ constexpr double kMaxSpeed = 2.0;
 constexpr int kFallbackSampleRate = 44100;
 
 const char *kindName(StreamKind kind) { return kind == StreamKind::Audio ? "audio" : "subtitle"; }
-
-double displayMatrixRotation(const AVStream *stream) {
-    size_t size = 0;
-    const uint8_t *matrix = av_stream_get_side_data(stream, AV_PKT_DATA_DISPLAYMATRIX, &size);
-    if (matrix == nullptr || size < 9 * sizeof(int32_t)) return NAN;
-    return av_display_rotation_get(reinterpret_cast<const int32_t *>(matrix));
-}
 
 int64_t streamEndMs(const AVStream *stream, const MediaTimeline &timeline, int64_t containerDurationMs) {
     if (stream->start_time == AV_NOPTS_VALUE || stream->duration == AV_NOPTS_VALUE) return containerDurationMs;
@@ -62,7 +51,7 @@ bool Player::open(const std::string &path) {
     }
     int audioStream = openTracks(videoStream);
 
-    durationMs_ = fmt_->duration > 0 ? fmt_->duration / 1000 : 0;
+    durationMs_ = lengthMs(fmt_);
     playback_.timeline = MediaTimeline(fmt_->start_time != AV_NOPTS_VALUE ? fmt_->start_time : 0);
     video->durationMs = durationMs_;
     video->endMs = streamEndMs(fmt_->streams[videoStream], playback_.timeline, durationMs_);
@@ -85,7 +74,7 @@ std::optional<VideoSource> Player::describeVideo(int videoStream) {
     viewRotation_ = VideoWindow::rotatesBuffers() ? 0 : rotation;
     LOGI("video geometry coded=%dx%d display=%dx%d rotation=%d view_rotation=%d", params->width, params->height,
          videoWidth_, videoHeight_, rotation, viewRotation_);
-    if (!mediaCodecMimeFor(params->codec_id) && !avcodec_find_decoder(params->codec_id)) return std::nullopt;
+    if (!canShow(params->codec_id)) return std::nullopt;
     return VideoSource{params, stream->time_base, isMpegTs(fmt_), rotation, viewRotation_, 0, 0};
 }
 
@@ -118,6 +107,10 @@ void Player::startThreads(int videoStream, const VideoSource &video, int audioSt
     demuxThread_ = std::thread([this] { demuxer_->run(); });
     videoThread_ = std::thread([this] { video_->run(); });
     if (hasAudio) audioThread_ = std::thread([this] { audio_->run(); });
+}
+
+void Player::inheritDecoderChoice(const Player &previous) {
+    if (opened_ && previous.opened_) video_->inheritDecoderChoice(*previous.video_);
 }
 
 void Player::setSurface(JNIEnv *env, jobject surface) {

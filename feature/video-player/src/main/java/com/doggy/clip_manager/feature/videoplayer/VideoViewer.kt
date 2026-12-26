@@ -1,32 +1,42 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.doggy.clip_manager.core.data.operation.SourceReader
+import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.VideoEditor
 import com.doggy.clip_manager.core.extension.ViewerProvider
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.LocalViewerFileActions
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.rememberViewerState
+import com.doggy.clip_manager.feature.videoplayer.export.ExportFormat
+import com.doggy.clip_manager.feature.videoplayer.export.ExportRequest
+import com.doggy.clip_manager.feature.videoplayer.export.rememberStartExport
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import java.util.Optional
 import javax.inject.Inject
 
 internal class VideoViewer @Inject constructor(
     private val videoEditor: VideoEditor,
     private val sources: SourceReader,
+    private val infoEditor: Optional<FileInfoEditor>,
 ) : ViewerProvider {
     override val kinds = setOf(ViewerKind.VIDEO)
 
     @Composable
     override fun Content(request: OpenRequest?, modifier: Modifier) {
         val navigator = LocalExtensionNavigator.current
+        val queue = request?.let { remember(navigator.openState, it) { playQueue(navigator, it) } }
         when (request) {
             is OpenRequest.File -> {
                 val state = rememberViewerState(request.source) {
@@ -37,23 +47,27 @@ internal class VideoViewer @Inject constructor(
                         path = video.path,
                         isFullscreen = false,
                         onToggleFullscreen = {},
-                        sizeBytes = video.sizeBytes,
-                        queue = PlayQueue(navigator, request),
+                        host = PlayerHost(sizeBytes = video.sizeBytes, queue = queue, infoEditor = infoEditor.orElse(null)),
                     )
                 }
             }
             is OpenRequest.Video, null -> {
-                val path = (request as? OpenRequest.Video)?.path
-                val startEditing = videoEditor.rememberStartEditing()
+                val operations = hiltViewModel<OperationViewModel>()
+                val startExport = rememberStartExport()
                 PlayerPane(
-                    path = path,
+                    path = (request as? OpenRequest.Video)?.path,
                     isFullscreen = navigator.isFullscreen,
                     onToggleFullscreen = { navigator.setFullscreen(!navigator.isFullscreen) },
                     onClose = navigator::closeVideo,
-                    onStartEdit = { durationUs -> path?.let { startEditing(it, durationUs) } },
-                    queue = request?.let { PlayQueue(navigator, it) },
-                    fileActions = LocalViewerFileActions.current,
                     allowPictureInPicture = true,
+                    host = PlayerHost(
+                        queue = queue,
+                        fileActions = LocalViewerFileActions.current,
+                        infoEditor = infoEditor.orElse(null),
+                        onStartEdit = videoEditor.rememberStartEditingRange(),
+                        onRename = operations::rename,
+                        onSaveSound = { file, audioStream -> startExport(ExportRequest(ExportFormat.MP3, listOf(file), audioStream)) },
+                    ),
                     modifier = modifier,
                 )
             }

@@ -35,7 +35,7 @@ build_ffmpeg_test() {
         sources+=("$PLAYER_DIR/$impl")
     done
     local ffmpeg_flags
-    ffmpeg_flags="$(pkg-config --cflags --libs libavformat libavcodec libswresample libavutil)"
+    ffmpeg_flags="$(pkg-config --cflags --libs libavformat libavcodec libswresample libswscale libavutil)"
     c++ -std=c++17 -O2 -pthread -I "$PLAYER_DIR" "${sources[@]}" $ffmpeg_flags -o "$TMP_DIR/$name"
 }
 
@@ -90,4 +90,10 @@ build_ffmpeg_test seek_start_gate_test
 build_ffmpeg_test keyframe_index_test KeyframeIndex.cpp
 "$TMP_DIR/keyframe_index_test" "$(keyframe_index_fixture)"
 build_ffmpeg_test media_streams_test MediaStreams.cpp SubtitleCues.cpp
-"$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)"
+"$TMP_DIR/media_streams_test" "$(subtitle_dispositions_fixture)" "$TMP_DIR/stereo.ts"
+run_test gif_palette_test ../export/GifPalette.cpp
+build_ffmpeg_test media_export_test AudioDecoder.cpp KeyframeIndex.cpp ../export/FrameExport.cpp ../export/GifExport.cpp \
+    ../export/GifPalette.cpp ../export/MediaOutput.cpp ../export/Mp3Export.cpp ../export/UprightScaler.cpp ../export/VideoFrames.cpp
+bash "$TEST_DIR/media_export_fixtures.sh" "$TMP_DIR/media"
+mkdir "$TMP_DIR/exports"
+"$TMP_DIR/media_export_test" "$TMP_DIR/media" "$TMP_DIR/exports"

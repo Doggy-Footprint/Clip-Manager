@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 extern "C" {
@@ -14,6 +17,12 @@ extern "C" {
 namespace clip {
 
 std::vector<StreamInfo> probeStreams(const AVFormatContext *fmt);
+
+bool canShow(AVCodecID video);
+
+int64_t lengthMs(const AVFormatContext *fmt);
+
+std::optional<int64_t> videoLengthMs(const std::string &path);
 
 class SubtitleDecoders {
 public:

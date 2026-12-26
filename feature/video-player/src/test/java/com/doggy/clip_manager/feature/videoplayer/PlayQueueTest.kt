@@ -2,8 +2,8 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import com.doggy.clip_manager.core.extension.OpenRequest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlayQueueTest {
@@ -13,85 +13,40 @@ class PlayQueueTest {
     private val picture = OpenRequest.Image("content://pictures/1")
 
     @Test
-    fun middleOfQueue_hasBothNeighbors() {
-        val queue = PlayQueue(navigatorShowing(b, a, b, c), b)
-
-        assertTrue(queue.has(-1))
-        assertTrue(queue.has(1))
+    fun theQueue_holdsTheVideosOfTheSlotInOrder_andSkipsOtherKinds() {
+        assertEquals(listOf(a, b, c), playQueue(navigatorShowing(b, a, picture, b, c), b).requests)
     }
 
     @Test
-    fun firstOfQueue_hasNoPrevious() {
-        val queue = PlayQueue(navigatorShowing(a, a, b, c), a)
-
-        assertFalse(queue.has(-1))
-        assertTrue(queue.has(1))
+    fun aVideoOpenedWithoutAQueue_isAloneInIt() {
+        assertEquals(listOf(a), playQueue(navigatorShowing(a), a).requests)
+        assertEquals(listOf(a), playQueue(navigatorShowing(a, b, c), a).requests)
     }
 
     @Test
-    fun lastOfQueue_hasNoNext() {
-        val queue = PlayQueue(navigatorShowing(c, a, b, c), c)
-
-        assertTrue(queue.has(-1))
-        assertFalse(queue.has(1))
+    fun aVideoTheSlotDoesNotShow_isAloneInItsQueue() {
+        assertEquals(listOf(c), playQueue(navigatorShowing(a, a, b, c), c).requests)
     }
 
     @Test
-    fun openedWithoutQueue_hasNoNeighbors() {
-        val queue = PlayQueue(navigatorShowing(a), a)
-
-        assertFalse(queue.has(-1))
-        assertFalse(queue.has(1))
-    }
-
-    @Test
-    fun next_opensFollowingVideoAndSkipsOtherKinds() {
-        val navigator = navigatorShowing(a, a, picture, b)
-
-        PlayQueue(navigator, a).move(1)
-
-        assertEquals(b.path, navigator.openState.video)
-    }
-
-    @Test
-    fun previous_opensPrecedingVideo() {
-        val navigator = navigatorShowing(c, a, b, c)
-
-        PlayQueue(navigator, c).move(-1)
-
-        assertEquals(b.path, navigator.openState.video)
-    }
-
-    @Test
-    fun moveToFirst_fromLast_opensFirstVideo() {
-        val navigator = navigatorShowing(c, a, picture, b, c)
-
-        val moved = PlayQueue(navigator, c).moveToFirst()
-
-        assertTrue(moved)
-        assertEquals(a.path, navigator.openState.video)
-    }
-
-    @Test
-    fun moveToFirst_onFirstOrWithoutQueue_reportsNothingToMoveTo() {
-        val first = navigatorShowing(a, a, b)
-        val alone = navigatorShowing(b)
-
-        assertFalse(PlayQueue(first, a).moveToFirst())
-        assertFalse(PlayQueue(alone, b).moveToFirst())
-        assertEquals(a.path, first.openState.video)
-        assertEquals(b.path, alone.openState.video)
-    }
-
-    @Test
-    fun staleQueue_afterTheSlotMovedOn_doesNotSkipTwice() {
+    fun open_showsTheVideoAndHandsOverTheQueue() {
         val navigator = navigatorShowing(a, a, b, c)
-        val shownFirst = PlayQueue(navigator, a)
 
-        shownFirst.move(1)
-        shownFirst.move(1)
+        val moved = playQueue(navigator, a).open(c, listOf(c, b, a))
+
+        assertEquals(c.path, navigator.openState.video)
+        assertEquals(listOf(c, b, a), navigator.openState.videoSlot?.queue)
+        assertEquals(playQueue(navigator, c), moved)
+    }
+
+    @Test
+    fun aStaleQueue_afterTheSlotMovedOn_doesNotSkipTwice() {
+        val navigator = navigatorShowing(a, a, b, c)
+        val shownFirst = playQueue(navigator, a)
+
+        assertNotNull(shownFirst.open(b, shownFirst.requests))
+        assertNull(shownFirst.open(c, shownFirst.requests))
 
         assertEquals(b.path, navigator.openState.video)
-        assertFalse(shownFirst.has(1))
     }
 }

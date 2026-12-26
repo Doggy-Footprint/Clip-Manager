@@ -19,9 +19,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import java.io.File
 import java.util.Locale
 import org.junit.After
@@ -45,8 +42,8 @@ class PlayerSubtitleFileTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val viewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val viewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
     private val deviceLocale = Locale.getDefault()
     private lateinit var documents: TestSubtitleDocuments
     private var picked: Uri? = null
@@ -91,7 +88,7 @@ class PlayerSubtitleFileTest {
                 }
             }
         }
-        rule.waitRunningMain(5_000) { viewModel.isPlaying }
+        rule.waitRunningMain(5_000) { viewModel.playback.isPlaying }
         rule.runOnIdle { viewModel.pause() }
     }
 
@@ -188,7 +185,7 @@ class PlayerSubtitleFileTest {
 
         rule.runOnIdle { viewModel.open(temp.newFile("other.mkv").path) }
 
-        assertEquals(emptyList<ExternalSubtitles>(), viewModel.trackChoices.externalSubtitles)
+        assertEquals(emptyList<ExternalSubtitles>(), viewModel.tracks.choices.externalSubtitles)
     }
 
     @Test

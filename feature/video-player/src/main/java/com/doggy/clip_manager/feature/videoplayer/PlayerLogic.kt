@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import com.doggy.clip_manager.core.model.Bookmark
+import com.doggy.clip_manager.core.model.ViewerBackground
 
 internal fun skipTargetMs(positionMs: Long, deltaMs: Long, durationMs: Long): Long {
     return (positionMs + deltaMs).coerceIn(0L, maxOf(durationMs, 0L))
@@ -41,4 +42,10 @@ internal data class PlayerUiState(
     val subtitleText: String? = null,
     val speed: Float = NORMAL_SPEED,
     val pictureInPicture: Boolean = false,
+    val shuffle: Boolean = false,
+    val abRepeat: AbRepeat = AbRepeat.Off,
+    val groupPlace: GroupPlace? = null,
+    val background: ViewerBackground = ViewerBackground.DARK_CHARCOAL,
 )
+
+internal data class GroupPlace(val number: Int, val count: Int)
