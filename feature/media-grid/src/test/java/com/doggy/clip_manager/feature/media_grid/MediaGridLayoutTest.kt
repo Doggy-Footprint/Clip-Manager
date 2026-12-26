@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -79,9 +80,43 @@ class MediaGridLayoutTest {
         switchTo("목록으로 보기")
 
         val later = backend.viewModel()
-        val layouts = listOf(MediaKind.VIDEO, MediaKind.AUDIO).map { layoutShownBy(later, it) }
+        val layouts = listOf(MediaKind.VIDEO, MediaKind.IMAGE).map { layoutShownBy(later, it) }
 
         assertEquals(listOf(CardLayout.LIST, CardLayout.GRID), layouts)
+    }
+
+    @Test
+    fun sounds_startAsAList() {
+        val viewModel = backend.viewModel()
+
+        assertEquals(CardLayout.LIST, layoutShownBy(viewModel, MediaKind.AUDIO))
+        assertEquals(CardLayout.GRID, layoutShownBy(viewModel, MediaKind.VIDEO))
+    }
+
+    @Test
+    @Config(qualifiers = "w1184dp-h700dp")
+    fun aWideList_putsFilesBesideEachOther() {
+        GridRouteHarness(composeTestRule, backend.viewModel()).awaitText("video10.mp4")
+
+        switchTo("목록으로 보기")
+
+        assertBesideEachOther("video10.mp4", "video11.mp4")
+        assertBesideEachOther("video10.mp4", "video12.mp4")
+        assertBelowEachOther("video10.mp4", "video13.mp4")
+    }
+
+    @Test
+    @Config(qualifiers = "w1184dp-h700dp")
+    fun theOpenedFile_staysInViewWhenTheListMakesRoomForIt() {
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.awaitText("video60.mp4")
+
+        composeTestRule.onNodeWithText("video60.mp4").performClick()
+        composeTestRule.runOnUiThread { grid.width = 360.dp }
+
+        grid.awaitText("video60.mp4")
+        composeTestRule.onNodeWithText("video60.mp4").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("video10.mp4").assertCountEquals(0)
     }
 
     private fun layoutShownBy(viewModel: MediaGridViewModel, kind: MediaKind): CardLayout =

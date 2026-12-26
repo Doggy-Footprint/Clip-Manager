@@ -31,6 +31,17 @@ class GridFilterTest {
     }
 
     @Test
+    fun search_alsoFindsTheFoldersAFileIsIn() {
+        val episode = mediaEntry("S01E07.mp4", path = "/storage/emulated/0/Movies/드라마/푸른 바다/S01E07.mp4")
+        val onTheCard = mediaEntry("lesson.mp4", path = "/storage/1A2B-3C4D/강의/lesson.mp4")
+        val cards = listOf(episode, onTheCard).toCards()
+
+        assertEquals(listOf("S01E07.mp4"), cards.matching(GridFilter("드라마 07")).map { it.name })
+        assertEquals(listOf("lesson.mp4"), cards.matching(GridFilter("강의")).map { it.name })
+        assertEquals(emptyList<MediaCard>(), cards.matching(GridFilter("emulated")) + cards.matching(GridFilter("1A2B")))
+    }
+
+    @Test
     fun clearingTheRules_keepsTheSearch() {
         val filter = GridFilter("여행", mapOf(1L to LabelRule.INCLUDE), mapOf(2L to LabelRule.EXCLUDE))
 

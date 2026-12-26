@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,14 +31,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.TagGender
+import com.doggy.clip_manager.core.operation.SelectionMark
 import com.doggy.clip_manager.core.ui.formatTime
+import kotlin.math.roundToInt
 
 private const val HEART_BACKDROP_ALPHA = 0.6f
+private const val PERCENT = 100
 
 @Composable
 internal fun MediaGridCell(
@@ -46,6 +53,8 @@ internal fun MediaGridCell(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     onFavorite: (() -> Unit)?,
+    marked: Boolean? = null,
+    played: Played? = null,
 ) {
     val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     val title = cardTitle(card)
@@ -55,20 +64,32 @@ internal fun MediaGridCell(
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         .semantics { if (selected) this.selected = true }
         .padding(spacing)
-    val heart: @Composable (Modifier) -> Unit = { modifier -> if (onFavorite != null) FavoriteButton(card, title, onFavorite, modifier) }
+    val corner: @Composable (Modifier) -> Unit = { modifier ->
+        when {
+            marked != null -> SelectionMark(marked, modifier.padding(dimensionResource(R.dimen.feature_media_grid_row_gap)))
+            onFavorite != null -> FavoriteButton(card, title, onFavorite, modifier)
+        }
+    }
     when (layout) {
-        CardLayout.GRID -> CardTile(card, title, parts, heart, behavior)
-        CardLayout.LIST -> CardRow(card, title, parts, heart, behavior)
+        CardLayout.GRID -> CardTile(card, title, parts, played, corner, behavior)
+        CardLayout.LIST -> CardRow(card, title, parts, played, corner, behavior)
     }
 }
 
 @Composable
-private fun CardTile(card: MediaCard, title: String, parts: CardParts, heart: @Composable (Modifier) -> Unit, modifier: Modifier) {
+private fun CardTile(
+    card: MediaCard,
+    title: String,
+    parts: CardParts,
+    played: Played?,
+    corner: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
+) {
     Column(modifier) {
         if (parts.thumbnail) {
             Box {
-                CardImage(card, title, Modifier.fillMaxWidth().aspectRatio(1f))
-                heart(Modifier.align(Alignment.TopEnd))
+                PlayedPicture(card, title, played, Modifier.fillMaxWidth().aspectRatio(1f))
+                corner(Modifier.align(Alignment.TopEnd))
             }
         } else {
             Row(
@@ -77,14 +98,14 @@ private fun CardTile(card: MediaCard, title: String, parts: CardParts, heart: @C
             ) {
                 KindIcon(card, title, parts)
                 Spacer(Modifier.weight(1f))
-                heart(Modifier)
+                corner(Modifier)
             }
         }
         if (parts.name) {
             Text(
                 title,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                maxLines = if (card.otherFiles > 0) 1 else 2,
                 overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
             )
         }
@@ -93,14 +114,21 @@ private fun CardTile(card: MediaCard, title: String, parts: CardParts, heart: @C
 }
 
 @Composable
-private fun CardRow(card: MediaCard, title: String, parts: CardParts, heart: @Composable (Modifier) -> Unit, modifier: Modifier) {
+private fun CardRow(
+    card: MediaCard,
+    title: String,
+    parts: CardParts,
+    played: Played?,
+    corner: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
+) {
     Row(
         modifier.heightIn(min = dimensionResource(R.dimen.feature_media_grid_touch_target)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_row_gap)),
     ) {
         if (parts.thumbnail) {
-            CardImage(card, title, Modifier.size(dimensionResource(R.dimen.feature_media_grid_row_image_size)))
+            PlayedPicture(card, title, played, Modifier.size(dimensionResource(R.dimen.feature_media_grid_row_image_size)))
         } else {
             KindIcon(card, title, parts)
         }
@@ -115,7 +143,29 @@ private fun CardRow(card: MediaCard, title: String, parts: CardParts, heart: @Co
             }
             CardDetails(card, parts)
         }
-        heart(Modifier)
+        corner(Modifier)
+    }
+}
+
+@Composable
+internal fun PlayedPicture(card: MediaCard, title: String, played: Played?, modifier: Modifier) {
+    Box(modifier) {
+        CardImage(card, title, Modifier.fillMaxSize())
+        if (played != null) PlayedBar(played, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+@Composable
+private fun PlayedBar(played: Played, modifier: Modifier) {
+    val description = stringResource(R.string.feature_media_grid_played, (played.fraction * PERCENT).roundToInt())
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(dimensionResource(R.dimen.feature_media_grid_played_height))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = HEART_BACKDROP_ALPHA))
+            .semantics { contentDescription = description },
+    ) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(played.fraction).background(MaterialTheme.colorScheme.primary))
     }
 }
 

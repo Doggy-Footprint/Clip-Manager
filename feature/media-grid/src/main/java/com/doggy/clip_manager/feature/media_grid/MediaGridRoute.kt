@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,8 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -79,6 +82,9 @@ internal fun MediaGridRoute(
     }
     ScrollToLastOpenedOnce(gridState, cards) { openFile?.key ?: viewModel.lastOpened(kind) }
 
+    val highlighted = openFiles.map { it.entry.uri }.ifEmpty { listOfNotNull(selectedUri) }.toSet()
+    KeepInViewWhenTheWidthChanges(gridState) { cards.indexOfFirst { card -> card.files.any { it.entry.uri in highlighted } } }
+
     Box(modifier.fillMaxSize()) {
         MediaGridScreen(
             kind = kind,
@@ -90,13 +96,14 @@ internal fun MediaGridRoute(
                 navigator.open(card.entry.openRequest(), cards.flatMap { it.queue() })
             },
             modifier = Modifier.fillMaxSize(),
-            openUris = openFiles.map { it.entry.uri }.ifEmpty { listOfNotNull(selectedUri) }.toSet(),
+            openUris = highlighted,
             operations = operations,
             filter = filter,
             events = GridEvents(
                 onFilter = { change -> viewModel.changeFilter(kind, change) },
                 onSort = { viewModel.chooseSort(kind, it) },
                 onLayout = { viewModel.chooseLayout(kind, it) },
+                onHideResumable = { viewModel.hideResumable(kind, it) },
                 onFavorite = { card -> viewModel.toggleFavorite(card) { operations.filesChanged(favoriteFailed) } },
             ),
             gridState = gridState,
@@ -116,6 +123,18 @@ private fun ScrollToLastOpenedOnce(gridState: LazyGridState, cards: List<MediaCa
         val key = lastOpened() ?: return@LaunchedEffect
         val index = shown.indexOfFirst { card -> card.files.any { it.isAt(key) } }
         if (index >= 0) gridState.bringIntoView(index)
+    }
+}
+
+@Composable
+private fun KeepInViewWhenTheWidthChanges(gridState: LazyGridState, indexOf: () -> Int) {
+    val index by rememberUpdatedState(indexOf)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.viewportSize.width }.filter { it > 0 }.drop(1).collect {
+            withFrameNanos {}
+            val shown = index()
+            if (shown >= 0) gridState.bringIntoView(shown)
+        }
     }
 }
 

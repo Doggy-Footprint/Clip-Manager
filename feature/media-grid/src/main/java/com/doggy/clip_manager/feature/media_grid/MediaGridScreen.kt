@@ -84,6 +84,7 @@ internal fun MediaGridScreen(
                 count = selected.size,
                 onSelect = { operations.enterSelection() },
                 onExit = { operations.clearSelection() },
+                onSelectAll = success?.let { shown -> { operations.selectAll(shown.cards.flatMap { it.sources }) } },
             )
         } else if (success != null) {
             val active = filter.knownIn(success.choices)
@@ -98,6 +99,8 @@ internal fun MediaGridScreen(
                 compact = compact,
             )
             if (active.ruleCount > 0) FilterBar(active, success.choices, compact, events.onFilter)
+            val resumable = success.resumable?.takeIf { shown -> !compact && active == GridFilter() && shown.card.files.none { it.entry.uri in openUris } }
+            if (resumable != null) ResumeRow(resumable, onOpen = { onOpen(resumable.card) }, onHide = { events.onHideResumable(resumable) })
         }
         Box(Modifier.weight(1f)) {
             when {
@@ -116,6 +119,7 @@ internal fun MediaGridScreen(
                     title = stringResource(
                         if (success.query.filter == GridFilter()) R.string.feature_media_grid_media_empty else R.string.feature_media_grid_no_match,
                     ),
+                    body = if (success.query.filter.search.isNullOrBlank()) null else stringResource(R.string.feature_media_grid_no_match_body),
                 )
                 else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
             }
@@ -126,7 +130,7 @@ internal fun MediaGridScreen(
                 onCopy = { operations.stage(move = false) },
                 onMove = { operations.stage(move = true) },
                 onZip = { zipName = suggestZipName(zipBase, zipDir) },
-                onDelete = { operations.delete(selected) },
+                onDelete = { operations.deleteOfferingShellUndo(selected) },
                 onInfo = { operations.showProperties(selected) },
                 share = selected,
             )
@@ -184,7 +188,7 @@ private fun CardGrid(
         LazyVerticalGrid(
             columns = when (layout) {
                 CardLayout.GRID -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_image_cell_size))
-                CardLayout.LIST -> GridCells.Fixed(1)
+                CardLayout.LIST -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_row_min_width))
             },
             state = gridState,
             horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -193,16 +197,19 @@ private fun CardGrid(
         ) {
             items(shown.cards, key = { it.entry.uri }) { card ->
                 val sources = remember(card) { card.sources }
+                val picked = sources.all { it in selected }
                 MediaGridCell(
                     card = card,
                     parts = shown.parts,
                     layout = layout,
-                    selected = card.files.any { it.entry.uri in openUris } || sources.all { it in selected },
+                    selected = card.files.any { it.entry.uri in openUris } || picked,
                     onClick = {
                         if (operations != null && selectionMode) operations.toggleTogether(sources, selected) else onOpen(card)
                     },
                     onLongClick = operations?.let { { sources.forEach(it::beginSelection) } },
                     onFavorite = onFavorite?.takeIf { !selectionMode && card.files.all { it.entry.filePath != null } }?.let { { it(card) } },
+                    marked = picked.takeIf { selectionMode },
+                    played = shown.played[card.entry.uri],
                 )
             }
         }

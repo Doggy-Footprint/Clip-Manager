@@ -8,6 +8,7 @@ import com.doggy.clip_manager.core.data.repository.ActorRepository
 import com.doggy.clip_manager.core.data.repository.FileInfoRepository
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.MergeGroupRepository
+import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.data.repository.TagRepository
 import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaEntry
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -40,6 +42,8 @@ internal sealed interface MediaGridUiState {
         val choices: LabelChoices = LabelChoices(),
         val parts: CardParts = CardParts(),
         val layout: CardLayout = CardLayout.GRID,
+        val played: Map<String, Played> = emptyMap(),
+        val resumable: ResumableCard? = null,
     ) : MediaGridUiState
 }
 
@@ -51,6 +55,7 @@ internal class MediaGridViewModel @Inject constructor(
     private val mergeGroups: MergeGroupRepository,
     private val tags: TagRepository,
     private val actors: ActorRepository,
+    private val recents: RecentPlaybackRepository,
     private val store: MediaGridSettingsStore,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -79,7 +84,13 @@ internal class MediaGridViewModel @Inject constructor(
             all.copy(choices = labelChoices(all.cards, tagUses, actorUses))
         }
         val looks = store.settings.map { it.card to it.layoutOf(kind) }.distinctUntilChanged()
-        return combine(labelled, filters.getValue(kind), looks) { all, filter, (parts, layout) ->
+        val history = if (kind == MediaKind.IMAGE) flowOf(PlaybackHistory(emptyList())) else recents.observeRecent(REMEMBERED_PLAYBACKS).map(::PlaybackHistory)
+        val hiddenAt = store.settings.map { it.resumeHiddenAtMs[kind] ?: 0L }.distinctUntilChanged()
+        val played = combine(labelled, history, hiddenAt) { all, playbacks, hiddenAtMs ->
+            val played = all.cards.mapNotNull { card -> playbacks.of(card)?.let { card.entry.uri to it } }.toMap()
+            all.copy(played = played, resumable = resumable(all.cards, played, hiddenAtMs))
+        }
+        return combine(played, filters.getValue(kind), looks) { all, filter, (parts, layout) ->
             val known = filter.knownIn(all.choices)
             all.copy(cards = all.cards.matching(known), query = all.query.copy(filter = known), parts = parts, layout = layout)
         }.flowOn(Dispatchers.Default)
@@ -111,6 +122,10 @@ internal class MediaGridViewModel @Inject constructor(
         viewModelScope.launch { store.update { it.copy(layouts = it.layouts + (kind to layout)) } }
     }
 
+    fun hideResumable(kind: MediaKind, shown: ResumableCard) {
+        viewModelScope.launch { store.update { it.copy(resumeHiddenAtMs = it.resumeHiddenAtMs + (kind to shown.played.atMs)) } }
+    }
+
     fun toggleFavorite(card: MediaCard, onUnreadable: () -> Unit) {
         viewModelScope.launch {
             val fingerprints = card.files.map { file -> file.entry.filePath?.let { identities.resolve(it) } }
@@ -140,5 +155,6 @@ private fun MediaEntry.stamp(): FileStamp? = filePath?.let { FileStamp(it, sizeB
 private fun filterKey(kind: MediaKind) = "mediaGrid.filter.${kind.name}"
 
 private const val MILLIS_PER_SECOND = 1_000L
+private const val REMEMBERED_PLAYBACKS = 2_000
 private const val KEY_SELECTED_URI = "mediaGrid.selectedUri"
 private const val KEY_TREAT_AS_PATHLESS = "mediaGrid.treatAsPathless"

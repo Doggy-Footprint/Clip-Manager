@@ -32,7 +32,15 @@ internal val gridJson = Json {
 internal data class CardParts(val thumbnail: Boolean = true, val name: Boolean = true, val size: Boolean = true)
 
 @Serializable
-internal enum class CardLayout { GRID, LIST }
+internal enum class CardLayout {
+    GRID,
+    LIST,
+    ;
+
+    companion object {
+        fun startingFor(kind: MediaKind): CardLayout = if (kind == MediaKind.AUDIO) LIST else GRID
+    }
+}
 
 @Serializable
 internal data class MediaGridSettings(
@@ -41,10 +49,11 @@ internal data class MediaGridSettings(
     val folders: Map<MediaKind, Set<String>> = emptyMap(),
     val card: CardParts = CardParts(),
     val lastOpened: Map<MediaKind, String> = emptyMap(),
+    val resumeHiddenAtMs: Map<MediaKind, Long> = emptyMap(),
 ) {
     fun sortOf(kind: MediaKind): SortOrder = sorts[kind] ?: SortOrder.startingFor(kind)
 
-    fun layoutOf(kind: MediaKind): CardLayout = layouts[kind] ?: CardLayout.GRID
+    fun layoutOf(kind: MediaKind): CardLayout = layouts[kind] ?: CardLayout.startingFor(kind)
 
     fun foldersOf(kind: MediaKind): Set<String> = folders[kind].orEmpty()
 
@@ -92,7 +101,7 @@ internal class MediaGridSettingsStore(private val store: DataStore<Preferences>)
 internal class MediaGridBackup @Inject constructor(private val store: MediaGridSettingsStore) : BackupPart {
     override val id = "media-grid"
 
-    override suspend fun export(): String = gridJson.encodeToString(store.settings.first().copy(lastOpened = emptyMap()))
+    override suspend fun export(): String = gridJson.encodeToString(store.settings.first().copy(lastOpened = emptyMap(), resumeHiddenAtMs = emptyMap()))
 
     override suspend fun import(content: String) {
         val backup = gridJson.decodeFromString<MediaGridSettings>(content)

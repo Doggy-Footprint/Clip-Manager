@@ -19,7 +19,7 @@
     <string name="feature_media_grid_layout_grid">격자로 보기</string>
     <string name="feature_media_grid_layout_list">목록으로 보기</string>
     <string name="feature_media_grid_search">검색</string>
-    <string name="feature_media_grid_search_hint">이름, 태그, 배우 검색</string>
+    <string name="feature_media_grid_search_hint">이름, 폴더, 태그, 배우 검색</string>
     <string name="feature_media_grid_search_close">검색 닫기</string>
     <string name="feature_media_grid_sort">정렬: %1$s</string>
     <string name="feature_media_grid_sort_votes">좋아요</string>
@@ -46,7 +46,7 @@
     <string name="feature_media_grid_rule_exclude">제외</string>
     <string name="feature_media_grid_group_name">%1$s 외 %2$d개</string>
     <string name="feature_media_grid_favorite_add">%1$s 즐겨찾기에 추가</string>
-    <string name="feature_media_grid_favorite_remove">%1$s 즐겨찾기에서 삭제</string>
+    <string name="feature_media_grid_favorite_remove">%1$s 즐겨찾기에서 빼기</string>
     <string name="feature_media_grid_favorite_failed">파일을 읽지 못해 즐겨찾기를 바꾸지 못했습니다</string>
     <string name="feature_media_grid_fast_scroll">빠른 스크롤</string>
     <string name="feature_media_grid_merge">병합</string>
@@ -66,4 +66,9 @@
     <string name="feature_media_grid_folders_hint">고른 폴더의 하위 폴더도 함께 나옵니다</string>
     <string name="feature_media_grid_folders_confirm">확인</string>
     <string name="feature_media_grid_internal_storage">내장 저장소</string>
+    <string name="feature_media_grid_resume_video">보던 영상 · %1$s 남음</string>
+    <string name="feature_media_grid_resume_audio">듣던 음성 · %1$s 남음</string>
+    <string name="feature_media_grid_resume_hide">이 줄 숨기기</string>
+    <string name="feature_media_grid_played">%1$d%% 재생함</string>
+    <string name="feature_media_grid_no_match_body">이름, 폴더, 태그, 배우에서 찾습니다</string>
 </resources>

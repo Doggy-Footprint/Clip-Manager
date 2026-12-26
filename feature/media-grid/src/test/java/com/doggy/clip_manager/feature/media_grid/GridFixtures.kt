@@ -10,6 +10,7 @@ import com.doggy.clip_manager.core.model.LabelName
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
+import com.doggy.clip_manager.core.model.RecentPlayback
 import com.doggy.clip_manager.core.model.Tag
 import com.doggy.clip_manager.core.model.TagGender
 import com.doggy.clip_manager.core.testing.repository.TestActorRepository
@@ -17,6 +18,7 @@ import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMergeGroupRepository
 import com.doggy.clip_manager.core.testing.repository.TestMetadataStore
+import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import com.doggy.clip_manager.core.testing.repository.TestTagRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -62,13 +64,14 @@ internal class GridBackend(private val list: suspend (MediaKind) -> List<MediaEn
     val groups = TestMergeGroupRepository(metadata)
     val tags = TestTagRepository(metadata)
     val actors = TestActorRepository(metadata)
+    val recents = TestRecentPlaybackRepository()
     val settings = MediaGridSettingsStore(InMemoryPreferences())
     val media = object : MediaRepository {
         override suspend fun query(query: MediaQuery): List<MediaEntry> = query.kinds.flatMap { list(it) }
     }
 
     fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        MediaGridViewModel(media, fileInfo, identities, groups, tags, actors, settings, savedState)
+        MediaGridViewModel(media, fileInfo, identities, groups, tags, actors, recents, settings, savedState)
 
     suspend fun tagged(entry: MediaEntry, vararg names: String, gender: TagGender = TagGender.NONE): List<Tag> = names.map { name ->
         tags.create(entry.kind, checkNotNull(LabelName.parse(name)), gender).also { tags.attach(listOf(identified(entry)), listOf(it.id)) }
@@ -81,6 +84,9 @@ internal class GridBackend(private val list: suspend (MediaKind) -> List<MediaEn
         val path = checkNotNull(entry.filePath)
         return identities.resolve(path) ?: "content of $path".also { identities.setFingerprint(path, it) }
     }
+
+    suspend fun played(entry: MediaEntry, positionMs: Long, atMs: Long) =
+        recents.record(RecentPlayback(checkNotNull(entry.filePath), positionMs, atMs, identified(entry)))
 
     suspend fun merged(vararg entries: MediaEntry): Long = checkNotNull(groups.setGroup(entries.first().kind, entries.map { identified(it) }))
 }

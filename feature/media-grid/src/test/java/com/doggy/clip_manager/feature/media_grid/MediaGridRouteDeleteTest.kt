@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -15,6 +16,7 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,7 +72,7 @@ class MediaGridRouteDeleteTest {
                 operations = operations,
             )
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText(entryA.displayName).fetchSemanticsNodes().isNotEmpty() }
 
         composeTestRule.onNodeWithText("선택").performClick()
         composeTestRule.waitForIdle()
@@ -85,14 +87,35 @@ class MediaGridRouteDeleteTest {
         composeTestRule.waitRunningMain(5_000) {
             !operations.busy.value &&
                 !TestPlainMediaContentProvider.stillPresent("route-del-a") &&
-                !TestPlainMediaContentProvider.stillPresent("route-del-b")
+                !TestPlainMediaContentProvider.stillPresent("route-del-b") &&
+                listOf(entryA, entryB).all { composeTestRule.onAllNodesWithText(it.displayName).fetchSemanticsNodes().isEmpty() }
         }
-        composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(entryA.displayName).assertDoesNotExist()
         composeTestRule.onNodeWithText(entryB.displayName).assertDoesNotExist()
         assertTrue("selection must be cleared after delete completes", !operations.selectionMode.value)
         assertEquals(0, operations.selected.value.size)
         composeTestRule.onNodeWithText("선택").assertIsEnabled()
+    }
+
+    @Test
+    fun deletedFile_canBeBroughtBackFromTheMessage() {
+        Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val file = File(context.getExternalFilesDir(null), "kept.mp4").apply { writeText("video") }
+        val entry = mediaEntry("kept.mp4", path = file.path)
+        val archives = ArchiveRepository()
+        val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
+        val viewModel = GridBackend { kind -> listOf(entry).filter { it.kind == kind && file.exists() } }.viewModel()
+        composeTestRule.setContent {
+            MediaGridRoute(kind = MediaKind.VIDEO, navigator = RecordingNavigator(), viewModel = viewModel, operations = operations)
+        }
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("kept.mp4").fetchSemanticsNodes().isNotEmpty() }
+
+        composeTestRule.onNodeWithText("선택").performClick()
+        composeTestRule.onNodeWithText("kept.mp4").performClick()
+        composeTestRule.onNodeWithText("삭제").performClick()
+
+        composeTestRule.waitRunningMain(5_000) { !operations.busy.value && !file.exists() }
+        assertEquals(listOf("kept.mp4"), operations.shellUndoableTrash.value.map { it.name })
     }
 }

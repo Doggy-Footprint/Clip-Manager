@@ -60,6 +60,7 @@ internal class GridEvents(
     val onSort: (GridSort) -> Unit = {},
     val onLayout: (CardLayout) -> Unit = {},
     val onFavorite: ((MediaCard) -> Unit)? = null,
+    val onHideResumable: (ResumableCard) -> Unit = {},
 )
 
 @Composable

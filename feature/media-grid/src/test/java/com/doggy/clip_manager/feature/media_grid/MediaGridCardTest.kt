@@ -106,7 +106,7 @@ class MediaGridCardTest {
         show(cards, events = GridEvents(onFavorite = { marked += it }))
 
         composeTestRule.onNodeWithContentDescription("beach.mp4 즐겨찾기에 추가").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
-        composeTestRule.onNodeWithContentDescription("city.mp4 즐겨찾기에서 삭제").performClick()
+        composeTestRule.onNodeWithContentDescription("city.mp4 즐겨찾기에서 빼기").performClick()
 
         assertEquals(cards, marked)
     }

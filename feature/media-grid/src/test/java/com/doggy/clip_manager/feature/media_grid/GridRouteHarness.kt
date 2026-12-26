@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.media_grid
 import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -23,6 +25,7 @@ internal class GridRouteHarness(private val rule: AndroidComposeTestRule<*, Comp
     val navigator = RecordingNavigator()
     val operations: OperationViewModel
     var tab by mutableStateOf(MediaKind.VIDEO)
+    var width: Dp by mutableStateOf(Dp.Unspecified)
 
     init {
         val activity = rule.activity
@@ -34,7 +37,7 @@ internal class GridRouteHarness(private val rule: AndroidComposeTestRule<*, Comp
             val tabs = rememberSaveableStateHolder()
             key(tab) {
                 tabs.SaveableStateProvider(tab) {
-                    MediaGridRoute(tab, Modifier.fillMaxSize(), navigator, viewModel, operations)
+                    MediaGridRoute(tab, Modifier.width(width).fillMaxSize(), navigator, viewModel, operations)
                 }
             }
         }
