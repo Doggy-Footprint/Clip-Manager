@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
@@ -45,6 +46,18 @@ class AudioSeekBarTest {
         rule.onNodeWithTag(ELAPSED_TIME_TAG).assertTextEquals("0:00")
         rule.onNodeWithTag(TOTAL_TIME_TAG).assertTextEquals("0:00")
         rule.onNodeWithTag(SEEK_SLIDER_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun aFileThatTakesLongToOpen_saysSo() {
+        rule.mainClock.autoAdvance = false
+        rule.setPane(pausedPane.copy(playback = PlaybackState.Preparing, positionMs = 0))
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithContentDescription("여는 중").assertDoesNotExist()
+
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNodeWithContentDescription("여는 중").assertExists()
     }
 
     @Test

@@ -1,121 +1,273 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import androidx.activity.compose.LocalActivity
+import android.content.Context
+import android.content.Intent
 import androidx.annotation.OptIn
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.C
-import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import com.doggy.clip_manager.core.data.operation.SourceReader
+import com.doggy.clip_manager.core.extension.OpenRequest
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
 
-internal sealed interface PlaybackState {
-    data object Idle : PlaybackState
+private const val POSITION_POLL_MS = 200L
+internal const val SAVE_EVERY_MS = 10_000L
 
-    data object Preparing : PlaybackState
+@Singleton
+internal class AudioPlayback(
+    private val context: Context,
+    private val library: TrackLibrary,
+    private val voices: VoiceArchives,
+    private val newPlayer: () -> Player,
+) : AudioControls {
+    @Inject
+    constructor(@ApplicationContext context: Context, library: TrackLibrary, voices: VoiceArchives, sources: SourceReader) :
+        this(context, library, voices, { queuePlayer(context, sources::localFile) })
 
-    data object Error : PlaybackState
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val moves = MutableStateFlow(0)
+    private val _state = MutableStateFlow<NowPlaying?>(null)
+    private val chosenSubtitle = MutableStateFlow<Subtitle?>(null)
+    private var queue: List<OpenRequest.File> = emptyList()
+    private var track: Track? = null
+    private var details = TrackDetails()
+    private var voice = TrackVoice()
+    private var seekedWhileFollowing = false
+    private var following: Job? = null
+    private var saving: Job? = null
 
-    sealed interface Loaded : PlaybackState {
-        val durationMs: Long
-    }
+    val state: StateFlow<NowPlaying?> = _state.asStateFlow()
+    val screenOpen = MutableStateFlow(false)
+    val appVisible = MutableStateFlow(false)
+    var player: Player? = null
+        private set
 
-    data class Playing(override val durationMs: Long) : Loaded
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    val positionMs: Flow<Long> = combine(state.map { it?.playback is PlaybackState.Playing }.distinctUntilChanged(), moves) { playing, _ -> playing }
+        .transformLatest { playing ->
+            do {
+                emit(player?.currentPosition ?: 0L)
+                delay(POSITION_POLL_MS)
+            } while (playing)
+        }
 
-    data class Paused(override val durationMs: Long) : Loaded
+    private val events = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) return
+            queue.firstOrNull { it.mediaId == mediaItem?.mediaId }?.let { follow(it) }
+        }
 
-    data class Completed(override val durationMs: Long) : Loaded
-}
-
-internal val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-
-@OptIn(UnstableApi::class)
-internal fun Player.playback(): PlaybackState {
-    val durationMs = duration
-    return when {
-        playerError != null -> PlaybackState.Error
-        playbackState == Player.STATE_ENDED -> PlaybackState.Completed(durationMs.coerceAtLeast(0))
-        durationMs == C.TIME_UNSET -> if (playbackState == Player.STATE_IDLE) PlaybackState.Idle else PlaybackState.Preparing
-        Util.shouldShowPlayButton(this) -> PlaybackState.Paused(durationMs)
-        else -> PlaybackState.Playing(durationMs)
-    }
-}
-
-internal data class PlayerSnapshot(
-    val playback: PlaybackState,
-    val canPrevious: Boolean,
-    val canNext: Boolean,
-    val repeat: RepeatMode,
-    val shuffle: Boolean,
-    val speed: Float,
-    val metadata: MediaMetadata,
-)
-
-private fun Player.snapshot() = PlayerSnapshot(
-    playback = playback(),
-    canPrevious = hasPreviousMediaItem(),
-    canNext = hasNextMediaItem(),
-    repeat = RepeatMode.of(repeatMode),
-    shuffle = shuffleModeEnabled,
-    speed = playbackParameters.speed,
-    metadata = mediaMetadata,
-)
-
-@Composable
-internal fun rememberSnapshot(player: Player): PlayerSnapshot {
-    var snapshot by remember(player) { mutableStateOf(player.snapshot()) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                snapshot = player.snapshot()
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            moves.value++
+            val left = oldPosition.mediaItemIndex != newPosition.mediaItemIndex
+            when {
+                reason == Player.DISCONTINUITY_REASON_REMOVE -> Unit
+                left || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION ->
+                    save(oldPosition.positionMs, durationOf(oldPosition.mediaItemIndex))
+                reason == Player.DISCONTINUITY_REASON_SEEK -> {
+                    seekedWhileFollowing = true
+                    saveCurrent()
+                }
             }
         }
-        player.addListener(listener)
-        snapshot = player.snapshot()
-        onDispose { player.removeListener(listener) }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) saveCurrent()
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) = publish()
     }
-    return snapshot
-}
 
-internal data class ResumePoint(
-    val mediaId: String,
-    val positionMs: Long,
-    val playing: Boolean,
-    val speed: Float,
-    val repeat: RepeatMode,
-    val shuffle: Boolean,
-)
-
-private fun Player.resumePoint(): ResumePoint? = currentMediaItem?.let {
-    ResumePoint(it.mediaId, currentPosition, playWhenReady, playbackParameters.speed, RepeatMode.of(repeatMode), shuffleModeEnabled)
-}
-
-private class Restored(val point: ResumePoint?)
-
-@Composable
-internal fun rememberSavedResumePoint(player: Player): ResumePoint? = rememberSaveable(
-    saver = Saver<Restored, List<Any>>(
-        save = { player.resumePoint()?.run { listOf(mediaId, positionMs, playing, speed, repeat.name, shuffle) } },
-        restore = { Restored(ResumePoint(it[0] as String, it[1] as Long, it[2] as Boolean, it[3] as Float, RepeatMode.valueOf(it[4] as String), it[5] as Boolean)) },
-    ),
-) { Restored(null) }.point
-
-@Composable
-internal fun rememberAudioPlayer(extract: Extract): Player {
-    val context = LocalContext.current.applicationContext
-    val activity = LocalActivity.current
-    val player = remember { NowPlaying.player ?: queuePlayer(context, extract) }
-    DisposableEffect(player) {
-        NowPlaying.start(context, player)
-        onDispose { if (activity?.isChangingConfigurations != true) NowPlaying.end(player) }
+    fun show(queue: List<OpenRequest.File>, request: OpenRequest.File, saved: ResumePoint? = null) {
+        if (request.isWork) return
+        val showing = _state.value
+        if (showing?.current?.mediaId == request.mediaId && showing.queue.map { it.mediaId } == queue.map { it.mediaId }) return
+        val resume = saved?.takeIf { player == null && it.mediaId == request.mediaId }
+        saveCurrent()
+        stopFollowing()
+        this.queue = queue
+        val player = player ?: start()
+        resume?.let {
+            player.setPlaybackSpeed(it.speed)
+            player.repeatMode = it.repeat.playerMode
+            player.shuffleModeEnabled = it.shuffle
+        }
+        player.playWhenReady = false
+        val playable = queue.filterNot { it.isWork }
+        player.setMediaItems(playable.map { it.mediaItem() }, playable.indexOf(request), resume?.positionMs ?: C.TIME_UNSET)
+        player.prepare()
+        follow(request, resumes = resume == null, plays = resume?.playing ?: true)
+        moves.value++
     }
-    return player
+
+    fun minimize() {
+        screenOpen.value = false
+    }
+
+    fun pause() {
+        player?.pause()
+    }
+
+    fun close() {
+        val player = player ?: return
+        saveCurrent()
+        stopFollowing()
+        saving?.cancel()
+        player.removeListener(events)
+        player.stop()
+        player.clearMediaItems()
+        player.release()
+        this.player = null
+        queue = emptyList()
+        _state.value = null
+    }
+
+    fun toggleFavorite() {
+        val fingerprint = track?.fingerprint ?: return
+        val favorite = !details.favorite
+        scope.launch { library.setFavorite(fingerprint, favorite) }
+    }
+
+    fun chooseSubtitle(subtitle: Subtitle) {
+        chosenSubtitle.value = subtitle
+    }
+
+    fun addBookmark() {
+        val fingerprint = track?.fingerprint ?: return
+        val positionMs = player?.currentPosition ?: return
+        scope.launch { library.addBookmark(fingerprint, positionMs) }
+    }
+
+    fun removeBookmark(id: Long) {
+        scope.launch { library.removeBookmark(id) }
+    }
+
+    fun renameBookmark(id: Long, note: String) {
+        scope.launch { library.renameBookmark(id, note) }
+    }
+
+    @OptIn(UnstableApi::class)
+    override fun toggle() {
+        player?.let(Util::handlePlayPauseButtonAction)
+    }
+
+    override fun seekTo(positionMs: Long) {
+        val player = player ?: return
+        if (player.playbackState == Player.STATE_ENDED) player.pause()
+        player.seekTo(positionMs)
+    }
+
+    override fun previous() {
+        player?.seekToPrevious()
+    }
+
+    override fun next() {
+        player?.seekToNext()
+    }
+
+    override fun cycleRepeat() {
+        player?.run { repeatMode = RepeatMode.of(repeatMode).next().playerMode }
+    }
+
+    override fun toggleShuffle() {
+        player?.run { shuffleModeEnabled = !shuffleModeEnabled }
+    }
+
+    override fun setSpeed(speed: Float) {
+        player?.setPlaybackSpeed(speed)
+    }
+
+    private fun start(): Player = newPlayer().also { player ->
+        this.player = player
+        player.addListener(events)
+        saving = scope.launch {
+            while (true) {
+                delay(SAVE_EVERY_MS)
+                if (player.isPlaying) saveCurrent()
+            }
+        }
+        context.startService(Intent(context, AudioPlaybackService::class.java))
+    }
+
+    private fun follow(request: OpenRequest.File, resumes: Boolean = true, plays: Boolean? = null) {
+        stopFollowing()
+        following = scope.launch {
+            launch { followVoice(request) }
+            val found = library.identify(request.source)
+            if (found != null && resumes) resume(found)
+            track = found
+            plays?.let { player?.playWhenReady = it }
+            library.observeDetails(found?.fingerprint).collect {
+                details = it
+                describe(request)
+                publish()
+            }
+        }
+        publish()
+    }
+
+    private suspend fun followVoice(request: OpenRequest.File) = voices.observeVoice(request.source, chosenSubtitle).collectLatest { found ->
+        voice = found
+        describe(request)
+        publish()
+        if (found.lines.isNotEmpty()) positionMs.map { found.lines.indexAt(it) }.distinctUntilChanged().collect { publish() }
+    }
+
+    private suspend fun resume(track: Track) {
+        val positionMs = library.savedPosition(track)
+        if (positionMs > 0 && !seekedWhileFollowing) player?.seekTo(positionMs)
+    }
+
+    private fun stopFollowing() {
+        following?.cancel()
+        track = null
+        details = TrackDetails()
+        voice = TrackVoice()
+        seekedWhileFollowing = false
+    }
+
+    private fun describe(request: OpenRequest.File) {
+        val player = player ?: return
+        val described = request.mediaItem(details, voice.cover)
+        if (player.currentMediaItem?.mediaMetadata != described.mediaMetadata) player.replaceMediaItem(player.currentMediaItemIndex, described)
+    }
+
+    private fun publish() {
+        val player = player ?: return
+        val current = queue.firstOrNull { it.mediaId == player.currentMediaItem?.mediaId } ?: return
+        _state.value = player.nowPlaying(queue, current, track?.fingerprint, details, voice)
+    }
+
+    private fun saveCurrent() {
+        player?.let { save(it.currentPosition, it.duration) }
+    }
+
+    private fun save(positionMs: Long, durationMs: Long) {
+        val track = track ?: return
+        if (durationMs != C.TIME_UNSET) scope.launch { library.savePosition(track, positionMs, durationMs) }
+    }
+
+    private fun durationOf(index: Int): Long =
+        player?.currentTimeline?.takeIf { index < it.windowCount }?.getWindow(index, Timeline.Window())?.durationMs ?: C.TIME_UNSET
 }

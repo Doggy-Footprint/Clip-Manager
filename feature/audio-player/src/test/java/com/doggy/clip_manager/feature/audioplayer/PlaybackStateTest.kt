@@ -15,6 +15,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import java.io.File
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,8 +26,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -71,7 +71,7 @@ class PlaybackStateTest {
 
     @Test
     fun ready_playsOrPausesWithTheFileDuration() {
-        val player = FakePlayer(tone, durationMs = 3_000)
+        val player = loadedPlayer(tone, durationMs = 3_000)
         assertEquals(PlaybackState.Paused(3_000), player.playback())
 
         player.play()
@@ -81,7 +81,7 @@ class PlaybackStateTest {
 
     @Test
     fun anotherAppTakingAudioFocus_showsPausedWhilePlayWhenReadyHolds() {
-        val player = FakePlayer(tone, durationMs = 3_000)
+        val player = loadedPlayer(tone, durationMs = 3_000)
 
         player.update {
             setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -93,7 +93,7 @@ class PlaybackStateTest {
 
     @Test
     fun theEnd_isCompletedAtTheDuration() {
-        val player = FakePlayer(tone, durationMs = 3_000)
+        val player = loadedPlayer(tone, durationMs = 3_000)
 
         player.update { setPlaybackState(Player.STATE_ENDED) }
 
@@ -102,7 +102,7 @@ class PlaybackStateTest {
 
     @Test
     fun aPlayerError_isAnError() {
-        val player = FakePlayer(tone)
+        val player = loadedPlayer(tone)
 
         player.update {
             setPlaybackState(Player.STATE_IDLE)
@@ -158,8 +158,9 @@ class PlaybackStateTest {
 
     @Test
     fun atTheEnd_playRestartsFromTheStart() {
-        val player = FakePlayer(tone, durationMs = 3_000).apply { update { setPlaybackState(Player.STATE_ENDED) } }
+        val player = FakePlayer(durationMs = 3_000)
         rule.setScreen(FakeNavigator(tone), player)
+        rule.runOnIdle(player::finishTrack)
 
         rule.onNodeWithContentDescription("재생").performClick()
 
@@ -169,13 +170,9 @@ class PlaybackStateTest {
 
     @Test
     fun seekingAfterTheEnd_pausesAtTheTarget() {
-        val player = FakePlayer(tone, durationMs = 3_000).apply {
-            update {
-                setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-                setPlaybackState(Player.STATE_ENDED)
-            }
-        }
+        val player = FakePlayer(durationMs = 3_000)
         rule.setScreen(FakeNavigator(tone), player)
+        rule.runOnIdle(player::finishTrack)
 
         rule.onNodeWithTag(SEEK_SLIDER_TAG).performTouchInput {
             down(center)

@@ -3,20 +3,11 @@ package com.doggy.clip_manager.feature.audioplayer
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.media3.common.Player
-import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.SourceReader
-import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,59 +29,54 @@ class AudioViewerTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val viewer = AudioViewer(SourceReader(appContext, ArchiveRepository()))
+    private val bed = AudioTestBed()
+    private val processes = mutableListOf<AudioPlayback>()
     private val tone = audio("tone.mp3")
     private val navigator = FakeNavigator(tone, listOf(audio("intro.mp3"), tone, audio("next.mp3")))
+    private val player: Player get() = checkNotNull(processes.last().player)
 
     @After
-    fun end() {
-        NowPlaying.player?.let(NowPlaying::end)
-    }
+    fun end() = processes.forEach(AudioPlayback::close)
 
-    @Composable
-    private fun Viewer(open: Boolean = true) {
-        ClipTheme(dynamicColor = false) {
-            CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-                if (open) viewer.Content(navigator.openState.current, Modifier)
-            }
-        }
-    }
+    private fun startProcess(): AudioViewer = bed.viewer(bed.playback { testPlayer() }.also { processes += it })
 
     @Test
     fun closingTheViewer_endsPlaybackAndLetsTheServiceGo() {
-        var open by mutableStateOf(true)
-        rule.setContent { Viewer(open) }
+        val viewer = startProcess()
+        rule.setContent { PlayerHost(navigator, viewer) }
         rule.waitForIdle()
-        val player = checkNotNull(NowPlaying.player)
+        val player = player
         assertEquals(3, player.mediaItemCount)
         assertEquals(
             AudioPlaybackService::class.java.name,
             shadowOf(appContext as Application).nextStartedService.component?.className,
         )
 
-        open = false
+        rule.runOnIdle { navigator.closeOverlay() }
         rule.waitForIdle()
 
-        assertNull(NowPlaying.player)
+        assertNull(processes.last().player)
+        assertNull(processes.last().state.value)
         assertEquals(0, player.mediaItemCount)
         assertEquals(Player.STATE_IDLE, player.playbackState)
     }
 
     @Test
     fun recreatingTheActivity_keepsTheSamePlaybackGoing() {
-        rule.setContent { Viewer() }
+        val viewer = startProcess()
+        rule.setContent { PlayerHost(navigator, viewer) }
         rule.waitForIdle()
-        val player = checkNotNull(NowPlaying.player)
+        val player = player
         rule.runOnIdle {
             player.setPlaybackSpeed(1.5f)
             player.seekTo(30_000)
         }
 
         rule.activityRule.scenario.recreate()
-        rule.activityRule.scenario.onActivity { it.setContent { Viewer() } }
+        rule.activityRule.scenario.onActivity { it.setContent { PlayerHost(navigator, viewer) } }
         rule.waitForIdle()
 
-        assertSame(player, NowPlaying.player)
+        assertSame(player, this.player)
         assertEquals(3, player.mediaItemCount)
         assertEquals(tone.mediaId, player.currentMediaItem?.mediaId)
         assertEquals(30_000L, player.currentPosition)
@@ -101,10 +87,12 @@ class AudioViewerTest {
     @Test
     fun restoredAfterTheProcessDied_resumesWherePausedWithTheSameSpeedAndModes() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { Viewer() }
+        restoration.setContent {
+            val viewer = remember { startProcess() }
+            PlayerHost(navigator, viewer)
+        }
         rule.waitForIdle()
         rule.runOnIdle {
-            val player = checkNotNull(NowPlaying.player)
             player.setPlaybackSpeed(1.5f)
             player.repeatMode = Player.REPEAT_MODE_ALL
             player.shuffleModeEnabled = true
@@ -115,7 +103,7 @@ class AudioViewerTest {
         restoration.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
 
-        val player = checkNotNull(NowPlaying.player)
+        assertEquals(2, processes.size)
         assertEquals(3, player.mediaItemCount)
         assertEquals(tone.mediaId, player.currentMediaItem?.mediaId)
         assertEquals(30_000L, player.currentPosition)
