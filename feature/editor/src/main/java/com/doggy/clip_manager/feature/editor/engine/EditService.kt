@@ -47,14 +47,20 @@ class EditService : Service() {
         }
 
         val spec = intent?.let(::decodeStartSpec) ?: return START_NOT_STICKY
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification(EditState.Running(0f, SlowState.NORMAL)))
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "The edit goes on without the foreground service", e)
+        }
         val job = try {
-            videoEditor?.start(spec) ?: return START_NOT_STICKY
-        } catch (_: InvalidEffectException) {
+            checkNotNull(videoEditor).start(spec)
+        } catch (e: EditException) {
+            Log.w(TAG, "The edit was refused", e)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         currentJob = job
-
-        startForeground(NOTIFICATION_ID, buildNotification(EditState.Running(0f, SlowState.NORMAL)))
 
         observerJob?.cancel()
         observerJob = serviceScope.launch {

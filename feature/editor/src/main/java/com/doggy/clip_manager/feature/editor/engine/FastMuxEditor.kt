@@ -4,180 +4,97 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+private const val SAMPLE_BUFFER_BYTES = 4 * 1024 * 1024
+private const val VORBIS_PAGE_SAMPLES_SUFFIX_BYTES = 4
+
+private class CopiedTrack(val muxerTrack: Int, val suffixBytes: Int)
+
 internal object FastMuxEditor {
 
     suspend fun edit(
-        inputPath: String,
+        probe: ProbeResult,
+        container: CopyContainer,
         keepRanges: List<TimeRange>,
         outputPath: String,
-        tempDir: File,
-        strategy: ConcatStrategy,
-        onProgress: suspend (Float) -> Unit,
-    ) {
-        val probeResult = MediaProbe.probe(inputPath)
-        val audioMime = probeResult.audioFormat?.getString(MediaFormat.KEY_MIME)
-        if (audioMime != null && audioMime !in MUXER_COPYABLE_AUDIO_MIME) {
-            throw UnsupportedStreamCopyException("unsupported audio codec for stream copy: $audioMime")
-        }
-        val videoMime = probeResult.videoFormat.getString(MediaFormat.KEY_MIME)
-        if (videoMime !in MUXER_COPYABLE_VIDEO_MIME) {
-            throw UnsupportedStreamCopyException("unsupported video codec for stream copy: $videoMime")
-        }
-
-        val totalOutUs = EditPlanner.outputDurationUs(keepRanges).coerceAtLeast(1)
-
-        when (strategy) {
-            ConcatStrategy.SINGLE_COMPOSITION -> {
-                muxRanges(inputPath, keepRanges, outputPath, totalOutUs, 0L, onProgress)
-            }
-            ConcatStrategy.SEGMENT_CONCAT -> {
-                val segmentFiles = keepRanges.indices.map { index -> File(tempDir, "segment_$index.mp4") }
-                val boundariesUs = EditPlanner.outputBoundariesUs(keepRanges)
-                try {
-                    keepRanges.forEachIndexed { index, range ->
-                        muxRanges(inputPath, listOf(range), segmentFiles[index].path, totalOutUs, boundariesUs[index], onProgress)
-                    }
-                    concatSegments(inputPath, segmentFiles, boundariesUs, outputPath)
-                    currentCoroutineContext().ensureActive()
-                } finally {
-                    segmentFiles.forEach { it.delete() }
-                }
-            }
-        }
-    }
-
-    private suspend fun muxRanges(
-        inputPath: String,
-        ranges: List<TimeRange>,
-        outputPath: String,
-        totalOutUs: Long,
-        progressBaseUs: Long,
         onProgress: suspend (Float) -> Unit,
     ) {
         val extractor = MediaExtractor()
-        extractor.setDataSource(inputPath)
-        val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var muxerStarted = false
         try {
-            val muxerTrackForSourceIndex = HashMap<Int, Int>()
-            for (i in 0 until extractor.trackCount) {
-                val format = extractor.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("video/") || mime.startsWith("audio/")) {
-                    muxerTrackForSourceIndex[i] = muxer.addTrack(format)
-                    extractor.selectTrack(i)
+            extractor.setDataSource(probe.path)
+            MediaMuxer(outputPath, container.muxerFormat).writeToEnd { muxer ->
+                muxer.setOrientationHint(probe.video.format.intOrZero(MediaFormat.KEY_ROTATION))
+                val sources = listOf(probe.video) + probe.audio
+                val tracks = sources.associate { source ->
+                    extractor.selectTrack(source.index)
+                    source.index to CopiedTrack(muxer.addTrack(source.format), suffixBytesOf(source))
                 }
-            }
-            muxer.start()
-            muxerStarted = true
-
-            val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
-            val bufferInfo = MediaCodec.BufferInfo()
-            val boundariesUs = EditPlanner.outputBoundariesUs(ranges)
-
-            for ((index, range) in ranges.withIndex()) {
-                extractor.seekTo(range.startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val sampleTime = extractor.sampleTime
-                    if (sampleTime < 0 || sampleTime >= range.endUs) break
-                    val muxerTrack = muxerTrackForSourceIndex[extractor.sampleTrackIndex]
-                    if (muxerTrack == null || sampleTime < range.startUs) {
-                        if (!extractor.advance()) break
-                        continue
-                    }
-                    buffer.clear()
-                    val size = extractor.readSampleData(buffer, 0)
-                    if (size < 0) break
-                    bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - range.startUs), toBufferFlags(extractor.sampleFlags))
-                    muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
-                    if (!extractor.advance()) break
-                }
-                onProgress(((progressBaseUs + boundariesUs[index + 1]).toFloat() / totalOutUs).coerceIn(0f, 1f))
+                muxer.start()
+                copyRanges(extractor, muxer, tracks, keepRanges, sampleBufferFor(sources), onProgress)
             }
         } finally {
-            if (muxerStarted) {
-                try {
-                    muxer.stop()
-                } catch (_: IllegalStateException) {
-                }
-            }
-            muxer.release()
             extractor.release()
         }
     }
 
-    private fun concatSegments(inputPath: String, segmentFiles: List<File>, boundariesUs: List<Long>, outputPath: String) {
-        val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var muxerStarted = false
-        try {
-            val sourceExtractor = MediaExtractor()
-            sourceExtractor.setDataSource(inputPath)
-            var videoMuxerTrack: Int? = null
-            var audioMuxerTrack: Int? = null
-            for (i in 0 until sourceExtractor.trackCount) {
-                val format = sourceExtractor.getTrackFormat(i)
-                when (format.getString(MediaFormat.KEY_MIME)?.substringBefore('/')) {
-                    "video" -> if (videoMuxerTrack == null) videoMuxerTrack = muxer.addTrack(format)
-                    "audio" -> if (audioMuxerTrack == null) audioMuxerTrack = muxer.addTrack(format)
-                }
-            }
-            sourceExtractor.release()
-            muxer.start()
-            muxerStarted = true
-
-            val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
-            val bufferInfo = MediaCodec.BufferInfo()
-
-            segmentFiles.forEachIndexed { index, segmentFile ->
-                val extractor = MediaExtractor()
-                extractor.setDataSource(segmentFile.path)
-                val muxerTrackForSourceTrack = HashMap<Int, Int>()
-                for (i in 0 until extractor.trackCount) {
-                    val format = extractor.getTrackFormat(i)
-                    val muxerTrack = when (format.getString(MediaFormat.KEY_MIME)?.substringBefore('/')) {
-                        "video" -> videoMuxerTrack
-                        "audio" -> audioMuxerTrack
-                        else -> null
-                    }
-                    if (muxerTrack != null) {
-                        muxerTrackForSourceTrack[i] = muxerTrack
-                        extractor.selectTrack(i)
-                    }
-                }
-                val trackStartUs = HashMap<Int, Long>()
-                while (true) {
-                    val sampleTime = extractor.sampleTime
-                    if (sampleTime < 0) break
-                    val sourceTrack = extractor.sampleTrackIndex
-                    val muxerTrack = muxerTrackForSourceTrack[sourceTrack]
-                    if (muxerTrack == null) {
-                        if (!extractor.advance()) break
-                        continue
-                    }
-                    val startUs = trackStartUs.getOrPut(sourceTrack) { sampleTime }
+    private suspend fun copyRanges(
+        extractor: MediaExtractor,
+        muxer: MediaMuxer,
+        tracks: Map<Int, CopiedTrack>,
+        ranges: List<TimeRange>,
+        buffer: ByteBuffer,
+        onProgress: suspend (Float) -> Unit,
+    ) {
+        val bufferInfo = MediaCodec.BufferInfo()
+        val boundariesUs = EditPlanner.outputBoundariesUs(ranges)
+        for ((index, range) in ranges.withIndex()) {
+            if (range.startUs > 0) extractor.seekTo(range.startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            while (extractor.sampleTrackIndex >= 0) {
+                currentCoroutineContext().ensureActive()
+                val sampleTime = extractor.sampleTime
+                if (sampleTime >= range.endUs) break
+                val track = tracks[extractor.sampleTrackIndex]
+                if (track != null && sampleTime >= range.startUs) {
                     buffer.clear()
-                    val size = extractor.readSampleData(buffer, 0)
+                    val size = extractor.readSampleData(buffer, 0) - track.suffixBytes
                     if (size < 0) break
-                    bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - startUs), toBufferFlags(extractor.sampleFlags))
-                    muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
-                    if (!extractor.advance()) break
+                    bufferInfo.set(0, size, boundariesUs[index] + (sampleTime - range.startUs), toBufferFlags(extractor.sampleFlags))
+                    muxer.writeSampleData(track.muxerTrack, buffer, bufferInfo)
                 }
-                extractor.release()
+                extractor.advance()
             }
+            onProgress((boundariesUs[index + 1].toFloat() / boundariesUs.last().coerceAtLeast(1)).coerceIn(0f, 1f))
+        }
+    }
+
+    private fun suffixBytesOf(track: ProbedTrack): Int =
+        if (track.source().mime == MediaFormat.MIMETYPE_AUDIO_VORBIS) VORBIS_PAGE_SAMPLES_SUFFIX_BYTES else 0
+
+    private fun sampleBufferFor(tracks: List<ProbedTrack>): ByteBuffer =
+        ByteBuffer.allocateDirect(maxOf(SAMPLE_BUFFER_BYTES, tracks.maxOf { it.format.intOrZero(MediaFormat.KEY_MAX_INPUT_SIZE) }))
+
+    private inline fun MediaMuxer.writeToEnd(write: (MediaMuxer) -> Unit) {
+        var finished = false
+        try {
+            write(this)
+            stop()
+            finished = true
         } finally {
-            if (muxerStarted) {
-                try {
-                    muxer.stop()
-                } catch (_: Exception) {
-                }
-            }
-            muxer.release()
+            if (finished) release() else discard()
+        }
+    }
+
+    private fun MediaMuxer.discard() {
+        try {
+            stop()
+        } catch (_: IllegalStateException) {
+        }
+        try {
+            release()
+        } catch (_: IllegalStateException) {
         }
     }
 

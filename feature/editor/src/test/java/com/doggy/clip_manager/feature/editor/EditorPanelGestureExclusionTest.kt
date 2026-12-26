@@ -20,7 +20,6 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
-import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -88,7 +87,7 @@ class EditorPanelGestureExclusionTest {
         val host = showPanel(viewModel, Modifier.height(PANEL_HEIGHT_DP.dp))
         val panel = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
         val panelBounds = panel.fetchSemanticsNode().boundsInRoot.let {
-            Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+            Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), (it.bottom + CLOSED_EDGE_PX).roundToInt())
         }
 
         val outsideThePanel = (0..PANEL_SCROLL_STEPS).flatMap { step ->
@@ -112,7 +111,7 @@ class EditorPanelGestureExclusionTest {
         rule.setContent {
             host = LocalView.current
             val overlays by viewModel.overlays.collectAsState()
-            ClipTheme(darkTheme = true) {
+            WithEditorSources {
                 EditorToolPanel(viewModel = viewModel, overlays = overlays, modifier = modifier)
             }
         }

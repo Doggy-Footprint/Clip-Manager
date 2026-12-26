@@ -154,6 +154,17 @@ object EditPlanner {
         return mergeSorted(snapped)
     }
 
+    internal fun extendToWholeFrames(ranges: List<TimeRange>, frameTimesUs: List<Long>, durationUs: Long): List<TimeRange> =
+        ranges.map { it.copy(endUs = wholeFramesEndUs(it.endUs, frameTimesUs, durationUs)) }
+
+    private tailrec fun wholeFramesEndUs(endUs: Long, frameTimesUs: List<Long>, durationUs: Long): Long {
+        val decodedUs = frameTimesUs.subList(0, frameTimesUs.indexOfLast { it < endUs } + 1)
+        val latestUs = decodedUs.maxOrNull() ?: return endUs
+        if (latestUs < endUs) return endUs
+        val nextFrameUs = frameTimesUs.asSequence().filter { it > latestUs }.minOrNull()
+        return wholeFramesEndUs(nextFrameUs ?: maxOf(latestUs + 1, durationUs), frameTimesUs, durationUs)
+    }
+
     fun outputDurationUs(ranges: List<TimeRange>): Long =
         ranges.sumOf { it.endUs - it.startUs }
 

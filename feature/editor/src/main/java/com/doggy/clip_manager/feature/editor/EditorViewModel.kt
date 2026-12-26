@@ -21,6 +21,7 @@ import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
+import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.model.ImageAsset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -109,7 +110,7 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
         viewModelScope.launch { overlays.collect { savedStateHandle[KEY_OVERLAYS] = encodeOverlays(it) } }
     }
 
-    fun begin(path: String, durationUs: Long) {
+    fun begin(path: String, durationUs: Long, range: ClipRange? = null) {
         if (this.path != path) {
             session.clear()
             selectedOverlayId = null
@@ -122,6 +123,7 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
             flips = emptyList()
             speeds = emptyList()
         }
+        if (range != null) setSelection(range.startUs, range.endUs)
         editing = true
     }
 
@@ -228,6 +230,10 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
 
     fun toggleFullscreen() {
         fullscreen = !fullscreen
+    }
+
+    fun stopExport() {
+        EditJobs.current.value?.cancel()
     }
 
     fun exportSpec(): EditSpec? {
