@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.media_grid
 
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -43,6 +44,8 @@ import kotlin.math.roundToInt
 
 private const val HEART_BACKDROP_ALPHA = 0.6f
 private const val PERCENT = 100
+private const val MILLIS_PER_SECOND = 1_000L
+private const val DATE_FLAGS = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_NUMERIC_DATE
 
 @Composable
 internal fun MediaGridCell(
@@ -141,7 +144,7 @@ private fun CardRow(
                     overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 )
             }
-            CardDetails(card, parts, origin = card.entry.artist ?: card.entry.folderNames.lastOrNull())
+            CardDetails(card, parts, more = listOfNotNull(cardDate(card), card.entry.artist ?: card.entry.folderNames.lastOrNull()))
         }
         corner(Modifier)
     }
@@ -179,15 +182,21 @@ internal fun cardTitle(card: MediaCard): String =
     if (card.otherFiles == 0) card.name else stringResource(R.string.feature_media_grid_group_name, card.name, card.otherFiles)
 
 @Composable
-private fun CardDetails(card: MediaCard, parts: CardParts, origin: String? = null) {
+private fun CardDetails(card: MediaCard, parts: CardParts, more: List<String> = emptyList()) {
     val length = card.lengthMs?.let { formatTime(it) }
     val size = if (parts.size && card.sizeBytes > 0) Formatter.formatShortFileSize(LocalContext.current, card.sizeBytes) else null
-    val measures = listOfNotNull(length, size, origin)
+    val measures = listOfNotNull(length, size) + more
     if (measures.isNotEmpty()) DetailText(measures.joinToString(" · "))
     if (card.tags.isNotEmpty()) {
         DetailLine(ClipIcons.Tag, R.string.feature_media_grid_filter_tags, card.tags.map { labelText(it.name, it.gender) })
     }
     if (card.actors.isNotEmpty()) DetailLine(Icons.Rounded.Person, R.string.feature_media_grid_filter_actors, card.actors.map { it.name })
+}
+
+@Composable
+private fun cardDate(card: MediaCard): String? {
+    if (card.modifiedSeconds <= 0) return null
+    return DateUtils.formatDateTime(LocalContext.current, card.modifiedSeconds * MILLIS_PER_SECOND, DATE_FLAGS)
 }
 
 @Composable

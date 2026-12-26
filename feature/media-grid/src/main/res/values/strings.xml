@@ -71,4 +71,5 @@
     <string name="feature_media_grid_resume_hide">이 줄 숨기기</string>
     <string name="feature_media_grid_played">%1$d%% 재생함</string>
     <string name="feature_media_grid_no_match_body">이름, 폴더, 태그, 배우에서 찾습니다</string>
+    <string name="feature_media_grid_no_match_body_audio">이름, 폴더, 태그, 배우에서 찾습니다. zip으로 묶인 음성 작품은 설정의 ‘음성 폴더’에 그 폴더를 추가하면 나옵니다.</string>
 </resources>

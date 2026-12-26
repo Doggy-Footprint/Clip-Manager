@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -177,6 +181,7 @@ private fun LabelRow(label: LabelChoice, rule: LabelRule?, onTap: () -> Unit, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_dialog_spacing)),
     ) {
+        Icon(rule.mark(), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (rule != null) {
             Text(
                 ruleName,
@@ -190,6 +195,12 @@ private fun LabelRow(label: LabelChoice, rule: LabelRule?, onTap: () -> Unit, on
         }
         Text("${label.cards}", style = MaterialTheme.typography.labelMedium)
     }
+}
+
+private fun LabelRule?.mark(): ImageVector = when (this) {
+    null -> Icons.Rounded.CheckBoxOutlineBlank
+    LabelRule.INCLUDE, LabelRule.ANY_OF -> Icons.Rounded.CheckBox
+    LabelRule.EXCLUDE -> Icons.Rounded.IndeterminateCheckBox
 }
 
 @Composable

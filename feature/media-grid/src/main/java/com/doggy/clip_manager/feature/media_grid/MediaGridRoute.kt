@@ -97,6 +97,7 @@ internal fun MediaGridRoute(
             },
             modifier = Modifier.fillMaxSize(),
             openUris = highlighted,
+            viewerOpen = navigator.openState.current != null,
             operations = operations,
             filter = filter,
             events = GridEvents(

@@ -53,6 +53,7 @@ internal fun MediaGridScreen(
     modifier: Modifier = Modifier,
     kind: MediaKind = MediaKind.VIDEO,
     openUris: Set<String> = emptySet(),
+    viewerOpen: Boolean = false,
     operations: OperationViewModel? = null,
     zipDir: File = Environment.getExternalStorageDirectory(),
     filter: GridFilter = GridFilter(),
@@ -100,7 +101,7 @@ internal fun MediaGridScreen(
                 compact = compact,
             )
             if (active.ruleCount > 0) FilterBar(active, success.choices, compact, events.onFilter)
-            val resumable = success.resumable?.takeIf { shown -> !compact && active == GridFilter() && shown.card.files.none { it.entry.uri in openUris } }
+            val resumable = success.resumable?.takeIf { shown -> !viewerOpen && !compact && active == GridFilter() && shown.card.files.none { it.entry.uri in openUris } }
             if (resumable != null) ResumeRow(resumable, onOpen = { onOpen(resumable.card) }, onHide = { events.onHideResumable(resumable) })
         }
         Box(Modifier.weight(1f)) {
@@ -120,7 +121,9 @@ internal fun MediaGridScreen(
                     title = stringResource(
                         if (success.query.filter == GridFilter()) R.string.feature_media_grid_media_empty else R.string.feature_media_grid_no_match,
                     ),
-                    body = if (success.query.filter.search.isNullOrBlank()) null else stringResource(R.string.feature_media_grid_no_match_body),
+                    body = success.query.filter.search?.takeUnless { it.isBlank() }?.let {
+                        stringResource(if (kind == MediaKind.AUDIO) R.string.feature_media_grid_no_match_body_audio else R.string.feature_media_grid_no_match_body)
+                    },
                 )
                 else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
             }

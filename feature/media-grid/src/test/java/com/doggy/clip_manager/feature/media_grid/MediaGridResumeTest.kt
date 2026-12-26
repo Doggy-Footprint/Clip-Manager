@@ -64,6 +64,18 @@ class MediaGridResumeTest {
     }
 
     @Test
+    fun whileSomethingIsOpen_theRowStaysAway_soThatTheCardsDoNotMove() {
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.awaitText("second.mp4")
+        composeTestRule.onNodeWithText("second.mp4").performClick()
+
+        played(first to 40_000)
+
+        grid.awaitDescription("40% 재생함")
+        composeTestRule.onAllNodesWithText("보던 영상", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun hidingTheRow_keepsItAwayUntilSomethingElseIsPlayed() {
         played(first to 40_000)
         val grid = GridRouteHarness(composeTestRule, backend.viewModel())
