@@ -159,7 +159,7 @@ class VoiceWorkScreenTest {
 
         rule.onNode(add).performClick()
 
-        waitForDescription("02_track.mp3 즐겨찾기에서 삭제")
+        waitForDescription("02_track.mp3 즐겨찾기에서 빼기")
         rule.onNodeWithContentDescription("01_track.mp3 즐겨찾기에 추가").assertExists()
         val track = runBlocking { checkNotNull(bed.library.identify(FileOperationSource.Archived(zip, "disc2/02_track.mp3"))?.fingerprint) }
         assertTrue(runBlocking { bed.fileInfo.observe(track).first().favorite })
@@ -173,8 +173,8 @@ class VoiceWorkScreenTest {
         waitFor(add and isEnabled())
 
         rule.onNode(add).performClick()
-        waitForDescription("01_track.mp3 즐겨찾기에서 삭제")
-        rule.onNodeWithContentDescription("01_track.mp3 즐겨찾기에서 삭제").performClick()
+        waitForDescription("01_track.mp3 즐겨찾기에서 빼기")
+        rule.onNodeWithContentDescription("01_track.mp3 즐겨찾기에서 빼기").performClick()
 
         waitFor(add)
     }

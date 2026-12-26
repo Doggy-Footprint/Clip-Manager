@@ -37,7 +37,7 @@
     <string name="feature_audio_player_floating_open_settings">설정 열기</string>
     <string name="feature_audio_player_floating_no_settings">설정을 열 수 없습니다</string>
     <string name="feature_audio_player_favorite_add">%1$s 즐겨찾기에 추가</string>
-    <string name="feature_audio_player_favorite_remove">%1$s 즐겨찾기에서 삭제</string>
+    <string name="feature_audio_player_favorite_remove">%1$s 즐겨찾기에서 빼기</string>
     <string name="feature_audio_player_subtitle">자막 고르기</string>
     <string name="feature_audio_player_subtitle_chosen">지금 자막</string>
     <string name="feature_audio_player_line_seek">이 대사로 이동</string>
