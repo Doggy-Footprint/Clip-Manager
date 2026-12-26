@@ -50,8 +50,14 @@ class ExportService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        enterForeground(notificationOf(jobs.progress.value))
         if (intent?.action == ACTION_CANCEL) jobs.cancel()
+        try {
+            enterForeground(notificationOf(jobs.progress.value))
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, WITHOUT_SERVICE, e)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         watching?.cancel()
         watching = scope.launch {
             jobs.progress.collect { progress ->
@@ -109,6 +115,7 @@ class ExportService : Service() {
 
     companion object {
         private const val TAG = "ExportService"
+        private const val WITHOUT_SERVICE = "the export runs without its foreground service"
         private const val CHANNEL_ID = "video_player_export"
         private const val NOTIFICATION_ID = 4272
         private const val FULL_PROGRESS = 100
@@ -118,7 +125,7 @@ class ExportService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java))
             } catch (e: IllegalStateException) {
-                Log.w(TAG, "the export runs without its foreground service", e)
+                Log.w(TAG, WITHOUT_SERVICE, e)
             }
         }
     }

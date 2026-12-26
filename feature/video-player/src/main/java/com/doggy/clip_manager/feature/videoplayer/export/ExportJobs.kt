@@ -47,22 +47,16 @@ internal fun soundFilesIn(folder: File): List<File> = folder.listFiles().orEmpty
     .filter { it.extension.lowercase() in FOLDER_SOUND_EXTENSIONS && !it.name.startsWith('.') && it.isFile }
     .sortedWith(compareBy(NaturalOrder) { it.name })
 
-private fun namesThatDifferOnlyInTheirExtension(sounds: List<File>): Set<String> =
-    sounds.groupBy { it.nameWithoutExtension.lowercase() }.values.filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.name }
-
-private class ExportItem(val source: File, format: ExportFormat, inFull: Set<String>, val skipIfSaved: Boolean) {
-    val fullName = "${source.name}.${format.extension}"
-    val name = if (source.name in inFull) fullName else "${source.nameWithoutExtension}.${format.extension}"
-}
+private class ExportItem(val source: File, val name: String, val savedNames: Set<String> = emptySet())
 
 private fun ExportRequest.items(): List<ExportItem> = sources.flatMap { source ->
     if (source.isDirectory) {
         val sounds = soundFilesIn(source)
-        val inFull = namesThatDifferOnlyInTheirExtension(sounds)
-        sounds.map { ExportItem(it, format, inFull, skipIfSaved = true) }
+        val names = ExportNames(format, sounds)
+        sounds.map { ExportItem(it, names.of(it), names.savedNamesOf(it)) }
     } else {
         val beside = if (format == ExportFormat.MP3) source.absoluteFile.parentFile?.let(::soundFilesIn).orEmpty() else emptyList()
-        listOf(ExportItem(source, format, namesThatDifferOnlyInTheirExtension(beside), skipIfSaved = false))
+        listOf(ExportItem(source, ExportNames(format, beside).of(source)))
     }
 }
 
@@ -121,11 +115,12 @@ internal class ExportJobs @Inject constructor(
 
     private fun save(item: ExportItem, request: ExportRequest, summary: ExportSummary): ExportSummary {
         val folder = item.source.absoluteFile.parentFile ?: throw IOException("${item.source} has no folder")
-        if (item.skipIfSaved && namesIn(folder).let { item.name in it || item.fullName in it }) return summary.copy(skipped = summary.skipped + 1)
+        val skipIfSaved = item.savedNames.isNotEmpty()
+        if (skipIfSaved && namesIn(folder).any { it.lowercase() in item.savedNames }) return summary.copy(skipped = summary.skipped + 1)
         return pending.use(folder) { unfinished ->
             when (val status = write(item.source, request, unfinished)) {
                 ExportStatus.DONE -> {
-                    val saved = saveUnderFreeName(unfinished, folder, item.name, item.skipIfSaved)
+                    val saved = saveUnderFreeName(unfinished, folder, item.name, skipIfSaved)
                     if (saved != null) summary.copy(saved = summary.saved + saved) else summary.copy(skipped = summary.skipped + 1)
                 }
                 ExportStatus.CANCELLED -> summary.copy(cancelled = true)

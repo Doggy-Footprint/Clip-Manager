@@ -245,7 +245,7 @@ class PlayerViewModel @Inject internal constructor(
     private fun record(place: FilePlace) {
         if (place.positionMs <= 0) return
         val playback = RecentPlayback(place.file.path, place.positionMs, System.currentTimeMillis(), place.file.fingerprint)
-        viewModelScope.launch { recents.record(playback) }
+        viewModelScope.launch { withContext(NonCancellable) { recents.record(playback) } }
     }
 
     override fun onCleared() = playback.close()

@@ -2,9 +2,15 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.viewModelScope
+import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.model.RecentPlayback
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -15,6 +21,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+
+private const val TIMEOUT_MS = 5_000L
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi", shadows = [ShadowTrackPlayer::class])
@@ -77,6 +85,27 @@ class PlayerResumeTest {
         player.restartTheApp(moved)
 
         assertEquals(31_000L to SeekMode.EXACT.nativeValue, ShadowTrackPlayer.seeks.last())
+    }
+
+    @Test
+    fun thePositionIsSavedEvenIfThePlayerIsGoneBeforeItIsWritten() {
+        val written = mutableListOf<Long>()
+        val slow = object : RecentPlaybackRepository by TestRecentPlaybackRepository() {
+            override suspend fun record(playback: RecentPlayback) {
+                yield()
+                written += playback.lastPositionMs
+            }
+        }
+        val viewModel = PlayerFixture(slow).viewModel()
+        viewModel.open(temp.newFile("clip.mp4").path)
+        rule.waitRunningMain(TIMEOUT_MS) { viewModel.playback.opened }
+        ShadowTrackPlayer.positionMs = 31_000
+
+        viewModel.saveProgress()
+        viewModel.viewModelScope.cancel()
+
+        rule.waitRunningMain(TIMEOUT_MS) { written.isNotEmpty() }
+        assertEquals(listOf(31_000L), written)
     }
 
     @Test

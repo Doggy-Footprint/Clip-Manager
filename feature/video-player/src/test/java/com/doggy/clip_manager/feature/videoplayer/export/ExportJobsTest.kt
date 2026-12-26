@@ -176,6 +176,49 @@ class ExportJobsTest {
     }
 
     @Test
+    fun aNameThatLooksLikeAnotherFilesMp3_isNotTakenForIt() {
+        file("a.wav.mp4")
+        export(ExportFormat.MP3, movies)
+        jobs.consumeSummary()
+        file("a.wav")
+
+        val summary = export(ExportFormat.MP3, movies)
+
+        assertEquals(listOf(File(movies, "a.mp3")) to 1, summary.saved to summary.skipped)
+        assertEquals("made from a.wav.mp4", File(movies, "a.wav.mp3").readText())
+        assertEquals("made from a.wav", File(movies, "a.mp3").readText())
+    }
+
+    @Test
+    fun threeNamesThatRunIntoEachOther_areAllSavedApart() {
+        val sources = listOf("a.mp4", "a.wav", "a.wav.mp4").onEach { file(it) }
+
+        repeat(2) {
+            jobs.consumeSummary()
+            export(ExportFormat.MP3, movies)
+        }
+
+        assertEquals(sources.flatMap { listOf(it, "$it.mp3") }.toSet(), movies.list().orEmpty().toSet())
+        sources.forEach { assertEquals("made from $it", File(movies, "$it.mp3").readText()) }
+    }
+
+    @Test
+    fun longestNamesThatDifferOnlyInTheirExtension_areStillSaved() {
+        val stem = "\uAC00".repeat(82) + "\uD83C\uDFAC" + "b"
+        listOf("wav", "mp4").forEach { file("$stem.$it") }
+
+        repeat(2) {
+            jobs.consumeSummary()
+            assertEquals(emptyList<ExportStatus>(), export(ExportFormat.MP3, movies).failures)
+        }
+
+        val shortened = "\uAC00".repeat(82)
+        assertEquals("made from $stem.wav", File(movies, "$shortened.wav.mp3").readText())
+        assertEquals("made from $stem.mp4", File(movies, "$shortened.mp4.mp3").readText())
+        assertEquals(4, movies.list().orEmpty().size)
+    }
+
+    @Test
     fun convertingAFolderAgain_changesNothing() {
         file("a.wav")
         file("a.mp4")

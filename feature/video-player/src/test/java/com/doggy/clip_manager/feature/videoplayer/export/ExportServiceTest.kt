@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer.export
 
 import android.app.Application
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
@@ -13,6 +14,7 @@ import dagger.hilt.internal.GeneratedComponentManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -100,6 +102,18 @@ class ExportServiceTest {
         val late = Robolectric.buildService(ExportService::class.java, Intent()).create().startCommand(0, 1)
 
         awaitRunningMain(TIMEOUT_MS) { shadowOf(late.get()).isStoppedBySelf }
+    }
+
+    @Test
+    fun whenTheTimeLimitIsAlreadyUsedUp_theExportGoesOnWithoutTheService() {
+        val refused = Robolectric.buildService(ExportService::class.java, Intent()).create()
+        shadowOf(refused.get()).setThrowInStartForeground(ForegroundServiceStartNotAllowedException("Time limit already exhausted"))
+
+        refused.startCommand(0, 1)
+
+        assertTrue(shadowOf(refused.get()).isStoppedBySelf)
+        awaitRunningMain(TIMEOUT_MS) { jobs.progress.value?.fraction == 0.5f }
+        assertNull(jobs.summary.value)
     }
 
     @Test

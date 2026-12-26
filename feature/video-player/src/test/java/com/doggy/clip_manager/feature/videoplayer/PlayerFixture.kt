@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.videoplayer
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.media.MediaRepository
+import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
@@ -31,13 +32,12 @@ private class LibraryOf(private val videos: List<File>) : MediaRepository {
     }
 }
 
-internal class PlayerFixture {
+internal class PlayerFixture(val recents: RecentPlaybackRepository = TestRecentPlaybackRepository()) {
     private val store = TestMetadataStore()
     val identities = TestMediaIdentityRepository(store = store)
     val metadata = TestMediaMetadataRepository(store)
     val fileInfo = TestFileInfoRepository(store)
     val groups = TestMergeGroupRepository(store)
-    val recents = TestRecentPlaybackRepository()
     val settings = PlayerSettingsRepository(InMemoryPreferences())
     val appSettings = TestAppSettingsRepository()
 
