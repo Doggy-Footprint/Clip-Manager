@@ -23,4 +23,6 @@
     <dimen name="feature_browser_space_bar_gap">4dp</dimen>
     <dimen name="feature_browser_batch_spacing">8dp</dimen>
     <dimen name="feature_browser_batch_row_padding">6dp</dimen>
+    <dimen name="feature_browser_row_min_width">320dp</dimen>
+    <dimen name="feature_browser_mark_padding">4dp</dimen>
 </resources>

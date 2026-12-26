@@ -179,13 +179,13 @@ class BrowserScreenRouteReceivedTest {
         assertFalse(shows("삭제"))
         assertFalse(shows("이름 바꾸기"))
         tap("복사")
-        assertFalse(shows("붙여넣기"))
+        assertFalse(shows("여기에 복사"))
 
         selectWithEveryBarAction("b.png")
 
         assertBarOffersNoMoveOrDelete()
         assertEquals(setOf("a.png", "b.png"), ZipFile(zip).use { file -> file.entries().toList().map { it.name }.toSet() })
-        assertFalse(shows("붙여넣기"))
+        assertFalse(shows("여기에 복사"))
     }
 
     @Test
@@ -227,7 +227,7 @@ class BrowserScreenRouteReceivedTest {
         composeTestRule.onNodeWithContentDescription("todo.txt 메뉴").performClick()
         tap("복사")
         pressBack()
-        tap("붙여넣기")
+        tap("여기에 복사")
 
         composeTestRule.waitRunningMain(5_000) { File(movies, "todo.txt").isFile && shows("todo.txt") }
         assertEquals("todo.txt", File(movies, "todo.txt").readText())

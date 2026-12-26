@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -47,13 +48,15 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.operation.PasteBar
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import com.doggy.clip_manager.core.operation.TransferBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 import java.io.File
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 internal fun isArchiveName(name: String): Boolean {
@@ -71,6 +74,7 @@ internal fun BrowserScreen(
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
     playingPath: String? = null,
+    opened: FileOperationSource? = null,
     compact: Boolean = false,
     operations: OperationViewModel? = null,
     onOpenAsFolder: (FileEntry) -> Unit = {},
@@ -103,6 +107,7 @@ internal fun BrowserScreen(
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
+    val stagedMove = operations?.stagedMove?.collectAsStateWithLifecycle()?.value ?: false
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
     var applyRemaining by remember { mutableStateOf(false) }
     var nameRequest by nameRequests
@@ -125,6 +130,7 @@ internal fun BrowserScreen(
             readOnly = readOnly,
             selected = operations != null && selected.contains(source),
             playing = entry.file.absolutePath == playingPath,
+            selecting = selectionMode,
             onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
             onLongClick = { operations?.beginSelection(source) },
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
@@ -160,6 +166,18 @@ internal fun BrowserScreen(
         withFrameNanos {}
         if (!folderState.fullyShows(entries[index].file.absolutePath)) folderState.animateScrollToItem(if (storageHeader == null) index else index + 1)
         onRevealed()
+    }
+    val shownState = if (search == null) folderState else resultState
+    val openedRow by rememberUpdatedState {
+        val index = if (opened == null) -1 else shown.indexOfFirst { sourceOf(it) == opened }
+        if (index < 0) null else shown[index].file.absolutePath to if (storageHeader == null) index else index + 1
+    }
+    LaunchedEffect(shownState) {
+        snapshotFlow { shownState.layoutInfo.viewportSize.width }.filter { it > 0 }.drop(1).collect {
+            withFrameNanos {}
+            val (key, index) = openedRow() ?: return@collect
+            if (!shownState.fullyShows(key)) shownState.scrollToItem(index)
+        }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -248,9 +266,13 @@ internal fun BrowserScreen(
                 else -> {
                     val grid = !compact && success.layout == EntryLayout.GRID
                     LazyVerticalGrid(
-                        columns = if (grid) GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_grid_cell_min_width)) else GridCells.Fixed(1),
+                        columns = when {
+                            compact -> GridCells.Fixed(1)
+                            grid -> GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_grid_cell_min_width))
+                            else -> GridCells.Adaptive(dimensionResource(R.dimen.feature_browser_row_min_width))
+                        },
                         modifier = Modifier.fillMaxSize(),
-                        state = if (search == null) folderState else resultState,
+                        state = shownState,
                     ) {
                         if (storageHeader != null) item(key = STORAGE_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { storageHeader() }
                         items(shown, key = { it.file.absolutePath }) { entry ->
@@ -288,7 +310,12 @@ internal fun BrowserScreen(
                 )
             }
             if (staged.isNotEmpty() && !readOnly && success != null) {
-                PasteBar(onPaste = { operations.paste(success.currentDestination()) }, onCancel = operations::cancelStage)
+                TransferBar(
+                    count = staged.size,
+                    move = stagedMove,
+                    onConfirm = { operations.paste(success.currentDestination()) },
+                    onCancel = operations::cancelStage,
+                )
             }
         }
     }

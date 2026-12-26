@@ -89,7 +89,7 @@ class BrowserScreenRouteVolumeTest {
         composeTestRule.onNodeWithText("복사").performClick()
         composeTestRule.onNode(chip("내장 저장소")).performClick()
         composeTestRule.waitRunningMain(5_000) { count("Music") == 1 }
-        composeTestRule.onNodeWithText("붙여넣기").performClick()
+        composeTestRule.onNodeWithText("여기에 복사").performClick()
 
         composeTestRule.waitRunningMain(5_000) { count("clip.mp4") == 1 }
         assertEquals("card bytes", File(internal, "clip.mp4").readText())

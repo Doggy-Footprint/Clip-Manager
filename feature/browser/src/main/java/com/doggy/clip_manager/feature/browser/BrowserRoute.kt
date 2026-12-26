@@ -29,13 +29,14 @@ import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 private val ARCHIVE_OPENING_NOTICE_DELAY = 400.milliseconds
 
@@ -144,6 +145,11 @@ fun BrowserScreenRoute(
             uiState = uiState,
             modifier = Modifier.fillMaxSize(),
             playingPath = navigator.openState.video,
+            opened = when (val request = navigator.openState.current) {
+                is OpenRequest.Video -> FileOperationSource.Local(File(request.path))
+                is OpenRequest.File -> request.source
+                is OpenRequest.Image, null -> null
+            },
             compact = compact,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,

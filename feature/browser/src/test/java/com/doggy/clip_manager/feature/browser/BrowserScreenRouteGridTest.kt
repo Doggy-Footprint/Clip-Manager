@@ -2,11 +2,13 @@ package com.doggy.clip_manager.feature.browser
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +21,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.SELECTION_MARK_TAG
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
@@ -89,6 +92,27 @@ class BrowserScreenRouteGridTest {
 
         assertEquals(EntryLayout.LIST, store.layout)
         assertNotEquals(top("docs"), top("a.txt"))
+    }
+
+    @Test
+    @Config(qualifiers = "w1184dp-h700dp")
+    fun list_aWideWindowPutsRowsSideBySide() {
+        showRoute(InMemoryListingOptionsStore())
+
+        assertEquals(top("docs"), top("a.txt"))
+        assertEquals(top("docs"), top("b.mp4"))
+        assertNotEquals(top("docs"), top("c.pdf"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun selecting_marksEveryRow() {
+        showRoute(InMemoryListingOptionsStore())
+        composeTestRule.onAllNodesWithTag(SELECTION_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
+
+        composeTestRule.onNodeWithText("a.txt").performTouchInput { longClick() }
+
+        composeTestRule.onAllNodesWithTag(SELECTION_MARK_TAG, useUnmergedTree = true).assertCountEquals(4)
     }
 
     @Test

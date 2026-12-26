@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -25,9 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -35,7 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.SelectionMark
 import com.doggy.clip_manager.core.operation.formatTimestamp
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
@@ -46,6 +50,7 @@ internal class EntryActions(
     val readOnly: Boolean,
     val selected: Boolean,
     val playing: Boolean,
+    val selecting: Boolean,
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
     val onOpenAsFolder: (() -> Unit)?,
@@ -60,7 +65,13 @@ internal class EntryActions(
 internal fun entryIcon(entry: FileEntry): Pair<ImageVector, Color> = when {
     entry.isDirectory -> ClipIcons.Folder to MaterialTheme.colorScheme.primary
     entry.isVideo -> ClipIcons.Video to MaterialTheme.colorScheme.secondary
-    else -> ClipIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
+    isArchiveName(entry.file.name) -> Icons.Rounded.FolderZip to MaterialTheme.colorScheme.tertiary
+    else -> when (ViewerKind.of(entry.file.name)) {
+        ViewerKind.AUDIO -> ClipIcons.Audio to MaterialTheme.colorScheme.secondary
+        ViewerKind.IMAGE -> ClipIcons.Image to MaterialTheme.colorScheme.secondary
+        ViewerKind.PDF -> Icons.Rounded.PictureAsPdf to MaterialTheme.colorScheme.onSurfaceVariant
+        else -> ClipIcons.File to MaterialTheme.colorScheme.onSurfaceVariant
+    }
 }
 
 internal fun hasThumbnail(entry: FileEntry): Boolean =
@@ -143,11 +154,12 @@ internal fun FileRow(
                 fallback()
             }
         },
-        trailingContent = if (favorite || actions.playing || operations != null) {
+        trailingContent = if (favorite || actions.playing || actions.selecting || operations != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (favorite) FavoriteMark()
                     if (actions.playing) PlayingMark()
+                    if (actions.selecting) SelectionMark(actions.selected)
                     if (operations != null) EntryMenuButton(entry, actions, operations)
                 }
             }
@@ -213,6 +225,7 @@ internal fun CompactFileCell(
                 )
             }
         }
+        if (actions.selecting) SelectionMark(actions.selected, Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.feature_browser_mark_padding)))
         if (operations != null) EntryMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }, entry = entry, actions = actions, operations = operations)
     }
 }

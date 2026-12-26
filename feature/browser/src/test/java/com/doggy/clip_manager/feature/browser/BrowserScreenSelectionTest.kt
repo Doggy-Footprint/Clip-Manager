@@ -203,7 +203,8 @@ class BrowserScreenSelectionTest {
         assertEquals(listOf(FileOperationSource.Local(entryA)), operations.staged.value)
         assertFalse(operations.stagedMove.value)
         assertFalse(operations.selectionMode.value)
-        composeTestRule.onNodeWithText("붙여넣기").assertIsDisplayed()
+        composeTestRule.onNodeWithText("복사할 항목 1개").assertIsDisplayed()
+        composeTestRule.onNodeWithText("여기에 복사").assertIsDisplayed()
     }
 
     @Test
@@ -216,7 +217,7 @@ class BrowserScreenSelectionTest {
         composeTestRule.waitForIdle()
 
         assertEquals(emptyList<FileOperationSource>(), operations.staged.value)
-        composeTestRule.onNodeWithText("붙여넣기").assertDoesNotExist()
+        composeTestRule.onNodeWithText("여기에 복사").assertDoesNotExist()
     }
 
     @Test

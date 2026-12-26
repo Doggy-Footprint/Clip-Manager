@@ -83,7 +83,7 @@ class BrowserScreenRouteFavoriteTest {
 
     private fun clickable(text: String): SemanticsMatcher = hasText(text) and hasClickAction()
 
-    private fun missing(name: String): String = "$name 폴더가 없습니다. 눌러서 즐겨찾기에서 삭제"
+    private fun missing(name: String): String = "$name 폴더가 없습니다. 눌러서 즐겨찾기에서 빼기"
 
     private fun showsMissing(name: String): Boolean =
         composeTestRule.onAllNodesWithContentDescription(missing(name)).fetchSemanticsNodes().isNotEmpty()
@@ -117,7 +117,7 @@ class BrowserScreenRouteFavoriteTest {
         showRoute()
         composeTestRule.waitRunningMain(5_000) { count("photos") == 2 }
 
-        runMenu("photos", "즐겨찾기에서 삭제")
+        runMenu("photos", "즐겨찾기에서 빼기")
 
         composeTestRule.waitRunningMain(5_000) { count("photos") == 1 }
         assertEquals(emptySet<String>(), favoriteFolders())
@@ -136,7 +136,7 @@ class BrowserScreenRouteFavoriteTest {
         assertEquals(setOf(File(root, "music").path), favoriteFolders())
 
         composeTestRule.onNodeWithContentDescription("더보기").performClick()
-        composeTestRule.onNodeWithText("즐겨찾기에서 삭제").performClick()
+        composeTestRule.onNodeWithText("즐겨찾기에서 빼기").performClick()
 
         composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodes(hasText("music") and isSelected()).fetchSemanticsNodes().isEmpty() }
         assertEquals(emptySet<String>(), favoriteFolders())
@@ -209,7 +209,7 @@ class BrowserScreenRouteFavoriteTest {
         composeTestRule.waitRunningMain(5_000) { starred() == 1 }
         assertEquals(setOf(File(root, "song.mp3").path), favoriteFiles())
 
-        runMenu("song.mp3", "즐겨찾기에서 삭제")
+        runMenu("song.mp3", "즐겨찾기에서 빼기")
         composeTestRule.waitRunningMain(5_000) { starred() == 0 }
         assertEquals(emptySet<String>(), favoriteFiles())
     }
