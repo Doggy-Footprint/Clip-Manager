@@ -43,6 +43,26 @@ class MediaStoreMediaSourceTest {
     }
 
     @Test
+    fun query_namesTheArtistOfASoundWhereTheStoreKnowsIt() = runTest {
+        val provider = Robolectric.buildContentProvider(MediaRows::class.java)
+            .create(ProviderInfo().apply { authority = MediaStore.AUTHORITY })
+            .get()
+        provider.rows = listOf("Night Bus", MediaStore.UNKNOWN_STRING, null).mapIndexed { index, artist ->
+            mapOf(
+                MediaStore.MediaColumns._ID to index.toLong(),
+                MediaStore.MediaColumns.DISPLAY_NAME to "$index.mp3",
+                MediaStore.MediaColumns.DATE_MODIFIED to 1L,
+                MediaStore.MediaColumns.SIZE to 1L,
+                MediaStore.Audio.AudioColumns.ARTIST to artist,
+            )
+        }
+
+        val entries = MediaStoreMediaSource(ApplicationProvider.getApplicationContext<Context>()).query(MediaQuery(setOf(MediaKind.AUDIO)))
+
+        assertEquals(listOf("Night Bus", null, null), entries.map { it.artist })
+    }
+
+    @Test
     fun query_fillsTheSizeOfEveryEntryAndZeroWhereTheStoreHasNone() = runTest {
         val provider = Robolectric.buildContentProvider(MediaRows::class.java)
             .create(ProviderInfo().apply { authority = MediaStore.AUTHORITY })

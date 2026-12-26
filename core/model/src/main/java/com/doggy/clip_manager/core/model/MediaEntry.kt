@@ -12,6 +12,7 @@ data class MediaEntry(
     val durationMs: Long?,
     val sizeBytes: Long = 0L,
     val opensAs: ViewerKind? = null,
+    val artist: String? = null,
 )
 
 data class MediaQuery(val kinds: Set<MediaKind>)
