@@ -75,6 +75,20 @@ class MediaGridLayoutTest {
     }
 
     @Test
+    fun grid_fitsThreeFilesBesideEachOther_onAPhoneAndInASideColumn() {
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.awaitText("video10.mp4")
+
+        listOf(360.dp, 304.dp).forEach { width ->
+            composeTestRule.runOnUiThread { grid.width = width }
+            composeTestRule.waitForIdle()
+
+            assertBesideEachOther("video10.mp4", "video12.mp4")
+            assertBelowEachOther("video10.mp4", "video13.mp4")
+        }
+    }
+
+    @Test
     fun eachTab_keepsItsOwnLayoutInTheNextRun() {
         GridRouteHarness(composeTestRule, backend.viewModel()).awaitText("video10.mp4")
         switchTo("목록으로 보기")

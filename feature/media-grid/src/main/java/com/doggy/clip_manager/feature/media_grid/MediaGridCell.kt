@@ -27,7 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
@@ -35,7 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.TagGender
 import com.doggy.clip_manager.core.operation.SelectionMark
@@ -46,6 +50,30 @@ private const val HEART_BACKDROP_ALPHA = 0.6f
 private const val PERCENT = 100
 private const val MILLIS_PER_SECOND = 1_000L
 private const val DATE_FLAGS = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_NUMERIC_DATE
+
+private val CardLayout.cellShape: Shape
+    @Composable get() = when (this) {
+        CardLayout.GRID -> MaterialTheme.shapes.large
+        CardLayout.LIST -> MaterialTheme.shapes.medium
+    }
+
+private val CardLayout.pictureShape: Shape
+    @Composable get() = when (this) {
+        CardLayout.GRID -> MaterialTheme.shapes.medium
+        CardLayout.LIST -> MaterialTheme.shapes.small
+    }
+
+private val CardLayout.cellInset: Dp
+    @Composable get() = when (this) {
+        CardLayout.GRID -> dimensionResource(R.dimen.feature_media_grid_tile_inset)
+        CardLayout.LIST -> dimensionResource(R.dimen.feature_media_grid_row_inset)
+    }
+
+private val CardLayout.markMargin: Dp
+    @Composable get() = when (this) {
+        CardLayout.GRID -> dimensionResource(R.dimen.feature_media_grid_cell_gap)
+        CardLayout.LIST -> dimensionResource(R.dimen.feature_media_grid_row_gap)
+    }
 
 @Composable
 internal fun MediaGridCell(
@@ -59,17 +87,17 @@ internal fun MediaGridCell(
     marked: Boolean? = null,
     played: Played? = null,
 ) {
-    val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     val title = cardTitle(card)
     val behavior = Modifier
         .fillMaxWidth()
+        .clip(layout.cellShape)
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         .semantics { if (selected) this.selected = true }
-        .padding(spacing)
+        .padding(layout.cellInset)
     val corner: @Composable (Modifier) -> Unit = { modifier ->
         when {
-            marked != null -> SelectionMark(marked, modifier.padding(dimensionResource(R.dimen.feature_media_grid_row_gap)))
+            marked != null -> SelectionMark(marked, modifier.padding(layout.markMargin))
             onFavorite != null -> FavoriteButton(card, title, onFavorite, modifier)
         }
     }
@@ -91,9 +119,10 @@ private fun CardTile(
     Column(modifier) {
         if (parts.thumbnail) {
             Box {
-                PlayedPicture(card, title, played, Modifier.fillMaxWidth().aspectRatio(1f))
+                PlayedPicture(card, title, played, CardLayout.GRID, Modifier.fillMaxWidth().aspectRatio(1f))
                 corner(Modifier.align(Alignment.TopEnd))
             }
+            Spacer(Modifier.height(dimensionResource(R.dimen.feature_media_grid_picture_gap)))
         } else {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = dimensionResource(R.dimen.feature_media_grid_touch_target)),
@@ -107,7 +136,8 @@ private fun CardTile(
         if (parts.name) {
             Text(
                 title,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
                 maxLines = if (card.otherFiles > 0) 1 else 2,
                 overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
             )
@@ -131,7 +161,7 @@ private fun CardRow(
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_row_gap)),
     ) {
         if (parts.thumbnail) {
-            PlayedPicture(card, title, played, Modifier.size(dimensionResource(R.dimen.feature_media_grid_row_image_size)))
+            PlayedPicture(card, title, played, CardLayout.LIST, Modifier.size(dimensionResource(R.dimen.feature_media_grid_row_image_size)))
         } else {
             KindIcon(card, title, parts)
         }
@@ -151,8 +181,8 @@ private fun CardRow(
 }
 
 @Composable
-internal fun PlayedPicture(card: MediaCard, title: String, played: Played?, modifier: Modifier) {
-    Box(modifier) {
+internal fun PlayedPicture(card: MediaCard, title: String, played: Played?, layout: CardLayout, modifier: Modifier) {
+    Box(modifier.clip(layout.pictureShape)) {
         CardImage(card, title, Modifier.fillMaxSize())
         if (played != null) PlayedBar(played, Modifier.align(Alignment.BottomStart))
     }
@@ -220,6 +250,7 @@ private fun DetailText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Normal,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
