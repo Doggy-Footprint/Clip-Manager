@@ -10,14 +10,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.lifecycle.SavedStateHandle
-import com.doggy.clip_manager.core.data.media.MediaRepository
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -56,16 +53,14 @@ class MediaGridRouteTabSwitchTest {
     fun switchingTabs_showsTheNewTabsListWithoutTheOldTabsInBetween() {
         Shadows.shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val audioScanned = CompletableDeferred<Unit>()
-        val media = object : MediaRepository {
-            override suspend fun query(query: MediaQuery): List<MediaEntry> {
-                if (MediaKind.AUDIO in query.kinds) audioScanned.await()
-                return listOf(clip, song).filter { it.kind in query.kinds }
-            }
+        val backend = GridBackend { kind ->
+            if (kind == MediaKind.AUDIO) audioScanned.await()
+            listOf(clip, song).filter { it.kind == kind }
         }
         val context = composeTestRule.activity
         val archives = ArchiveRepository()
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
-        val viewModel = MediaGridViewModel(media, SavedStateHandle())
+        val viewModel = backend.viewModel()
         var tab by mutableStateOf(MediaKind.VIDEO)
         composeTestRule.setContent {
             key(tab) {

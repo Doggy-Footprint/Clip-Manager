@@ -1,12 +1,14 @@
 package com.doggy.clip_manager.feature.media_grid
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +20,7 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.SELECTION_MARK_TAG
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -69,13 +72,28 @@ class MediaGridScreenSelectionTest {
     private fun ComposeContentTestRule.setMediaGrid(operations: OperationViewModel, entries: List<MediaEntry>) {
         setContent {
             MediaGridScreen(
-                uiState = MediaGridUiState.Success(entries),
+                uiState = loaded(entries),
                 permissionGranted = true,
                 onRequestPermission = {},
-                onEntryClick = {},
+                onOpen = {},
                 operations = operations,
             )
         }
+    }
+
+    @Test
+    fun selecting_marksEveryFile_andCanTakeThemAll() {
+        val operations = newOperationsViewModel()
+        val entries = entriesFor(MediaKind.VIDEO)
+        composeTestRule.setMediaGrid(operations, entries)
+        composeTestRule.onAllNodesWithTag(SELECTION_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
+
+        composeTestRule.onNodeWithText("선택").performClick()
+        composeTestRule.onAllNodesWithTag(SELECTION_MARK_TAG, useUnmergedTree = true).assertCountEquals(2)
+        composeTestRule.onNodeWithText("전체 선택").performClick()
+
+        composeTestRule.onNodeWithText("선택 해제 (2)").assertIsEnabled()
+        assertEquals(entries.map { it.toSource() }, operations.selected.value)
     }
 
     private fun runSixItemScenario(kind: MediaKind) {

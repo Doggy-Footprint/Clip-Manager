@@ -1,16 +1,21 @@
 package com.doggy.clip_manager.feature.media_grid
 
 import androidx.lifecycle.SavedStateHandle
-import com.doggy.clip_manager.core.data.media.MediaRepository
-import com.doggy.clip_manager.core.model.MediaEntry
+import com.doggy.clip_manager.core.model.FileStamp
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.model.MediaQuery
+import com.doggy.clip_manager.core.model.VoteSide
+import com.doggy.clip_manager.core.model.VoteStep
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -18,73 +23,146 @@ class MediaGridViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun entry(uri: String, displayName: String, kind: MediaKind) = MediaEntry(
-        uri = uri,
-        filePath = "/storage/emulated/0/$displayName",
-        displayName = displayName,
-        kind = kind,
-        bucketName = null,
-        dateModifiedSeconds = 0L,
-        durationMs = null,
-    )
+    private val beach = mediaEntry("beach.mp4", modifiedSeconds = 7, sizeBytes = 30)
+    private val city = mediaEntry("city.mp4", modifiedSeconds = 8, sizeBytes = 20)
+    private val dawn = mediaEntry("dawn.mp4", modifiedSeconds = 9, sizeBytes = 10)
+    private val song = mediaEntry("song.mp3", MediaKind.AUDIO)
 
-    private val videoEntries = listOf(
-        entry(uri = "v1", displayName = "clip1.mp4", kind = MediaKind.VIDEO),
-        entry(uri = "v2", displayName = "clip2.mp4", kind = MediaKind.VIDEO),
-    )
-    private val audioEntries = listOf(
-        entry(uri = "a1", displayName = "song1.mp3", kind = MediaKind.AUDIO),
-    )
+    private suspend fun MediaGridViewModel.shown(
+        kind: MediaKind = MediaKind.VIDEO,
+        until: (MediaGridUiState.Success) -> Boolean = { true },
+    ): MediaGridUiState.Success = uiState(kind).filterIsInstance<MediaGridUiState.Success>().first(until)
 
-    private class FakeMediaRepository(
-        private val responsesByKind: Map<MediaKind, List<MediaEntry>>,
-    ) : MediaRepository {
-        val queries = mutableListOf<MediaQuery>()
-
-        override suspend fun query(query: MediaQuery): List<MediaEntry> {
-            queries += query
-            return query.kinds.flatMap { responsesByKind[it].orEmpty() }
-        }
+    private suspend fun GridBackend.awaitReconciled(times: Int): List<Collection<FileStamp>> = withContext(Dispatchers.Default) {
+        withTimeout(5_000) { while (fileInfo.reconciled.size < times) delay(5) }
+        fileInfo.reconciled.toList()
     }
 
-    @Test
-    fun uiState_holdsTheRepositoryListForThatKind() = runTest {
-        val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
-        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
-
-        val state = viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success
-        assertEquals(videoEntries, state.entries)
-        assertEquals(setOf(MediaKind.VIDEO), repository.queries.last().kinds)
-    }
+    private fun MediaGridUiState.Success.names() = cards.map { it.name }
 
     @Test
-    fun eachKind_keepsItsOwnList() = runTest {
-        val repository = FakeMediaRepository(mapOf(MediaKind.VIDEO to videoEntries, MediaKind.AUDIO to audioEntries))
-        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.AUDIO).collect() }
+    fun eachTab_listsTheFilesOfItsOwnKind() = runTest {
+        val viewModel = GridBackend(beach, city, song).viewModel()
 
-        assertEquals(videoEntries, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
-        assertEquals(audioEntries, (viewModel.uiState(MediaKind.AUDIO).value as MediaGridUiState.Success).entries)
+        assertEquals(listOf("beach.mp4", "city.mp4"), viewModel.shown(MediaKind.VIDEO).names())
+        assertEquals(listOf("song.mp3"), viewModel.shown(MediaKind.AUDIO).names())
         assertEquals(MediaGridUiState.Loading, viewModel.uiState(MediaKind.IMAGE).value)
     }
 
     @Test
-    fun reload_reQueriesAndPicksUpChangedRepositoryResult() = runTest {
-        val repository = MutableMediaRepository(videoEntries)
-        val viewModel = MediaGridViewModel(repository, SavedStateHandle())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState(MediaKind.VIDEO).collect() }
-        assertEquals(videoEntries, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
+    fun reload_picksUpWhatChanged() = runTest {
+        var files = listOf(beach)
+        val viewModel = GridBackend { kind -> files.filter { it.kind == kind } }.viewModel()
+        assertEquals(listOf("beach.mp4"), viewModel.shown().names())
 
-        val updated = videoEntries + entry(uri = "v3", displayName = "clip3.mp4", kind = MediaKind.VIDEO)
-        repository.entries = updated
+        files = listOf(beach, city)
         viewModel.reload()
 
-        assertEquals(updated, (viewModel.uiState(MediaKind.VIDEO).value as MediaGridUiState.Success).entries)
+        assertEquals(listOf("beach.mp4", "city.mp4"), viewModel.shown { it.cards.size == 2 }.names())
     }
 
-    private class MutableMediaRepository(var entries: List<MediaEntry>) : MediaRepository {
-        override suspend fun query(query: MediaQuery): List<MediaEntry> = entries
+    @Test
+    fun search_staysWithItsTabAndComesBackAfterTheProcessWasKilled() = runTest {
+        val backend = GridBackend(beach, city, song)
+        val savedState = SavedStateHandle()
+        val viewModel = backend.viewModel(savedState)
+
+        viewModel.changeFilter(MediaKind.VIDEO) { it.copy(search = "city") }
+
+        assertEquals(listOf("city.mp4"), viewModel.shown { it.query.filter.search == "city" }.names())
+        assertEquals(listOf("song.mp3"), viewModel.shown(MediaKind.AUDIO).names())
+        assertEquals(GridFilter(), viewModel.filter(MediaKind.AUDIO).value)
+        val restored = backend.viewModel(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }))
+        assertEquals("city", restored.filter(MediaKind.VIDEO).value.search)
+        assertEquals(listOf("city.mp4"), restored.shown().names())
+    }
+
+    @Test
+    fun videosStartByVotes_andAChosenSortIsKeptForItsTabOnly() = runTest {
+        val backend = GridBackend(beach, city, dawn, song)
+        backend.fileInfo.vote(listOf(backend.identified(dawn)), VoteSide.LIKE, VoteStep.PLUS_TEN)
+        val viewModel = backend.viewModel()
+        assertEquals(listOf("dawn.mp4", "beach.mp4", "city.mp4"), viewModel.shown().names())
+
+        viewModel.chooseSort(MediaKind.VIDEO, GridSort.SIZE)
+        val bySize = viewModel.shown { it.query.sort.key == GridSort.SIZE }
+        viewModel.chooseSort(MediaKind.VIDEO, GridSort.SIZE)
+
+        assertEquals(listOf("beach.mp4", "city.mp4", "dawn.mp4"), bySize.names())
+        val later = backend.viewModel()
+        assertEquals(listOf("dawn.mp4", "city.mp4", "beach.mp4"), later.shown().names())
+        assertEquals(SortOrder(GridSort.NAME), later.shown(MediaKind.AUDIO).query.sort)
+    }
+
+    @Test
+    fun freshListing_showsBeforeItsFilesAreMatchedWithTheirInformation() = runTest {
+        val pathless = mediaEntry("pathless.mp4", path = null)
+        val backend = GridBackend(beach, pathless)
+        val viewModel = backend.viewModel()
+
+        assertEquals(2, viewModel.shown().cards.size)
+        val stamps = listOf(FileStamp(checkNotNull(beach.filePath), size = 30, mtimeMs = 7_000))
+        assertEquals(listOf<Collection<FileStamp>>(stamps), backend.awaitReconciled(1))
+        viewModel.reload()
+        assertEquals(listOf<Collection<FileStamp>>(stamps, stamps), backend.awaitReconciled(2))
+    }
+
+    @Test
+    fun favorite_isSetOnAFileThatHadNoInformationAndClearedAgain() = runTest {
+        val backend = GridBackend(beach, city)
+        val viewModel = backend.viewModel()
+        backend.identities.setFingerprint(checkNotNull(beach.filePath), "content")
+
+        viewModel.toggleFavorite(viewModel.shown().cards.first(), onUnreadable = { error("the file is readable") })
+        val marked = viewModel.shown { state -> state.cards.any { it.favorite } }
+        viewModel.toggleFavorite(marked.cards.first { it.favorite }, onUnreadable = { error("the file is readable") })
+
+        assertEquals(listOf("beach.mp4"), marked.cards.filter { it.favorite }.map { it.name })
+        assertFalse(viewModel.shown { state -> state.cards.none { it.favorite } }.cards.any { it.favorite })
+    }
+
+    @Test
+    fun favoriteOnAMergedCard_marksEveryFileOfIt() = runTest {
+        val backend = GridBackend(beach, city, dawn)
+        backend.merged(city, beach)
+        val viewModel = backend.viewModel()
+
+        viewModel.toggleFavorite(viewModel.shown().cards.first { it.otherFiles == 1 }, onUnreadable = {})
+
+        val merged = viewModel.shown { state -> state.cards.any { it.favorite } }.cards.single { it.favorite }
+        assertEquals(listOf(city, beach), merged.files.map { it.entry })
+    }
+
+    @Test
+    fun favoriteOnAFileThatCannotBeRead_isReported() = runTest {
+        val viewModel = GridBackend(beach).viewModel()
+        val reported = CompletableDeferred<Unit>()
+
+        viewModel.toggleFavorite(viewModel.shown().cards.single()) { reported.complete(Unit) }
+
+        reported.await()
+        assertFalse(viewModel.shown().cards.single().favorite)
+    }
+
+    @Test
+    fun deletingATag_dropsItsRuleInsteadOfHidingEverything() = runTest {
+        val backend = GridBackend(beach, city)
+        val (trip) = backend.tagged(beach, "여행")
+        val viewModel = backend.viewModel()
+        viewModel.changeFilter(MediaKind.VIDEO) { it.togglingTag(trip.id, LabelRule.INCLUDE) }
+        assertEquals(listOf("beach.mp4"), viewModel.shown { it.query.filter.ruleCount == 1 }.names())
+
+        backend.tags.delete(trip.id)
+
+        assertEquals(listOf("beach.mp4", "city.mp4"), viewModel.shown { it.query.filter.ruleCount == 0 }.names())
+    }
+
+    @Test
+    fun lastOpenedFile_isRememberedPerTab() = runTest {
+        val backend = GridBackend(beach, song)
+        backend.viewModel().rememberOpened(MediaKind.VIDEO, CardFile(beach))
+
+        assertEquals(beach.filePath, backend.viewModel().lastOpened(MediaKind.VIDEO))
+        assertEquals(null, backend.viewModel().lastOpened(MediaKind.AUDIO))
     }
 }

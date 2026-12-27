@@ -61,10 +61,10 @@ class MediaGridSideSelectionScreenshotTest {
             ClipTheme(darkTheme = false, dynamicColor = false) {
                 Surface(Modifier.size(width, height).testTag(SIDE)) {
                     MediaGridScreen(
-                        uiState = MediaGridUiState.Success(entries),
+                        uiState = loaded(entries),
                         permissionGranted = true,
                         onRequestPermission = {},
-                        onEntryClick = {},
+                        onOpen = {},
                         operations = operations,
                         zipDir = File("/storage/emulated/0"),
                     )
