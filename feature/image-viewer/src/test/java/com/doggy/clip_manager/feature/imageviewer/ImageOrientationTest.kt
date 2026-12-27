@@ -1,13 +1,10 @@
 package com.doggy.clip_manager.feature.imageviewer
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.media.ExifInterface
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -17,13 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
-import androidx.test.core.app.ApplicationProvider
-import com.doggy.clip_manager.core.data.operation.ArchiveRepository
-import com.doggy.clip_manager.core.data.operation.SourceReader
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,26 +33,18 @@ import org.robolectric.annotation.GraphicsMode
 class ImageOrientationTest {
 
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val fixture = ImageViewerFixture()
 
-    private val navigator = QueueNavigator()
+    private val navigator = fixture.navigator
 
     private fun show(request: OpenRequest.File, queue: List<OpenRequest> = emptyList()) {
         navigator.open(request, queue)
-        val viewer = ImageViewer(SourceReader(context, ArchiveRepository()))
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-                viewer.Content(navigator.openState.overlay, Modifier)
-            }
-        }
+        composeTestRule.setContent { fixture.Viewer() }
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription(request.source.name), 5_000)
     }
 
