@@ -89,7 +89,7 @@ class TabLayerTest {
         }
 
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val afterDividerLabel = context.getString(R.string.tab_settings)
+        val settingsLabel = context.getString(R.string.tab_settings)
 
         val firstTop =
             composeTestRule.onNodeWithText("Files", useUnmergedTree = true)
@@ -97,14 +97,14 @@ class TabLayerTest {
         val secondTop =
             composeTestRule.onNodeWithText("ExtA", useUnmergedTree = true)
                 .fetchSemanticsNode().positionInRoot.y
-        val afterDividerTop =
-            composeTestRule.onNodeWithText(afterDividerLabel, useUnmergedTree = true)
+        val settingsTop =
+            composeTestRule.onNodeWithText(settingsLabel, useUnmergedTree = true)
                 .fetchSemanticsNode().positionInRoot.y
 
         assertTrue("first tab ($firstTop) should be above the second ($secondTop)", firstTop < secondTop)
         assertTrue(
-            "second tab ($secondTop) should be above the item after the divider ($afterDividerTop)",
-            secondTop < afterDividerTop,
+            "second tab ($secondTop) should be above the settings item ($settingsTop)",
+            secondTop < settingsTop,
         )
     }
 
