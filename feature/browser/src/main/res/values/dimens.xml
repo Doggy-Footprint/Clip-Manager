@@ -18,10 +18,10 @@
     <dimen name="feature_browser_places_spacing">8dp</dimen>
     <dimen name="feature_browser_playing_mark_size">16dp</dimen>
     <dimen name="feature_browser_favorite_mark_size">16dp</dimen>
-    <dimen name="feature_browser_space_horizontal_padding">16dp</dimen>
-    <dimen name="feature_browser_space_vertical_padding">8dp</dimen>
-    <dimen name="feature_browser_space_spacing">8dp</dimen>
-    <dimen name="feature_browser_space_bar_gap">4dp</dimen>
+    <dimen name="feature_browser_space_card_padding">16dp</dimen>
+    <dimen name="feature_browser_space_spacing">12dp</dimen>
+    <dimen name="feature_browser_space_bar_gap">8dp</dimen>
+    <dimen name="feature_browser_space_bar_height">8dp</dimen>
     <dimen name="feature_browser_batch_spacing">8dp</dimen>
     <dimen name="feature_browser_batch_row_padding">6dp</dimen>
     <dimen name="feature_browser_row_min_width">320dp</dimen>

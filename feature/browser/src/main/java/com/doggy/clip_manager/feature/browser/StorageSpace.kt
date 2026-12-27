@@ -1,9 +1,11 @@
 package com.doggy.clip_manager.feature.browser
 
 import android.text.format.Formatter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,10 +34,8 @@ internal fun StorageSpaces(volumes: List<StorageVolume>, spaces: Map<File, Stora
     Column(
         modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = dimensionResource(R.dimen.feature_browser_space_horizontal_padding),
-                vertical = dimensionResource(R.dimen.feature_browser_space_vertical_padding),
-            ),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
+            .padding(dimensionResource(R.dimen.feature_browser_space_card_padding)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_browser_space_spacing)),
     ) {
         volumes.forEach { VolumeSpace(it, spaces[it.root]) }
@@ -57,7 +57,9 @@ private fun VolumeSpace(volume: StorageVolume, space: StorageSpace?) {
         Text(text.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinearProgressIndicator(
             progress = { space?.usedFraction ?: 0f },
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+            modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.feature_browser_space_bar_height)).clearAndSetSemantics {},
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {},
         )
     }
 }
