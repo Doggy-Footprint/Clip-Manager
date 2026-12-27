@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -26,6 +27,8 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 import kotlinx.coroutines.delay
 
 internal const val COVER_SHOWN_MS = 10_000L
+
+private val coverShape = RoundedCornerShape(percent = 9)
 
 internal typealias LoadPicture = suspend (FileOperationSource) -> Bitmap?
 
@@ -50,7 +53,7 @@ internal fun CoverArt(
         }
     }
     val shown = chosen ?: embedded?.let { ShownCover(it, number = 1, count = 1) }
-    Crossfade(shown, modifier.clip(MaterialTheme.shapes.large), label = "cover") { cover ->
+    Crossfade(shown, modifier.clip(coverShape), label = "cover") { cover ->
         if (cover == null) NoCover() else Cover(cover)
     }
 }
