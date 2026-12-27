@@ -29,21 +29,23 @@ import com.doggy.clip_manager.core.ui.formatTime
 internal fun ResumeRow(resumable: ResumableCard, onOpen: () -> Unit, onHide: () -> Unit, modifier: Modifier = Modifier) {
     val card = resumable.card
     val title = cardTitle(card)
-    val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
+    val inset = dimensionResource(R.dimen.feature_media_grid_side_padding)
+    val narrow = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().padding(spacing),
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.fillMaxWidth().padding(horizontal = inset, vertical = narrow),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_row_gap)),
-            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(spacing),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onOpen).padding(start = inset, top = inset, end = narrow, bottom = inset),
         ) {
             PlayedPicture(
                 card,
                 title,
                 resumable.played,
+                CardLayout.LIST,
                 Modifier.width(dimensionResource(R.dimen.feature_media_grid_resume_image_width)).height(dimensionResource(R.dimen.feature_media_grid_row_image_size)),
             )
             Column(Modifier.weight(1f)) {

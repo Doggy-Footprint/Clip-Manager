@@ -75,6 +75,42 @@ class MediaGridLayoutTest {
     }
 
     @Test
+    fun grid_fitsThreeFilesBesideEachOther_onAPhoneAndInASideColumn() {
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.awaitText("video10.mp4")
+
+        listOf(360.dp, 304.dp).forEach { width ->
+            composeTestRule.runOnUiThread { grid.width = width }
+            composeTestRule.waitForIdle()
+
+            assertBesideEachOther("video10.mp4", "video12.mp4")
+            assertBelowEachOther("video10.mp4", "video13.mp4")
+        }
+    }
+
+    private fun toolsFromStartToEnd() = listOf("검색", "필터", "목록으로 보기")
+        .map { composeTestRule.onNodeWithContentDescription(it) }
+        .plus(composeTestRule.onNodeWithText("선택"))
+        .map { it.getUnclippedBoundsInRoot().left }
+
+    @Test
+    @Config(qualifiers = "w1184dp-h700dp")
+    fun theTabsName_isTheTitleOnlyWhereThePaneIsWide() {
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.awaitText("video10.mp4")
+
+        listOf(1184.dp to true, 600.dp to true, 599.dp to false).forEach { (width, titled) ->
+            composeTestRule.runOnUiThread { grid.width = width }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onAllNodesWithText("동영상").assertCountEquals(if (titled) 1 else 0)
+            val tools = toolsFromStartToEnd()
+            assertEquals(tools.sorted(), tools)
+            assertEquals(titled, tools.first() > 200.dp)
+        }
+    }
+
+    @Test
     fun eachTab_keepsItsOwnLayoutInTheNextRun() {
         GridRouteHarness(composeTestRule, backend.viewModel()).awaitText("video10.mp4")
         switchTo("목록으로 보기")

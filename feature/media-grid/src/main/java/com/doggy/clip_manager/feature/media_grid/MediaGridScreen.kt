@@ -4,6 +4,7 @@ import android.os.Environment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -125,7 +126,7 @@ internal fun MediaGridScreen(
                         stringResource(if (kind == MediaKind.AUDIO) R.string.feature_media_grid_no_match_body_audio else R.string.feature_media_grid_no_match_body)
                     },
                 )
-                else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState)
+                else -> CardGrid(success, if (compact) CardLayout.GRID else success.layout, openUris, operations, selectionMode, selected, onOpen, events.onFavorite, gridState, compact)
             }
         }
         if (operations != null && selectionMode) {
@@ -186,8 +187,10 @@ private fun CardGrid(
     onOpen: (MediaCard) -> Unit,
     onFavorite: ((MediaCard) -> Unit)?,
     gridState: LazyGridState,
+    compact: Boolean,
 ) {
-    val spacing = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
+    val gap = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
+    val side = dimensionResource(if (compact) R.dimen.feature_media_grid_strip_padding else R.dimen.feature_media_grid_side_padding)
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = when (layout) {
@@ -195,8 +198,9 @@ private fun CardGrid(
                 CardLayout.LIST -> GridCells.Adaptive(minSize = dimensionResource(R.dimen.feature_media_grid_row_min_width))
             },
             state = gridState,
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalArrangement = Arrangement.spacedBy(spacing),
+            contentPadding = PaddingValues(start = side, end = side, bottom = dimensionResource(R.dimen.feature_media_grid_side_padding)),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(shown.cards, key = { it.entry.uri }) { card ->

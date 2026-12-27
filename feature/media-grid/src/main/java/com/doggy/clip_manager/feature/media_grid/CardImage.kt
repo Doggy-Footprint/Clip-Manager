@@ -8,8 +8,9 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+private const val FALLBACK_ICON_SHARE = 0.32f
 private val ANIMATED_EXTENSIONS = setOf("gif", "webp")
 
 internal fun interface AnimatedCoverLoader {
@@ -82,7 +84,7 @@ private object FileAnimatedCoverLoader : AnimatedCoverLoader {
 }
 
 @Composable
-private fun thumbnailPx(): Int = with(LocalDensity.current) { dimensionResource(R.dimen.feature_media_grid_thumbnail_size).roundToPx() }
+internal fun thumbnailPx(): Int = with(LocalDensity.current) { dimensionResource(R.dimen.feature_media_grid_thumbnail_size).roundToPx() }
 
 @Composable
 private fun OwnThumbnail(entry: MediaEntry, description: String, modifier: Modifier = Modifier) {
@@ -104,12 +106,12 @@ private fun OwnThumbnail(entry: MediaEntry, description: String, modifier: Modif
         )
         return
     }
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = entry.kind.icon(),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(dimensionResource(R.dimen.feature_media_grid_compact_icon_size)),
+            modifier = Modifier.fillMaxSize(FALLBACK_ICON_SHARE),
         )
     }
 }
