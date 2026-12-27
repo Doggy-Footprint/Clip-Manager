@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.os.Build
 import android.os.Environment
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -32,6 +33,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -59,6 +61,7 @@ import org.robolectric.shadows.ShadowEnvironment
     qualifiers = "w411dp-h891dp-port-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
+@OptIn(ExperimentalTestApi::class)
 class ShellWindowTest {
 
     @get:Rule(order = 0)
@@ -77,7 +80,7 @@ class ShellWindowTest {
     }
 
     @get:Rule(order = 2)
-    val compose = createEmptyComposeRule()
+    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
 
     private lateinit var activity: ActivityController<MainActivity>
 
@@ -108,6 +111,7 @@ class ShellWindowTest {
     @Test
     @Config(sdk = [35], qualifiers = UNFOLDED)
     fun keyboardOverTheUnfoldedScreen_keepsTheWideLayoutAndTheSearchField() {
+        waitForRow(SONG)
         compose.onNodeWithContentDescription(SEARCH).performClick()
         compose.waitForIdle()
 
