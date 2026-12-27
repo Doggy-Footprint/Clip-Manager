@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_file_info_sheet">파일 정보</string>
+    <string name="feature_file_info_close">닫기</string>
+    <string name="feature_file_info_cancel">취소</string>
+    <string name="feature_file_info_unreadable">파일을 읽지 못해 정보를 붙일 수 없습니다</string>
+    <string name="feature_file_info_loading">파일 읽는 중</string>
+    <string name="feature_file_info_favorite">즐겨찾기</string>
+
+    <string name="feature_file_info_alias">별칭</string>
+    <string name="feature_file_info_alias_hint">목록과 화면에만 보이는 이름입니다. 비우고 저장하면 지워집니다</string>
+    <string name="feature_file_info_save">저장</string>
+
+    <string name="feature_file_info_votes">투표</string>
+    <string name="feature_file_info_like">좋아요</string>
+    <string name="feature_file_info_dislike">싫어요</string>
+    <string name="feature_file_info_vote_ten">10 올리기</string>
+    <string name="feature_file_info_vote_hint">길게 누르면 10이 오릅니다</string>
+    <string name="feature_file_info_score">점수 %1$d</string>
+
+    <string name="feature_file_info_tags">태그</string>
+    <string name="feature_file_info_actors">배우</string>
+    <string name="feature_file_info_tag_input">태그 입력</string>
+    <string name="feature_file_info_actor_input">배우 이름 입력</string>
+    <string name="feature_file_info_add">추가</string>
+    <string name="feature_file_info_detach">떼기</string>
+    <string name="feature_file_info_starred">자주 쓰는 태그</string>
+    <string name="feature_file_info_gender_none">구분 없음</string>
+    <string name="feature_file_info_gender_female">여성</string>
+    <string name="feature_file_info_gender_male">남성</string>
+
+    <string name="feature_file_info_kind_video">동영상</string>
+    <string name="feature_file_info_kind_audio">음성</string>
+    <string name="feature_file_info_kind_image">이미지</string>
+    <string name="feature_file_info_kind_count">%1$s %2$d개</string>
+
+    <string name="feature_file_info_label_tags_title">태그 붙이기</string>
+    <string name="feature_file_info_label_actors_title">배우 지정</string>
+    <string name="feature_file_info_label_kind_question">어떤 파일에 붙일까요?</string>
+    <string name="feature_file_info_label_counting">폴더에서 찾는 중…</string>
+    <string name="feature_file_info_label_target">%1$s %2$d개에 적용합니다</string>
+    <string name="feature_file_info_label_no_target">적용할 파일이 없습니다</string>
+    <string name="feature_file_info_label_without_path">경로가 없는 파일 %1$d개는 뺍니다</string>
+    <string name="feature_file_info_label_apply">적용</string>
+    <string name="feature_file_info_reading">파일 읽는 중 %1$d / %2$d</string>
+
+    <string name="feature_file_info_result_tags">%1$s %2$d개에 태그를 붙였습니다</string>
+    <string name="feature_file_info_result_actors">%1$s %2$d개에 배우를 지정했습니다</string>
+    <string name="feature_file_info_result_unreadable">읽지 못한 파일 %1$d개는 뺐습니다</string>
+    <string name="feature_file_info_result_without_path">경로가 없는 파일 %1$d개는 뺐습니다</string>
+    <string name="feature_file_info_result_favorite_added">%1$d개를 즐겨찾기에 추가했습니다</string>
+    <string name="feature_file_info_result_favorite_removed">%1$d개를 즐겨찾기에서 뺐습니다</string>
+    <string name="feature_file_info_result_favorite_left_out">즐겨찾기할 수 없는 항목 %1$d개는 뺐습니다</string>
+    <string name="feature_file_info_result_favorite_none">즐겨찾기할 수 있는 항목이 없습니다</string>
+
+    <string name="feature_file_info_manage_section">태그와 배우</string>
+    <string name="feature_file_info_manage_summary">이름을 바꾸거나 합치고, 자주 쓰는 태그에 별표를 붙입니다</string>
+    <string name="feature_file_info_manage_open">태그와 배우 관리</string>
+    <string name="feature_file_info_manage_search">이름으로 찾기</string>
+    <string name="feature_file_info_manage_empty">아직 없습니다. 파일에 붙이면 여기에 나옵니다</string>
+    <string name="feature_file_info_manage_no_match">찾는 이름이 없습니다</string>
+    <string name="feature_file_info_manage_use_count">파일 %1$d개</string>
+    <string name="feature_file_info_manage_star">별표</string>
+    <string name="feature_file_info_manage_more">%1$s 메뉴</string>
+    <string name="feature_file_info_manage_rename">이름 바꾸기</string>
+    <string name="feature_file_info_manage_merge">다른 이름과 합치기</string>
+    <string name="feature_file_info_manage_delete">삭제</string>
+    <string name="feature_file_info_rename_field">새 이름</string>
+    <string name="feature_file_info_rename_merges">‘%1$s’ 이름이 이미 있습니다. 바꾸면 하나로 합쳐집니다</string>
+    <string name="feature_file_info_rename_confirm">바꾸기</string>
+    <string name="feature_file_info_merge_title">‘%1$s’ 합치기</string>
+    <string name="feature_file_info_merge_question">어디에 합칠지 고르세요</string>
+    <string name="feature_file_info_merge_effect">파일 %1$d개가 ‘%2$s’로 바뀌고 ‘%3$s’는 사라집니다</string>
+    <string name="feature_file_info_merge_none">합칠 다른 이름이 없습니다</string>
+    <string name="feature_file_info_merge_confirm">합치기</string>
+    <string name="feature_file_info_delete_title">‘%1$s’ 삭제</string>
+    <string name="feature_file_info_delete_effect">파일 %1$d개에서 떨어집니다. 되돌릴 수 없습니다</string>
+    <string name="feature_file_info_delete_unused">붙은 파일이 없습니다</string>
+    <string name="feature_file_info_count_scope">파일 수에는 지운 파일과 빼 둔 저장소의 파일도 들어갑니다</string>
+</resources>
