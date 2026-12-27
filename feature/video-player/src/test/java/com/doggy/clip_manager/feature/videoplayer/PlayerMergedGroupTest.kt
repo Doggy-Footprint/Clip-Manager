@@ -31,8 +31,8 @@ class PlayerMergedGroupTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val player by lazy { ShownPlayer(rule) }
-    private val fixture get() = player.fixture
+    private val fixture = PlayerFixture()
+    private val player by lazy { ShownPlayer(rule, fixture) }
     private lateinit var first: File
     private lateinit var second: File
     private lateinit var third: File
