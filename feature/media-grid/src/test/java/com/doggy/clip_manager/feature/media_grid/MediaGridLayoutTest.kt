@@ -4,12 +4,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -18,17 +19,17 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.extension.LocalCompactSideLayer
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,12 +40,10 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp")
+@OptIn(ExperimentalTestApi::class)
 class MediaGridLayoutTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     private val videos = (10..89).map { mediaEntry("video$it.mp4") }
     private val songs = listOf(mediaEntry("beach.mp3", MediaKind.AUDIO), mediaEntry("song.mp3", MediaKind.AUDIO))
@@ -173,7 +172,8 @@ class MediaGridLayoutTest {
     fun switching_keepsThePlaceInTheListing() {
         val grid = GridRouteHarness(composeTestRule, backend.viewModel())
         grid.awaitText("video10.mp4")
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("video70.mp4"))
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(videos.indexOfFirst { it.displayName == "video70.mp4" })
+        grid.awaitText("video70.mp4")
 
         switchTo("목록으로 보기")
 
