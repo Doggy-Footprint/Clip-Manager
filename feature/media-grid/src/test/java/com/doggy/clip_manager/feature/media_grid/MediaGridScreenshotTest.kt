@@ -91,12 +91,16 @@ class MediaGridScreenshotTest {
         kind: MediaKind = MediaKind.VIDEO,
         layout: CardLayout = CardLayout.GRID,
         cards: List<MediaCard> = cards(),
+        played: Map<String, Played> = emptyMap(),
+        resumable: ResumableCard? = null,
+        openUris: Set<String> = emptySet(),
     ) = MediaGridScreen(
-        uiState = MediaGridUiState.Success(cards, GridQuery(filter, SortOrder.startingFor(kind)), choices, parts, layout),
+        uiState = MediaGridUiState.Success(cards, GridQuery(filter, SortOrder.startingFor(kind)), choices, parts, layout, played, resumable),
         permissionGranted = true,
         onRequestPermission = {},
         onOpen = {},
         kind = kind,
+        openUris = openUris,
         operations = operations(),
         filter = filter,
         events = GridEvents(onFavorite = {}),
@@ -119,6 +123,25 @@ class MediaGridScreenshotTest {
 
     @Test
     fun cards_onAPhoneInTheDark() = captureSide("cards_phone_dark", DpSize(360.dp, 560.dp), dark = true) { Grid(narrowed) }
+
+    @Composable
+    private fun PlayedGrid(layout: CardLayout) {
+        val cards = cards()
+        val played = Played(positionMs = 80_000, lengthMs = 187_000, atMs = 1)
+        Grid(
+            cards = cards,
+            layout = layout,
+            played = mapOf(cards[1].entry.uri to played),
+            resumable = ResumableCard(cards[1], played),
+            openUris = setOf(cards[2].entry.uri),
+        )
+    }
+
+    @Test
+    fun playedAndOpenedCards_onAPhone() = captureSide("played_phone", DpSize(360.dp, 560.dp)) { PlayedGrid(CardLayout.GRID) }
+
+    @Test
+    fun playedAndOpenedRows_inTheDark() = captureSide("played_list_dark", DpSize(304.dp, 440.dp), dark = true) { PlayedGrid(CardLayout.LIST) }
 
     @Test
     fun cardsWithoutThumbnails() = captureSide("cards_text", DpSize(311.dp, 387.dp)) { Grid(parts = CardParts(thumbnail = false)) }
