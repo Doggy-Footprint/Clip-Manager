@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,6 +41,7 @@ import com.doggy.clip_manager.core.ui.rememberViewerState
 import kotlinx.coroutines.launch
 
 private val LIST_MAX_WIDTH = 720.dp
+private val LIST_SIDE_PADDING = 8.dp
 private val ABOVE_THE_MINI_PLAYER = 144.dp
 
 @Composable
@@ -68,7 +70,7 @@ internal fun VoiceWorkList(work: VoiceWork, currentId: String?, library: TrackLi
     val bottom = if (currentId == null) 16.dp else ABOVE_THE_MINI_PLAYER
     LazyColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(bottom = bottom),
+        contentPadding = PaddingValues(start = LIST_SIDE_PADDING, end = LIST_SIDE_PADDING, bottom = bottom),
         modifier = Modifier.fillMaxSize(),
     ) {
         item { WorkHeader(work, loadPicture) }
@@ -83,7 +85,7 @@ private fun WorkHeader(work: VoiceWork, loadPicture: LoadPicture) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.widthIn(max = LIST_MAX_WIDTH).fillMaxWidth().padding(16.dp),
+        modifier = Modifier.widthIn(max = LIST_MAX_WIDTH).fillMaxWidth().padding(horizontal = 16.dp - LIST_SIDE_PADDING, vertical = 16.dp),
     ) {
         CoverArt(remember(work) { work.pictures.take(1) }, embedded = null, turning = false, load = loadPicture, modifier = Modifier.size(96.dp))
         Text(stringResource(R.string.feature_audio_player_work_tracks, work.tracks.size), style = MaterialTheme.typography.titleMedium)
@@ -117,6 +119,7 @@ private fun TrackRow(number: Int, track: OpenRequest.File, subtitles: List<Subti
         colors = ListItemDefaults.colors(containerColor = if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
         modifier = Modifier
             .widthIn(max = LIST_MAX_WIDTH)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onPlay)
             .semantics { selected = current },
     )
