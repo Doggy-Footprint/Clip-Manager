@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,8 +16,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.suggestZipName
-import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.component.EmptyState
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
@@ -51,7 +47,6 @@ import com.doggy.clip_manager.core.operation.ConflictDialog
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
-import com.doggy.clip_manager.core.operation.SelectionTopBar
 import com.doggy.clip_manager.core.operation.TransferBar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.RoomyGridCells
@@ -192,67 +187,23 @@ internal fun BrowserScreen(
     val listGap = Arrangement.spacedBy(dimensionResource(R.dimen.feature_browser_list_gap))
 
     Column(modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onOptionsChange != null && success != null && permissionGranted && !compact && !selectionMode) {
-                BrowserActions(
-                    options = success.options,
-                    onOptionsChange = onOptionsChange,
-                    onNewFolder = if (operations != null && success.archive == null) {
-                        { nameRequest = NameRequest.NewFolder(success.currentDir) }
-                    } else {
-                        null
-                    },
-                    onSearch = if (onSearchChange != null && success.archive == null && search == null) {
-                        { onSearchChange("") }
-                    } else {
-                        null
-                    },
-                    layout = success.layout,
-                    onLayoutChange = onLayoutChange,
-                    favorite = if (success.archive == null && !success.isAtRoot) favorites?.of(success.currentDir, kind = null) else null,
-                    onOpenComic = success.archive?.takeIf { it.picturesOnly }?.let { archive -> { onOpenComic(archive) } },
-                )
-            }
-            if (operations != null) {
-                SelectionTopBar(
-                    selectionMode = selectionMode,
-                    count = selected.size,
-                    onSelect = { operations.enterSelection() },
-                    onExit = { operations.clearSelection() },
-                    modifier = Modifier.weight(1f),
-                    onSelectAll = success?.let { { operations.selectAll(shown.map(::sourceOf)) } },
-                )
-            }
-        }
-        if (search != null && onSearchChange != null) {
-            SearchField(search.query, onQueryChange = onSearchChange, onClose = { onSearchChange(null) }, compact = compact)
-        } else if (compact) {
-            if (permissionGranted && success != null && !success.isAtRoot) {
-                IconButton(onClick = onNavigateUp, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Icon(ClipIcons.ArrowBack, contentDescription = null)
-                }
-            }
-        } else {
-            ClipTopAppBar(
-                title = success?.archive?.let { archive ->
-                    if (archive.path.isEmpty()) archive.source.name else "${archive.source.name}/${archive.path}"
-                } ?: success?.takeUnless { it.isAtRoot }?.currentDir?.name
-                    ?: stringResource(R.string.feature_browser_title),
-                onNavigateUp = if (permissionGranted && success != null && !success.isAtRoot) onNavigateUp else null,
-            )
-            if (permissionGranted && success != null) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
-            val storages = success?.takeIf { it.volumes.isNotEmpty() }?.let { Storages(StorageVolume(internalLabel, it.root), it.volumes, it.volumeRoot) }
-            val pinned = favorites?.folders.orEmpty()
-            if (permissionGranted && (storages != null || pinned.isNotEmpty())) {
-                PlacesBar(
-                    storages = storages,
-                    favorites = pinned,
-                    current = success?.location,
-                    onOpen = { onPlaceClick(Place.Folder(it)) },
-                    onForget = { favorites?.onChange?.invoke(it, null, false) },
-                )
-            }
-        }
+        BrowserHeader(
+            success = success?.takeIf { permissionGranted },
+            compact = compact,
+            selectionMode = selectionMode,
+            selectedCount = selected.size,
+            operations = operations,
+            onSelectAll = { operations?.selectAll(shown.map(::sourceOf)) },
+            onNavigateUp = onNavigateUp,
+            onPlaceClick = onPlaceClick,
+            onOptionsChange = onOptionsChange,
+            onLayoutChange = onLayoutChange,
+            onNewFolder = { parent -> nameRequest = NameRequest.NewFolder(parent) },
+            onOpenComic = onOpenComic,
+            search = search,
+            onSearchChange = onSearchChange,
+            favorites = favorites,
+        )
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {
             when {

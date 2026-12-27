@@ -69,7 +69,10 @@ internal fun SearchField(
         }
     } else {
         Row(
-            modifier.fillMaxWidth().padding(end = dimensionResource(R.dimen.feature_browser_search_end_padding)),
+            modifier.fillMaxWidth().padding(
+                start = dimensionResource(R.dimen.feature_browser_search_start_padding),
+                end = dimensionResource(R.dimen.feature_browser_search_end_padding),
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             close()
