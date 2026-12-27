@@ -189,7 +189,7 @@ private fun CardGrid(
     gridState: LazyGridState,
     compact: Boolean,
 ) {
-    val gap = dimensionResource(R.dimen.feature_media_grid_cell_gap)
+    val gap = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     val side = dimensionResource(if (compact) R.dimen.feature_media_grid_strip_padding else R.dimen.feature_media_grid_side_padding)
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(

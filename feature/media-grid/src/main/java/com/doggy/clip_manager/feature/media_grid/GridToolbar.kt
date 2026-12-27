@@ -250,7 +250,7 @@ internal fun FilterBar(filter: GridFilter, choices: LabelChoices, compact: Boole
         TextButton(onClick = { onFilter { it.withoutRules() } }) { Text(stringResource(R.string.feature_media_grid_filter_clear), maxLines = 1) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val start = if (compact) 0.dp else dimensionResource(R.dimen.feature_media_grid_cell_gap)
+        val start = if (compact) 0.dp else dimensionResource(R.dimen.feature_media_grid_side_padding)
         LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = start), verticalAlignment = Alignment.CenterVertically) {
             items(untagged + tags + actors, key = { it.key }) { active ->
                 InputChip(

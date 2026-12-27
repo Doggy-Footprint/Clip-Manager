@@ -63,12 +63,6 @@ private val CardLayout.pictureShape: Shape
         CardLayout.LIST -> MaterialTheme.shapes.small
     }
 
-private val CardLayout.cellInset: Dp
-    @Composable get() = when (this) {
-        CardLayout.GRID -> dimensionResource(R.dimen.feature_media_grid_tile_inset)
-        CardLayout.LIST -> dimensionResource(R.dimen.feature_media_grid_row_inset)
-    }
-
 private val CardLayout.markMargin: Dp
     @Composable get() = when (this) {
         CardLayout.GRID -> dimensionResource(R.dimen.feature_media_grid_cell_gap)
@@ -94,7 +88,7 @@ internal fun MediaGridCell(
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         .semantics { if (selected) this.selected = true }
-        .padding(layout.cellInset)
+        .padding(dimensionResource(R.dimen.feature_media_grid_cell_inset))
     val corner: @Composable (Modifier) -> Unit = { modifier ->
         when {
             marked != null -> SelectionMark(marked, modifier.padding(layout.markMargin))
@@ -133,16 +127,19 @@ private fun CardTile(
                 corner(Modifier)
             }
         }
-        if (parts.name) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = if (card.otherFiles > 0) 1 else 2,
-                overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-            )
+        val textInset = dimensionResource(R.dimen.feature_media_grid_cell_inset)
+        Column(Modifier.padding(start = textInset, end = textInset, bottom = textInset)) {
+            if (parts.name) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = if (card.otherFiles > 0) 1 else 2,
+                    overflow = if (card.otherFiles > 0) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                )
+            }
+            CardDetails(card, parts)
         }
-        CardDetails(card, parts)
     }
 }
 

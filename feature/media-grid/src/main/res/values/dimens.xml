@@ -5,12 +5,11 @@
     <dimen name="feature_media_grid_side_padding">12dp</dimen>
     <dimen name="feature_media_grid_strip_padding">4dp</dimen>
     <dimen name="feature_media_grid_cell_gap">8dp</dimen>
-    <dimen name="feature_media_grid_tile_inset">8dp</dimen>
-    <dimen name="feature_media_grid_row_inset">4dp</dimen>
+    <dimen name="feature_media_grid_cell_inset">4dp</dimen>
     <dimen name="feature_media_grid_picture_gap">6dp</dimen>
     <dimen name="feature_media_grid_titled_min_width">600dp</dimen>
     <dimen name="feature_media_grid_title_bar_height">64dp</dimen>
-    <dimen name="feature_media_grid_title_start">20dp</dimen>
+    <dimen name="feature_media_grid_title_start">16dp</dimen>
     <dimen name="feature_media_grid_touch_target">48dp</dimen>
     <dimen name="feature_media_grid_row_image_size">56dp</dimen>
     <dimen name="feature_media_grid_row_gap">12dp</dimen>
