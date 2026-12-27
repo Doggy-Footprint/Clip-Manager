@@ -5,9 +5,7 @@ import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import com.doggy.clip_manager.feature.videoplayer.engine.NativePlayer
 
 internal fun turnedVideoMatrix(clockwiseDegrees: Int, width: Int, height: Int): Matrix = Matrix().apply {
     if (width <= 0 || height <= 0) return@apply
@@ -18,25 +16,24 @@ internal fun turnedVideoMatrix(clockwiseDegrees: Int, width: Int, height: Int): 
 }
 
 @Composable
-internal fun TurnedPlayerSurface(player: NativePlayer, clockwiseDegrees: Int, modifier: Modifier) {
+internal fun TurnedPlayerSurface(screen: VideoScreen) {
     AndroidView(
-        modifier = modifier,
         factory = { context ->
             TextureView(context).apply {
                 addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
-                    (view as TextureView).setTransform(turnedVideoMatrix(clockwiseDegrees, right - left, bottom - top))
+                    (view as TextureView).setTransform(turnedVideoMatrix(screen.clockwiseDegrees, right - left, bottom - top))
                 }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     private var surface: Surface? = null
 
                     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-                        surface = Surface(texture).also(player::setSurface)
+                        surface = Surface(texture).also(screen::appear)
                     }
 
                     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
 
                     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                        player.setSurface(null)
+                        screen.disappear()
                         surface?.release()
                         surface = null
                         return true

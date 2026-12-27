@@ -1,9 +1,14 @@
 #include "KeyframeIndex.h"
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 
 namespace clip {
+
+bool isMpegTs(const AVFormatContext *fmt) {
+    return fmt->iformat && fmt->iformat->name && std::strstr(fmt->iformat->name, "mpegts");
+}
 
 void KeyframeIndex::record(const AVPacket *packet) {
     if (!(packet->flags & AV_PKT_FLAG_KEY) || packet->pos < 0) return;

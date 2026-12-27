@@ -12,9 +12,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
-import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
-import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
-import com.doggy.clip_manager.core.testing.repository.TestRecentPlaybackRepository
 import com.doggy.clip_manager.feature.videoplayer.engine.SeekMode
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -34,8 +31,8 @@ class PlayerExactSeekTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val playerViewModel = PlayerViewModel(TestRecentPlaybackRepository(), PlaybackSpeedSession())
-    private val metadataViewModel = MediaMetadataViewModel(TestMediaIdentityRepository(), TestMediaMetadataRepository())
+    private val playerViewModel = PlayerFixture().viewModel()
+    private val metadataViewModel = PlayerFixture().metadataViewModel()
     private val seekBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
 
     @Before

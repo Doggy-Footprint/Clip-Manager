@@ -1,7 +1,6 @@
 #include "Demuxer.h"
 
 #include <chrono>
-#include <cstring>
 #include <optional>
 
 #include "PlayerLog.h"
@@ -10,10 +9,6 @@ namespace clip {
 
 namespace {
 constexpr size_t kMaxQueuedPackets = 256;
-}
-
-bool isMpegTs(const AVFormatContext *fmt) {
-    return fmt->iformat && fmt->iformat->name && std::strstr(fmt->iformat->name, "mpegts");
 }
 
 Demuxer::Demuxer(Playback &playback, AVFormatContext *fmt, int videoStream, bool hasAudio, const TrackTable &tracks,

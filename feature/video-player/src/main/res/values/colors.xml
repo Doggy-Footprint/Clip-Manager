@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="feature_video_player_background">#FF000000</color>
     <color name="feature_video_player_content">#FFFFFFFF</color>
+    <color name="feature_video_player_content_on_light">#DE000000</color>
     <color name="feature_video_player_scrim">#8C000000</color>
     <color name="feature_video_player_seek_inactive">#66FFFFFF</color>
     <color name="feature_video_player_bookmark_marker">#FFFFB951</color>
+    <color name="feature_video_player_ab_range">#FF64D8CB</color>
     <color name="feature_video_player_favorite">#FFFF4D5E</color>
     <color name="feature_video_player_subtitle_shadow">#FF000000</color>
 </resources>
