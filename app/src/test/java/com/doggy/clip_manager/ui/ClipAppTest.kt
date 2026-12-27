@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,6 +52,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +74,7 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
+@OptIn(ExperimentalTestApi::class)
 class ClipAppTest {
 
     @get:Rule(order = 0)
@@ -90,7 +93,7 @@ class ClipAppTest {
     }
 
     @get:Rule(order = 2)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
 
     @Test
     fun builtInTabs_switchSideLayerContent() {
@@ -267,7 +270,7 @@ class ClipAppTest {
         compose.onNodeWithText("휴지통이 비어 있습니다").assertIsDisplayed()
         compose.onNodeWithText("닫기").performClick()
 
-        compose.onNodeWithText("휴지통이 비어 있습니다").assertDoesNotExist()
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodesWithText("휴지통이 비어 있습니다").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
