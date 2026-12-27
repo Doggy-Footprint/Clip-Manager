@@ -1,6 +1,8 @@
 package com.doggy.clip_manager.feature.media_grid
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -105,6 +108,26 @@ class FastScrollbarTest {
         composeTestRule.mainClock.advanceTimeByFrame()
 
         bar().assertCountEquals(0)
+    }
+
+    @Test
+    fun theLastRow_isTheEndOfTheBar_evenWithRoomAroundTheRows() {
+        composeTestRule.setContent {
+            LazyVerticalGrid(
+                GridCells.Fixed(3),
+                Modifier.size(300.dp, 600.dp),
+                state = state,
+                contentPadding = PaddingValues(vertical = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                items(30) { Text("item $it", Modifier.height(100.dp)) }
+            }
+        }
+
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(29)
+
+        composeTestRule.onNodeWithText("item 29").assertIsDisplayed()
+        assertEquals(1f, checkNotNull(state.layoutInfo.rowWindow()).run { firstRow / (rows - shownRows) }, 0.001f)
     }
 
     @Test

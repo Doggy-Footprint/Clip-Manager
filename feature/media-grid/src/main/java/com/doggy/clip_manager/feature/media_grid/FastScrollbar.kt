@@ -50,7 +50,7 @@ internal data class RowWindow(val columns: Int, val rows: Int, val firstRow: Flo
     }
 }
 
-private fun LazyGridLayoutInfo.rowWindow(): RowWindow? {
+internal fun LazyGridLayoutInfo.rowWindow(): RowWindow? {
     val first = visibleItemsInfo.firstOrNull() ?: return null
     val last = visibleItemsInfo.last()
     val columns = visibleItemsInfo.maxOf { it.column } + 1
@@ -61,7 +61,7 @@ private fun LazyGridLayoutInfo.rowWindow(): RowWindow? {
         rows = (totalItemsCount + columns - 1) / columns,
         firstRow = first.row - first.offset.y / rowHeight,
         rowHeight = rowHeight,
-        shownRows = viewportSize.height / rowHeight,
+        shownRows = (viewportSize.height - beforeContentPadding - afterContentPadding + mainAxisItemSpacing) / rowHeight,
     )
 }
 
