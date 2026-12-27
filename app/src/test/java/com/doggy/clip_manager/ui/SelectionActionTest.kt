@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -40,6 +41,7 @@ import dagger.multibindings.IntoSet
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -58,6 +60,7 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
+@OptIn(ExperimentalTestApi::class)
 class SelectionActionTest {
 
     @get:Rule(order = 0)
@@ -67,7 +70,7 @@ class SelectionActionTest {
     val storage = GrantedStorage(ORIGINAL)
 
     @get:Rule(order = 2)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
 
     @Test
     fun dialogOfAnAction_staysAfterTheSelectionIsClearedAndTheActivityIsRecreated() {
@@ -77,7 +80,7 @@ class SelectionActionTest {
         compose.waitForIdle()
         compose.onNodeWithText(dialogTitle(ORIGINAL)).assertIsDisplayed()
         compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
+        compose.waitRunningMain(TIMEOUT_MS) { shows(dialogTitle(ORIGINAL)) }
 
         assertFalse(operations().selectionMode.value)
         compose.onNodeWithText(dialogTitle(ORIGINAL)).assertIsDisplayed()
@@ -106,7 +109,7 @@ class SelectionActionTest {
         compose.onNode(listItem(name)).performTouchInput { longClick() }
         compose.waitRunningMain(TIMEOUT_MS) { shows(ONE_SELECTED) && shows(LABEL) }
         compose.onNodeWithText(LABEL).performClick()
-        compose.waitForIdle()
+        compose.waitRunningMain(TIMEOUT_MS) { shows(dialogTitle(name)) }
         compose.onNodeWithText(dialogTitle(name)).assertIsDisplayed()
     }
 

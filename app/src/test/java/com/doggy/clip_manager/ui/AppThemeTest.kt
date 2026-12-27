@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -25,6 +26,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -48,6 +50,7 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-notnight-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
+@OptIn(ExperimentalTestApi::class)
 class AppThemeTest {
 
     @get:Rule(order = 0)
@@ -57,7 +60,7 @@ class AppThemeTest {
     val storage = GrantedStorage()
 
     @get:Rule(order = 2)
-    val compose = createEmptyComposeRule()
+    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
 
     @Inject
     lateinit var settings: AppSettingsRepository
@@ -100,9 +103,9 @@ class AppThemeTest {
         assertEquals(BarIcons.DARK, barIcons())
 
         turnSystemDark()
+        compose.waitRunningMain(TIMEOUT_MS) { ComposedThemes.dark.last() }
 
         assertSame(started, activity.get())
-        assertEquals(true, ComposedThemes.dark.last())
         assertEquals(BarIcons.LIGHT, barIcons())
     }
 
