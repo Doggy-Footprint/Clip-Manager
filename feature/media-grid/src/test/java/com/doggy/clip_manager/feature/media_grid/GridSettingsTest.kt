@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,26 +27,24 @@ import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.repository.TestFileRepository
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w1280dp-h800dp")
+@OptIn(ExperimentalTestApi::class)
 class GridSettingsTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     private val backend = GridBackend(
         mediaEntry("a.mp4", path = "/storage/emulated/0/Movies/a.mp4"),
@@ -126,6 +125,7 @@ class GridSettingsTest {
     fun cancel_keepsTheChosenFolders() {
         runBlocking { backend.settings.update { it.copy(folders = mapOf(MediaKind.AUDIO to setOf("/storage/emulated/0/Gone"))) } }
         show()
+        composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("Gone").fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNodeWithText("Gone").assertIsDisplayed()
 
         composeTestRule.onAllNodesWithText("고르기").onLast().performClick()
