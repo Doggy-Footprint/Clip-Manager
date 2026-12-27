@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 
 private const val READABLE_CONTRAST = 4.5f
-private const val CONTAINER_TINT = 0.2f
+private const val CONTAINER_TINT = 0.3f
 
 internal fun contrast(a: Color, b: Color): Float {
     val (darker, lighter) = listOf(a.luminance(), b.luminance()).sorted()

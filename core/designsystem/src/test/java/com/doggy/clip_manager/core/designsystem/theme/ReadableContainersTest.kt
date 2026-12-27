@@ -63,7 +63,7 @@ class ReadableContainersTest {
     @Test
     fun aSelectedItem_staysApartFromTheOnesAroundIt() {
         listOf(lightWithMidToneContainers, darkWithMidToneContainers).map { it.withReadableContainers() }.forEach {
-            assertTrue(contrast(it.secondaryContainer, it.surface) >= 1.25f)
+            assertTrue(contrast(it.secondaryContainer, it.surface) >= 1.6f)
         }
     }
 
