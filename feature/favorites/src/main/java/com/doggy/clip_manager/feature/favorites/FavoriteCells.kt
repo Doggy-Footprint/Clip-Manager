@@ -59,6 +59,7 @@ private fun Modifier.itemGestures(actions: ItemActions): Modifier =
 internal fun FavoriteTile(item: FavoriteItem, actions: ItemActions) {
     Column(
         Modifier
+            .clip(MaterialTheme.shapes.large)
             .background(actions.color())
             .itemGestures(actions)
             .padding(dimensionResource(R.dimen.feature_favorites_tile_padding)),
@@ -79,7 +80,14 @@ internal fun FavoriteTile(item: FavoriteItem, actions: ItemActions) {
                 SelectionMark(actions.selected, Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.feature_favorites_corner_heart_gap)))
             }
         }
-        Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val namePadding = dimensionResource(R.dimen.feature_favorites_tile_name_padding)
+        Text(
+            item.name,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = namePadding, end = namePadding, bottom = namePadding),
+        )
     }
 }
 
@@ -92,7 +100,13 @@ internal fun FavoriteRow(item: FavoriteItem, actions: ItemActions) {
             { Text(item.location, maxLines = 1, overflow = TextOverflow.StartEllipsis) }
         },
         leadingContent = {
-            Box(Modifier.size(pictureSize).clip(MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(pictureSize)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
                 Picture(item, Modifier.fillMaxSize(), iconSize = Dp.Unspecified)
             }
         },
@@ -102,7 +116,7 @@ internal fun FavoriteRow(item: FavoriteItem, actions: ItemActions) {
             else -> null
         },
         colors = ListItemDefaults.colors(containerColor = actions.color()),
-        modifier = Modifier.itemGestures(actions),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).itemGestures(actions),
     )
 }
 

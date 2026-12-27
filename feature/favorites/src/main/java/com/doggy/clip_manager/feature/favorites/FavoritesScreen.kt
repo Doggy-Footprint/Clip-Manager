@@ -182,6 +182,7 @@ private fun SectionGrid(shown: List<FavoriteItem>, compact: Boolean, gridState: 
             columns = GridCells.Adaptive(tileWidth),
             modifier = Modifier.fillMaxSize(),
             state = gridState,
+            contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.feature_favorites_grid_side_padding)),
         ) {
             shown.groupBy { it.section }.forEach { (section, items) ->
                 val asRows = !compact && (section == FavoriteSection.AUDIO || section == FavoriteSection.FOLDERS)
@@ -202,7 +203,12 @@ private fun SectionHeader(section: FavoriteSection, count: Int) {
         stringResource(R.string.feature_favorites_section_count, stringResource(section.label), count),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(dimensionResource(R.dimen.feature_favorites_header_padding)).semantics { heading() },
+        modifier = Modifier
+            .padding(
+                horizontal = dimensionResource(R.dimen.feature_favorites_tile_padding),
+                vertical = dimensionResource(R.dimen.feature_favorites_header_padding),
+            )
+            .semantics { heading() },
     )
 }
 

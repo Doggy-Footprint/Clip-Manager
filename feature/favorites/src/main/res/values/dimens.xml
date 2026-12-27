@@ -2,6 +2,8 @@
 <resources>
     <dimen name="feature_favorites_tile_min_width">92dp</dimen>
     <dimen name="feature_favorites_tile_padding">4dp</dimen>
+    <dimen name="feature_favorites_tile_name_padding">4dp</dimen>
+    <dimen name="feature_favorites_grid_side_padding">4dp</dimen>
     <dimen name="feature_favorites_tile_icon_size">32dp</dimen>
     <dimen name="feature_favorites_row_picture_size">40dp</dimen>
     <dimen name="feature_favorites_corner_heart_touch_size">48dp</dimen>
