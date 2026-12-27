@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.os.Build
 import android.os.Environment
+import android.view.View
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -75,7 +76,8 @@ class ShellWindowTest {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ShadowEnvironment.addExternalDir("emulated")
             val root = Environment.getExternalStorageDirectory()
             File(root, ALBUM).mkdirs()
-            listOf(SONG, "$ALBUM/$SONG_IN_ALBUM").forEach { File(root, it).writeBytes(ByteArray(1)) }
+            val moreThanTheScreenShows = List(12) { "$ALBUM/track_$it.mp3" }
+            (listOf(SONG, "$ALBUM/$SONG_IN_ALBUM") + moreThanTheScreenShows).forEach { File(root, it).writeBytes(ByteArray(1)) }
         }
     }
 
@@ -149,11 +151,7 @@ class ShellWindowTest {
 
     @Test
     fun turningThePhoneOnItsSideAndBack_keepsShowingTheFilesOfAFolder() {
-        waitForRow(ALBUM)
-        compose.onNode(row(ALBUM)).performClick()
-        waitForRow(SONG_IN_ALBUM)
-        compose.onNode(row(SONG_IN_ALBUM)).performClick()
-        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(CLOSE)).fetchSemanticsNodes().isNotEmpty() }
+        openSongInAlbum()
 
         resize(ON_ITS_SIDE)
         val onItsSide = rowWidth(SONG_IN_ALBUM)
@@ -162,6 +160,36 @@ class ShellWindowTest {
 
         assertTrue("the row is $onItsSide wide in a column of $THIN_COLUMN", onItsSide <= THIN_COLUMN)
         assertTrue("the row is $upright wide on an upright phone", upright > THIN_COLUMN * 2)
+    }
+
+    @Test
+    fun turningThePhoneOnItsSide_resizedAgainBeforeTheNextFrame_keepsTheFileOpen() {
+        openSongInAlbum()
+        compose.waitForIdle()
+
+        compose.runOnUiThread {
+            measureTheWindow(widthDp = 891, heightDp = 411)
+            measureTheWindow(widthDp = 891, heightDp = 387)
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription(CLOSE).assertIsDisplayed()
+    }
+
+    private fun measureTheWindow(widthDp: Int, heightDp: Int) {
+        val decor = activity.get().window.decorView
+        val density = decor.resources.displayMetrics.density
+        fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
+        decor.requestLayout()
+        decor.measure(exactly(widthDp), exactly(heightDp))
+    }
+
+    private fun openSongInAlbum() {
+        waitForRow(ALBUM)
+        compose.onNode(row(ALBUM)).performClick()
+        waitForRow(SONG_IN_ALBUM)
+        compose.onNode(row(SONG_IN_ALBUM)).performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(hasContentDescription(CLOSE)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun resize(qualifiers: String) {
