@@ -65,11 +65,14 @@ internal fun SearchField(
     if (compact) {
         Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             close()
-            field(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.feature_browser_compact_cell_padding)))
+            field(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.feature_browser_list_padding)))
         }
     } else {
         Row(
-            modifier.fillMaxWidth().padding(end = dimensionResource(R.dimen.feature_browser_search_end_padding)),
+            modifier.fillMaxWidth().padding(
+                start = dimensionResource(R.dimen.feature_browser_search_start_padding),
+                end = dimensionResource(R.dimen.feature_browser_search_end_padding),
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             close()

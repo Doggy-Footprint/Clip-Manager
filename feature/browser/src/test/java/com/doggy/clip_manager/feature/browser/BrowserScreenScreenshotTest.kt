@@ -78,11 +78,28 @@ class BrowserScreenScreenshotTest {
     }
 
     @Test
-    fun entriesWithListActions() {
+    fun entriesInTheDark() = capture("entries_dark", dark = true) {
+        BrowserScreen(
+            uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
+            permissionGranted = true,
+            onRequestPermission = {},
+            onEntryClick = {},
+            onNavigateUp = {},
+        )
+    }
+
+    @Test
+    fun entriesWithListActions() = captureListActions("list_actions")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun entriesWithListActionsOnATablet() = captureListActions("list_actions_tablet")
+
+    private fun captureListActions(name: String) {
         val archives = ArchiveRepository()
         val context = composeTestRule.activity
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
-        capture("list_actions") {
+        capture(name) {
             BrowserScreen(
                 uiState = BrowserUiState.Success(
                     currentDir = movies,
@@ -102,12 +119,18 @@ class BrowserScreenScreenshotTest {
     }
 
     @Test
-    fun playingAndSelected() {
+    fun playingAndSelected() = capturePlayingAndSelected("playing_and_selected", dark = false)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun playingAndSelectedOnATabletInTheDark() = capturePlayingAndSelected("playing_and_selected_tablet_dark", dark = true)
+
+    private fun capturePlayingAndSelected(name: String, dark: Boolean) {
         val archives = ArchiveRepository()
         val context = composeTestRule.activity
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
-            ClipTheme(dynamicColor = false) {
+            ClipTheme(darkTheme = dark, dynamicColor = false) {
                 Surface {
                     BrowserScreen(
                         uiState = BrowserUiState.Success(currentDir = movies, root = storage, entries = entries),
@@ -123,7 +146,7 @@ class BrowserScreenScreenshotTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.runOnUiThread { operations.beginSelection(FileOperationSource.Local(File(movies, "notes.txt"))) }
-        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/BrowserScreen_playing_and_selected.png")
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/BrowserScreen_$name.png")
     }
 
     @Test
