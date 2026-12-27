@@ -15,6 +15,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.room.runtime)
     testImplementation(libs.room.ktx)

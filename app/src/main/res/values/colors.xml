@@ -2,4 +2,6 @@
 <resources>
     <color name="floating_panel_toggle_icon">#FFFFFFFF</color>
     <color name="fullscreen_inset">#FF000000</color>
+    <color name="navigation_bar_light_scrim">#E6FFFFFF</color>
+    <color name="navigation_bar_dark_scrim">#801B1B1B</color>
 </resources>

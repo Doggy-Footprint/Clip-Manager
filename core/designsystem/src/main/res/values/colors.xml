@@ -28,4 +28,10 @@
     <color name="clip_red_40">#FFBA1A1A</color>
     <color name="clip_red_80">#FFFFB4AB</color>
     <color name="clip_red_90">#FFFFDAD6</color>
+    <color name="clip_viewer_dark_charcoal">#FF212121</color>
+    <color name="clip_viewer_medium_gray">#FF757575</color>
+    <color name="clip_viewer_warm_sepia">#FF5D4E3C</color>
+    <color name="clip_viewer_cool_slate">#FF37474F</color>
+    <color name="clip_viewer_soft_light">#FFF5F5F5</color>
+    <color name="clip_viewer_pure_black">#FF000000</color>
 </resources>

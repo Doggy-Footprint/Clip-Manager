@@ -21,6 +21,7 @@ open class FileOperationRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val archives: ArchiveRepository,
     private val identities: MediaIdentityRepository = NoOpMediaIdentityRepository,
+    private val moveObservers: Set<@JvmSuppressWildcards FileMoveObserver> = emptySet(),
 ) {
     private val resolver: ContentResolver get() = context.contentResolver
 
@@ -76,7 +77,7 @@ open class FileOperationRepository @Inject constructor(
     ): OperationOutcome {
         val target = File(directory, name)
         if (move && source is FileOperationSource.Local && moveWithinVolume(source.file, target)) {
-            if (target.isFile) identities.onMoved(source.file.path, target.path)
+            reportMove(source.file, target)
             return OperationOutcome(source, destinationName = target.name)
         }
         if (source is FileOperationSource.Local && source.file.isDirectory && target.canonicalFile.startsWith(source.file.canonicalFile)) {
@@ -95,9 +96,15 @@ open class FileOperationRepository @Inject constructor(
         if (move) {
             currentCoroutineContext().ensureActive()
             deleteSource(source)
-            if (source is FileOperationSource.Local && target.isFile) identities.onMoved(source.file.path, target.path)
+            if (source is FileOperationSource.Local) reportMove(source.file, target)
         }
         return OperationOutcome(source, destinationName = target.name)
+    }
+
+    private suspend fun reportMove(from: File, to: File) {
+        if (from == to) return
+        identities.onMoved(from.path, to.path)
+        moveObservers.report(from.path, to.path)
     }
 
     private suspend fun intoArchive(
@@ -112,7 +119,7 @@ open class FileOperationRepository @Inject constructor(
         try {
             val payload = (source as? FileOperationSource.Local)?.file
                 ?: File(staging, name).also { materialize(source, it, TransferMeter()) }
-            archives.edit(destination.archive, pasteEdits(payload, destination.path, name), meter).exceptionOrNull()?.let { throw it }
+            editArchive(destination.archive, pasteEdits(payload, destination.path, name), meter)
         } finally {
             staging.deleteRecursively()
         }
@@ -180,7 +187,7 @@ open class FileOperationRepository @Inject constructor(
         if (target.exists() && !caseOnly) return NameChange.AlreadyExists
         val renamed = if (caseOnly) renameThroughTemporary(file, target) else file.renameTo(target)
         if (!renamed) return NameChange.Failed
-        if (target.isFile) identities.onMoved(file.path, target.path)
+        reportMove(file, target)
         return NameChange.Done(target)
     }
 
@@ -274,11 +281,13 @@ open class FileOperationRepository @Inject constructor(
         when (source) {
             is FileOperationSource.Local -> source.file.deleteRecursively()
             is FileOperationSource.Content -> resolver.deleteWithConsent(Uri.parse(source.uri))
-            is FileOperationSource.Archived -> {
-                val result = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
-                result.exceptionOrNull()?.let { throw it }
-            }
+            is FileOperationSource.Archived -> editArchive(source.archive, listOf(ArchiveEdit.Delete(source.path)))
         }
+    }
+
+    private suspend fun editArchive(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()) {
+        archives.edit(archive, edits, meter).exceptionOrNull()?.let { throw it }
+        identities.resolve(archive.path)
     }
 
     suspend fun zip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
@@ -352,7 +361,7 @@ private inline fun outcomeOf(source: FileOperationSource, block: () -> Operation
 private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
 private const val ZIP_FAILED = "ZIP 파일을 만들지 못했습니다"
 
-private object NoOpMediaIdentityRepository : MediaIdentityRepository {
+internal object NoOpMediaIdentityRepository : MediaIdentityRepository {
     override suspend fun resolve(path: String): String? = null
 
     override suspend fun onMoved(from: String, to: String) = Unit

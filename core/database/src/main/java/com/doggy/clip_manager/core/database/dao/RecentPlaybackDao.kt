@@ -11,6 +11,9 @@ interface RecentPlaybackDao {
     @Query("SELECT * FROM recent_playback ORDER BY played_at_ms DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<RecentPlaybackEntity>>
 
+    @Query("SELECT * FROM recent_playback WHERE path = :path OR fingerprint = :fingerprint ORDER BY played_at_ms DESC LIMIT 1")
+    suspend fun latest(path: String, fingerprint: String?): RecentPlaybackEntity?
+
     @Upsert
     suspend fun upsert(entity: RecentPlaybackEntity)
 }

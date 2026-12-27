@@ -6,5 +6,7 @@ import kotlinx.coroutines.flow.Flow
 interface RecentPlaybackRepository {
     fun observeRecent(limit: Int): Flow<List<RecentPlayback>>
 
+    suspend fun latest(path: String, fingerprint: String?): RecentPlayback?
+
     suspend fun record(playback: RecentPlayback)
 }

@@ -10,9 +10,11 @@ import com.doggy.clip_manager.core.extension.BuiltInTab
 import com.doggy.clip_manager.core.extension.BuiltInTabOverride
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.RailAction
+import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.extension.TabExtension
 import com.doggy.clip_manager.core.extension.ViewerProvider
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 
 private fun fakeIcon(): ImageVector =
@@ -76,6 +78,18 @@ class FakeRailAction(
 
     @Composable
     override fun rememberOnClick(): () -> Unit = onClick
+}
+
+class FakeSelectionAction(override val id: String, override val order: Int) : SelectionAction {
+    override val icon: ImageVector = fakeIcon()
+
+    @Composable
+    override fun label(): String = id
+
+    override suspend fun appliesTo(sources: List<FileOperationSource>): Boolean = true
+
+    @Composable
+    override fun rememberOnClick(): (List<FileOperationSource>) -> Unit = {}
 }
 
 class FakeViewerProvider(override val kinds: Set<ViewerKind>) : ViewerProvider {

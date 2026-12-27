@@ -3,9 +3,16 @@ package com.doggy.clip_manager.core.data.metadata
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.backup.JsonMetadataBackup
+import com.doggy.clip_manager.core.data.repository.OfflineActorRepository
+import com.doggy.clip_manager.core.data.repository.OfflineFileInfoRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
+import com.doggy.clip_manager.core.data.repository.OfflineMergeGroupRepository
+import com.doggy.clip_manager.core.data.repository.OfflineRecentPlaybackRepository
+import com.doggy.clip_manager.core.data.repository.OfflineTagRepository
 import com.doggy.clip_manager.core.database.ClipDatabase
+import com.doggy.clip_manager.core.model.LabelName
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -53,7 +60,9 @@ internal fun ClipDatabase.dump(table: String): List<List<String?>> {
 }
 
 internal fun ClipDatabase.dumpAll(): Map<String, List<List<String?>>> =
-    listOf("file_identity", "favorite", "bookmark").associateWith { dump(it) }
+    openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(0)) }
+    }.filterNot { it == "android_metadata" || it.startsWith("room_") }.associateWith { dump(it) }
 
 internal fun File.writeAndStamp(bytes: ByteArray, mtimeMs: Long): File {
     writeBytes(bytes)
@@ -62,7 +71,25 @@ internal fun File.writeAndStamp(bytes: ByteArray, mtimeMs: Long): File {
 }
 
 internal fun ClipDatabase.identityRepository(openStream: (File) -> InputStream = { FileInputStream(it) }) =
-    OfflineMediaIdentityRepository(fileIdentityDao(), metadataTransactionDao(), openStream)
+    OfflineMediaIdentityRepository(fileIdentityDao(), metadataTransactionDao(), isOnMountedVolume = { true }, openStream)
+
+internal fun ClipDatabase.deviceIdentityRepository() =
+    OfflineMediaIdentityRepository(ApplicationProvider.getApplicationContext(), fileIdentityDao(), metadataTransactionDao())
 
 internal fun ClipDatabase.metadataRepository() =
     OfflineMediaMetadataRepository(favoriteDao(), bookmarkDao(), metadataTransactionDao())
+
+internal fun ClipDatabase.recentRepository() = OfflineRecentPlaybackRepository(recentPlaybackDao(), fileIdentityDao())
+
+internal fun ClipDatabase.fileInfoRepository(identities: OfflineMediaIdentityRepository = identityRepository()) =
+    OfflineFileInfoRepository(fileInfoDao(), favoriteDao(), bookmarkDao(), identities)
+
+internal fun ClipDatabase.tagRepository() = OfflineTagRepository(tagDao())
+
+internal fun ClipDatabase.actorRepository() = OfflineActorRepository(actorDao())
+
+internal fun ClipDatabase.mergeGroupRepository() = OfflineMergeGroupRepository(mergeGroupDao())
+
+internal fun named(text: String): LabelName = checkNotNull(LabelName.parse(text))
+
+internal fun ClipDatabase.metadataBackup() = JsonMetadataBackup(metadataSnapshotDao())

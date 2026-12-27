@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.Clipmanager" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Clipmanager" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowDisablePreview">@bool/starting_window_disabled</item>
+    </style>
 </resources>

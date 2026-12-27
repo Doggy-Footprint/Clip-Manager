@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.data.media
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
+import com.doggy.clip_manager.core.model.ViewerKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -66,6 +67,22 @@ class DefaultMediaRepositoryTest {
         val result = repository.query(MediaQuery(setOf(MediaKind.VIDEO)))
 
         assertEquals(listOf(keptA, keptB), result)
+    }
+
+    @Test
+    fun query_entryFromASecondSource_keepsItsViewerAndSize() = runBlocking {
+        val song = entry(uri = "content://media/1", filePath = "/music/song.mp3", displayName = "song.mp3", dateModifiedSeconds = 200)
+        val drama = entry(uri = "file:///voice/drama.zip", filePath = "/voice/drama.zip", displayName = "drama.zip", dateModifiedSeconds = 100)
+            .copy(kind = MediaKind.AUDIO, sizeBytes = 7_000, opensAs = ViewerKind.AUDIO)
+        val repository = DefaultMediaRepository(
+            sources = setOf(HealthyMediaSource(listOf(song)), HealthyMediaSource(listOf(drama))),
+            filters = emptySet(),
+        )
+
+        val result = repository.query(MediaQuery(setOf(MediaKind.AUDIO)))
+
+        assertEquals(listOf("song.mp3" to null, "drama.zip" to ViewerKind.AUDIO), result.map { it.displayName to it.opensAs })
+        assertEquals(listOf(0L, 7_000L), result.map { it.sizeBytes })
     }
 
     private fun entry(

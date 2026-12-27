@@ -26,6 +26,7 @@ internal data class RawArchiveEntry(
     val size: Long,
     val symlinkTarget: String? = null,
     val modifiedMillis: Long? = null,
+    val crc: Long? = null,
 )
 
 internal sealed interface WritableArchiveEntry {
@@ -193,6 +194,8 @@ private fun openZip(archive: File): ZipFile {
     return zipFile
 }
 
+private val FileHeader.knownCrc: Long? get() = crc.takeUnless { isEncrypted || isDirectory }
+
 internal object ZipFormatHandler : ArchiveFormatHandler {
     override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> {
         val job = currentCoroutineContext().job
@@ -215,7 +218,15 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
                 }
             }
         }
-        return headers.map { RawArchiveEntry(it.fileName.trimEnd('/'), it.isDirectory, it.uncompressedSize, modifiedMillis = it.lastModifiedTimeEpoch) }
+        return headers.map {
+            RawArchiveEntry(
+                path = it.fileName.trimEnd('/'),
+                isDirectory = it.isDirectory,
+                size = it.uncompressedSize,
+                modifiedMillis = it.lastModifiedTimeEpoch,
+                crc = it.knownCrc,
+            )
+        }
     }
 
     override fun isEncrypted(archive: File): Boolean = try {
@@ -265,7 +276,7 @@ private class ZipEntryReader(private val zipFile: ZipFile, private val hasPasswo
         }
     }
 
-    override fun storedCrc(path: String): Long? = header(path).takeUnless { it.isEncrypted }?.crc
+    override fun storedCrc(path: String): Long? = header(path).knownCrc
 
     override fun close() = zipFile.close()
 

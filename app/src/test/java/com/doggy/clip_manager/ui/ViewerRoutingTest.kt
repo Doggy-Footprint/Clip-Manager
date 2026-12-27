@@ -64,7 +64,7 @@ class ViewersByKindTest {
     @Test
     fun nothingOpen_goesToTheVideoViewer() {
         val player = FakeViewerProvider(setOf(ViewerKind.VIDEO))
-        val registry = ExtensionsViewModel(emptySet(), emptySet(), emptySet(), emptySet(), emptySet(), setOf(player), emptySet())
+        val registry = ExtensionsViewModel(emptySet(), emptySet(), emptySet(), emptySet(), emptySet(), setOf(player), emptySet(), emptySet())
 
         assertSame(player, registry.viewerFor(null))
     }
