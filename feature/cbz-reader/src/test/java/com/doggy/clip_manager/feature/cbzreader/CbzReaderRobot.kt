@@ -94,6 +94,7 @@ internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
 
     fun doubleTapAt(x: Float, y: Float) {
         touch { doubleClick(Offset(x, y)) }
+        rule.mainClock.advanceTimeBy(DOUBLE_TAP_WINDOW_MS)
         rule.waitForIdle()
     }
 
