@@ -1,77 +1,61 @@
 package com.doggy.clip_manager.feature.audioplayer
 
-import androidx.annotation.OptIn
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.Util
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
-import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
-import com.doggy.clip_manager.core.extension.OpenRequest
-import com.doggy.clip_manager.core.ui.formatTime
-import kotlinx.coroutines.Dispatchers
+import com.doggy.clip_manager.core.model.Bookmark
+import com.doggy.clip_manager.core.model.FileOperationSource
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.math.BigDecimal
 
-private const val POSITION_POLL_MS = 200L
-
-internal const val SEEK_SLIDER_TAG = "audio_seek_slider"
-internal const val ELAPSED_TIME_TAG = "audio_elapsed_time"
-internal const val TOTAL_TIME_TAG = "audio_total_time"
+private val SHORT_PANE = 400.dp
+private val SHORT_PANE_WITH_LINES = 560.dp
+private val TALL_LINES = 168.dp
+private val LEAST_SHORT_LINES = 104.dp
+private val SHORT_PANE_WITHOUT_ITS_LINES = 300.dp
+private val SHORT_ART = 64.dp
+private val SHORT_ART_LEAVING_ROOM_FOR_LINES = 48.dp
+private val NARROW_PANE = 320.dp
+private val OPENING_NOTICE_DELAY = 400.milliseconds
 
 internal data class AudioPaneState(
     val fileName: String,
@@ -83,6 +67,11 @@ internal data class AudioPaneState(
     val repeat: RepeatMode,
     val shuffle: Boolean,
     val speed: Float,
+    val covers: List<FileOperationSource> = emptyList(),
+    val bookmarks: List<Bookmark> = emptyList(),
+    val tools: TrackTools = TrackTools(),
+    val lines: List<SubtitleLine> = emptyList(),
+    val lineIndex: Int = -1,
 )
 
 internal interface AudioControls {
@@ -101,103 +90,91 @@ internal interface AudioControls {
     fun setSpeed(speed: Float)
 }
 
-@OptIn(UnstableApi::class)
 @Composable
-internal fun AudioPlayerScreen(request: OpenRequest.File, player: Player, modifier: Modifier = Modifier) {
-    val navigator = LocalExtensionNavigator.current
-    val saved = rememberSavedResumePoint(player)
-    LaunchedEffect(player, request) { player.show(navigator.audioQueue(request), request, saved) }
-    DisposableEffect(player, navigator) {
-        val follower = NavigatorFollowsPlayer(navigator)
-        player.addListener(follower)
-        onDispose { player.removeListener(follower) }
-    }
-    val snapshot = rememberSnapshot(player)
-    val tags by produceState(AudioTags(), snapshot.metadata) {
-        value = withContext(Dispatchers.Default) { audioTags(snapshot.metadata) }
-    }
-    var currentMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(player, snapshot) {
-        currentMs = player.currentPosition
-        while (snapshot.playback is PlaybackState.Playing) {
-            delay(POSITION_POLL_MS)
-            currentMs = player.currentPosition
-        }
-    }
-    val controls = object : AudioControls {
-        override fun toggle() {
-            Util.handlePlayPauseButtonAction(player)
-        }
-
-        override fun seekTo(positionMs: Long) {
-            if (player.playbackState == Player.STATE_ENDED) player.pause()
-            player.seekTo(positionMs)
-            currentMs = positionMs
-        }
-
-        override fun previous() = player.seekToPrevious()
-
-        override fun next() = player.seekToNext()
-
-        override fun cycleRepeat() {
-            player.repeatMode = RepeatMode.of(player.repeatMode).next().playerMode
-        }
-
-        override fun toggleShuffle() {
-            player.shuffleModeEnabled = !player.shuffleModeEnabled
-        }
-
-        override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
-    }
-    val state = AudioPaneState(
-        fileName = request.source.name,
-        tags = tags,
-        playback = snapshot.playback,
-        positionMs = currentMs,
-        canPrevious = snapshot.canPrevious,
-        canNext = snapshot.canNext,
-        repeat = snapshot.repeat,
-        shuffle = snapshot.shuffle,
-        speed = snapshot.speed,
-    )
-    AudioPlayerPane(state, controls, modifier)
-}
-
-@Composable
-internal fun AudioPlayerPane(state: AudioPaneState, controls: AudioControls, modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+internal fun AudioPlayerPane(
+    state: AudioPaneState,
+    controls: AudioControls,
+    loadPicture: LoadPicture,
+    modifier: Modifier = Modifier,
+    toolActions: TrackToolActions = TrackToolActions(),
+) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val short = maxHeight < if (state.lines.isEmpty()) SHORT_PANE else SHORT_PANE_WITH_LINES
+        val linesHeight = if (short) (maxHeight - SHORT_PANE_WITHOUT_ITS_LINES).coerceAtLeast(LEAST_SHORT_LINES) else TALL_LINES
+        val cramped = state.lines.isNotEmpty() && linesHeight == LEAST_SHORT_LINES
+        val sidePadding = if (maxWidth < NARROW_PANE) 12.dp else 24.dp
         Column(
-            Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+            Modifier
+                .widthIn(max = 560.dp)
+                .then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = sidePadding, vertical = if (short) 8.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Artwork(state.tags.artwork)
-            Spacer(Modifier.height(24.dp))
-            Text(
-                state.tags.titleOr(state.fileName),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            state.tags.byline?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (short) {
+                ShortHeader(state, loadPicture, if (cramped) SHORT_ART_LEAVING_ROOM_FOR_LINES else SHORT_ART)
+            } else {
+                TallHeader(state, loadPicture)
+            }
+            if (state.lines.isNotEmpty()) {
+                SubtitleLineList(
+                    state.lines,
+                    state.lineIndex,
+                    if (short) LineRows.TIGHT else LineRows.ROOMY,
+                    onSeek = controls::seekTo,
+                    modifier = Modifier.fillMaxWidth().height(linesHeight),
                 )
             }
-            Spacer(Modifier.height(16.dp))
             if (state.playback == PlaybackState.Error) {
                 Text(stringResource(R.string.feature_audio_player_open_failed), modifier = Modifier.padding(16.dp))
             } else {
-                SeekBar(state.playback, state.positionMs, controls::seekTo)
+                AudioSeekBar(state.playback, state.positionMs, state.bookmarks, controls::seekTo)
             }
             Transport(state, controls)
-            SpeedButton(state.speed, controls::setSpeed)
+            TrackToolRow(state.speed, controls::setSpeed, state.tools, toolActions)
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.TallHeader(state: AudioPaneState, loadPicture: LoadPicture) {
+    Art(state, loadPicture, Modifier.weight(1f, fill = false).sizeIn(maxWidth = 280.dp, maxHeight = 280.dp).aspectRatio(1f))
+    Spacer(Modifier.height(24.dp))
+    TitleAndByline(state.tags, state.fileName, TextAlign.Center)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun ShortHeader(state: AudioPaneState, loadPicture: LoadPicture, artSize: Dp) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Art(state, loadPicture, Modifier.size(artSize))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) { TitleAndByline(state.tags, state.fileName, TextAlign.Start) }
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun Art(state: AudioPaneState, loadPicture: LoadPicture, modifier: Modifier) =
+    CoverArt(state.covers, state.tags.artwork, turning = state.playback is PlaybackState.Playing, load = loadPicture, modifier = modifier)
+
+@Composable
+private fun TitleAndByline(tags: AudioTags, fileName: String, align: TextAlign) {
+    Text(
+        tags.titleOr(fileName),
+        style = MaterialTheme.typography.titleLarge,
+        textAlign = align,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    tags.byline?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = align,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -208,43 +185,25 @@ private fun Transport(state: AudioPaneState, controls: AudioControls) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        TransportToggle(state.shuffle, controls::toggleShuffle) {
+        StateToggle(state.shuffle, controls::toggleShuffle) {
             Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.feature_audio_player_shuffle))
         }
-        IconButton(onClick = controls::previous, enabled = state.canPrevious) {
-            Icon(ClipIcons.SkipPrevious, contentDescription = stringResource(R.string.feature_audio_player_previous))
-        }
+        SkipButton(SkipTo.PREVIOUS, state.canPrevious, controls::previous)
         PlayButton(state.playback, controls::toggle)
-        IconButton(onClick = controls::next, enabled = state.canNext) {
-            Icon(ClipIcons.SkipNext, contentDescription = stringResource(R.string.feature_audio_player_next))
-        }
+        SkipButton(SkipTo.NEXT, state.canNext, controls::next)
         RepeatButton(state.repeat, controls::cycleRepeat)
     }
 }
 
-internal fun speedLabel(speed: Float): String = BigDecimal(speed.toString()).stripTrailingZeros().toPlainString()
+internal enum class SkipTo { PREVIOUS, NEXT }
 
 @Composable
-private fun SpeedButton(speed: Float, onSelect: (Float) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val description = stringResource(R.string.feature_audio_player_speed)
-    Box {
-        TextButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = description }) {
-            Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(speed)))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            PLAYBACK_SPEEDS.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.feature_audio_player_speed_value, speedLabel(option))) },
-                    leadingIcon = { if (option == speed) Icon(Icons.Rounded.Check, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    },
-                )
-            }
-        }
+internal fun SkipButton(target: SkipTo, enabled: Boolean, onClick: () -> Unit) {
+    val (icon, label) = when (target) {
+        SkipTo.PREVIOUS -> ClipIcons.SkipPrevious to R.string.feature_audio_player_previous
+        SkipTo.NEXT -> ClipIcons.SkipNext to R.string.feature_audio_player_next
     }
+    IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = stringResource(label)) }
 }
 
 @Composable
@@ -254,13 +213,13 @@ private fun RepeatButton(repeat: RepeatMode, onClick: () -> Unit) {
         RepeatMode.ALL -> Icons.Rounded.Repeat to R.string.feature_audio_player_repeat_all
         RepeatMode.ONE -> Icons.Rounded.RepeatOne to R.string.feature_audio_player_repeat_one
     }
-    TransportToggle(checked = repeat != RepeatMode.OFF, onToggle = onClick) {
+    StateToggle(checked = repeat != RepeatMode.OFF, onToggle = onClick) {
         Icon(icon, contentDescription = stringResource(label))
     }
 }
 
 @Composable
-private fun TransportToggle(checked: Boolean, onToggle: () -> Unit, icon: @Composable () -> Unit) {
+internal fun StateToggle(checked: Boolean, onToggle: () -> Unit, icon: @Composable () -> Unit) {
     FilledIconToggleButton(
         checked = checked,
         onCheckedChange = { onToggle() },
@@ -275,73 +234,35 @@ private fun TransportToggle(checked: Boolean, onToggle: () -> Unit, icon: @Compo
 }
 
 @Composable
-private fun ColumnScope.Artwork(artwork: ImageBitmap?) {
-    val frame = Modifier
-        .weight(1f, fill = false)
-        .sizeIn(maxWidth = 280.dp, maxHeight = 280.dp)
-        .aspectRatio(1f)
-        .clip(MaterialTheme.shapes.large)
-    if (artwork != null) {
-        Image(
-            artwork,
-            contentDescription = stringResource(R.string.feature_audio_player_artwork),
-            contentScale = ContentScale.Crop,
-            modifier = frame,
-        )
-    } else {
-        Box(frame.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(
-                ClipIcons.Audio,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxSize(0.4f),
-            )
-        }
+private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
+    FilledIconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded, modifier = Modifier.size(64.dp)) {
+        PlayPauseIcon(playback, Modifier.size(32.dp))
     }
 }
 
 @Composable
-private fun SeekBar(playback: PlaybackState, positionMs: Long, onSeek: (Long) -> Unit) {
-    val durationMs = (playback as? PlaybackState.Loaded)?.durationMs ?: 0L
-    var dragTargetMs by remember { mutableStateOf<Long?>(null) }
-    val shownMs = (dragTargetMs ?: positionMs).coerceIn(0L, durationMs)
-    Column(Modifier.fillMaxWidth()) {
-        Slider(
-            value = shownMs.toFloat(),
-            valueRange = 0f..maxOf(durationMs, 1L).toFloat(),
-            enabled = playback is PlaybackState.Loaded,
-            onValueChange = { dragTargetMs = it.toLong() },
-            onValueChangeFinished = {
-                dragTargetMs?.let(onSeek)
-                dragTargetMs = null
-            },
-            modifier = Modifier.fillMaxWidth().testTag(SEEK_SLIDER_TAG),
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TimeLabel(shownMs, ELAPSED_TIME_TAG)
-            TimeLabel(durationMs, TOTAL_TIME_TAG)
-        }
+internal fun PlayPauseIcon(playback: PlaybackState, modifier: Modifier = Modifier) {
+    if (takesLong(playback == PlaybackState.Preparing)) {
+        val opening = stringResource(R.string.feature_audio_player_opening)
+        CircularProgressIndicator(modifier.size(24.dp).semantics { contentDescription = opening })
+        return
     }
-}
-
-@Composable
-private fun TimeLabel(ms: Long, tag: String) {
-    Text(
-        formatTime(ms),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag(tag),
+    val playing = playback is PlaybackState.Playing
+    Icon(
+        if (playing) ClipIcons.Pause else ClipIcons.Play,
+        contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
+        modifier = modifier,
     )
 }
 
 @Composable
-private fun PlayButton(playback: PlaybackState, onToggle: () -> Unit) {
-    val playing = playback is PlaybackState.Playing
-    FilledIconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded, modifier = Modifier.size(64.dp)) {
-        Icon(
-            if (playing) ClipIcons.Pause else ClipIcons.Play,
-            contentDescription = stringResource(if (playing) R.string.feature_audio_player_pause else R.string.feature_audio_player_play),
-            modifier = Modifier.size(32.dp),
-        )
+private fun takesLong(waiting: Boolean): Boolean {
+    val shown by produceState(false, waiting) {
+        value = false
+        if (waiting) {
+            delay(OPENING_NOTICE_DELAY)
+            value = true
+        }
     }
+    return shown && waiting
 }

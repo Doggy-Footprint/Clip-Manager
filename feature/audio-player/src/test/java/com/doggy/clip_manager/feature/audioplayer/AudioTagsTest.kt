@@ -32,23 +32,23 @@ class AudioTagsTest {
     }
 
     @Test
-    fun audioTags_decodesEmbeddedArtworkDownToTheTarget() {
+    fun decodeImage_shrinksALargePictureTowardTheTarget() {
         val png = ByteArrayOutputStream().also {
             Bitmap.createBitmap(3000, 1500, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
         }.toByteArray()
 
-        val artwork = checkNotNull(audioTags(MediaMetadata.Builder().setArtworkData(png, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()).artwork)
+        val artwork = decodeImage(png)
 
-        assertEquals(1500 to 750, artwork.width to artwork.height)
+        assertEquals(1500 to 750, artwork?.width to artwork?.height)
     }
 
     @Test
-    fun artworkSampleSize_keepsTheLongSideAtLeastTheTarget() {
-        assertEquals(1, artworkSampleSize(600, 600, maxPx = 1024))
-        assertEquals(1, artworkSampleSize(2047, 1000, maxPx = 1024))
-        assertEquals(2, artworkSampleSize(2048, 1000, maxPx = 1024))
-        assertEquals(2, artworkSampleSize(3000, 3000, maxPx = 1024))
-        assertEquals(4, artworkSampleSize(1000, 4096, maxPx = 1024))
-        assertEquals(1, artworkSampleSize(-1, -1, maxPx = 1024))
+    fun imageSampleSize_keepsTheLongSideAtLeastTheTarget() {
+        assertEquals(1, imageSampleSize(600, 600, maxPx = 1024))
+        assertEquals(1, imageSampleSize(2047, 1000, maxPx = 1024))
+        assertEquals(2, imageSampleSize(2048, 1000, maxPx = 1024))
+        assertEquals(2, imageSampleSize(3000, 3000, maxPx = 1024))
+        assertEquals(4, imageSampleSize(1000, 4096, maxPx = 1024))
+        assertEquals(1, imageSampleSize(-1, -1, maxPx = 1024))
     }
 }

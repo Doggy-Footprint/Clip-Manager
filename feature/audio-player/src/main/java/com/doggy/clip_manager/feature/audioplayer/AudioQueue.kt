@@ -1,7 +1,6 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.net.Uri
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -41,11 +40,18 @@ internal val OpenRequest.File.mediaId: String
         is FileOperationSource.Archived -> "${source.archive.absolutePath}!/${source.path}"
     }
 
-internal fun OpenRequest.File.mediaItem(): MediaItem = MediaItem.Builder()
+internal fun OpenRequest.File.mediaItem(details: TrackDetails = TrackDetails(), voiceCover: ByteArray? = null): MediaItem = MediaItem.Builder()
     .setMediaId(mediaId)
     .setUri(playableUri(source))
     .setTag(source as? FileOperationSource.Archived)
-    .setMediaMetadata(MediaMetadata.Builder().setDisplayTitle(source.name).build())
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setDisplayTitle(source.name)
+            .setTitle(details.alias)
+            .setArtworkUri(details.covers.firstOrNull()?.let(Uri::fromFile))
+            .setArtworkData(voiceCover.takeIf { details.covers.isEmpty() }, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .build(),
+    )
     .build()
 
 private fun playableUri(source: FileOperationSource): Uri = when (source) {
@@ -54,19 +60,9 @@ private fun playableUri(source: FileOperationSource): Uri = when (source) {
     is FileOperationSource.Archived -> Uri.fromFile(source.archive).buildUpon().fragment(source.path).build()
 }
 
-internal fun Player.show(queue: List<OpenRequest.File>, request: OpenRequest.File, saved: ResumePoint? = null) {
-    val ids = queue.map { it.mediaId }
-    val index = ids.indexOf(request.mediaId)
-    if (currentMediaItemIndex == index && List(mediaItemCount) { getMediaItemAt(it).mediaId } == ids) return
-    val resume = saved?.takeIf { mediaItemCount == 0 && it.mediaId == request.mediaId }
-    resume?.let {
-        setPlaybackSpeed(it.speed)
-        repeatMode = it.repeat.playerMode
-        shuffleModeEnabled = it.shuffle
-    }
-    setMediaItems(queue.map { it.mediaItem() }, index, resume?.positionMs ?: C.TIME_UNSET)
-    prepare()
-    playWhenReady = resume?.playing ?: true
+internal fun List<OpenRequest>.workOf(track: OpenRequest.File): OpenRequest.File? {
+    val archive = (track.source as? FileOperationSource.Archived)?.archive ?: return null
+    return filterIsInstance<OpenRequest.File>().firstOrNull { it.isWork && (it.source as? FileOperationSource.Local)?.file == archive }
 }
 
 internal class NavigatorFollowsPlayer(private val navigator: ExtensionNavigator) : Player.Listener {
