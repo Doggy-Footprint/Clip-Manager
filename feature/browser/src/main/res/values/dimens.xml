@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="feature_browser_divider_inset">72dp</dimen>
     <dimen name="feature_browser_compact_cell_padding">8dp</dimen>
-    <dimen name="feature_browser_compact_icon_size">40dp</dimen>
-    <dimen name="feature_browser_row_thumbnail_size">40dp</dimen>
+    <dimen name="feature_browser_tile_size">44dp</dimen>
+    <dimen name="feature_browser_tile_icon_size">24dp</dimen>
+    <dimen name="feature_browser_row_padding">8dp</dimen>
+    <dimen name="feature_browser_row_spacing">12dp</dimen>
     <dimen name="feature_browser_search_end_padding">8dp</dimen>
     <dimen name="feature_browser_crumbs_padding">8dp</dimen>
     <dimen name="feature_browser_crumb_separator_size">16dp</dimen>

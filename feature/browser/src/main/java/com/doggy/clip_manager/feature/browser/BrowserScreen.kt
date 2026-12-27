@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -15,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -281,17 +279,14 @@ internal fun BrowserScreen(
                             when {
                                 compact -> CompactFileCell(entry, actions, operations, thumbnailLoader)
                                 grid -> EntryCell(entry, actions, operations, thumbnailLoader)
-                                else -> Column {
-                                    FileRow(
-                                        entry = entry,
-                                        actions = actions,
-                                        operations = operations,
-                                        thumbnailLoader = thumbnailLoader,
-                                        showHidden = success.options.showHidden,
-                                        location = search?.let { locationOf(entry.file, success.volumeRoot, success.rootLabel(internalLabel)) },
-                                    )
-                                    HorizontalDivider(modifier = Modifier.padding(start = dimensionResource(R.dimen.feature_browser_divider_inset)))
-                                }
+                                else -> FileRow(
+                                    entry = entry,
+                                    actions = actions,
+                                    operations = operations,
+                                    thumbnailLoader = thumbnailLoader,
+                                    showHidden = success.options.showHidden,
+                                    location = search?.let { locationOf(entry.file, success.volumeRoot, success.rootLabel(internalLabel)) },
+                                )
                             }
                         }
                     }
