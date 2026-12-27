@@ -2,11 +2,14 @@ package com.doggy.clip_manager.feature.media_grid
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.model.MediaKind
 
@@ -87,13 +91,26 @@ internal fun GridToolbar(
                 }
             }
         }
-        search == null -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SearchButton(events)
-            filterButton()
-            SortMenu(kind, sort, events.onSort, iconOnly = false)
-            LayoutToggle(layout, events.onLayout)
-            Spacer(Modifier.weight(1f))
-            if (onSelect != null) TextButton(onClick = onSelect) { Text(stringResource(R.string.feature_media_grid_select), maxLines = 1) }
+        search == null -> BoxWithConstraints {
+            val titled = maxWidth >= dimensionResource(R.dimen.feature_media_grid_titled_min_width)
+            val height = if (titled) R.dimen.feature_media_grid_title_bar_height else R.dimen.feature_media_grid_touch_target
+            Row(Modifier.fillMaxWidth().heightIn(min = dimensionResource(height)), verticalAlignment = Alignment.CenterVertically) {
+                if (titled) {
+                    Text(
+                        stringResource(kind.tabLabel()),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(start = dimensionResource(R.dimen.feature_media_grid_title_start)),
+                    )
+                }
+                SearchButton(events)
+                filterButton()
+                SortMenu(kind, sort, events.onSort, iconOnly = false)
+                LayoutToggle(layout, events.onLayout)
+                if (!titled) Spacer(Modifier.weight(1f))
+                if (onSelect != null) TextButton(onClick = onSelect) { Text(stringResource(R.string.feature_media_grid_select), maxLines = 1) }
+            }
         }
         compact -> Column {
             Row {
@@ -233,7 +250,8 @@ internal fun FilterBar(filter: GridFilter, choices: LabelChoices, compact: Boole
         TextButton(onClick = { onFilter { it.withoutRules() } }) { Text(stringResource(R.string.feature_media_grid_filter_clear), maxLines = 1) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        val start = if (compact) 0.dp else dimensionResource(R.dimen.feature_media_grid_cell_gap)
+        LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = start), verticalAlignment = Alignment.CenterVertically) {
             items(untagged + tags + actors, key = { it.key }) { active ->
                 InputChip(
                     selected = true,
