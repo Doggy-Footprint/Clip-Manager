@@ -39,8 +39,14 @@ import org.junit.Assert.assertEquals
 internal class CbzReaderRobot(private val rule: ComposeContentTestRule) {
     private var density = Density(1f)
 
-    fun show(pageCount: Int, reader: @Composable (pageCount: Int, loadPage: suspend (Int, Int?) -> Bitmap?) -> Unit = { count, load -> plainReader(count, load) }) =
+    fun show(
+        pageCount: Int,
+        openingBar: Boolean = false,
+        reader: @Composable (pageCount: Int, loadPage: suspend (Int, Int?) -> Bitmap?) -> Unit = { count, load -> plainReader(count, load) },
+    ) {
         showContent { reader(pageCount) { _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) } }
+        if (!openingBar) tapCenter()
+    }
 
     fun showContent(content: @Composable () -> Unit) {
         rule.setContent {
