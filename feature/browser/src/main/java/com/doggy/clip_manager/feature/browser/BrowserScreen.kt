@@ -1,10 +1,13 @@
 package com.doggy.clip_manager.feature.browser
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -142,7 +145,13 @@ internal fun BrowserScreen(
     }
 
     val storageHeader: (@Composable () -> Unit)? = if (spaces != null && success?.isAtRoot == true && search == null && !compact) {
-        { StorageSpaces(listOf(StorageVolume(internalLabel, success.root)) + success.volumes, spaces) }
+        {
+            StorageSpaces(
+                volumes = listOf(StorageVolume(internalLabel, success.root)) + success.volumes,
+                spaces = spaces,
+                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.feature_browser_space_card_inset)),
+            )
+        }
     } else {
         null
     }
@@ -178,6 +187,9 @@ internal fun BrowserScreen(
             if (!shownState.fullyShows(key)) shownState.scrollToItem(index)
         }
     }
+
+    val listPadding = dimensionResource(R.dimen.feature_browser_list_padding)
+    val listGap = Arrangement.spacedBy(dimensionResource(R.dimen.feature_browser_list_gap))
 
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +270,7 @@ internal fun BrowserScreen(
                 search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
                     EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
                 }
-                shown.isEmpty() -> Column {
+                shown.isEmpty() -> Column(Modifier.padding(listPadding)) {
                     storageHeader?.invoke()
                     EmptyState(icon = ClipIcons.FolderOpen, title = stringResource(R.string.feature_browser_empty_title))
                 }
@@ -272,6 +284,9 @@ internal fun BrowserScreen(
                         },
                         modifier = Modifier.fillMaxSize(),
                         state = shownState,
+                        contentPadding = PaddingValues(listPadding),
+                        verticalArrangement = listGap,
+                        horizontalArrangement = listGap,
                     ) {
                         if (storageHeader != null) item(key = STORAGE_HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { storageHeader() }
                         items(shown, key = { it.file.absolutePath }) { entry ->
