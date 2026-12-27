@@ -1,10 +1,14 @@
 package com.doggy.clip_manager.core.designsystem.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +20,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.dimensionResource
 import com.doggy.clip_manager.core.designsystem.R
+
+private const val ICON_SHARE_OF_DISC = 40f / 96f
 
 @Composable
 fun EmptyState(
@@ -31,7 +37,16 @@ fun EmptyState(
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.clip_empty_state_spacing), Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(dimensionResource(R.dimen.clip_empty_state_icon_size)), tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier
+                .weight(1f, fill = false)
+                .widthIn(max = dimensionResource(R.dimen.clip_empty_state_disc_size))
+                .aspectRatio(1f)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.fillMaxSize(ICON_SHARE_OF_DISC), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (body != null) {
             Text(

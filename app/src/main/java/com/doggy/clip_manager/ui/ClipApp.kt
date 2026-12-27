@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -37,6 +37,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -47,8 +49,10 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -72,7 +76,13 @@ import kotlin.math.roundToInt
 
 private enum class LayerLayout { WIDE, THIN, PORTRAIT, FULLSCREEN }
 
-private enum class LayerSlot { SIDE, DIVIDER, MAIN }
+private enum class LayerSlot { SIDE, MAIN }
+
+private val LayerLayout.paneGap: Dp
+    @Composable get() = if (this == LayerLayout.FULLSCREEN) 0.dp else dimensionResource(R.dimen.pane_gap)
+
+private val LayerLayout.paneShape: Shape
+    @Composable get() = if (this == LayerLayout.FULLSCREEN) RectangleShape else MaterialTheme.shapes.extraLarge
 
 @Composable
 fun ClipApp() {
@@ -108,7 +118,8 @@ fun ClipApp() {
 
     BackHandler(enabled = fullscreen.value) { fullscreen.value = false }
 
-    Surface(Modifier.fillMaxSize()) {
+    val windowColor = with(MaterialTheme.colorScheme) { if (takeoverMode == TakeoverMode.WINDOW) surface else surfaceContainer }
+    Surface(Modifier.fillMaxSize(), color = windowColor) {
         CompositionLocalProvider(LocalExtensionNavigator provides navigator, LocalSelectionActions provides registry.selectionActions) {
             val insetColor = if (fullscreen.value) colorResource(R.color.fullscreen_inset) else Color.Transparent
             BoxWithConstraints(Modifier.background(insetColor).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
@@ -193,12 +204,11 @@ fun ClipApp() {
                             compact = layout != LayerLayout.WIDE,
                             labelled = layout != LayerLayout.THIN,
                         )
-                        VerticalDivider()
                     }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).padding(end = layout.paneGap)) {
                         Layers(layout, sideFills) {
                             if (layout != LayerLayout.FULLSCREEN && !settingsShown) {
-                                Box(Modifier.layoutId(LayerSlot.SIDE)) {
+                                Pane(layout, Modifier.layoutId(LayerSlot.SIDE)) {
                                     CompositionLocalProvider(LocalCompactSideLayer provides (layout == LayerLayout.THIN && !sideFills)) {
                                         if (takeover != null) {
                                             takeover.Side(Modifier.fillMaxSize())
@@ -213,17 +223,18 @@ fun ClipApp() {
                                     }
                                 }
                             }
-                            if (!sideFills && (layout == LayerLayout.WIDE || layout == LayerLayout.THIN)) VerticalDivider(Modifier.layoutId(LayerSlot.DIVIDER))
                             CoveredWhen(settingsShown, Modifier.layoutId(LayerSlot.MAIN)) {
-                                if (takeover != null) {
-                                    takeover.Main(Modifier.fillMaxSize())
-                                } else {
-                                    ViewerFileActionsHost(request, navigator) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
+                                Pane(layout) {
+                                    if (takeover != null) {
+                                        takeover.Main(Modifier.fillMaxSize())
+                                    } else {
+                                        ViewerFileActionsHost(request, navigator) { registry.viewerFor(request)?.Content(request, Modifier.fillMaxSize()) }
+                                    }
                                 }
                             }
                         }
                         if (settingsShown) {
-                            Surface(Modifier.fillMaxSize()) {
+                            Pane(layout) {
                                 SettingsScreen(
                                     sections = registry.sections,
                                     modifier = Modifier.fillMaxSize(),
@@ -248,22 +259,27 @@ private fun changedAfterTheResizingFrame(layout: LayerLayout): LayerLayout {
 }
 
 @Composable
+private fun Pane(layout: LayerLayout, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Surface(modifier.fillMaxSize(), shape = layout.paneShape, color = MaterialTheme.colorScheme.surface, content = content)
+
+@Composable
 private fun Layers(layerLayout: LayerLayout, sideFills: Boolean, content: @Composable () -> Unit) {
     val sideWidth = dimensionResource(if (layerLayout == LayerLayout.THIN) R.dimen.side_layer_thin_width else R.dimen.side_layer_width)
+    val paneGap = layerLayout.paneGap
     Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         fun slot(id: LayerSlot) = measurables.firstOrNull { it.layoutId == id }
-        val divider = slot(LayerSlot.DIVIDER)?.measure(Constraints.fixedHeight(height))
+        val gap = paneGap.roundToPx()
         val sideSize = when {
             sideFills -> IntSize(width, height)
             layerLayout == LayerLayout.FULLSCREEN -> IntSize.Zero
-            layerLayout == LayerLayout.PORTRAIT -> IntSize(width, height / 2)
+            layerLayout == LayerLayout.PORTRAIT -> IntSize(width, (height - gap).coerceAtLeast(0) / 2)
             else -> IntSize(sideWidth.roundToPx().coerceAtMost(width), height)
         }
         val mainOffset = when (layerLayout) {
-            LayerLayout.PORTRAIT -> IntOffset(0, sideSize.height)
-            else -> IntOffset(sideSize.width + (divider?.width ?: 0), 0)
+            LayerLayout.PORTRAIT -> IntOffset(0, sideSize.height + gap)
+            else -> IntOffset(sideSize.width + gap, 0)
         }
         val side = slot(LayerSlot.SIDE)?.measure(Constraints.fixed(sideSize.width, sideSize.height))
         val main = slot(LayerSlot.MAIN)?.measure(
@@ -271,7 +287,6 @@ private fun Layers(layerLayout: LayerLayout, sideFills: Boolean, content: @Compo
         )
         layout(width, height) {
             side?.place(0, 0)
-            divider?.place(sideSize.width, 0)
             if (!sideFills) main?.place(mainOffset)
         }
     }

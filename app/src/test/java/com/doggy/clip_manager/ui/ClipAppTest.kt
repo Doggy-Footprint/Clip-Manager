@@ -18,8 +18,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -27,7 +29,9 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -51,6 +55,8 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
@@ -87,6 +93,7 @@ class ClipAppTest {
             Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             Fixture.root.mkdirs()
             File(Fixture.root, BROWSER_VIDEO).writeBytes(ByteArray(1))
+            ZipOutputStream(File(Fixture.root, COMIC).outputStream()).use { it.putNextEntry(ZipEntry("page.png")) }
             Fixture.mediaDir.mkdirs()
             listOf(GRID_VIDEO, URI_ONLY_VIDEO, AUDIO, IMAGE).forEach { File(Fixture.mediaDir, it).writeBytes(ByteArray(1)) }
         }
@@ -244,6 +251,19 @@ class ClipAppTest {
     }
 
     @Test
+    fun openComic_staysClearOfTheWindowEnd_andFillsTheWindowInFullscreen() {
+        val window = compose.onRoot().getUnclippedBoundsInRoot()
+        click(listItem(COMIC))
+        click(hasContentDescription(COMIC_FULLSCREEN))
+        val fullscreen = compose.onNodeWithTag(COMIC_VIEWER).getUnclippedBoundsInRoot()
+        pressBack()
+        val beside = compose.onNodeWithTag(COMIC_VIEWER).getUnclippedBoundsInRoot()
+
+        assertEquals(window, fullscreen)
+        assertTrue("the viewer ends at ${beside.right} in a window that ends at ${window.right}", beside.right < window.right)
+    }
+
+    @Test
     fun startEditFromFullscreenPlayer_fillsTheWindowWithTheEditor_andBackStepsOutOneLayerAtATime() {
         click(listItem(BROWSER_VIDEO))
         compose.onNodeWithContentDescription(PLAYER_FULLSCREEN).performClick()
@@ -371,7 +391,7 @@ class ClipAppTest {
         val root = compose.activity.window.decorView
         val screen = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { root.draw(Canvas(screen)) }
-        return screen.getPixel(bounds.left.toInt() + 1, bounds.bottom.toInt() - 2)
+        return screen.getPixel(bounds.center.x.toInt(), bounds.bottom.toInt() - 2)
     }
 
     object Fixture {
@@ -482,6 +502,9 @@ class ClipAppTest {
     private companion object {
         const val TIMEOUT_MS = 5_000L
         const val BROWSER_VIDEO = "clip.mp4"
+        const val COMIC = "comic.cbz"
+        const val COMIC_VIEWER = "cbz_reader"
+        const val COMIC_FULLSCREEN = "전체 화면"
         const val MEDIA_DIR = "media"
         const val GRID_VIDEO = "grid-video.mp4"
         const val URI_ONLY_VIDEO = "uri-only.mp4"

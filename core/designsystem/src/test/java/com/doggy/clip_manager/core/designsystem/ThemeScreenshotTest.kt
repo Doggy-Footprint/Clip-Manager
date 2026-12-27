@@ -1,13 +1,19 @@
 package com.doggy.clip_manager.core.designsystem
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -47,7 +53,12 @@ class ThemeScreenshotTest {
                             headlineContent = { Text("Folder") },
                             leadingContent = { Icon(ClipIcons.Folder, contentDescription = null) },
                         )
-                        Button(onClick = {}, modifier = Modifier.padding(16.dp)) { Text("Button") }
+                        HorizontalDivider()
+                        Row(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            Button(onClick = {}) { Text("Button") }
+                            FilterChip(selected = true, onClick = {}, label = { Text("Chip") })
+                            Card { Text("Card", Modifier.padding(16.dp)) }
+                        }
                         EmptyState(icon = ClipIcons.Tag, title = "Empty", body = "Body", actionLabel = "Action", onAction = {})
                     }
                 }
