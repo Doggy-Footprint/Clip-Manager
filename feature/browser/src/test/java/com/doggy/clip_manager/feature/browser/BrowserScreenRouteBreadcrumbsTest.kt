@@ -17,6 +17,8 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -46,7 +48,7 @@ class BrowserScreenRouteBreadcrumbsTest {
     private fun showRoute(root: File) {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(root), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)

@@ -16,6 +16,8 @@ import com.doggy.clip_manager.core.data.operation.FileOperationRepository
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,7 +45,7 @@ class BrowserScreenRouteNamingTest {
     private fun showRoute(dir: File) {
         Shadows.shadowOf(context as Application).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         val archives = ArchiveRepository()
-        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), onlyLocalFiles)
+        val browserViewModel = BrowserViewModel(TestDirFileRepository(dir), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), onlyLocalFiles)
         val operations = OperationViewModel(FileOperationRepository(context, archives), TrashRepository(context, archives) { 0L })
         composeTestRule.setContent {
             BrowserScreenRoute(navigator = RecordingNavigator(), viewModel = browserViewModel, operations = operations)
@@ -70,8 +72,7 @@ class BrowserScreenRouteNamingTest {
         composeTestRule.onNodeWithTag("nameField").performTextReplacement("renamed.mp4")
         composeTestRule.onNodeWithText("확인").performClick()
 
-        composeTestRule.waitRunningMain(5_000) { File(dir, "renamed.mp4").exists() }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitRunningMain(5_000) { shows("renamed.mp4") && !shows("a.mp4") }
         assertFalse(original.exists())
         assertEquals("clip", File(dir, "renamed.mp4").readText())
         composeTestRule.onNodeWithText("renamed.mp4").assertExists()

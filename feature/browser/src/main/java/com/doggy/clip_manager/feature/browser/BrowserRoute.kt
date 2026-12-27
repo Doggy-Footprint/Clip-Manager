@@ -29,13 +29,14 @@ import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 private val ARCHIVE_OPENING_NOTICE_DELAY = 400.milliseconds
 
@@ -58,7 +59,11 @@ fun BrowserScreenRoute(
     val created by operations.created.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
     val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
-    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val favoriteFolders by viewModel.favoriteFolders.collectAsStateWithLifecycle()
+    val favoritePaths by viewModel.favorites.paths.collectAsStateWithLifecycle()
+    val unreadable by viewModel.favorites.unreadable.collectAsStateWithLifecycle()
+    val unreadableText = unreadable?.let { stringResource(R.string.feature_browser_favorite_failed, it.name) }
+    val spaces by viewModel.spaces.collectAsStateWithLifecycle()
     val lostVolume by viewModel.lostVolume.collectAsStateWithLifecycle()
     val lostVolumeText = lostVolume?.let { stringResource(R.string.feature_browser_volume_lost, it.label) }
     val missingFolder by viewModel.missingFolder.collectAsStateWithLifecycle()
@@ -75,8 +80,7 @@ fun BrowserScreenRoute(
 
     val received = navigator.browsing
     LaunchedEffect(received) {
-        val archive = received ?: return@LaunchedEffect
-        viewModel.openReceived(archive)
+        viewModel.openReceived(received ?: return@LaunchedEffect)
         navigator.consumeBrowse()
     }
     LaunchedEffect(permission.granted) {
@@ -105,6 +109,11 @@ fun BrowserScreenRoute(
         val text = missingFolderText ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         viewModel.consumeMissingFolder()
+    }
+    LaunchedEffect(unreadableText) {
+        val text = unreadableText ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.favorites.consumeUnreadable()
     }
     LaunchedEffect(undoableTrash) {
         if (undoableTrash.isEmpty()) return@LaunchedEffect
@@ -136,6 +145,11 @@ fun BrowserScreenRoute(
             uiState = uiState,
             modifier = Modifier.fillMaxSize(),
             playingPath = navigator.openState.video,
+            opened = when (val request = navigator.openState.current) {
+                is OpenRequest.Video -> FileOperationSource.Local(File(request.path))
+                is OpenRequest.File -> request.source
+                is OpenRequest.Image, null -> null
+            },
             compact = compact,
             permissionGranted = permission.granted,
             onRequestPermission = permission::request,
@@ -163,8 +177,8 @@ fun BrowserScreenRoute(
             onPlaceClick = viewModel::goTo,
             scrollMemory = viewModel.scrollMemory,
             nameRequests = viewModel.nameRequests,
-            bookmarks = bookmarks,
-            onToggleBookmark = viewModel::toggleBookmark,
+            favorites = FavoriteControls(favoriteFolders, favoritePaths, viewModel.favorites::set),
+            spaces = spaces,
             onOpenComic = { archive -> navigator.open(OpenRequest.File(archive.source, ViewerKind.CBZ, archive.password)) },
         )
         SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))

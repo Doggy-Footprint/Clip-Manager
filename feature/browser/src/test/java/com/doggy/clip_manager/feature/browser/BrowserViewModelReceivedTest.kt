@@ -9,6 +9,8 @@ import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
+import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.util.awaitRunningMain
 import java.io.File
 import java.io.FileOutputStream
@@ -66,7 +68,7 @@ class BrowserViewModelReceivedTest {
 
     private fun browse(saved: SavedStateHandle = SavedStateHandle()): BrowserViewModel {
         val files = LocalFiles(SourceReader(context, archives)::localFile)
-        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), InMemoryBookmarkStore(), files, saved)
+        val viewModel = BrowserViewModel(TestDirFileRepository(home), archives, InMemoryListingOptionsStore(), TestFileInfoRepository(), TestMediaIdentityRepository(), files, saved)
         viewModels += viewModel
         viewModel.viewModelScope.launch { viewModel.uiState.collect() }
         return viewModel

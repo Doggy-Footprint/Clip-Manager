@@ -22,6 +22,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.doggy.clip_manager.core.model.FileEntry
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.operation.SelectionMark
 import com.doggy.clip_manager.core.ui.MediaThumbnailImage
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
 
@@ -70,6 +71,9 @@ internal fun EntryCell(
             } else {
                 fallback()
             }
+            if (actions.selecting) {
+                SelectionMark(actions.selected, Modifier.align(Alignment.TopEnd).padding(dimensionResource(R.dimen.feature_browser_mark_padding)))
+            }
         }
         Row {
             Text(
@@ -82,6 +86,7 @@ internal fun EntryCell(
                     .weight(1f)
                     .padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding)),
             )
+            if (actions.favorite?.favorite == true) FavoriteMark(Modifier.padding(top = dimensionResource(R.dimen.feature_browser_grid_name_padding)))
             if (actions.playing) {
                 PlayingMark(
                     Modifier
