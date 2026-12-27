@@ -3,6 +3,7 @@ package com.doggy.clip_manager.feature.favorites
 import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -52,14 +53,16 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.test.StandardTestDispatcher
 
 private const val TIMEOUT_MS = 5_000L
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp")
+@OptIn(ExperimentalTestApi::class)
 class FavoritesRouteTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -113,8 +116,11 @@ class FavoritesRouteTest {
 
     private fun select(name: String) = compose.onNodeWithText(name).performTouchInput { longClick() }
 
-    private fun selectAll() =
-        compose.onNode(hasClickAction() and (hasText("전체 선택") or hasContentDescription("전체 선택"))).performClick()
+    private fun selectAll() {
+        val button = hasClickAction() and (hasText("전체 선택") or hasContentDescription("전체 선택"))
+        compose.waitRunningMain(TIMEOUT_MS) { compose.onAllNodes(button).fetchSemanticsNodes().size == 1 }
+        compose.onNode(button).performClick()
+    }
 
     private fun runBarAction(label: String) {
         if (count(label) == 0) compose.onNodeWithContentDescription("더보기").performClick()
