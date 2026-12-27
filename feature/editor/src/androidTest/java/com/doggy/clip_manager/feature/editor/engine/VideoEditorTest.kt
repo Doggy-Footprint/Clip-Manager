@@ -144,7 +144,7 @@ class VideoEditorTest {
         val editor = newEditor()
         val spec = EditSpec(
             inputPath = input.absolutePath,
-            keepRanges = listOf(TimeRange(1_500_000, 3 * SEC), TimeRange(5 * SEC, 10 * SEC)),
+            keepRanges = listOf(TimeRange(1_500_000, 3 * SEC), TimeRange(5_200_000, 10 * SEC)),
             cutMode = CutMode.FAST,
             concatStrategy = strategy,
         )

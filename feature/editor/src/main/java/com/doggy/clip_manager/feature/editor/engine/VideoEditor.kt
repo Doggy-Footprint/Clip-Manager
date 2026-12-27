@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.editor.engine
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import java.io.File
@@ -69,17 +70,13 @@ class VideoEditor(
                         if (cause is EditException) throw cause
                         throw InputNotReadableException("cannot read input: ${spec.inputPath}", cause)
                     }
-                    val baseKeepRanges = keepRangesResult.getOrThrow()
+                    val keepRanges = keepRangesResult.getOrThrow()
                     val effectiveMode = EditPlanner.effectiveCutMode(spec.cutMode, spec.effects)
-                    val keepRanges = if (effectiveMode == CutMode.FAST) {
-                        val keyframes = MediaProbe.videoKeyframesUs(spec.inputPath, probe.videoTrackIndex)
-                        EditPlanner.snapToKeyframes(baseKeepRanges, keyframes)
-                    } else {
-                        baseKeepRanges
-                    }
+                    val losslessCut = if (effectiveMode == CutMode.FAST) planLosslessCut(probe, keepRanges) else null
 
                     val segments = EditPlanner.plan(probe.durationUs, keepRanges, spec.effects).segments
-                    val outputDurationUs = EditPlanner.outputDurationUs(segments)
+                    val outputDurationUs = losslessCut?.let { EditPlanner.outputDurationUs(it.keepRanges) }
+                        ?: EditPlanner.outputDurationUs(segments)
                     val overlays = EditPlanner.normalizeOutputOverlays(outputDurationUs, spec.effects.overlays)
                     val expectedMs = timeModel.expectedMs(effectiveMode, outputDurationUs, probe.width, probe.height)
                     val slowDetector = SlowDetector(expectedMs, startMs)
@@ -87,7 +84,8 @@ class VideoEditor(
                     _state.value = EditState.Running(0f, SlowState.NORMAL)
 
                     tempDir.mkdirs()
-                    outputFile = OutputNaming.outputFileFor(File(spec.inputPath), clock(), zone) { it.exists() }
+                    val extension = (losslessCut?.container ?: CopyContainer.MP4).extension
+                    outputFile = OutputNaming.outputFileFor(File(spec.inputPath), extension, clock(), zone) { it.exists() }
                     val output = outputFile
 
                     val onProgress: suspend (Float) -> Unit = { fraction ->
@@ -95,16 +93,10 @@ class VideoEditor(
                         _state.value = EditState.Running(fraction, slowState)
                     }
 
-                    when (effectiveMode) {
-                        CutMode.FAST -> FastMuxEditor.edit(
-                            spec.inputPath,
-                            keepRanges,
-                            output.path,
-                            tempDir,
-                            spec.concatStrategy,
-                            onProgress,
-                        )
-                        CutMode.PRECISE -> PreciseTransformEditor.edit(
+                    if (losslessCut != null) {
+                        FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, output.path, onProgress)
+                    } else {
+                        PreciseTransformEditor.edit(
                             context,
                             spec.inputPath,
                             segments,
@@ -140,6 +132,21 @@ class VideoEditor(
             }
         }
     }
+
+    private fun planLosslessCut(probe: ProbeResult, keepRanges: List<TimeRange>): LosslessCut {
+        val container = when (val copy = probe.streamCopy()) {
+            is StreamCopy.Possible -> copy.container
+            is StreamCopy.Blocked -> throw UnsupportedStreamCopyException(copy.block)
+        }
+        val scan = MediaProbe.scanVideo(probe.path, probe.video.index)
+        if (scan.framesReordered && !container.writesReorderedFrames(Build.VERSION.SDK_INT)) {
+            throw UnsupportedStreamCopyException(CopyBlock.ReorderedFrames)
+        }
+        val wholeFrames = EditPlanner.extendToWholeFrames(keepRanges, scan.frameTimesUs, probe.durationUs)
+        return LosslessCut(container, EditPlanner.snapToKeyframes(wholeFrames, scan.keyframesUs))
+    }
+
+    private data class LosslessCut(val container: CopyContainer, val keepRanges: List<TimeRange>)
 
     private companion object {
         const val BENCH_TAG = "EditorBench"

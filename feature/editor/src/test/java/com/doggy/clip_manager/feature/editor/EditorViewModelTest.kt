@@ -7,6 +7,7 @@ import android.content.Context
 import com.doggy.clip_manager.feature.editor.engine.CutMode
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
+import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -77,5 +78,49 @@ class EditorViewModelTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         assertTrue(context.getString(R.string.feature_editor_text_default).isNotBlank())
+    }
+
+    @Test
+    fun begin_withARangeFromThePlayer_startsWithThatSelection() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+
+        viewModel.begin("/in.mp4", 10 * SEC, ClipRange(2 * SEC, 6 * SEC))
+
+        assertEquals(TimeRange(2 * SEC, 6 * SEC), viewModel.selection)
+    }
+
+    @Test
+    fun begin_withoutARange_selectsTheWholeClip() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+
+        viewModel.begin("/in.mp4", 10 * SEC, range = null)
+
+        assertEquals(TimeRange(0L, 10 * SEC), viewModel.selection)
+    }
+
+    @Test
+    fun begin_withARangePastTheEnd_isCutToTheClip() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+
+        viewModel.begin("/in.mp4", 10 * SEC, ClipRange(8 * SEC, 30 * SEC))
+
+        assertEquals(TimeRange(8 * SEC, 10 * SEC), viewModel.selection)
+    }
+
+    @Test
+    fun begin_againOnTheSameClip_takesANewRangeButKeepsTheEditWithoutOne() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin("/in.mp4", 10 * SEC)
+        viewModel.addTextOverlay("hello")
+        viewModel.setSelection(1 * SEC, 5 * SEC)
+        viewModel.end()
+
+        viewModel.begin("/in.mp4", 10 * SEC)
+        val reopened = viewModel.selection
+        viewModel.begin("/in.mp4", 10 * SEC, ClipRange(3 * SEC, 4 * SEC))
+
+        assertEquals(TimeRange(1 * SEC, 5 * SEC), reopened)
+        assertEquals(TimeRange(3 * SEC, 4 * SEC), viewModel.selection)
+        assertEquals(1, viewModel.overlays.value.size)
     }
 }
