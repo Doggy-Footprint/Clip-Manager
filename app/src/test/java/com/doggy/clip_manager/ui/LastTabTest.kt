@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.ui
 
 import android.os.Bundle
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -15,6 +16,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -35,6 +37,7 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
+@OptIn(ExperimentalTestApi::class)
 class LastTabTest {
 
     @get:Rule(order = 0)
@@ -44,7 +47,7 @@ class LastTabTest {
     val storage = GrantedStorage()
 
     @get:Rule(order = 2)
-    val compose = createEmptyComposeRule()
+    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
 
     @Inject
     lateinit var settings: AppSettingsRepository
