@@ -92,6 +92,7 @@ internal class QueueNavigator : ExtensionNavigator {
 
     override var openState by mutableStateOf(OpenState())
     override var isFullscreen = false
+        private set
 
     override fun open(request: OpenRequest, queue: List<OpenRequest>) {
         openState = openState.open(request, queue)
