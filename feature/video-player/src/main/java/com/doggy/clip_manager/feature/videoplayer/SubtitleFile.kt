@@ -30,7 +30,7 @@ internal fun ContentResolver.readSubtitleFile(uri: Uri): SubtitleFile {
         return if (subtitles.isEmpty()) SubtitleFileFailure.NO_CUES else SubtitleFile.Loaded("$uri", subtitles)
     } catch (_: IOException) {
         return SubtitleFileFailure.READ_FAILED
-    } catch (_: SecurityException) {
+    } catch (_: RuntimeException) {
         return SubtitleFileFailure.READ_FAILED
     }
 }
