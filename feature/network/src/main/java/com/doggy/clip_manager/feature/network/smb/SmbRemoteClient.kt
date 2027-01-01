@@ -77,12 +77,12 @@ internal class SmbRemoteClient(
     private fun <T> asking(ask: (DiskShare) -> T): T {
         val (share, reused) = shareToAsk()
         return try {
-            naming(otherwise = RemoteFailure.REFUSED) { ask(share) }
+            share.answering { ask(share) }
         } catch (e: RemoteException) {
             if (e.failure !in reconnecting) throw e
             drop(share)
             if (!reused || Thread.currentThread().isInterrupted) throw e
-            naming(otherwise = RemoteFailure.REFUSED) { ask(shareToAsk().first) }
+            shareToAsk().first.let { fresh -> fresh.answering { ask(fresh) } }
         }
     }
 
@@ -104,9 +104,15 @@ internal class SmbRemoteClient(
     }
 }
 
+private inline fun <T> DiskShare.answering(ask: () -> T): T = try {
+    naming(otherwise = RemoteFailure.REFUSED, block = ask)
+} catch (e: RemoteException) {
+    throw if (e.failure == RemoteFailure.REFUSED && !isConnected) RemoteException(RemoteFailure.CONNECTION_LOST) else e
+}
+
 private class SmbRemoteFile(private val file: File, override val sizeBytes: Long) : RemoteFile {
     override fun read(position: Long, into: ByteArray, count: Int): Int =
-        naming(otherwise = RemoteFailure.REFUSED) { file.read(into, position, 0, count) }
+        file.diskShare.answering { file.read(into, position, 0, count) }
 
     override fun close() = file.letGo()
 }

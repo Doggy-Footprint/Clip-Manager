@@ -266,6 +266,23 @@ class SmbRemoteClientTest {
         assertEquals(2, server.connectionsMade)
     }
 
+    private fun waitUntilTheDropIsNoticed() =
+        Thread.getAllStackTraces().keys.filter { it.name.startsWith("Packet Reader") }.forEach { it.join(10_000L) }
+
+    @Test
+    fun `a connection that was dropped while nobody asked is opened again`() {
+        val server = holiday()
+        val client = clientOf(server, limits = briefly)
+        val file = client.open(pathOf("beach.jpg"))
+
+        server.dropConnections()
+        waitUntilTheDropIsNoticed()
+
+        assertEquals(RemoteFailure.CONNECTION_LOST, failureOf { file.read(0L, ByteArray(10), 10) })
+        assertEquals(2, client.list(RemotePath.ROOT).entries.size)
+        assertEquals(2, server.connectionsMade)
+    }
+
     @Test
     fun `failures do not name the server the user or the password`() {
         val server = holiday()
