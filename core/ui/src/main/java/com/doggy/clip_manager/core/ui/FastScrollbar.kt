@@ -39,42 +39,48 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal val SCROLLBAR_LINGER = 1_500.milliseconds
 
-internal data class ShownRow(val index: Int, val top: Int, val height: Int) {
+internal data class ShownRow(val firstItem: Int, val items: Int, val top: Int, val height: Int) {
+    val nextItem: Int get() = firstItem + items
+
     fun partAbove(edge: Int): Float = if (height == 0) 0f else ((edge - top).toFloat() / height).coerceIn(0f, 1f)
 }
 
-internal data class RowWindow(
+internal data class ScrollWindow(
+    val totalItems: Int,
     val columns: Int,
-    val emptySlots: Int,
-    val rows: Int,
-    val rowsAbove: Float,
-    val rowsBelow: Float,
+    val itemsAbove: Float,
+    val itemsBelow: Float,
     val shownRows: List<ShownRow>,
 ) {
-    private val travel: Float get() = rowsAbove + rowsBelow
-    val shownFraction: Float get() = (1f - travel / rows).coerceIn(0f, 1f)
-    val position: Float get() = if (travel == 0f) 0f else rowsAbove / travel
+    private val travel: Float get() = itemsAbove + itemsBelow
+    val shownFraction: Float get() = (1f - travel / totalItems).coerceIn(0f, 1f)
+    val position: Float get() = if (travel == 0f) 0f else itemsAbove / travel
 
     fun placeAt(position: Float): Pair<Int, Int> {
         val place = travel * position
-        val row = place.toInt()
-        val height = (shownRows.firstOrNull { it.index == row } ?: shownRows.last()).height
-        return (row * columns - emptySlots).coerceAtLeast(0) to ((place - row) * height).roundToInt()
+        val item = place.toInt()
+        val row = shownRows.firstOrNull { item in it.firstItem..<it.nextItem } ?: likelyRowOf(item)
+        return row.firstItem to ((place - row.firstItem) / row.items * row.height).roundToInt()
+    }
+
+    private fun likelyRowOf(item: Int): ShownRow {
+        val fullest = shownRows.asReversed().maxBy { it.items }
+        val start = (item - (item - shownRows.last().nextItem).mod(columns)).coerceAtLeast(0)
+        return fullest.copy(firstItem = start, items = columns)
     }
 }
 
-internal fun LazyGridLayoutInfo.rowWindow(): RowWindow? {
+internal fun LazyGridLayoutInfo.scrollWindow(): ScrollWindow? {
     val last = visibleItemsInfo.lastOrNull() ?: return null
-    val shownRows = visibleItemsInfo.groupBy { it.row }.map { (row, items) -> ShownRow(row, items.first().offset.y, items.maxOf { it.size.height }) }
-    val emptySlots = last.row * maxSpan + last.column + last.span - 1 - last.index
-    val rows = (totalItemsCount + emptySlots + maxSpan - 1) / maxSpan
+    val shownRows = visibleItemsInfo.groupBy { it.row }.values.map { items ->
+        ShownRow(items.first().index, items.size, items.first().offset.y, items.maxOf { it.size.height })
+    }
     val end = viewportEndOffset - afterContentPadding
-    return RowWindow(
+    return ScrollWindow(
+        totalItems = totalItemsCount,
         columns = maxSpan,
-        emptySlots = emptySlots,
-        rows = rows,
-        rowsAbove = shownRows.first().index + shownRows.sumOf { it.partAbove(edge = 0).toDouble() }.toFloat(),
-        rowsBelow = rows - 1 - last.row + shownRows.sumOf { 1.0 - it.partAbove(end) }.toFloat(),
+        itemsAbove = shownRows.first().firstItem + shownRows.sumOf { it.items * it.partAbove(edge = 0).toDouble() }.toFloat(),
+        itemsBelow = totalItemsCount - 1 - last.index + shownRows.sumOf { it.items * (1.0 - it.partAbove(end)) }.toFloat(),
         shownRows = shownRows,
     )
 }
@@ -94,7 +100,7 @@ fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
     }
     val canScroll by remember(state) { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
     AnimatedVisibility(lingering && canScroll, modifier = modifier.fillMaxHeight(), enter = fadeIn(), exit = fadeOut()) {
-        val window by remember(state) { derivedStateOf { state.layoutInfo.rowWindow() } }
+        val window by remember(state) { derivedStateOf { state.layoutInfo.scrollWindow() } }
         val shown = window ?: return@AnimatedVisibility
         ScrollThumb(
             shown = shown,
@@ -111,7 +117,7 @@ fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ScrollThumb(shown: RowWindow, position: Float, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+private fun ScrollThumb(shown: ScrollWindow, position: Float, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
     val touchWidth = dimensionResource(R.dimen.core_ui_scrollbar_touch_target)
     val description = stringResource(R.string.core_ui_fast_scroll)
     BoxWithConstraints(Modifier.fillMaxHeight().width(touchWidth)) {
