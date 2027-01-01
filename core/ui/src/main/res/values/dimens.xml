@@ -6,4 +6,7 @@
     <dimen name="core_ui_viewer_top_bar_title_padding_horizontal">8dp</dimen>
     <dimen name="core_ui_viewer_top_bar_badge_spacing">4dp</dimen>
     <dimen name="core_ui_thumbnail_decode_size">96dp</dimen>
+    <dimen name="core_ui_scrollbar_touch_target">48dp</dimen>
+    <dimen name="core_ui_scrollbar_width">8dp</dimen>
+    <dimen name="core_ui_scrollbar_margin">2dp</dimen>
 </resources>
