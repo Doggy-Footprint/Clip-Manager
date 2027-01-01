@@ -11,7 +11,7 @@ internal fun interface ExportMonitor {
 internal data class GifClip(val startMs: Long, val endMs: Long?, val maxSide: Int)
 
 internal interface MediaExporter {
-    fun saveFrame(source: File, positionMs: Long, target: File, monitor: ExportMonitor): ExportStatus
+    fun saveFrame(source: File, positionMs: Long, maxSide: Int, target: File, monitor: ExportMonitor): ExportStatus
 
     fun saveGif(source: File, clip: GifClip, target: File, monitor: ExportMonitor): ExportStatus
 

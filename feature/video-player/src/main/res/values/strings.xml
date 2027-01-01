@@ -82,13 +82,16 @@
     <string name="feature_video_player_export_gif">GIF로 저장</string>
     <string name="feature_video_player_export_mp3">MP3로 저장</string>
     <string name="feature_video_player_export_mp3_summary">소리만 동영상 옆에 저장합니다</string>
+    <string name="feature_video_player_export_scene">장면 저장</string>
+    <string name="feature_video_player_export_scene_summary">지금 화면을 사진으로 동영상 옆에 저장합니다</string>
+    <string name="feature_video_player_export_scene_running">장면 저장 중</string>
     <string name="feature_video_player_export_gif_running">GIF 저장 중</string>
     <string name="feature_video_player_export_mp3_running">MP3 저장 중</string>
     <string name="feature_video_player_export_preparing">준비 중…</string>
     <string name="feature_video_player_export_place">파일 %1$d/%2$d</string>
     <string name="feature_video_player_export_hide">백그라운드에서 계속</string>
     <string name="feature_video_player_export_busy">다른 파일을 저장하고 있습니다. 끝난 뒤에 다시 하세요</string>
-    <string name="feature_video_player_export_channel">GIF와 MP3 저장</string>
+    <string name="feature_video_player_export_channel">GIF, MP3, 장면 저장</string>
     <string name="feature_video_player_export_saved">%1$s 파일을 저장했습니다</string>
     <string name="feature_video_player_export_none">저장할 파일이 없습니다</string>
     <string name="feature_video_player_export_cancelled">취소했습니다</string>

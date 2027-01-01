@@ -10,7 +10,7 @@ class NativeExporterTest {
         val exporter = NativeExporter()
 
         assertThrows(UnsatisfiedLinkError::class.java) {
-            exporter.saveFrame(File("video.mp4"), positionMs = 0, target = File("frame.jpg"), monitor = { true })
+            exporter.saveFrame(File("video.mp4"), positionMs = 0, maxSide = 1_280, target = File("frame.jpg"), monitor = { true })
         }
     }
 }
