@@ -103,6 +103,9 @@ internal fun BrowserScreen(
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
+    var lastTouched by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectionMode) { if (!selectionMode) lastTouched = null }
+    val rangeStart = remember(shown, lastTouched) { shown.indexOfFirst { it.file.path == lastTouched } }
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val stagedMove = operations?.stagedMove?.collectAsStateWithLifecycle()?.value ?: false
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
@@ -117,6 +120,16 @@ internal fun BrowserScreen(
     fun zipRequest(sources: List<FileOperationSource>, parent: File): NameRequest? =
         success?.let { NameRequest.Zip(sources, parent, suggestZipName(it.zipBase(sources, shown, internalLabel), parent)) }
 
+    fun toggle(entry: FileEntry) {
+        operations?.toggle(sourceOf(entry))
+        lastTouched = entry.file.path
+    }
+
+    fun selectUpTo(entry: FileEntry) {
+        operations?.selectAll(selected + shown.rangeBetween(rangeStart, entry).map(::sourceOf))
+        lastTouched = entry.file.path
+    }
+
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
         val local = success?.archive == null
@@ -128,8 +141,9 @@ internal fun BrowserScreen(
             selected = operations != null && selected.contains(source),
             playing = entry.file.absolutePath == playingPath,
             selecting = selectionMode,
-            onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
-            onLongClick = { operations?.beginSelection(source) },
+            onClick = { if (operations != null && selectionMode) toggle(entry) else onEntryClick(entry) },
+            onLongClick = { selectUpTo(entry) },
+            onSelectRange = if (selectionMode && rangeStart >= 0 && shown[rangeStart].file != entry.file) { { selectUpTo(entry) } } else null,
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
