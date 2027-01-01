@@ -30,6 +30,7 @@ internal fun BrowserHeader(
     selectedCount: Int,
     operations: OperationViewModel?,
     onSelectAll: () -> Unit,
+    onInvert: () -> Unit,
     onNavigateUp: () -> Unit,
     onPlaceClick: (Place) -> Unit,
     onOptionsChange: ((ListingOptions) -> Unit)?,
@@ -73,6 +74,7 @@ internal fun BrowserHeader(
                             onExit = { operations.clearSelection() },
                             modifier = Modifier.weight(1f),
                             onSelectAll = if (success != null) onSelectAll else null,
+                            onInvert = if (success != null && !compact) onInvert else null,
                         )
                     }
                 }

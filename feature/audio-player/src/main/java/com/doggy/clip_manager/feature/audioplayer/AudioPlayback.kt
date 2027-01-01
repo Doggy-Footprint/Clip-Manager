@@ -40,13 +40,14 @@ internal class AudioPlayback(
     private val context: Context,
     private val library: TrackLibrary,
     private val voices: VoiceArchives,
-    private val newPlayer: () -> Player,
+    private val newEngine: () -> AudioEngine,
 ) : AudioControls {
     @Inject
     constructor(@ApplicationContext context: Context, library: TrackLibrary, voices: VoiceArchives, sources: SourceReader) :
-        this(context, library, voices, { queuePlayer(context, sources::localFile) })
+        this(context, library, voices, { queuePlayer(context, sources::localFile).asEngine() })
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val sleepTimer = SleepTimer(scope, ::pause)
     private val moves = MutableStateFlow(0)
     private val _state = MutableStateFlow<NowPlaying?>(null)
     private val chosenSubtitle = MutableStateFlow<Subtitle?>(null)
@@ -128,7 +129,7 @@ internal class AudioPlayback(
             player.repeatMode = it.repeat.playerMode
             player.shuffleModeEnabled = it.shuffle
         }
-        player.playWhenReady = false
+        sleepTimer.keepWhileSwitching { player.playWhenReady = false }
         val playable = queue.filterNot { it.isWork }
         player.setMediaItems(playable.map { it.mediaItem() }, playable.indexOf(request), resume?.positionMs ?: C.TIME_UNSET)
         player.prepare()
@@ -181,6 +182,7 @@ internal class AudioPlayback(
 
     fun close() {
         val player = player ?: return
+        sleepTimer.cancel()
         saveCurrent()
         stopFollowing()
         saving?.cancel()
@@ -260,7 +262,7 @@ internal class AudioPlayback(
         player?.setPlaybackSpeed(speed)
     }
 
-    private fun start(): Player = newPlayer().also { player ->
+    private fun start(): Player = newEngine().also(sleepTimer::follow).player.also { player ->
         this.player = player
         player.addListener(events)
         saving = scope.launch {

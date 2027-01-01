@@ -22,9 +22,7 @@ open class ArchiveRepository @Inject constructor() {
             val handler = ArchiveFormats.handlerFor(format)
             untrustedResult {
                 val read = ArchiveListingCache.read(archive, handler, password)
-                val raw = read.entries
-                val safe = raw.filter { it.isSafe() }
-                val hasUnsafe = safe.size != raw.size
+                val (safe, refused) = read.entries.partition { it.refusal() == null }
                 val dirPrefix = ArchivePaths.normalize(path)
                 val direct = LinkedHashMap<String, ArchiveEntry>()
                 for (entry in safe) {
@@ -45,13 +43,13 @@ open class ArchiveRepository @Inject constructor() {
                         ArchiveEntry(childPath, true, 0)
                     }
                 }
-                ArchiveListing(direct.values.toList(), readOnly = read.encrypted || hasUnsafe, failureReason = if (hasUnsafe) ArchiveFailure.UNSAFE_ENTRY else null)
+                ArchiveListing(direct.values.toList(), readOnly = read.encrypted || refused.isNotEmpty(), failureReason = refused.firstOrNull()?.refusal())
             }.getOrElse { e -> ArchiveListing(emptyList(), readOnly = true, failureReason = (e as? ArchiveException)?.failure ?: ArchiveFailure.CORRUPT) }
         }
 
     suspend fun open(archive: File, path: String, password: CharArray? = null): ByteArray =
         withContext(Dispatchers.IO) {
-            if (!ArchivePaths.isSafe(path)) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+            ArchivePaths.refusalOf(path)?.let { throw ArchiveException(it) }
             untrustedResult {
                 handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
             }.getOrElse { e -> throw e as? ArchiveException ?: ArchiveException(ArchiveFailure.CORRUPT) }
@@ -94,7 +92,7 @@ open class ArchiveRepository @Inject constructor() {
         val prefix = ArchivePaths.normalize(path)
         val selected = handler.readEntries(archive, password).filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
         if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
-        if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        selected.firstNotNullOfOrNull { it.refusal() }?.let { throw ArchiveException(it) }
         val meter = meterFor(selected)
         val disk = DiskPaths()
         val folders = mutableListOf<Pair<File, Long?>>()
@@ -116,7 +114,7 @@ open class ArchiveRepository @Inject constructor() {
 
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =
         withContext(Dispatchers.IO) {
-            if (!ArchivePaths.isSafe(path)) return@withContext null
+            if (ArchivePaths.refusalOf(path) != null) return@withContext null
             val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
             untrustedResult {
                 ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
@@ -138,7 +136,7 @@ open class ArchiveRepository @Inject constructor() {
         val handler = handlerOf(archive)
         if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
         val raw = handler.readEntries(archive, null)
-        if (raw.any { !ArchivePaths.isSafe(it.path) }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        raw.firstNotNullOfOrNull { ArchivePaths.refusalOf(it.path) }?.let { throw ArchiveException(it) }
         val tree = LinkedHashMap<String, EntrySource>()
         for (entry in raw) {
             val path = ArchivePaths.normalize(entry.path)
@@ -222,8 +220,8 @@ private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
     }
 }
 
-private fun RawArchiveEntry.isSafe(): Boolean =
-    ArchivePaths.isSafe(path) && (symlinkTarget == null || ArchivePaths.resolveSymlink(path, symlinkTarget) != null)
+private fun RawArchiveEntry.refusal(): ArchiveFailure? = ArchivePaths.refusalOf(path)
+    ?: ArchiveFailure.UNSAFE_ENTRY.takeIf { symlinkTarget != null && ArchivePaths.resolveSymlink(path, symlinkTarget) == null }
 
 private fun <V> LinkedHashMap<String, V>.removeSubtree(root: String) {
     keys.removeAll { ArchivePaths.isUnder(it, root) }
