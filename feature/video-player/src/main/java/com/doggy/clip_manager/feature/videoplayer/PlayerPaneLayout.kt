@@ -56,6 +56,7 @@ internal fun PlayerPaneLayout(
     onAudioTrackChange: (streamIndex: Int) -> Unit = {},
     onSubtitleChange: (SubtitleChoice) -> Unit = {},
     onSubtitleOffsetChange: (offsetMs: Long) -> Unit = {},
+    onSubtitleLookChange: (SubtitleLook.() -> SubtitleLook) -> Unit = {},
     onOpenSubtitleFile: () -> Unit = {},
     onAspectModeChange: (AspectMode) -> Unit = {},
     onSpeedChange: (Float) -> Unit = {},
@@ -111,6 +112,7 @@ internal fun PlayerPaneLayout(
             contentAlignment = Alignment.Center,
         ) {
             val paneWidth = maxWidth
+            val paneHeight = maxHeight
             if (uiState.opened) {
                 videoContent(Modifier.videoFrame(uiState.aspectMode, uiState.videoAspectRatio))
             } else {
@@ -119,7 +121,14 @@ internal fun PlayerPaneLayout(
             }
 
             uiState.subtitleText?.let { text ->
-                SubtitleText(text, uiState.subtitlePlacement(), onLight, Modifier.align(Alignment.BottomCenter))
+                SubtitleText(
+                    text = text,
+                    look = uiState.subtitleLook,
+                    placement = uiState.subtitlePlacement(),
+                    paneHeight = paneHeight,
+                    onLight = onLight,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
             if (uiState.pictureInPicture) return@BoxWithConstraints
 
@@ -190,6 +199,7 @@ internal fun PlayerPaneLayout(
                 onAudioTrackChange = onAudioTrackChange,
                 onSubtitleChange = onSubtitleChange,
                 onSubtitleOffsetChange = onSubtitleOffsetChange,
+                onSubtitleLookChange = onSubtitleLookChange,
                 onOpenSubtitleFile = onOpenSubtitleFile,
                 onAspectModeChange = onAspectModeChange,
                 onSpeedChange = onSpeedChange,

@@ -21,6 +21,7 @@ internal data class FilePlace(val file: TimelineFile, val positionMs: Long)
 internal class TimelinePlayer(
     private val scope: CoroutineScope,
     private val speed: () -> Float,
+    private val sound: SoundFocus,
     private val onFileLeft: (FilePlace) -> Unit,
     private val onFileEntered: () -> Unit,
 ) {
@@ -34,6 +35,8 @@ internal class TimelinePlayer(
         private set
     var isPlaying: Boolean by mutableStateOf(false)
         private set
+    var soundRefused: Boolean by mutableStateOf(false)
+        private set
     var positionMs: Long by mutableLongStateOf(0L)
         private set
     var abRepeat: AbRepeat by mutableStateOf(AbRepeat.Off)
@@ -46,6 +49,16 @@ internal class TimelinePlayer(
     private data class Heading(val target: FilePosition, val mode: SeekMode)
 
     private data class Jump(val atMs: Long, val target: FilePosition)
+
+    init {
+        sound.onEvent = { event ->
+            when (event) {
+                SoundEvent.LOST -> pause()
+                SoundEvent.LOST_FOR_NOW -> fallSilent()
+                SoundEvent.REGAINED -> play()
+            }
+        }
+    }
 
     val file: TimelineFile? get() = timeline.files.getOrNull(fileIndex)
 
@@ -76,6 +89,8 @@ internal class TimelinePlayer(
         display.clear()
         player.release()
         isPlaying = false
+        sound.release()
+        soundRefused = false
         timeline = Timeline()
         fileIndex = 0
         positionMs = 0L
@@ -106,6 +121,7 @@ internal class TimelinePlayer(
     }
 
     fun play() {
+        if (!mayPlay(player)) return
         if (heading != null) {
             isPlaying = true
             return
@@ -115,8 +131,12 @@ internal class TimelinePlayer(
     }
 
     fun pause() {
-        player.pause()
-        isPlaying = false
+        fallSilent()
+        sound.release()
+    }
+
+    fun consumeSoundRefusal() {
+        soundRefused = false
     }
 
     fun togglePlayback() {
@@ -179,6 +199,17 @@ internal class TimelinePlayer(
 
     fun untilNextCheckMs(): Long = if (nextJump()?.isWithin(POSITION_POLL_MS) == true) SHORTEST_POLL_MS else POSITION_POLL_MS
 
+    private fun mayPlay(next: NativePlayer): Boolean {
+        val allowed = next.audioTrack() == null || sound.claim()
+        soundRefused = !allowed
+        return allowed
+    }
+
+    private fun fallSilent() {
+        player.pause()
+        isPlaying = false
+    }
+
     private fun nextJump(): Jump? {
         if (file == null) return null
         val fileEndMs = timeline.startOf(fileIndex + 1)
@@ -233,6 +264,7 @@ internal class TimelinePlayer(
         next.seekTo(arrival.target.positionMs, arrival.mode)
         show(next, ok = true)
         refreshPosition()
+        isPlaying = isPlaying && mayPlay(next)
         if (isPlaying) next.play()
         onFileEntered()
     }

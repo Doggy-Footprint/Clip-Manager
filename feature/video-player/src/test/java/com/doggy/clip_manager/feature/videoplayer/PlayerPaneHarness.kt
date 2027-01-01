@@ -62,6 +62,7 @@ internal class Calls {
     val fileActions = ViewerFileActions(onShare = { shares++ }, onOpenWith = { openWiths++ }, onDelete = { deletes++ })
     val aspectModes = mutableListOf<AspectMode>()
     val speeds = mutableListOf<Float>()
+    val subtitleLooks = mutableListOf<SubtitleLook>()
 }
 
 internal val harnessBaseState = PlayerUiState(
@@ -142,6 +143,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setPlayer(
                     onRepeatModeChange = { calls.repeatModes += it },
                     onAudioTrackChange = { calls.audioTracks += it },
                     onSubtitleChange = { calls.subtitleChoices += it },
+                    onSubtitleLookChange = { edit -> calls.subtitleLooks += state.subtitleLook.edit() },
                     fileMenu = fileMenu,
                     fileActions = if (withFileActions) calls.fileActions else null,
                     onAspectModeChange = { calls.aspectModes += it },

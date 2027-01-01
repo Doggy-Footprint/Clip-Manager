@@ -8,6 +8,7 @@ import com.doggy.clip_manager.core.data.repository.FileRepository
 import com.doggy.clip_manager.core.data.repository.ImageRepository
 import com.doggy.clip_manager.core.data.repository.LocalFileRepository
 import com.doggy.clip_manager.core.data.repository.MediaStoreImageRepository
+import com.doggy.clip_manager.core.data.repository.MediaStoreStoredFileRepository
 import com.doggy.clip_manager.core.data.repository.OfflineRecentPlaybackRepository
 import com.doggy.clip_manager.core.data.repository.RecentPlaybackRepository
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
@@ -19,6 +20,7 @@ import com.doggy.clip_manager.core.data.repository.OfflineFileInfoRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMediaMetadataRepository
 import com.doggy.clip_manager.core.data.repository.OfflineMergeGroupRepository
 import com.doggy.clip_manager.core.data.repository.OfflineTagRepository
+import com.doggy.clip_manager.core.data.repository.StoredFileRepository
 import com.doggy.clip_manager.core.data.repository.TagRepository
 import dagger.Binds
 import dagger.Module
@@ -33,6 +35,9 @@ internal interface DataModule {
 
     @Binds
     fun bindsImageRepository(repository: MediaStoreImageRepository): ImageRepository
+
+    @Binds
+    fun bindsStoredFileRepository(repository: MediaStoreStoredFileRepository): StoredFileRepository
 
     @Binds
     fun bindsRecentPlaybackRepository(repository: OfflineRecentPlaybackRepository): RecentPlaybackRepository
