@@ -167,7 +167,7 @@ class FileOperationRepositoryArchiveStreamingTest {
         repository.copyOrMove(listOf(source), OperationDestination.ArchiveDirectory(archive, ""), policy, move = true).single()
 
     private suspend fun treeOf(archive: File): Set<String> {
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
         return folder.walkTopDown().filter { it != folder }
             .map { it.relativeTo(folder).invariantSeparatorsPath + if (it.isDirectory) "/" else "" }.toSet()
     }

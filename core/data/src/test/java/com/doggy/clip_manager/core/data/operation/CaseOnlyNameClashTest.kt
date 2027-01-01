@@ -87,7 +87,7 @@ class CaseOnlyNameClashTest {
             mapOf(composed to "one".toByteArray(), decomposed to "two".toByteArray()),
         )
 
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(setOf("one", "two"), folder.listFiles().orEmpty().map { it.readText() }.toSet())
     }
