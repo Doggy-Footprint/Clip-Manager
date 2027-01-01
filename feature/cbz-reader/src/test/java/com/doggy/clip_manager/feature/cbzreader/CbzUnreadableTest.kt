@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.model.FileOperationSource

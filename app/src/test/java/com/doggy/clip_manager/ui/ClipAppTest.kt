@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,7 +25,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -58,7 +57,6 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -80,7 +78,6 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
-@OptIn(ExperimentalTestApi::class)
 class ClipAppTest {
 
     @get:Rule(order = 0)
@@ -100,7 +97,7 @@ class ClipAppTest {
     }
 
     @get:Rule(order = 2)
-    val compose = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
+    val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun builtInTabs_switchSideLayerContent() {
