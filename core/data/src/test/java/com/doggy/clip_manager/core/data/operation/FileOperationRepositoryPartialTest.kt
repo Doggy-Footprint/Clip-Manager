@@ -192,4 +192,77 @@ class FileOperationRepositoryPartialTest {
         assertArrayEquals(big.readBytes(), File(destination, "big.bin").readBytes())
         assertEquals(setOf("big.bin", "small.bin"), destination.list().orEmpty().toSet())
     }
+
+    private val byAnotherApp = "saved by another app"
+
+    private suspend fun copyWhileAnotherAppTakesTheName(policy: ConflictPolicy): Pair<OperationOutcome, Map<String, String>> {
+        val source = tempFolder.newFile("clip-$policy.mp4").apply { writeText("incoming") }
+        val destination = tempFolder.newFolder("card-$policy")
+        val taken = File(destination, source.name)
+        val outcome = repository.copyOrMove(
+            listOf(FileOperationSource.Local(source)),
+            OperationDestination.Directory(destination),
+            policy,
+            meter = TransferMeter { if (it.bytesDone > 0) taken.writeText(byAnotherApp) },
+        ).single()
+        return outcome to destination.listFiles().orEmpty().associate { it.name to it.readText() }
+    }
+
+    @Test
+    fun copy_toANameThatAnotherAppTakesMeanwhile_asksInsteadOfOverwriting() = runTest {
+        val (outcome, files) = copyWhileAnotherAppTakesTheName(ConflictPolicy.ASK)
+
+        assertEquals(mapOf("clip-ASK.mp4" to byAnotherApp), files)
+        assertTrue("the copy must ask: $outcome", outcome.conflict)
+    }
+
+    @Test
+    fun copySkippingConflicts_toANameThatAnotherAppTakesMeanwhile_isSkipped() = runTest {
+        val (outcome, files) = copyWhileAnotherAppTakesTheName(ConflictPolicy.SKIP)
+
+        assertEquals(mapOf("clip-SKIP.mp4" to byAnotherApp), files)
+        assertTrue("the copy must be skipped: $outcome", outcome.skipped)
+    }
+
+    @Test
+    fun copyRenamingConflicts_toANameThatAnotherAppTakesMeanwhile_landsUnderTheNextName() = runTest {
+        val (outcome, files) = copyWhileAnotherAppTakesTheName(ConflictPolicy.AUTO_RENAME)
+
+        assertEquals(mapOf("clip-AUTO_RENAME.mp4" to byAnotherApp, "clip-AUTO_RENAME (2).mp4" to "incoming"), files)
+        assertEquals("clip-AUTO_RENAME (2).mp4", outcome.destinationName)
+    }
+
+    @Test
+    fun moveFolder_toANameThatAnotherAppTakesMeanwhile_asksAndKeepsTheSource() = runTest {
+        album("album", 10)
+        val destination = tempFolder.newFolder("card")
+        val acrossVolumes = object : FileOperationRepository(context, archives) {
+            override fun moveWithinVolume(from: File, to: File): Boolean = false
+        }
+        val theirs = File(destination, "album/theirs.txt")
+        val meter = TransferMeter { if (it.bytesDone > 0) theirs.apply { parentFile?.mkdir() }.writeText(byAnotherApp) }
+
+        val outcome = acrossVolumes.copyOrMove(
+            listOf(FileOperationSource.Local(File(tempFolder.root, "album"))),
+            OperationDestination.Directory(destination),
+            move = true,
+            meter = meter,
+        ).single()
+
+        assertTrue("the move must ask: $outcome", outcome.conflict)
+        assertEquals(listOf("theirs.txt"), File(destination, "album").list().orEmpty().toList())
+        assertArrayEquals(payload(10, seed = 0), File(tempFolder.root, "album/clip0.bin").readBytes())
+    }
+
+    @Test
+    fun zip_toANameThatAnotherAppTakesMeanwhile_landsUnderTheNextName() = runTest {
+        val source = tempFolder.newFile("clip.mp4").apply { writeText("incoming") }
+        val target = File(tempFolder.newFolder("out"), "clip.zip")
+
+        val zip = repository.zip(listOf(FileOperationSource.Local(source)), target) { target.writeText(byAnotherApp) }.getOrThrow()
+
+        assertEquals(byAnotherApp, target.readText())
+        assertEquals("clip (2).zip", zip.name)
+        assertEquals(listOf("clip.mp4"), archives.list(zip).entries.map { it.path })
+    }
 }
