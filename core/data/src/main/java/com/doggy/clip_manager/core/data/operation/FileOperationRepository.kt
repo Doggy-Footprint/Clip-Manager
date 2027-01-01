@@ -165,11 +165,11 @@ open class FileOperationRepository @Inject constructor(
     }
 
     private fun pasteEdits(payload: File, targetDir: String, name: String, originals: Originals): List<ArchiveEdit> {
-        if (!payload.isDirectory) return listOf(ArchiveEdit.Paste(targetDir, name, payload)).also { originals.reading(payload) }
-        val base = if (targetDir.isEmpty()) name else "$targetDir/$name"
-        return payload.walkTopDown().onEach { originals.reading(it) }.filter { it.isFile }.map { file ->
-            val path = "$base/${file.relativeTo(payload).invariantSeparatorsPath}"
-            ArchiveEdit.Paste(path.substringBeforeLast('/'), path.substringAfterLast('/'), file)
+        val target = File(targetDir, name)
+        return payload.walkTopDown().map { item ->
+            originals.reading(item)
+            val path = item.movedFrom(payload, target)
+            if (item.isDirectory) ArchiveEdit.PasteFolder(path.invariantSeparatorsPath) else ArchiveEdit.Paste(path.parent.orEmpty(), path.name, item)
         }.toList()
     }
 

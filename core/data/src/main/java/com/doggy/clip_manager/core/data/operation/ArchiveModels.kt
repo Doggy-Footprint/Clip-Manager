@@ -28,5 +28,6 @@ sealed interface ArchiveEdit {
     data class Move(val path: String, val target: String) : ArchiveEdit
     data class Delete(val path: String) : ArchiveEdit
     data class Paste(val targetDir: String, val name: String, val file: File) : ArchiveEdit
+    data class PasteFolder(val path: String) : ArchiveEdit
     data class CreateZip(val paths: List<String>, val target: String) : ArchiveEdit
 }

@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 
 internal const val OPEN_ENTRY_MAX_BYTES = 32 * 1024 * 1024
+private const val FOLDER_IN_THE_WAY = "같은 이름의 폴더에 파일이 들어 있어 덮어쓸 수 없습니다"
 
 open class ArchiveRepository @Inject constructor() {
 
@@ -149,6 +150,7 @@ open class ArchiveRepository @Inject constructor() {
         try {
             handler.reader(archive, null).use { reader ->
                 for (edit in edits) tree.applyEdit(edit, reader, archive, scratch)
+                if (tree.hasAPastedFileInPlaceOfAFolder()) throw UserFacingException(FOLDER_IN_THE_WAY)
                 handler.write(rewritten, tree.map { (path, source) -> source.writable(path, reader, meter) })
             }
             beforeReplace(rewritten, archive)
@@ -213,6 +215,7 @@ private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
             val dir = ArchivePaths.normalize(edit.targetDir)
             this[if (dir.isEmpty()) edit.name else "$dir/${edit.name}"] = EntrySource.Disk(edit.file)
         }
+        is ArchiveEdit.PasteFolder -> this[ArchivePaths.normalize(edit.path)] = EntrySource.Folder
         is ArchiveEdit.CreateZip -> {
             val selected = edit.paths.map(ArchivePaths::normalize).flatMap { root -> keys.filter { ArchivePaths.isUnder(it, root) } }.distinct()
             val nested = File.createTempFile(".clip-nested", ".zip", archive.parentFile).also { scratch += it }
@@ -220,6 +223,15 @@ private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
             this[ArchivePaths.normalize(edit.target)] = EntrySource.Disk(nested)
         }
     }
+}
+
+private fun Map<String, EntrySource>.hasAPastedFileInPlaceOfAFolder(): Boolean {
+    val folders = HashSet<String>()
+    for (path in keys) {
+        var folder = path.substringBeforeLast('/', "")
+        while (folder.isNotEmpty() && folders.add(folder)) folder = folder.substringBeforeLast('/', "")
+    }
+    return any { (path, source) -> source is EntrySource.Disk && path in folders }
 }
 
 private fun RawArchiveEntry.isSafe(): Boolean =
