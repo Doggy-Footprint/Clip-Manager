@@ -126,8 +126,17 @@ class MediaLibraryTest {
             GridSort.SIZE to listOf("City 2.mp4", "beach_10.mp4", "dawn.mp4"),
             GridSort.LENGTH to listOf("City 2.mp4", "beach_10.mp4", "dawn.mp4"),
         )
-        assertEquals(expected, GridSort.entries.associateWith { order(it, descending = true) })
-        assertEquals(expected.mapValues { it.value.reversed() }, GridSort.entries.associateWith { order(it, descending = false) })
+        assertEquals(expected, expected.keys.associateWith { order(it, descending = true) })
+        assertEquals(expected.mapValues { it.value.reversed() }, expected.keys.associateWith { order(it, descending = false) })
+    }
+
+    @Test
+    fun playedSort_startsFromTheOrderOfNamesUntilThePlaybacksAreKnown() {
+        val library = library(dawn to null, beach to null, city to null)
+
+        val orders = listOf(true, false).map { library.cards(GridQuery(sort = SortOrder(GridSort.PLAYED, it))).names() }
+
+        assertEquals(List(2) { listOf("beach_10.mp4", "City 2.mp4", "dawn.mp4") }, orders)
     }
 
     @Test

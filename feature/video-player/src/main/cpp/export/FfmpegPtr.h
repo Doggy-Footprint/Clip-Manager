@@ -10,6 +10,8 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
+#include "../player/PlayableFormats.h"
+
 namespace clip {
 
 template <typename T, void (*Release)(T **)>
@@ -28,8 +30,12 @@ using PacketPtr = std::unique_ptr<AVPacket, ReleasedBy<AVPacket, av_packet_free>
 using ScalerPtr = std::unique_ptr<SwsContext, ScalerRelease>;
 
 inline InputPtr openInput(const std::string &path) {
+    AVDictionary *options = nullptr;
+    if (av_dict_set(&options, "format_whitelist", kPlayableFormats, 0) < 0) return nullptr;
     AVFormatContext *opened = nullptr;
-    if (avformat_open_input(&opened, path.c_str(), nullptr, nullptr) != 0) return nullptr;
+    int result = avformat_open_input(&opened, path.c_str(), nullptr, &options);
+    av_dict_free(&options);
+    if (result != 0) return nullptr;
     InputPtr input(opened);
     return avformat_find_stream_info(opened, nullptr) >= 0 ? std::move(input) : nullptr;
 }

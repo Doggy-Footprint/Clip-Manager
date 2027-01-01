@@ -85,9 +85,12 @@ internal class TrackCovers @Inject constructor(
     private suspend fun replace(fingerprint: String, coverPath: String?) {
         val previous = fileInfo.observe(fingerprint).first().coverPath
         fileInfo.setCover(fingerprint, coverPath)
-        val set = previous?.let { setHolding(File(it)) } ?: return
-        val shared = fileInfo.observeByPath().first().values.any { it.coverPath == previous }
-        if (!shared) withContext(Dispatchers.IO) { set.deleteRecursively() }
+        if (previous == null) return
+        val kept = fileInfo.observeByPath().first().values.mapNotNull { it.coverPath }.distinct()
+        withContext(Dispatchers.IO) {
+            val set = setHolding(File(previous))
+            if (set != null && kept.none { setHolding(File(it))?.canonicalFile == set.canonicalFile }) set.deleteRecursively()
+        }
     }
 
     private suspend fun store(picked: FileOperationSource): File? {
@@ -137,5 +140,9 @@ internal class TrackCovers @Inject constructor(
         }
     }
 
-    private fun setHolding(cover: File): File? = cover.parentFile?.takeIf { it.parentFile == root }
+    private fun setHolding(cover: File): File? = try {
+        cover.parentFile?.takeIf { it.canonicalFile.parentFile == root.canonicalFile }
+    } catch (_: IOException) {
+        null
+    }
 }

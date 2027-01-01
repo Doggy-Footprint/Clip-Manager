@@ -20,8 +20,6 @@
     <dimen name="feature_media_grid_dialog_spacing">8dp</dimen>
     <dimen name="feature_media_grid_rule_width">32dp</dimen>
     <dimen name="feature_media_grid_folder_indent">16dp</dimen>
-    <dimen name="feature_media_grid_scrollbar_width">8dp</dimen>
-    <dimen name="feature_media_grid_scrollbar_margin">2dp</dimen>
     <dimen name="feature_media_grid_row_min_width">300dp</dimen>
     <dimen name="feature_media_grid_played_height">4dp</dimen>
     <dimen name="feature_media_grid_resume_image_width">80dp</dimen>

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.doggy.clip_manager.core.data.operation.userMessageOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,8 +30,13 @@ sealed interface ViewerState<out T> {
 }
 
 suspend fun <T> loadViewerState(load: suspend () -> T): ViewerState<T> = withContext(Dispatchers.IO) {
-    runCatching<ViewerState<T>> { ViewerState.Ready(load()) }
-        .getOrElse { ViewerState.Failed(viewerMessageOf(it)) }
+    try {
+        ViewerState.Ready(load())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        ViewerState.Failed(viewerMessageOf(e))
+    }
 }
 
 private fun viewerMessageOf(error: Throwable): String =
