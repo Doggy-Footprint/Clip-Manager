@@ -197,6 +197,7 @@ private fun GridSort.label(): Int = when (this) {
     GridSort.MODIFIED -> R.string.feature_media_grid_sort_modified
     GridSort.SIZE -> R.string.feature_media_grid_sort_size
     GridSort.LENGTH -> R.string.feature_media_grid_sort_length
+    GridSort.PLAYED -> R.string.feature_media_grid_sort_played
 }
 
 @Composable
@@ -246,13 +247,16 @@ internal fun FilterBar(filter: GridFilter, choices: LabelChoices, compact: Boole
     } else {
         emptyList()
     }
+    val watchStates = WatchState.entries.filter { it in filter.watchStates }.map { state ->
+        ActiveRule("watch-$state", stringResource(state.label())) { it.togglingWatchState(state) }
+    }
     val clear = @Composable {
         TextButton(onClick = { onFilter { it.withoutRules() } }) { Text(stringResource(R.string.feature_media_grid_filter_clear), maxLines = 1) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val start = if (compact) 0.dp else dimensionResource(R.dimen.feature_media_grid_side_padding)
         LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = start), verticalAlignment = Alignment.CenterVertically) {
-            items(untagged + tags + actors, key = { it.key }) { active ->
+            items(watchStates + untagged + tags + actors, key = { it.key }) { active ->
                 InputChip(
                     selected = true,
                     onClick = { onFilter(active.remove) },

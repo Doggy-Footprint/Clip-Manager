@@ -10,7 +10,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.doggy.clip_manager.core.designsystem.R
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,7 +39,7 @@ fun ClipTopAppBar(
         },
         navigationIcon = {
             if (onNavigateUp != null) {
-                IconButton(onClick = onNavigateUp) { Icon(ClipIcons.ArrowBack, contentDescription = null) }
+                IconButton(onClick = onNavigateUp) { Icon(ClipIcons.ArrowBack, contentDescription = stringResource(R.string.clip_navigate_up)) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),

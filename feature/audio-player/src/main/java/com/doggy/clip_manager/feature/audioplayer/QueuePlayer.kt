@@ -46,6 +46,7 @@ internal fun queuePlayer(context: Context, extract: Extract, random: Random = Ra
 @OptIn(UnstableApi::class)
 private class QueueRules(private val player: ExoPlayer, private val random: Random) : Player.Listener {
     private var played: List<String> = emptyList()
+    private var loaded: Set<Any> = emptySet()
 
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
         if (!shuffleModeEnabled) return
@@ -55,11 +56,16 @@ private class QueueRules(private val player: ExoPlayer, private val random: Rand
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
         if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+        val now = timeline.itemUids()
+        val edited = now.any(loaded::contains)
+        loaded = now
+        if (edited) return
         if (player.currentMediaItem?.mediaId != played.lastOrNull()) played = emptyList()
         if (player.shuffleModeEnabled) keepPlayedBeforeCurrent()
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        if (reason == Player.DISCONTINUITY_REASON_REMOVE) return
         val timeline = player.currentTimeline
         val wrapped = oldPosition.mediaItemIndex == timeline.getLastWindowIndex(true) &&
             newPosition.mediaItemIndex == timeline.getFirstWindowIndex(true) &&
@@ -83,7 +89,7 @@ private class QueueRules(private val player: ExoPlayer, private val random: Rand
         val current = player.currentMediaItemIndex
         val ids = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
         val head = played.map(ids::indexOf).filter { it >= 0 && it != current } + current
-        if (timeline.shuffledHead(head.size) != head) shuffleAfter(head)
+        if (timeline.playOrder(shuffled = true).take(head.size).toList() != head) shuffleAfter(head)
     }
 
     private fun shuffleAfter(head: List<Int>) {
@@ -92,10 +98,12 @@ private class QueueRules(private val player: ExoPlayer, private val random: Rand
     }
 }
 
-private fun Timeline.shuffledHead(size: Int): List<Int> =
-    generateSequence(getFirstWindowIndex(true)) { index ->
-        getNextWindowIndex(index, Player.REPEAT_MODE_OFF, true).takeIf { it != C.INDEX_UNSET }
-    }.take(size).toList()
+@OptIn(UnstableApi::class)
+private fun Timeline.itemUids(): Set<Any> = Timeline.Window().let { window -> (0 until windowCount).mapTo(HashSet()) { getWindow(it, window).uid } }
+
+internal fun Timeline.playOrder(shuffled: Boolean): Sequence<Int> = generateSequence(getFirstWindowIndex(shuffled).takeIf { it != C.INDEX_UNSET }) { index ->
+    getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffled).takeIf { it != C.INDEX_UNSET }
+}
 
 @OptIn(UnstableApi::class)
 private class ArchiveAwareSourceFactory(
