@@ -1,30 +1,41 @@
 package com.doggy.clip_manager.feature.trash
 
 import android.os.Environment
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.doggy.clip_manager.core.data.operation.TRASH_RETENTION_DAYS
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
@@ -55,21 +66,9 @@ internal class TrashRailAction @Inject constructor() : RailAction {
     }
 }
 
-internal class TrashDialogHost @Inject constructor() : RootContent {
+internal class TrashRootContent @Inject constructor() : RootContent {
     @Composable
-    override fun Content() {
-        val operations: OperationViewModel = hiltViewModel()
-        val showTrash by operations.showTrash.collectAsStateWithLifecycle()
-        val trashEntries by operations.trashEntries.collectAsStateWithLifecycle()
-        if (showTrash) {
-            TrashDialog(
-                entries = trashEntries,
-                onRestore = operations::restore,
-                onEmpty = operations::emptyTrash,
-                onDismiss = operations::closeTrash,
-            )
-        }
-    }
+    override fun Content() = TrashDialogHost(hiltViewModel())
 }
 
 @Module
@@ -81,32 +80,87 @@ internal interface TrashModule {
 
     @Binds
     @IntoSet
-    fun dialog(host: TrashDialogHost): RootContent
+    fun dialog(content: TrashRootContent): RootContent
 }
 
 @Composable
-fun TrashDialog(
+internal fun TrashDialogHost(
+    operations: OperationViewModel,
+    choice: TrashChoiceViewModel = viewModel { TrashChoiceViewModel() },
+) {
+    val showTrash by operations.showTrash.collectAsStateWithLifecycle()
+    LaunchedEffect(showTrash) { if (!showTrash) choice.clear() }
+    if (!showTrash) return
+    val entries by operations.trashEntries.collectAsStateWithLifecycle()
+    val chosen by choice.ids.collectAsStateWithLifecycle()
+    val busy by operations.busy.collectAsStateWithLifecycle()
+    TrashDialog(
+        entries = entries,
+        chosen = chosen,
+        busy = busy,
+        onChoose = choice::choose,
+        onRestore = operations::restore,
+        onDeleteForever = operations::deleteForever,
+        onEmpty = operations::emptyTrash,
+        onDismiss = operations::closeTrash,
+    )
+}
+
+private enum class Removal { CHOSEN, EVERYTHING }
+
+@Composable
+internal fun TrashDialog(
     entries: List<TrashEntry>,
-    onRestore: (String) -> Unit,
+    chosen: Set<String>,
+    busy: Boolean,
+    onChoose: (Set<String>) -> Unit,
+    onRestore: (List<String>) -> Unit,
+    onDeleteForever: (List<String>) -> Unit,
     onEmpty: () -> Unit,
     onDismiss: () -> Unit,
     now: Long = System.currentTimeMillis(),
 ) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    if (confirming && entries.isNotEmpty()) {
-        EmptyTrashDialog(
-            count = entries.size,
+    val chosenIds = remember(entries, chosen) { entries.map { it.id }.filter { it in chosen } }
+    val listState = rememberLazyListState()
+    var confirming by rememberSaveable { mutableStateOf<Removal?>(null) }
+    val removedCount = when (confirming) {
+        Removal.CHOSEN -> chosenIds.size
+        Removal.EVERYTHING -> entries.size
+        null -> 0
+    }
+    if (removedCount > 0) {
+        val everything = confirming == Removal.EVERYTHING
+        RemovalDialog(
+            title = stringResource(if (everything) R.string.feature_trash_empty_title else R.string.feature_trash_delete_title),
+            action = stringResource(if (everything) R.string.feature_trash_empty else R.string.feature_trash_delete),
+            count = removedCount,
+            enabled = !busy,
             onConfirm = {
-                confirming = false
-                onEmpty()
+                confirming = null
+                if (everything) onEmpty() else onDeleteForever(chosenIds)
             },
-            onDismiss = { confirming = false },
+            onDismiss = { confirming = null },
         )
         return
     }
+    val choose = { ids: Set<String> ->
+        confirming = null
+        onChoose(ids)
+    }
+    val canAct = chosenIds.isNotEmpty() && !busy
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.feature_trash_trash)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.feature_trash_trash), Modifier.weight(1f))
+                if (entries.isNotEmpty()) {
+                    val allChosen = chosenIds.size == entries.size
+                    TextButton(onClick = { choose(if (allChosen) emptySet() else entries.mapTo(mutableSetOf()) { it.id }) }) {
+                        Text(stringResource(if (allChosen) R.string.feature_trash_choose_none else R.string.feature_trash_choose_all))
+                    }
+                }
+            }
+        },
         text = {
             Column {
                 Text(
@@ -116,25 +170,39 @@ fun TrashDialog(
                 if (entries.isEmpty()) {
                     Text(stringResource(R.string.feature_trash_nothing))
                 } else {
-                    LazyColumn(Modifier.fillMaxWidth()) {
-                        items(entries, key = { it.id }) { TrashRow(it, now, onRestore) }
+                    LazyColumn(Modifier.fillMaxWidth(), listState) {
+                        items(entries, key = { it.id }) { entry ->
+                            TrashRow(entry, now, entry.id in chosen) { picked ->
+                                choose(if (picked) chosen + entry.id else chosen - entry.id)
+                            }
+                        }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.feature_trash_close)) } },
+        confirmButton = {
+            FlowRow {
+                DestructiveButton(stringResource(R.string.feature_trash_delete_count, chosenIds.size), enabled = canAct) {
+                    confirming = Removal.CHOSEN
+                }
+                TextButton(onClick = { onRestore(chosenIds) }, enabled = canAct) {
+                    Text(stringResource(R.string.feature_trash_restore, chosenIds.size))
+                }
+            }
+        },
         dismissButton = {
-            TextButton(
-                onClick = { confirming = true },
-                enabled = entries.isNotEmpty(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.feature_trash_empty)) }
+            FlowRow {
+                DestructiveButton(stringResource(R.string.feature_trash_empty), enabled = entries.isNotEmpty() && !busy) {
+                    confirming = Removal.EVERYTHING
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.feature_trash_close)) }
+            }
         },
     )
 }
 
 @Composable
-private fun TrashRow(entry: TrashEntry, now: Long, onRestore: (String) -> Unit) {
+private fun TrashRow(entry: TrashEntry, now: Long, picked: Boolean, onPick: (Boolean) -> Unit) {
     val place = when {
         entry.archiveOrigin != null -> File(entry.archiveOrigin).name
         File(entry.originalParent) == Environment.getExternalStorageDirectory() -> stringResource(R.string.feature_trash_internal_storage)
@@ -142,25 +210,40 @@ private fun TrashRow(entry: TrashEntry, now: Long, onRestore: (String) -> Unit) 
     }
     val daysLeft = (TRASH_RETENTION_DAYS - TimeUnit.MILLISECONDS.toDays(now - entry.deletedAtMillis)).coerceAtLeast(0).toInt()
     val left = if (daysLeft == 0) stringResource(R.string.feature_trash_today) else stringResource(R.string.feature_trash_days_left, daysLeft)
+    val size = entry.sizeBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
     ListItem(
-        headlineContent = { Text(entry.name, maxLines = 2, overflow = TextOverflow.MiddleEllipsis) },
-        supportingContent = { Text(stringResource(R.string.feature_trash_details, place, left)) },
-        trailingContent = { TextButton(onClick = { onRestore(entry.id) }) { Text(stringResource(R.string.feature_trash_restore)) } },
+        headlineContent = { Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                if (size == null) {
+                    stringResource(R.string.feature_trash_details, place, left)
+                } else {
+                    stringResource(R.string.feature_trash_details_with_size, place, size, left)
+                },
+            )
+        },
+        leadingContent = { Checkbox(checked = picked, onCheckedChange = null) },
+        modifier = Modifier.toggleable(value = picked, role = Role.Checkbox, onValueChange = onPick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
 @Composable
-private fun EmptyTrashDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun RemovalDialog(title: String, action: String, count: Int, enabled: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.feature_trash_empty_title)) },
-        text = { Text(stringResource(R.string.feature_trash_empty_body, count)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text(stringResource(R.string.feature_trash_empty))
-            }
-        },
+        title = { Text(title) },
+        text = { Text(stringResource(R.string.feature_trash_removal_body, count)) },
+        confirmButton = { DestructiveButton(action, enabled, onConfirm) },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.feature_trash_cancel)) } },
     )
+}
+
+@Composable
+private fun DestructiveButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) { Text(label) }
 }

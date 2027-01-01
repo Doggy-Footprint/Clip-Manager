@@ -5,15 +5,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import com.doggy.clip_manager.core.testing.compose.createComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.TrashEntry
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,75 +28,173 @@ class TrashDialogTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val entries = listOf(
-        TrashEntry(id = "id-1", name = "one.txt", originalParent = "/storage/one", archiveOrigin = null, deletedAtMillis = 1L),
-        TrashEntry(id = "id-2", name = "two.txt", originalParent = "/storage/two", archiveOrigin = null, deletedAtMillis = 2L),
-    )
+    private val one = TrashEntry(id = "id-1", name = "one.txt", originalParent = "/storage/one", archiveOrigin = null, deletedAtMillis = 1L)
+    private val two = TrashEntry(id = "id-2", name = "two.txt", originalParent = "/storage/two", archiveOrigin = null, deletedAtMillis = 2L)
+    private val three = TrashEntry(id = "id-3", name = "three.txt", originalParent = "/storage/three", archiveOrigin = null, deletedAtMillis = 3L)
+
+    private var entries by mutableStateOf(listOf(one, two, three))
+    private var chosen by mutableStateOf(emptySet<String>())
+    private var busy by mutableStateOf(false)
+    private val restored = mutableListOf<List<String>>()
+    private val deleted = mutableListOf<List<String>>()
+    private var emptied = 0
+
+    private fun show(now: Long = System.currentTimeMillis()) = composeTestRule.setContent {
+        TrashDialog(
+            entries = entries,
+            chosen = chosen,
+            busy = busy,
+            onChoose = { chosen = it },
+            onRestore = { restored += it },
+            onDeleteForever = { deleted += it },
+            onEmpty = { emptied++ },
+            onDismiss = {},
+            now = now,
+        )
+    }
+
+    private fun node(text: String) = composeTestRule.onNodeWithText(text)
+
+    private fun tap(text: String) {
+        node(text).performClick()
+    }
 
     @Test
-    fun restoreButton_invokesOnRestoreWithTheEntryId() {
-        val singleEntry = listOf(entries[0])
-        var restoredId: String? = null
-        composeTestRule.setContent {
-            TrashDialog(entries = singleEntry, onRestore = { restoredId = it }, onEmpty = {}, onDismiss = {})
-        }
+    fun restore_bringsBackTheChosenItemsOnly() {
+        show()
+        node("복원 (0)").assertIsNotEnabled()
 
-        composeTestRule.onNodeWithText("one.txt").assertExists()
-        composeTestRule.onNodeWithText("복원").performClick()
+        tap("one.txt")
+        tap("two.txt")
+        tap("three.txt")
+        tap("two.txt")
+        node("one.txt").assertIsOn()
+        node("two.txt").assertIsOff()
+        tap("복원 (2)")
 
-        assertEquals("id-1", restoredId)
+        assertEquals(listOf(listOf("id-1", "id-3")), restored)
+    }
+
+    @Test
+    fun chooseAll_choosesEveryItemAndThenNone() {
+        show()
+        tap("two.txt")
+
+        tap("전체 선택")
+        listOf("one.txt", "two.txt", "three.txt").forEach { node(it).assertIsOn() }
+        node("복원 (3)").assertIsEnabled()
+
+        tap("전체 해제")
+        listOf("one.txt", "two.txt", "three.txt").forEach { node(it).assertIsOff() }
+        node("복원 (0)").assertIsNotEnabled()
+    }
+
+    @Test
+    fun permanentDelete_asksOnceWithTheCountAndKeepsTheChoiceWhenCancelled() {
+        show()
+        node("영구 삭제 (0)").assertIsNotEnabled()
+        tap("one.txt")
+        tap("three.txt")
+
+        tap("영구 삭제 (2)")
+        node("2개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertIsDisplayed()
+        tap("취소")
+        assertEquals(emptyList<List<String>>(), deleted)
+
+        tap("영구 삭제 (2)")
+        tap("영구 삭제")
+        assertEquals(listOf(listOf("id-1", "id-3")), deleted)
+        node("one.txt").assertIsDisplayed()
+    }
+
+    @Test
+    fun itemsThatLeaveTheList_leaveTheChoiceToo() {
+        show()
+        tap("전체 선택")
+
+        entries = listOf(two)
+        tap("복원 (1)")
+
+        assertEquals(listOf(listOf("id-2")), restored)
+    }
+
+    @Test
+    fun aQuestionAboutItemsThatAllLeft_doesNotComeBackForTheNextChoice() {
+        show()
+        tap("one.txt")
+        tap("영구 삭제 (1)")
+
+        entries = listOf(two)
+        tap("two.txt")
+
+        node("영구 삭제 (1)").assertIsEnabled()
+        node("1개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertDoesNotExist()
+    }
+
+    @Test
+    fun whileWorkRuns_nothingCanBeRestoredOrDeleted() {
+        show()
+        tap("one.txt")
+
+        busy = true
+        listOf("복원 (1)", "영구 삭제 (1)", "비우기").forEach { node(it).assertIsNotEnabled() }
+
+        busy = false
+        listOf("복원 (1)", "영구 삭제 (1)", "비우기").forEach { node(it).assertIsEnabled() }
+
+        tap("영구 삭제 (1)")
+        busy = true
+        node("영구 삭제").assertIsNotEnabled()
     }
 
     @Test
     fun saysHowLongTrashIsKept_withAndWithoutEntries() {
-        var shown by mutableStateOf(entries)
-        composeTestRule.setContent {
-            TrashDialog(entries = shown, onRestore = {}, onEmpty = {}, onDismiss = {})
-        }
+        show()
 
-        composeTestRule.onNodeWithText("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
-        shown = emptyList()
-        composeTestRule.onNodeWithText("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
+        node("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
+        entries = emptyList()
+        node("휴지통의 항목은 7일 후 자동으로 지워집니다").assertIsDisplayed()
     }
 
     @Test
-    fun emptyButton_invokesOnEmpty() {
-        var emptied = false
-        composeTestRule.setContent {
-            TrashDialog(entries = entries, onRestore = {}, onEmpty = { emptied = true }, onDismiss = {})
-        }
+    fun emptyButton_asksAboutEveryItemWhateverIsChosen() {
+        show()
+        tap("one.txt")
 
-        composeTestRule.onNodeWithText("비우기").performClick()
-        assertFalse(emptied)
-        composeTestRule.onNodeWithText("2개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("취소").performClick()
-        composeTestRule.onNodeWithText("one.txt").assertIsDisplayed()
+        tap("비우기")
+        assertEquals(0, emptied)
+        node("3개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertIsDisplayed()
+        tap("취소")
+        node("one.txt").assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("비우기").performClick()
-        composeTestRule.onNodeWithText("비우기").performClick()
+        tap("비우기")
+        tap("비우기")
 
-        assertTrue(emptied)
+        assertEquals(1, emptied)
+        assertEquals(emptyList<List<String>>(), deleted)
     }
 
     @Test
-    fun anEmptyTrash_cannotBeEmptied() {
-        composeTestRule.setContent { TrashDialog(entries = emptyList(), onRestore = {}, onEmpty = {}, onDismiss = {}) }
+    fun anEmptyTrash_offersNothingToChooseOrRemove() {
+        entries = emptyList()
+        show()
 
-        composeTestRule.onNodeWithText("비우기").assertIsNotEnabled()
+        node("전체 선택").assertDoesNotExist()
+        listOf("복원 (0)", "영구 삭제 (0)", "비우기").forEach { node(it).assertIsNotEnabled() }
     }
 
     @Test
-    fun everyItem_saysWhereItWasAndHowLongItIsKept() {
+    fun everyItem_saysWhereItWasItsSizeAndHowLongItIsKept() {
         val now = TimeUnit.DAYS.toMillis(100)
-        val shown = listOf(
-            entries[0].copy(deletedAtMillis = now - TimeUnit.HOURS.toMillis(3)),
-            entries[0].copy(id = "id-3", originalParent = Environment.getExternalStorageDirectory().path, deletedAtMillis = now - TimeUnit.DAYS.toMillis(2)),
-            entries[1].copy(deletedAtMillis = now - TimeUnit.DAYS.toMillis(7) - 1, archiveOrigin = "/storage/books/book.zip"),
+        entries = listOf(
+            one.copy(deletedAtMillis = now - TimeUnit.HOURS.toMillis(3), sizeBytes = 3_200_000),
+            two.copy(originalParent = Environment.getExternalStorageDirectory().path, deletedAtMillis = now - TimeUnit.DAYS.toMillis(2), sizeBytes = 0),
+            three.copy(deletedAtMillis = now - TimeUnit.DAYS.toMillis(7) - 1, archiveOrigin = "/storage/books/book.zip"),
         )
-        composeTestRule.setContent { TrashDialog(entries = shown, onRestore = {}, onEmpty = {}, onDismiss = {}, now = now) }
+        show(now)
 
-        composeTestRule.onNodeWithText("one · 7일 남음").assertIsDisplayed()
-        composeTestRule.onNodeWithText("내장 저장소 · 5일 남음").assertIsDisplayed()
-        composeTestRule.onNodeWithText("book.zip · 오늘 지워짐").assertIsDisplayed()
+        node("one · 3.2 MB · 7일 남음").assertIsDisplayed()
+        node("내장 저장소 · 0 B · 5일 남음").assertIsDisplayed()
+        node("book.zip · 오늘 지워짐").assertIsDisplayed()
     }
 }

@@ -3,13 +3,19 @@
     <string name="feature_trash_retention">휴지통의 항목은 %1$d일 후 자동으로 지워집니다</string>
     <string name="feature_trash_nothing">휴지통이 비어 있습니다</string>
     <string name="feature_trash_details">%1$s · %2$s</string>
+    <string name="feature_trash_details_with_size">%1$s · %2$s · %3$s</string>
     <string name="feature_trash_days_left">%1$d일 남음</string>
     <string name="feature_trash_today">오늘 지워짐</string>
-    <string name="feature_trash_restore">복원</string>
+    <string name="feature_trash_restore">복원 (%1$d)</string>
+    <string name="feature_trash_choose_all">전체 선택</string>
+    <string name="feature_trash_choose_none">전체 해제</string>
+    <string name="feature_trash_delete_count">영구 삭제 (%1$d)</string>
+    <string name="feature_trash_delete">영구 삭제</string>
+    <string name="feature_trash_delete_title">영구 삭제할까요?</string>
     <string name="feature_trash_empty">비우기</string>
     <string name="feature_trash_close">닫기</string>
     <string name="feature_trash_cancel">취소</string>
     <string name="feature_trash_empty_title">휴지통을 비울까요?</string>
-    <string name="feature_trash_empty_body">%1$d개를 완전히 지웁니다. 되돌릴 수 없습니다.</string>
+    <string name="feature_trash_removal_body">%1$d개를 완전히 지웁니다. 되돌릴 수 없습니다.</string>
     <string name="feature_trash_internal_storage">내장 저장소</string>
 </resources>
