@@ -48,6 +48,7 @@ class GridSettingsTest {
         mediaEntry("b.mp4", path = "/storage/emulated/0/Movies/trip/b.mp4"),
         mediaEntry("c.mp4", path = "/storage/ABCD-1234/DCIM/c.mp4"),
         mediaEntry("song.mp3", MediaKind.AUDIO, path = "/storage/emulated/0/Music/song.mp3"),
+        mediaEntry("photo.jpg", MediaKind.IMAGE, path = "/storage/emulated/0/Pictures/photo.jpg"),
     )
 
     private fun stored(): MediaGridSettings = runBlocking { backend.settings.settings.first() }
@@ -96,7 +97,7 @@ class GridSettingsTest {
     @Test
     fun severalFolders_areChosenForOneTabAndTakenBack() {
         show()
-        composeTestRule.onAllNodesWithText("모든 폴더").assertCountEquals(2)
+        composeTestRule.onAllNodesWithText("모든 폴더").assertCountEquals(3)
         composeTestRule.onAllNodesWithText("고르기").onFirst().performClick()
         awaitFolders()
 
@@ -119,13 +120,27 @@ class GridSettingsTest {
     }
 
     @Test
+    fun imageTab_hasItsOwnFolders() {
+        show()
+
+        composeTestRule.onAllNodesWithText("고르기").onLast().performClick()
+        awaitFolders()
+        composeTestRule.onAllNodesWithText("trip").assertCountEquals(0)
+        folder("Pictures").performClick()
+        composeTestRule.onNodeWithText("확인").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(mapOf(MediaKind.IMAGE to setOf("/storage/emulated/0/Pictures")), stored().folders)
+    }
+
+    @Test
     fun cancel_keepsTheChosenFolders() {
         runBlocking { backend.settings.update { it.copy(folders = mapOf(MediaKind.AUDIO to setOf("/storage/emulated/0/Gone"))) } }
         show()
         composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("Gone").fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNodeWithText("Gone").assertIsDisplayed()
 
-        composeTestRule.onAllNodesWithText("고르기").onLast().performClick()
+        composeTestRule.onAllNodesWithText("고르기")[1].performClick()
         awaitFolders()
         folder("Gone").assertIsOn().performClick()
         folder("내장 저장소").performClick()

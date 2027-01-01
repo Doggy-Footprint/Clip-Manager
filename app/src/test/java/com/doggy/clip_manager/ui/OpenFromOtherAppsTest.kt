@@ -23,6 +23,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -80,6 +81,32 @@ class OpenFromOtherAppsTest {
         launch(view(notes, "text/plain"))
 
         shows("hello from a chat app")
+    }
+
+    @Test
+    fun attachmentFromAnAppThatAnswersNoQueries_opensInTheTextViewer() {
+        val notes = SharedFilesProvider.share("notes.txt", "text/plain", "hello from a bare provider".toByteArray(), answersQueries = false)
+
+        launch(view(notes, "text/plain"))
+
+        shows("hello from a bare provider")
+    }
+
+    @Test
+    fun attachmentThatDoesNotArrive_doesNotBlockTheNextOne() {
+        val arrival = CountDownLatch(1)
+        val stuck = SharedFilesProvider.share("stuck.txt", "text/plain", "stuck attachment".toByteArray(), opensAfter = arrival)
+        val next = SharedFilesProvider.share("next.txt", "text/plain", "next attachment".toByteArray())
+        val activity = launch(view(stuck, "text/plain"))
+        compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.filesOpened }
+        try {
+            activity.newIntent(view(next, "text/plain"))
+
+            shows("next attachment")
+        } finally {
+            arrival.countDown()
+            compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.namesRead }
+        }
     }
 
     @Test

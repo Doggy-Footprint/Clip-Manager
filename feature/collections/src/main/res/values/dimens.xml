@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="feature_collections_row_min_width">270dp</dimen>
+    <dimen name="feature_collections_row_picture_size">48dp</dimen>
+    <dimen name="feature_collections_tile_padding">4dp</dimen>
+    <dimen name="feature_collections_tile_icon_size">32dp</dimen>
+    <dimen name="feature_collections_grid_side_padding">4dp</dimen>
+    <dimen name="feature_collections_chip_spacing">8dp</dimen>
+    <dimen name="feature_collections_chips_padding">8dp</dimen>
+    <dimen name="feature_collections_header_padding">8dp</dimen>
+    <dimen name="feature_collections_notice_padding">8dp</dimen>
+    <dimen name="feature_collections_detail_spacing">8dp</dimen>
+</resources>
