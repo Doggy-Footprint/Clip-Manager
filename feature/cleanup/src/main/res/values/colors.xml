@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="feature_cleanup_blue_light">#FF257DE0</color>
+    <color name="feature_cleanup_blue_dark">#FF338CED</color>
+    <color name="feature_cleanup_orange_light">#FFF47230</color>
+    <color name="feature_cleanup_orange_dark">#FFE76624</color>
+    <color name="feature_cleanup_aqua_light">#FF00B894</color>
+    <color name="feature_cleanup_aqua_dark">#FF00A888</color>
+    <color name="feature_cleanup_yellow_light">#FFF2A600</color>
+    <color name="feature_cleanup_yellow_dark">#FFD28E05</color>
+    <color name="feature_cleanup_magenta_light">#FFEE7FAC</color>
+    <color name="feature_cleanup_magenta_dark">#FFE24D8B</color>
+    <color name="feature_cleanup_grey_light">#FF6F7979</color>
+    <color name="feature_cleanup_grey_dark">#FF889392</color>
+</resources>
