@@ -148,6 +148,21 @@ class OperationViewModelTrashTest {
     }
 
     @Test
+    fun deleteForever_ofATrashCopiedToACard_deletesTheListedItem_andListsTheCopyWithoutAComplaint() {
+        openTrashOf("a.txt")
+        val cardTrash = File(mountCard(), ".clip_trash").also { trashDir.copyRecursively(it) }
+        val id = viewModel.trashEntries.value.single().id
+
+        viewModel.deleteForever(listOf(id))
+        awaitIdle()
+
+        assertFalse(File(trashDir, id).exists())
+        assertEquals("a.txt", File(cardTrash, id).readText())
+        assertEquals(listOf("a.txt"), listedNames())
+        assertNull(viewModel.shellMessage.value)
+    }
+
+    @Test
     fun deleteForever_whenAnEntryCannotBeDeleted_keepsItListedAndCountsIt() {
         val folder = tempFolder.newFolder("stuck").apply { File(this, "inside.txt").writeText("inside") }
         viewModel.delete(listOf(FileOperationSource.Local(folder)))
