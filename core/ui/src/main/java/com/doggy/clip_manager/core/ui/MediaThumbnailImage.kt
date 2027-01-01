@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
-import kotlinx.coroutines.CancellationException
 import java.io.File
 
 @Composable
@@ -27,13 +26,7 @@ fun MediaThumbnailImage(
     val sizePx = with(LocalDensity.current) { dimensionResource(R.dimen.core_ui_thumbnail_decode_size).roundToPx() }
     var thumbnail: Bitmap? by remember(file.path) { mutableStateOf(null) }
     LaunchedEffect(file.path, sizePx, loader) {
-        thumbnail = try {
-            loader.load(file, sizePx)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+        thumbnail = loader.load(file, sizePx)
     }
     val bitmap = thumbnail
     if (bitmap != null) {
