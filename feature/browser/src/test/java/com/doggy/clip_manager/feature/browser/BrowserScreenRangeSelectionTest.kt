@@ -192,6 +192,42 @@ class BrowserScreenRangeSelectionTest {
     }
 
     @Test
+    fun invert_swapsTheSelectionAndBack() {
+        show()
+        longPress("b")
+        tap("d")
+
+        tap("반전")
+        assertEquals(listOf("a", "c", "e"), selected())
+
+        tap("반전")
+        assertEquals(listOf("b", "d"), selected())
+    }
+
+    @Test
+    fun invertingAFullSelection_leavesNothingSelectedInSelectionMode() {
+        show()
+        longPress("b")
+        tap("전체 선택")
+
+        tap("반전")
+
+        assertEquals(emptyList<String>(), selected())
+        composeTestRule.onNodeWithText("선택 해제 (0)").assertIsDisplayed()
+    }
+
+    @Test
+    fun invert_inSearchResults_takesOnlyTheOtherResults() {
+        search = FolderSearch("x", results = files("x1", "x2", "x3"), complete = true)
+        show()
+        longPress("x2")
+
+        tap("반전")
+
+        assertEquals(listOf("x1", "x3"), selected())
+    }
+
+    @Test
     fun outsideSelectionMode_theItemMenuOffersNoRange() {
         show()
 

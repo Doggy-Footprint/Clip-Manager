@@ -83,7 +83,7 @@ class BrowserScreenFastScrollTest {
 
     private fun menuButtonBesideTheBar(): Int? {
         val bar = composeTestRule.onNodeWithContentDescription(BAR).assertIsDisplayed().getUnclippedBoundsInRoot()
-        return menuButtons().fetchSemanticsNodes().indices.firstOrNull { index ->
+        return menuButtons().fetchSemanticsNodes().indices.lastOrNull { index ->
             menuButtons()[index].getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 in bar.top..bar.bottom }
         }
     }
@@ -91,8 +91,9 @@ class BrowserScreenFastScrollTest {
     private fun openTheMenuBesideTheBar() {
         val beside = generateSequence { scrollAndStop() }.take(20).firstNotNullOf { menuButtonBesideTheBar() }
 
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.onNodeWithContentDescription(BAR).assertIsDisplayed()
         menuButtons()[beside].performClick()
-        composeTestRule.mainClock.advanceTimeBy(500)
 
         composeTestRule.onNodeWithText("정보").assertExists()
     }

@@ -214,6 +214,7 @@ internal fun BrowserScreen(
             selectedCount = selected.size,
             operations = operations,
             onSelectAll = { operations?.selectAll(shown.map(::sourceOf)) },
+            onInvert = { operations?.selectAll(shown.map(::sourceOf).filterNot(selected::contains)) },
             onNavigateUp = onNavigateUp,
             onPlaceClick = onPlaceClick,
             onOptionsChange = onOptionsChange,
