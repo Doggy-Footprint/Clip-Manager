@@ -280,28 +280,30 @@ class ArchiveRepositoryEditTest {
     fun edit_sevenZ_keepsTheAttributesAndTimesOfTheOtherEntries() = runTest {
         val archive = tempFolder.newFile("project.7z").also { file ->
             SevenZOutputFile(file).use { sevenZ ->
-                listOf("locked.txt", "drop.txt").forEach { path ->
+                listOf("locked.txt", "folder", "drop.txt").forEach { path ->
                     val entry = SevenZArchiveEntry().apply {
                         name = path
+                        isDirectory = path == "folder"
                         creationDate = Date(NEW_YEAR_2020)
                         lastModifiedDate = Date(NEW_YEAR_2020 + 1_000)
                         accessDate = Date(NEW_YEAR_2020 + 2_000)
+                        hasWindowsAttributes = true
                         windowsAttributes = WINDOWS_READ_ONLY.toInt()
                     }
                     sevenZ.putArchiveEntry(entry)
-                    sevenZ.write(path.toByteArray())
+                    if (path != "folder") sevenZ.write(path.toByteArray())
                     sevenZ.closeArchiveEntry()
                 }
             }
         }
-        val before = sevenZFactsOf(archive)
 
         repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
 
-        assertEquals(before - "drop.txt", sevenZFactsOf(archive))
+        val facts = listOf(NEW_YEAR_2020, NEW_YEAR_2020 + 1_000, NEW_YEAR_2020 + 2_000, true, WINDOWS_READ_ONLY.toInt())
+        assertEquals(mapOf("locked.txt" to facts, "folder" to facts), sevenZFactsOf(archive))
     }
 
     private fun sevenZFactsOf(archive: File): Map<String, List<Any>> = SevenZFile.builder().setFile(archive).get().use { sevenZ ->
-        sevenZ.entries.associate { it.name to listOf(it.hasCreationDate, it.hasAccessDate, it.lastModifiedDate, it.windowsAttributes) }
+        sevenZ.entries.associate { it.name to listOf(it.creationDate.time, it.lastModifiedDate.time, it.accessDate.time, it.hasWindowsAttributes, it.windowsAttributes) }
     }
 }
