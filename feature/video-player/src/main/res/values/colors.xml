@@ -8,4 +8,8 @@
     <color name="feature_video_player_ab_range">#FF64D8CB</color>
     <color name="feature_video_player_favorite">#FFFF4D5E</color>
     <color name="feature_video_player_subtitle_shadow">#FF000000</color>
+    <color name="feature_video_player_subtitle_yellow">#FFFFE24D</color>
+    <color name="feature_video_player_subtitle_green">#FFB4F07A</color>
+    <color name="feature_video_player_subtitle_sky">#FF8FE3FF</color>
+    <color name="feature_video_player_subtitle_preview">#FF5B6A72</color>
 </resources>

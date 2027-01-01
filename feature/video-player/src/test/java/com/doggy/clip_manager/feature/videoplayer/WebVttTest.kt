@@ -89,6 +89,28 @@ class WebVttTest {
         assertEquals("Bold & italic colour\nkaraoke tail end <3>", track.textAt(2_000))
     }
 
+    private fun shown(line: String): String? = vtt("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n$line\n").textAt(2_000)
+
+    @Test
+    fun numericReferences_areShownAsTheirLetters() {
+        assertEquals("It's 3 o'clock", shown("It&#39;s 3 o&#x27;clock"))
+        assertEquals("가나 가", shown("&#44032;&#45208; &#XAC00;"))
+        assertEquals("\uD83D\uDE00", shown("&#x1F600;"))
+        assertEquals("<i>", shown("&#60;i&#62;"))
+    }
+
+    @Test
+    fun aNumberThatIsNoLetter_staysAsWritten() {
+        listOf("&#0;", "&#xD83D;", "&#x110000;", "&#99999999999999999999;", "&#;", "&#x;", "&#39").forEach { written ->
+            assertEquals("a $written b", shown("a $written b"))
+        }
+    }
+
+    @Test
+    fun aReferenceThatSpellsAnotherReference_isDecodedOnce() {
+        assertEquals("&#39;", shown("&amp;#39;"))
+    }
+
     @Test
     fun crLfAndByteOrderMark_readLikePlainText() {
         val text = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n첫 줄\n둘째 줄\n"

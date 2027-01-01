@@ -82,6 +82,7 @@ internal fun BrowserScreen(
     onRevealed: () -> Unit = {},
     search: FolderSearch? = null,
     onSearchChange: ((String?) -> Unit)? = null,
+    onSearchFiltersChange: ((SearchFilters) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
@@ -94,7 +95,7 @@ internal fun BrowserScreen(
     val shown = search?.results ?: success?.entries.orEmpty()
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
-    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query).toString()
+    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query, search?.filters).toString()
     var selectionPlace by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(place) {
         if (selectionPlace != place) operations?.leaveScreen()
@@ -103,6 +104,9 @@ internal fun BrowserScreen(
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
+    var lastTouched by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectionMode) { if (!selectionMode) lastTouched = null }
+    val rangeStart = remember(shown, lastTouched) { shown.indexOfFirst { it.file.path == lastTouched } }
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val stagedMove = operations?.stagedMove?.collectAsStateWithLifecycle()?.value ?: false
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
@@ -117,6 +121,16 @@ internal fun BrowserScreen(
     fun zipRequest(sources: List<FileOperationSource>, parent: File): NameRequest? =
         success?.let { NameRequest.Zip(sources, parent, suggestZipName(it.zipBase(sources, shown, internalLabel), parent)) }
 
+    fun toggle(entry: FileEntry) {
+        operations?.toggle(sourceOf(entry))
+        lastTouched = entry.file.path
+    }
+
+    fun selectUpTo(entry: FileEntry) {
+        operations?.selectAll(selected + shown.rangeBetween(rangeStart, entry).map(::sourceOf))
+        lastTouched = entry.file.path
+    }
+
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
         val local = success?.archive == null
@@ -128,8 +142,9 @@ internal fun BrowserScreen(
             selected = operations != null && selected.contains(source),
             playing = entry.file.absolutePath == playingPath,
             selecting = selectionMode,
-            onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
-            onLongClick = { operations?.beginSelection(source) },
+            onClick = { if (operations != null && selectionMode) toggle(entry) else onEntryClick(entry) },
+            onLongClick = { selectUpTo(entry) },
+            onSelectRange = if (selectionMode && rangeStart >= 0 && shown[rangeStart].file != entry.file) { { selectUpTo(entry) } } else null,
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
@@ -202,6 +217,7 @@ internal fun BrowserScreen(
             onOpenComic = onOpenComic,
             search = search,
             onSearchChange = onSearchChange,
+            onSearchFiltersChange = onSearchFiltersChange,
             favorites = favorites,
         )
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -218,8 +234,14 @@ internal fun BrowserScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
-                    EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
+                search != null && shown.isEmpty() -> if (search.complete && search.asksForSomething) {
+                    val filtered = search.filters.active
+                    EmptyState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(if (filtered) R.string.feature_browser_filter_empty else R.string.feature_browser_search_empty),
+                        actionLabel = stringResource(R.string.feature_browser_filter_clear).takeIf { filtered },
+                        onAction = onSearchFiltersChange?.let { change -> { change(SearchFilters()) } },
+                    )
                 }
                 shown.isEmpty() -> Column(Modifier.padding(listPadding)) {
                     storageHeader?.invoke()

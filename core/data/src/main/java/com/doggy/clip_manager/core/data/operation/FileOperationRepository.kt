@@ -171,8 +171,12 @@ open class FileOperationRepository @Inject constructor(
         }.toList()
     }
 
-    suspend fun rename(file: File, newName: String): NameChange = withContext(Dispatchers.IO) {
-        when (val parsed = parseEntryName(newName)) {
+    suspend fun rename(file: File, newName: String): NameChange = renameParsed(file, parseEntryName(newName))
+
+    suspend fun renameExactly(file: File, name: String): NameChange = renameParsed(file, parseExactName(name))
+
+    private suspend fun renameParsed(file: File, parsed: ParsedName): NameChange = withContext(Dispatchers.IO) {
+        when (parsed) {
             is ParsedName.Invalid -> NameChange.InvalidName(parsed.reason)
             is ParsedName.Valid -> renameInPlace(file, parsed.name)
         }

@@ -166,6 +166,74 @@ class FileOperationRepositoryNamingTest {
     }
 
     @Test
+    fun renameExactly_keepsTheSpacesAroundTheName() = runTest {
+        val dir = tempFolder.newFolder("exact-spaces")
+        val source = File(dir, "file_001.txt").apply { writeText("a") }
+
+        val result = repository.renameExactly(source, " a.txt ")
+
+        assertEquals(NameChange.Done(File(dir, " a.txt ")), result)
+        assertEquals(listOf(" a.txt "), dir.list()?.toList())
+        assertEquals("a", File(dir, " a.txt ").readText())
+    }
+
+    @Test
+    fun renameExactly_isRefusedOnlyWhenThatVeryNameIsTaken() = runTest {
+        val dir = tempFolder.newFolder("exact-taken")
+        File(dir, "a.txt").writeText("trimmed neighbour")
+        val first = File(dir, "file_001.txt").apply { writeText("first") }
+        val second = File(dir, "file_002.txt").apply { writeText("second") }
+
+        assertEquals(NameChange.Done(File(dir, " a.txt")), repository.renameExactly(first, " a.txt"))
+        assertEquals(NameChange.AlreadyExists, repository.renameExactly(second, " a.txt"))
+
+        assertEquals(
+            mapOf("a.txt" to "trimmed neighbour", " a.txt" to "first", "file_002.txt" to "second"),
+            dir.listFiles().orEmpty().associate { it.name to it.readText() },
+        )
+    }
+
+    @Test
+    fun renameExactly_changingOnlyCase_isAllowed() = runTest {
+        val dir = tempFolder.newFolder("exact-case")
+        val source = File(dir, " clip.mp4").apply { writeText("a") }
+
+        assertEquals(NameChange.Done(File(dir, " Clip.mp4")), repository.renameExactly(source, " Clip.mp4"))
+        assertEquals(listOf(" Clip.mp4"), dir.list()?.toList())
+    }
+
+    @Test
+    fun renameExactly_toANameThatCouldLeaveTheFolder_isRefusedAndKeepsTheFile() = runTest {
+        val dir = tempFolder.newFolder("exact-invalid")
+        val source = File(dir, "a.txt").apply { writeText("a") }
+        val cases = mapOf(
+            "" to InvalidNameReason.EMPTY,
+            "." to InvalidNameReason.RESERVED,
+            ".." to InvalidNameReason.RESERVED,
+            "../a.txt" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "/a.txt" to InvalidNameReason.ILLEGAL_CHARACTER,
+            "a\u0000b" to InvalidNameReason.ILLEGAL_CHARACTER,
+        )
+
+        val results = cases.keys.associateWith { repository.renameExactly(source, it) }
+
+        assertEquals(cases.mapValues { NameChange.InvalidName(it.value) }, results)
+        assertEquals(listOf("a.txt"), dir.list()?.toList())
+    }
+
+    @Test
+    fun renameExactly_movesItsMediaIdentity() = runTest {
+        val identities = RecordingIdentity()
+        val tracked = FileOperationRepository(context, ArchiveRepository(), identities)
+        val dir = tempFolder.newFolder("exact-identity")
+        val source = File(dir, "file_001.txt").apply { writeText("v") }
+
+        tracked.renameExactly(source, " a.txt")
+
+        assertEquals(listOf(source.path to File(dir, " a.txt").path), identities.moves)
+    }
+
+    @Test
     fun createFolder_makesAnEmptyFolderInTheParent() = runTest {
         val dir = tempFolder.newFolder("create")
 
