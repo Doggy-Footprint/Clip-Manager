@@ -3,8 +3,10 @@ package com.doggy.clip_manager.core.data.operation
 import org.apache.commons.compress.MemoryLimitException
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.tar.TarConstants
 import java.io.Closeable
 import java.io.FilterInputStream
+import java.io.IOException
 import java.io.InputStream
 
 private const val MAX_HEADER_BYTES = 256L * 1024
@@ -33,10 +35,16 @@ internal class TarWalker(input: InputStream) : Closeable {
         }
     }
 
+    fun holdsMoreThanZeros(): Boolean = try {
+        source.holdsMoreThanZeros()
+    } catch (e: IOException) {
+        true
+    }
+
     override fun close() = tar.close()
 }
 
-private class ShallowTarStream(input: InputStream) : TarArchiveInputStream(input) {
+private class ShallowTarStream(input: InputStream) : TarArchiveInputStream(input, TarConstants.DEFAULT_RCDSIZE) {
     private var nestedHeaders = 0
 
     override fun getNextEntry(): TarArchiveEntry? {
@@ -64,7 +72,7 @@ private class HeaderLimitedStream(input: InputStream) : FilterInputStream(input)
 
     override fun read(): Int = super.read().also { if (it >= 0) spend(1) }
 
-    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also(::spend)
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) spend(it) }
 
     private fun spend(bytes: Int) {
         left -= bytes

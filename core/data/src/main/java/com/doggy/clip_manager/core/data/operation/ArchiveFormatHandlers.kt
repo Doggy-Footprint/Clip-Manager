@@ -30,6 +30,8 @@ internal data class RawArchiveEntry(
     val tarPlace: TarPlace? = null,
 )
 
+internal class RawListing(val entries: List<RawArchiveEntry>, val holdsMore: Boolean)
+
 internal class EntryOrigin(val entry: RawArchiveEntry, val reader: ArchiveEntryReader)
 
 internal sealed interface WritableArchiveEntry {
@@ -93,6 +95,7 @@ internal object ArchiveFormats {
 
 internal interface ArchiveFormatHandler {
     suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry>
+    suspend fun readListing(archive: File, password: CharArray?): RawListing = RawListing(readEntries(archive, password), holdsMore = false)
     fun isEncrypted(archive: File): Boolean
     fun reader(archive: File, password: CharArray?): ArchiveEntryReader
     suspend fun write(target: File, entries: List<WritableArchiveEntry>)

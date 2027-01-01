@@ -144,7 +144,9 @@ open class ArchiveRepository @Inject constructor() {
     private suspend fun replaceWithEdited(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
         val handler = handlerOf(archive)
         if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-        val raw = handler.readEntries(archive, null)
+        val listing = handler.readListing(archive, null)
+        if (listing.holdsMore) throw ArchiveException(ArchiveFailure.CORRUPT)
+        val raw = listing.entries
         raw.firstNotNullOfOrNull { ArchivePaths.refusalOf(it.path) }?.let { throw ArchiveException(it) }
         val tree = LinkedHashMap<String, EntrySource>()
         for (entry in raw) {

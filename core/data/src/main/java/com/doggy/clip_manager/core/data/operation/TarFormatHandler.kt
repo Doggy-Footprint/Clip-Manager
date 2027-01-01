@@ -17,7 +17,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.zip.GZIPInputStream
 
 internal enum class TarCompression { NONE, GZIP, XZ }
 
@@ -26,7 +25,7 @@ internal class TarFormatHandler(private val compression: TarCompression) : Archi
         val base = BufferedInputStream(FileInputStream(archive).stoppedBy(job))
         return when (compression) {
             TarCompression.NONE -> base
-            TarCompression.GZIP -> GZIPInputStream(base, DEFAULT_BUFFER_SIZE)
+            TarCompression.GZIP -> GzipPartsStream(base)
             TarCompression.XZ -> XZCompressorInputStream(base, true, lzmaMemoryLimitKb())
         }
     }
@@ -40,9 +39,13 @@ internal class TarFormatHandler(private val compression: TarCompression) : Archi
         }
     }
 
-    override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> = try {
-        TarWalker(input(archive, currentCoroutineContext().job)).use { tar ->
-            TarListing().apply { generateSequence(tar::next).forEach(::add) }.entries()
+    override suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry> = readListing(archive, password).entries
+
+    override suspend fun readListing(archive: File, password: CharArray?): RawListing = try {
+        val input = input(archive, currentCoroutineContext().job)
+        TarWalker(BufferedInputStream(input)).use { tar ->
+            val entries = TarListing().apply { generateSequence(tar::next).forEach(::add) }.entries()
+            RawListing(entries, holdsMore = tar.holdsMoreThanZeros() || input is GzipPartsStream && input.holdsMore)
         }
     } catch (e: ArchiveException) {
         throw e
@@ -101,6 +104,7 @@ private suspend fun TarArchiveOutputStream.putOriginal(entry: WritableArchiveEnt
     val linkedPath = if (entry.isHardLink) pathOfContent[place.content] else null
     val position = if (entry.isHardLink && linkedPath == null) place.content ?: place.header else place.header
     val header = reader.headerAt(position)
+    if (header.isSparse) throw ArchiveException(ArchiveFailure.SPARSE_FILE)
     header.name = if (header.isDirectory) "${entry.path}/" else entry.path
     linkedPath?.let { header.linkName = it }
     putArchiveEntry(header)
