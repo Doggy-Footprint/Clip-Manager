@@ -67,11 +67,11 @@ class SourceReader @Inject constructor(
 
     private suspend fun cached(key: String, name: String, write: suspend (File) -> Unit): File {
         val folder = File(cacheDir, digestOf(key)).apply { mkdirs() }
-        val target = File(folder, onDiskName(name))
+        val target = File(folder, shortened(onDiskName(name)))
         if (target.exists()) return target
         withPartial(folder) { partial ->
             write(partial)
-            partial.renameTo(target)
+            if (!partial.renameTo(target)) throw UserFacingException("파일을 열 수 없습니다")
         }
         return target
     }
