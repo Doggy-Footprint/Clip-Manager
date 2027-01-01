@@ -6,7 +6,7 @@ on:
     branches: [master]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -51,6 +51,9 @@ jobs:
       - name: Worktree file sync tests
         run: python3 -I -m unittest discover -s scripts/worktree -p 'test_*.py'
 
+      - name: Thread dump tool tests
+        run: python3 -I -m unittest discover -s scripts/ci -p 'test_*.py'
+
       - name: Screenshot verify mode is committed
         run: scripts/check-screenshot-config.sh
 
@@ -94,7 +97,13 @@ jobs:
             robolectric-
 
       - name: Unit and screenshot tests
-        run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+        timeout-minutes: 30
+        env:
+          FIRST_DUMP_AFTER_SECONDS: 900
+          SECONDS_BETWEEN_DUMPS: 240
+        run: |
+          python3 -I scripts/ci/with_thread_dumps.py "$FIRST_DUMP_AFTER_SECONDS" "$SECONDS_BETWEEN_DUMPS" build/thread-dumps \
+            ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
 
       - name: Samba for the SMB tests
         id: samba
@@ -105,6 +114,7 @@ jobs:
 
       - name: SMB tests against Samba
         if: ${{ !cancelled() && steps.samba.outcome == 'success' }}
+        timeout-minutes: 8
         run: scripts/test-smb.sh
 
       - name: Name the Robolectric jar set
@@ -132,4 +142,5 @@ jobs:
           path: |
             **/build/outputs/roborazzi/
             **/build/reports/tests/
+            build/thread-dumps/
           if-no-files-found: ignore
