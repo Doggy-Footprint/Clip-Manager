@@ -174,9 +174,10 @@ class TrashRepository @Inject constructor(
     }
 
     private fun copyThenDelete(source: File, payload: File) {
+        if (!source.exists()) throw NoSuchFileException(source)
         val originals = Originals()
         writingTrash {
-            source.walkTopDown().forEach { item ->
+            source.walkTopDown().onFail { _, e -> throw e }.forEach { item ->
                 val copy = File(payload, item.relativeTo(source).path)
                 originals.reading(item)
                 if (item.isDirectory) Files.createDirectories(copy.toPath()) else item.copyTo(copy)

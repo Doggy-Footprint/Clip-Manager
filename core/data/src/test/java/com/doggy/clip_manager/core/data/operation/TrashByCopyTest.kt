@@ -73,6 +73,25 @@ class TrashByCopyTest {
     }
 
     @Test
+    fun aFolderThatCannotBeReadWhole_staysAndNothingIsListed() = runTest {
+        val folder = tempFolder.newFolder("album")
+        File(folder, "a.jpg").writeText("a")
+        val closed = File(folder, "closed").apply { mkdir() }
+        File(closed, "b.jpg").writeText("b")
+        closed.setReadable(false)
+
+        val outcome = try {
+            delete(FileOfAnotherVolume(folder))
+        } finally {
+            closed.setReadable(true)
+        }
+
+        assertTrue("$outcome", outcome is TrashOutcome.Failed)
+        assertEquals(setOf("a.jpg", "closed/b.jpg"), folder.walk().filter { it.isFile }.map { it.relativeTo(folder).path }.toSet())
+        assertTrue(repository.list().isEmpty())
+    }
+
+    @Test
     fun aFileThatArrivesDuringTheCopy_staysWhereItIs() = runTest {
         val folder = tempFolder.newFolder("album")
         File(folder, "a.jpg").writeText("a")
