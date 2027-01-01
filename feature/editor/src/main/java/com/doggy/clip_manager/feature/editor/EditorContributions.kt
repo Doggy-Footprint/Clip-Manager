@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -24,18 +26,23 @@ import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.TakeoverMode
 import com.doggy.clip_manager.core.extension.VideoEditor
+import com.doggy.clip_manager.feature.editor.engine.PendingOutputs
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @UnstableApi
 internal class EditorTakeover @Inject constructor(private val imagePicker: ImagePicker) : LayerTakeover {
     @Composable
     override fun mode(): TakeoverMode {
         val editor: EditorViewModel = hiltViewModel()
+        val context = LocalContext.current.applicationContext
+        LaunchedEffect(context) { withContext(Dispatchers.IO) { PendingOutputs.discardLeftovers(context) } }
         return when {
             !editor.editing -> TakeoverMode.OFF
             editor.fullscreen -> TakeoverMode.WINDOW

@@ -134,6 +134,20 @@ class LosslessCutTest {
     }
 
     @Test
+    fun aCutThatIsStillBeingWritten_hasNoFileThatLooksFinished() {
+        var whileWriting = emptyList<String>()
+        ShadowRecordingMuxer.beforeStop = { whileWriting = folder.root.list().orEmpty().filterNot { it.startsWith(".") } }
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 1)),
+        )
+
+        val completed = cut("clip.mp4", TimeRange(0L, SEC)) as EditState.Completed
+
+        assertEquals(listOf("clip.mp4"), whileWriting)
+        assertEquals(setOf("clip.mp4", File(completed.outputPath).name), folder.root.list().orEmpty().toSet())
+    }
+
+    @Test
     @Config(sdk = [24])
     fun reorderedFramesOnTheReleaseWhoseWriterRejectsThem_failWithTheReason() {
         ShadowSampleExtractor.tracks = listOf(FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), reorderedFrames()))
