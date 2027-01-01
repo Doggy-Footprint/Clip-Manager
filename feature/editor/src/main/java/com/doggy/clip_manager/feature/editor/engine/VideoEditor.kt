@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.editor.engine
 
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
@@ -63,7 +64,6 @@ class VideoEditor(
             coroutineJob = scope.launch {
                 val startMs = clock()
                 val tempDir = File(context.cacheDir, "editor_job_$id")
-                var outputFile: File? = null
                 try {
                     ensureActive()
                     val probe = probeResult.getOrElse { cause ->
@@ -84,47 +84,47 @@ class VideoEditor(
                     _state.value = EditState.Running(0f, SlowState.NORMAL)
 
                     tempDir.mkdirs()
+                    val input = File(spec.inputPath)
                     val extension = (losslessCut?.container ?: CopyContainer.MP4).extension
-                    outputFile = OutputNaming.outputFileFor(File(spec.inputPath), extension, clock(), zone) { it.exists() }
-                    val output = outputFile
 
                     val onProgress: suspend (Float) -> Unit = { fraction ->
                         val slowState = slowDetector.onProgress(clock(), fraction)
                         _state.value = EditState.Running(fraction, slowState)
                     }
 
-                    if (losslessCut != null) {
-                        FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, output.path, onProgress)
-                    } else {
-                        PreciseTransformEditor.edit(
-                            context,
-                            spec.inputPath,
-                            segments,
-                            spec.effects.frameLayout,
-                            probe.width,
-                            probe.height,
-                            overlays,
-                            output.path,
-                            tempDir,
-                            spec.concatStrategy,
-                            timeModel,
-                            onProgress,
-                        )
+                    val output = PendingOutputs.use(context, input.parentFile) { pending ->
+                        if (losslessCut != null) {
+                            FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, pending.path, onProgress)
+                        } else {
+                            PreciseTransformEditor.edit(
+                                context,
+                                spec.inputPath,
+                                segments,
+                                spec.effects.frameLayout,
+                                probe.width,
+                                probe.height,
+                                overlays,
+                                pending.path,
+                                tempDir,
+                                spec.concatStrategy,
+                                timeModel,
+                                onProgress,
+                            )
+                        }
+                        ensureActive()
+                        saveAsNewFile(pending) { OutputNaming.outputFileFor(input, extension, startMs, zone) { it.exists() } }
                     }
-                    ensureActive()
 
                     val elapsedMs = clock() - startMs
                     timeModel.record(effectiveMode, outputDurationUs, probe.width, probe.height, elapsedMs)
                     Log.i(BENCH_TAG, "strategy=${spec.concatStrategy} mode=$effectiveMode elapsedMs=$elapsedMs")
+                    MediaScannerConnection.scanFile(context, arrayOf(output.path), null, null)
                     _state.value = EditState.Completed(output.path, elapsedMs)
                 } catch (e: CancellationException) {
-                    outputFile?.delete()
                     _state.value = EditState.Cancelled
                 } catch (e: EditException) {
-                    outputFile?.delete()
                     _state.value = EditState.Failed(e)
                 } catch (e: Exception) {
-                    outputFile?.delete()
                     _state.value = EditState.Failed(EncodingFailedException(e))
                 } finally {
                     tempDir.deleteRecursively()
