@@ -13,10 +13,15 @@ internal enum class GridSort(val startsDescending: Boolean) {
     MODIFIED(true),
     SIZE(true),
     LENGTH(true),
+    PLAYED(true),
     ;
 
     companion object {
-        fun offeredFor(kind: MediaKind): List<GridSort> = if (kind == MediaKind.IMAGE) entries - LENGTH else entries
+        fun offeredFor(kind: MediaKind): List<GridSort> = when (kind) {
+            MediaKind.VIDEO -> entries
+            MediaKind.AUDIO -> entries - PLAYED
+            MediaKind.IMAGE -> entries - LENGTH - PLAYED
+        }
     }
 }
 
@@ -40,14 +45,18 @@ internal data class GridFilter(
     val tagRules: Map<Long, LabelRule> = emptyMap(),
     val actorRules: Map<Long, LabelRule> = emptyMap(),
     val untaggedOnly: Boolean = false,
+    val watchStates: Set<WatchState> = emptySet(),
 ) {
-    val ruleCount: Int get() = tagRules.size + actorRules.size + if (untaggedOnly) 1 else 0
+    val ruleCount: Int get() = tagRules.size + actorRules.size + watchStates.size + if (untaggedOnly) 1 else 0
 
     fun togglingTag(id: Long, rule: LabelRule): GridFilter = copy(tagRules = tagRules.toggling(id, rule), untaggedOnly = false)
 
     fun togglingActor(id: Long, rule: LabelRule): GridFilter = copy(actorRules = actorRules.toggling(id, rule))
 
     fun togglingUntagged(): GridFilter = copy(untaggedOnly = !untaggedOnly, tagRules = emptyMap())
+
+    fun togglingWatchState(state: WatchState): GridFilter =
+        copy(watchStates = if (state in watchStates) watchStates - state else watchStates + state)
 
     fun withoutRules(): GridFilter = GridFilter(search = search)
 
@@ -67,13 +76,14 @@ internal data class GridQuery(
 
 private val WORD_GAP = Regex("[\\s\\p{Z}]+")
 
-internal fun List<MediaCard>.matching(filter: GridFilter): List<MediaCard> {
+internal fun List<MediaCard>.matching(filter: GridFilter, played: Map<String, Played> = emptyMap()): List<MediaCard> {
     val words = filter.search.orEmpty().split(WORD_GAP).map(::matchKeyOf).filter { it.isNotEmpty() }
     if (words.isEmpty() && filter.ruleCount == 0) return this
     val tags = RuleSet(filter.tagRules)
     val actors = RuleSet(filter.actorRules)
     return filter { card ->
         (!filter.untaggedOnly || card.tags.isEmpty()) &&
+            (filter.watchStates.isEmpty() || played[card.entry.uri].watchState in filter.watchStates) &&
             tags.accepts(card.tags) { it.id } &&
             actors.accepts(card.actors) { it.id } &&
             words.all { it in card.searchKey }

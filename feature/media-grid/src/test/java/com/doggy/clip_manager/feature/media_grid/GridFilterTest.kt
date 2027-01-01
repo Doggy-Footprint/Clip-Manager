@@ -58,6 +58,7 @@ class GridFilterTest {
         assertEquals(SortOrder(GridSort.SIZE, descending = true), byVotes.choosing(GridSort.NAME).choosing(GridSort.SIZE))
         assertEquals(SortOrder(GridSort.NAME, descending = false), SortOrder.startingFor(MediaKind.IMAGE))
         assertEquals(SortOrder(GridSort.NAME, descending = false), SortOrder.startingFor(MediaKind.AUDIO))
+        assertEquals(listOf(MediaKind.VIDEO), MediaKind.entries.filter { GridSort.PLAYED in GridSort.offeredFor(it) })
     }
 
     @Test

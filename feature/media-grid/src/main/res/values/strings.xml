@@ -27,6 +27,10 @@
     <string name="feature_media_grid_sort_modified">수정일</string>
     <string name="feature_media_grid_sort_size">크기</string>
     <string name="feature_media_grid_sort_length">길이</string>
+    <string name="feature_media_grid_sort_played">최근 재생</string>
+    <string name="feature_media_grid_unwatched">안 본 영상</string>
+    <string name="feature_media_grid_started">보던 영상</string>
+    <string name="feature_media_grid_finished">다 본 영상</string>
     <string name="feature_media_grid_filter">필터</string>
     <string name="feature_media_grid_filter_active">필터 %1$d개 적용 중</string>
     <string name="feature_media_grid_filter_clear">모두 해제</string>

@@ -125,6 +125,7 @@ class MediaLibraryTest {
             GridSort.MODIFIED to listOf("beach_10.mp4", "dawn.mp4", "City 2.mp4"),
             GridSort.SIZE to listOf("City 2.mp4", "beach_10.mp4", "dawn.mp4"),
             GridSort.LENGTH to listOf("City 2.mp4", "beach_10.mp4", "dawn.mp4"),
+            GridSort.PLAYED to listOf("beach_10.mp4", "City 2.mp4", "dawn.mp4"),
         )
         assertEquals(expected, GridSort.entries.associateWith { order(it, descending = true) })
         assertEquals(expected.mapValues { it.value.reversed() }, GridSort.entries.associateWith { order(it, descending = false) })

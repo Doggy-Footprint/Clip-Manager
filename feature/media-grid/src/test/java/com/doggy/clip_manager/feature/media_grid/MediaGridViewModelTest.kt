@@ -28,6 +28,8 @@ class MediaGridViewModelTest {
     private val dawn = mediaEntry("dawn.mp4", modifiedSeconds = 9, sizeBytes = 10)
     private val song = mediaEntry("song.mp3", MediaKind.AUDIO)
 
+    private fun watchable(name: String) = mediaEntry(name, lengthMs = 100_000)
+
     private suspend fun MediaGridViewModel.shown(
         kind: MediaKind = MediaKind.VIDEO,
         until: (MediaGridUiState.Success) -> Boolean = { true },
@@ -92,6 +94,43 @@ class MediaGridViewModelTest {
         val later = backend.viewModel()
         assertEquals(listOf("dawn.mp4", "city.mp4", "beach.mp4"), later.shown().names())
         assertEquals(SortOrder(GridSort.NAME), later.shown(MediaKind.AUDIO).query.sort)
+    }
+
+    @Test
+    fun lastPlayedOrder_followsEachPlayback_andKeepsUnplayedVideosAtTheEnd() = runTest {
+        val backend = GridBackend(watchable("a.mp4"), watchable("b.mp4"), watchable("c.mp4"), mediaEntry("unknown length.mp4"))
+        backend.played(watchable("b.mp4"), positionMs = 30_000, atMs = 1)
+        backend.played(watchable("c.mp4"), positionMs = 2_000, atMs = 2)
+        backend.played(mediaEntry("unknown length.mp4"), positionMs = 30_000, atMs = 3)
+        val viewModel = backend.viewModel()
+
+        viewModel.chooseSort(MediaKind.VIDEO, GridSort.PLAYED)
+        assertEquals(listOf("c.mp4", "b.mp4", "a.mp4", "unknown length.mp4"), viewModel.shown { it.query.sort.key == GridSort.PLAYED }.names())
+        backend.played(watchable("b.mp4"), positionMs = 40_000, atMs = 4)
+        assertEquals(listOf("b.mp4", "c.mp4", "a.mp4", "unknown length.mp4"), viewModel.shown { it.cards.first().name == "b.mp4" }.names())
+        viewModel.chooseSort(MediaKind.VIDEO, GridSort.PLAYED)
+
+        assertEquals(listOf("c.mp4", "b.mp4", "a.mp4", "unknown length.mp4"), viewModel.shown { !it.query.sort.descending }.names())
+    }
+
+    @Test
+    fun watchStates_narrowTheListAndComeBackAfterTheProcessWasKilled() = runTest {
+        val backend = GridBackend(watchable("new.mp4"), watchable("half.mp4"), watchable("done.mp4"), mediaEntry("unknown length.mp4"))
+        backend.played(watchable("half.mp4"), positionMs = 50_000, atMs = 1)
+        backend.played(watchable("done.mp4"), positionMs = 99_000, atMs = 2)
+        val savedState = SavedStateHandle()
+        val viewModel = backend.viewModel(savedState)
+        suspend fun namesIn(vararg states: WatchState): List<String> {
+            viewModel.changeFilter(MediaKind.VIDEO) { it.copy(watchStates = states.toSet()) }
+            return viewModel.shown { it.query.filter.watchStates == states.toSet() }.names()
+        }
+
+        assertEquals(listOf("new.mp4", "unknown length.mp4"), namesIn(WatchState.UNWATCHED))
+        assertEquals(listOf("done.mp4"), namesIn(WatchState.FINISHED))
+        assertEquals(listOf("half.mp4", "new.mp4", "unknown length.mp4"), namesIn(WatchState.STARTED, WatchState.UNWATCHED))
+
+        val restored = backend.viewModel(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }))
+        assertEquals(listOf("half.mp4", "new.mp4", "unknown length.mp4"), restored.shown().names())
     }
 
     @Test
