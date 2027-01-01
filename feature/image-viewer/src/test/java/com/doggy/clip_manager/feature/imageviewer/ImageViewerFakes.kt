@@ -91,7 +91,8 @@ internal class QueueNavigator : ExtensionNavigator {
     val adjacentOffsets = mutableListOf<Int>()
 
     override var openState by mutableStateOf(OpenState())
-    override val isFullscreen = false
+    override var isFullscreen = false
+        private set
 
     override fun open(request: OpenRequest, queue: List<OpenRequest>) {
         openState = openState.open(request, queue)
@@ -112,7 +113,9 @@ internal class QueueNavigator : ExtensionNavigator {
         openState = openState.closeVideo()
     }
 
-    override fun setFullscreen(fullscreen: Boolean) = Unit
+    override fun setFullscreen(fullscreen: Boolean) {
+        isFullscreen = fullscreen
+    }
 
     override fun openSettings(sectionId: String?) = Unit
 
