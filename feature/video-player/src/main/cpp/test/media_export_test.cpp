@@ -190,6 +190,17 @@ void aTurnedVideoIsSavedUprightAndNoLargerThanAsked() {
     assert(looksBlue(first.at(0.2, 0.5)) && looksRed(first.at(0.8, 0.5)));
 }
 
+void aSceneKeepsTheSizeOfTheVideoUpToTheLargestSide() {
+    std::string jpeg = target("scene.jpg");
+    assert(clip::exportFrame(source("cinema.mp4"), 0, 3840, jpeg, always) == ExportStatus::Done);
+    Picture large = contentOf(jpeg).pictures.at(0);
+    assert(large.width == 3840 && large.height == 2025);
+    assert(looksRed(large.at(0.9, 0.9)));
+    assert(clip::exportFrame(source("numbered.mp4"), 0, 3840, jpeg, always) == ExportStatus::Done);
+    Picture small = contentOf(jpeg).pictures.at(0);
+    assert(small.width == 160 && small.height == 120);
+}
+
 void highDefinitionColorsSurvive() {
     for (const char *name : {"hd_green.mp4", "hd_green_untagged.mp4"}) {
         std::string jpeg = target("hd.jpg");
@@ -352,6 +363,7 @@ int main(int argc, char **argv) {
     aPositionRoundedDownByAMillisecondStillFindsItsFrame();
     aPositionPastTheEndSavesTheLastFrame();
     aTurnedVideoIsSavedUprightAndNoLargerThanAsked();
+    aSceneKeepsTheSizeOfTheVideoUpToTheLargestSide();
     highDefinitionColorsSurvive();
     aGifHoldsTheAskedRangeAtTheAskedRate();
     aGifOfTheWholeVideoIsAsLongAsTheVideo();

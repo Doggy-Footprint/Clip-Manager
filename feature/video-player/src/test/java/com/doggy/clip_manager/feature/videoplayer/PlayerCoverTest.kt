@@ -65,7 +65,7 @@ class PlayerCoverTest {
         player.press("적용")
         player.await { !player.shows(PREVIEW) }
 
-        assertEquals(listOf<Any>(FakeExporter.Frame(first, 9_000)), fixture.exporter.calls)
+        assertEquals(listOf<Any>(FakeExporter.Frame(first, 9_000, maxSide = 1_280)), fixture.exporter.calls)
         assertNotNull(coverPath(first))
         assertTrue(ShadowTrackPlayer.playing)
     }
