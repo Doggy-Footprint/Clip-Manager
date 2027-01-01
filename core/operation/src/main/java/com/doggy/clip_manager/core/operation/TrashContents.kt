@@ -63,10 +63,8 @@ internal class TrashContents(
     }
 
     suspend fun deleteForever(ids: List<String>): String? {
-        val chosen = ids.toSet()
-        repository.deleteForever(chosen)
+        val left = repository.deleteForever(ids.toSet()).count { it.isFailure }
         reload()
-        val left = _entries.value.count { it.id in chosen }
         return "${left}개를 완전히 삭제하지 못했습니다".takeIf { left > 0 }
     }
 

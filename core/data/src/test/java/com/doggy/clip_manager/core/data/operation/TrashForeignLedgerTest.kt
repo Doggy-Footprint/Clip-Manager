@@ -173,7 +173,7 @@ class TrashForeignLedgerTest {
 
         repository.list()
 
-        assertEquals(0, repository.deleteForever(setOf("metadata.json", "METADATA.json")).getOrThrow())
+        assertEquals(0, repository.deleteForever(setOf("metadata.json", "METADATA.json")).count { it.isSuccess })
         assertEquals(listOf("payload"), repository.list().map { it.id })
     }
 }

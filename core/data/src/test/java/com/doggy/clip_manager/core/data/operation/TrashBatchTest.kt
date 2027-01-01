@@ -43,7 +43,7 @@ class TrashBatchTest {
     fun deleteForever_removesTheChosenItemsAndKeepsTheOthers() = runTest {
         val (first, folder, kept) = trashed(file("first.txt"), folderWithFiles("folder"), file("kept.txt"))
 
-        assertEquals(2, repository.deleteForever(setOf(first.id, folder.id)).getOrThrow())
+        assertEquals(2, repository.deleteForever(setOf(first.id, folder.id)).count { it.isSuccess })
 
         assertEquals(listOf("kept.txt"), listedNames())
         assertFalse(payloadOf(first).exists())
@@ -56,7 +56,7 @@ class TrashBatchTest {
         val (gone) = trashed(file("gone.txt"))
         payloadOf(gone).delete()
 
-        assertEquals(1, repository.deleteForever(setOf(gone.id)).getOrThrow())
+        assertEquals(1, repository.deleteForever(setOf(gone.id)).count { it.isSuccess })
 
         assertEquals(emptyList<String>(), listedNames())
     }
@@ -65,7 +65,7 @@ class TrashBatchTest {
     fun deleteForever_ofAnItemThatIsNotInTheTrash_removesNothing() = runTest {
         trashed(file("kept.txt"))
 
-        assertEquals(0, repository.deleteForever(setOf("unknown")).getOrThrow())
+        assertEquals(0, repository.deleteForever(setOf("unknown")).count { it.isSuccess })
 
         assertEquals(listOf("kept.txt"), listedNames())
     }
@@ -76,14 +76,14 @@ class TrashBatchTest {
         payloadOf(stuck).setWritable(false)
 
         try {
-            assertEquals(1, repository.deleteForever(setOf(stuck.id, gone.id)).getOrThrow())
-            assertTrue(repository.deleteForever(setOf(stuck.id)).isFailure)
+            assertEquals(1, repository.deleteForever(setOf(stuck.id, gone.id)).count { it.isSuccess })
+            assertTrue(repository.deleteForever(setOf(stuck.id)).single().isFailure)
             assertEquals(listOf("stuck"), listedNames())
         } finally {
             payloadOf(stuck).setWritable(true)
         }
 
-        assertEquals(1, repository.deleteForever(setOf(stuck.id)).getOrThrow())
+        assertEquals(1, repository.deleteForever(setOf(stuck.id)).count { it.isSuccess })
         assertEquals(emptyList<String>(), listedNames())
     }
 

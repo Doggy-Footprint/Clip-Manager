@@ -103,7 +103,7 @@ class TrashRepositoryVolumeTest {
         val id = trashedOnBothVolumes()
         assertEquals(listOf(id), repository.list().map { it.id })
 
-        assertEquals(1, repository.deleteForever(setOf(id)).getOrThrow())
+        assertEquals(1, repository.deleteForever(setOf(id)).count { it.isSuccess })
 
         assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
         assertEquals(listOf(id), payloadsIn(card))
@@ -132,7 +132,7 @@ class TrashRepositoryVolumeTest {
         repository.delete(listOf(internal, gone, kept).map { FileOperationSource.Local(it) })
         val chosen = repository.list().filter { it.name != "kept.mp3" }.map { it.id }.toSet()
 
-        assertEquals(2, repository.deleteForever(chosen).getOrThrow())
+        assertEquals(2, repository.deleteForever(chosen).count { it.isSuccess })
 
         assertEquals(listOf("kept.mp3"), repository.list().map { it.name })
         assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))

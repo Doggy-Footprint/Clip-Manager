@@ -193,11 +193,8 @@ class TrashRepository @Inject constructor(
         restored + List(ids.size - restored.size) { Result.failure(UserFacingException(NOT_IN_TRASH)) }
     }
 
-    suspend fun deleteForever(ids: Set<String>): Result<Int> = editLedger {
-        val results = takeOut(ids, DELETE_FAILED) { payload, _ -> if (!payload.deleteRecursively()) throw UserFacingException(DELETE_FAILED) }
-        val deleted = results.count { it.isSuccess }
-        val failure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
-        if (deleted == 0 && failure != null) Result.failure(failure) else Result.success(deleted)
+    suspend fun deleteForever(ids: Set<String>): List<Result<Unit>> = editLedger {
+        takeOut(ids, DELETE_FAILED) { payload, _ -> if (!payload.deleteRecursively()) throw UserFacingException(DELETE_FAILED) }
     }
 
     private fun <T> takeOut(ids: Set<String>, fallback: String, take: (File, TrashEntry) -> T): List<Result<T>> {
