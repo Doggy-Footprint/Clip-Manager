@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.media_grid
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -12,7 +13,6 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
-import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertFalse

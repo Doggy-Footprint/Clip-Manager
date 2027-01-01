@@ -3,7 +3,6 @@ package com.doggy.clip_manager.ui
 import android.Manifest
 import android.app.Application
 import android.os.Environment
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,7 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.doggy.clip_manager.core.testing.compose.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,7 +25,6 @@ import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,7 +50,6 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-land-mdpi",
     shadows = [ShadowNativePlayer::class, ShadowClockedAudioTrack::class],
 )
-@OptIn(ExperimentalTestApi::class)
 class OpenViewerSurvivesShellTest {
 
     @get:Rule(order = 0)
@@ -71,7 +68,7 @@ class OpenViewerSurvivesShellTest {
     }
 
     @get:Rule(order = 2)
-    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
+    val compose = createEmptyComposeRule()
 
     @get:Rule(order = 3)
     val diskIo = HeldDiskIo()

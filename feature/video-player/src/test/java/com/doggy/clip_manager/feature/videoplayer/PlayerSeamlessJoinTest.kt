@@ -8,7 +8,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.core.view.allViews
 import com.doggy.clip_manager.core.model.RecentPlayback
 import kotlinx.coroutines.runBlocking

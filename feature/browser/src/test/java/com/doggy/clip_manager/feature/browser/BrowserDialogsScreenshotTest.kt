@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.browser
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.github.takahirom.roborazzi.captureScreenRoboImage

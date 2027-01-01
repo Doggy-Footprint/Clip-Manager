@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.graphics.Color
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.Bookmark
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -35,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-160dpi")
 class AudioPlayerPaneScreenshotTest {
     @get:Rule
-    val rule = mainThreadComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val lesson = NowPlaying(
         queue = listOf(audio("lesson.mp3")),

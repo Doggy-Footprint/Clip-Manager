@@ -2,6 +2,7 @@ package com.doggy.clip_manager.feature.media_grid
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,7 +11,6 @@ import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

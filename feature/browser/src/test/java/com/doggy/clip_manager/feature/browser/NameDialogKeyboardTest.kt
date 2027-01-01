@@ -5,7 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import com.doggy.clip_manager.core.data.operation.NameChange
 import org.junit.Assert.assertEquals
 import org.junit.Rule
