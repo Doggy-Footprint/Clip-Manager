@@ -6,7 +6,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -79,6 +80,7 @@ class PlayerExactSeekTest {
         show()
 
         rule.onNode(seekBar).performTouchInput { swipe(center, Offset(right + width, centerY), durationMillis = 1_000) }
+        rule.waitRunningMain(5_000) { lastSeek().second == SeekMode.EXACT.nativeValue }
 
         assertEquals(7_000L to SeekMode.EXACT.nativeValue, lastSeek())
     }

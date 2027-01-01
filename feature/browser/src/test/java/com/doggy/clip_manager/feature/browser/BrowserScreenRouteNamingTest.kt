@@ -3,7 +3,7 @@ package com.doggy.clip_manager.feature.browser
 import android.Manifest
 import android.app.Application
 import android.content.Context
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag

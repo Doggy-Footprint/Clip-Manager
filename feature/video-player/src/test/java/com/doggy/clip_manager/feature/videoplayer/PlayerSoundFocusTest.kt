@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,7 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -31,7 +30,6 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,16 +39,16 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp")
-@OptIn(ExperimentalTestApi::class)
 class GridSettingsTest {
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val backend = GridBackend(
         mediaEntry("a.mp4", path = "/storage/emulated/0/Movies/a.mp4"),
         mediaEntry("b.mp4", path = "/storage/emulated/0/Movies/trip/b.mp4"),
         mediaEntry("c.mp4", path = "/storage/ABCD-1234/DCIM/c.mp4"),
         mediaEntry("song.mp3", MediaKind.AUDIO, path = "/storage/emulated/0/Music/song.mp3"),
+        mediaEntry("photo.jpg", MediaKind.IMAGE, path = "/storage/emulated/0/Pictures/photo.jpg"),
     )
 
     private fun stored(): MediaGridSettings = runBlocking { backend.settings.settings.first() }
@@ -99,7 +97,7 @@ class GridSettingsTest {
     @Test
     fun severalFolders_areChosenForOneTabAndTakenBack() {
         show()
-        composeTestRule.onAllNodesWithText("모든 폴더").assertCountEquals(2)
+        composeTestRule.onAllNodesWithText("모든 폴더").assertCountEquals(3)
         composeTestRule.onAllNodesWithText("고르기").onFirst().performClick()
         awaitFolders()
 
@@ -122,13 +120,27 @@ class GridSettingsTest {
     }
 
     @Test
+    fun imageTab_hasItsOwnFolders() {
+        show()
+
+        composeTestRule.onAllNodesWithText("고르기").onLast().performClick()
+        awaitFolders()
+        composeTestRule.onAllNodesWithText("trip").assertCountEquals(0)
+        folder("Pictures").performClick()
+        composeTestRule.onNodeWithText("확인").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(mapOf(MediaKind.IMAGE to setOf("/storage/emulated/0/Pictures")), stored().folders)
+    }
+
+    @Test
     fun cancel_keepsTheChosenFolders() {
         runBlocking { backend.settings.update { it.copy(folders = mapOf(MediaKind.AUDIO to setOf("/storage/emulated/0/Gone"))) } }
         show()
         composeTestRule.waitRunningMain(5_000) { composeTestRule.onAllNodesWithText("Gone").fetchSemanticsNodes().isNotEmpty() }
         composeTestRule.onNodeWithText("Gone").assertIsDisplayed()
 
-        composeTestRule.onAllNodesWithText("고르기").onLast().performClick()
+        composeTestRule.onAllNodesWithText("고르기")[1].performClick()
         awaitFolders()
         folder("Gone").assertIsOn().performClick()
         folder("내장 저장소").performClick()

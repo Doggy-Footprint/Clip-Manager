@@ -31,6 +31,16 @@ data class EditEffects(
         get() = frameLayout !is FrameLayout.Original || flips.isNotEmpty() || speeds.isNotEmpty() || overlays.isNotEmpty()
 }
 
+enum class QuarterTurn(val degrees: Int) {
+    NONE(0),
+    RIGHT(90),
+    HALF(180),
+    LEFT(270),
+    ;
+
+    fun next(): QuarterTurn = entries[(ordinal + 1) % entries.size]
+}
+
 enum class CutMode { FAST, PRECISE }
 
 enum class ConcatStrategy { SINGLE_COMPOSITION, SEGMENT_CONCAT }
@@ -41,4 +51,6 @@ data class EditSpec(
     val cutMode: CutMode,
     val effects: EditEffects = EditEffects(),
     val concatStrategy: ConcatStrategy = ConcatStrategy.SINGLE_COMPOSITION,
+    val removeAudio: Boolean = false,
+    val turn: QuarterTurn = QuarterTurn.NONE,
 )

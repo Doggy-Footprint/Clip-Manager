@@ -1,0 +1,21 @@
+<resources>
+    <string name="feature_collections_tab">모아보기</string>
+    <string name="feature_collections_recent">최근</string>
+    <string name="feature_collections_comics">만화</string>
+    <string name="feature_collections_documents">문서</string>
+    <string name="feature_collections_downloads">다운로드</string>
+    <string name="feature_collections_recent_empty">최근 파일이 없습니다</string>
+    <string name="feature_collections_comics_empty">CBZ 만화가 없습니다</string>
+    <string name="feature_collections_documents_empty">문서가 없습니다</string>
+    <string name="feature_collections_downloads_empty">다운로드 폴더가 비어 있습니다</string>
+    <string name="feature_collections_today">오늘</string>
+    <string name="feature_collections_yesterday">어제</string>
+    <string name="feature_collections_this_week">이번 주</string>
+    <string name="feature_collections_earlier">이전</string>
+    <string name="feature_collections_open_folder">%1$s 폴더 열기</string>
+    <string name="feature_collections_failed_title">파일 목록을 불러오지 못했습니다</string>
+    <string name="feature_collections_failed_action">다시 시도</string>
+    <string name="feature_collections_permission_title">저장소 접근 권한이 필요합니다</string>
+    <string name="feature_collections_permission_body">파일을 모아 보려면 모든 파일 접근을 허용해 주세요.</string>
+    <string name="feature_collections_permission_action">권한 허용</string>
+</resources>

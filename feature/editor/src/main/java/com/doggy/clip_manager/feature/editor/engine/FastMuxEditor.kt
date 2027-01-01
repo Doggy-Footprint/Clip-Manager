@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 private const val SAMPLE_BUFFER_BYTES = 4 * 1024 * 1024
+private const val FULL_TURN_DEGREES = 360
 private const val VORBIS_PAGE_SAMPLES_SUFFIX_BYTES = 4
 
 private class CopiedTrack(val muxerTrack: Int, val suffixBytes: Int)
@@ -19,6 +20,8 @@ internal object FastMuxEditor {
         probe: ProbeResult,
         container: CopyContainer,
         keepRanges: List<TimeRange>,
+        removeAudio: Boolean,
+        turn: QuarterTurn,
         outputPath: String,
         onProgress: suspend (Float) -> Unit,
     ) {
@@ -26,8 +29,8 @@ internal object FastMuxEditor {
         try {
             extractor.setDataSource(probe.path)
             MediaMuxer(outputPath, container.muxerFormat).writeToEnd { muxer ->
-                muxer.setOrientationHint(probe.video.format.intOrZero(MediaFormat.KEY_ROTATION))
-                val sources = listOf(probe.video) + probe.audio
+                muxer.setOrientationHint((probe.video.rotation + turn.degrees) % FULL_TURN_DEGREES)
+                val sources = listOf(probe.video) + if (removeAudio) emptyList() else probe.audio
                 val tracks = sources.associate { source ->
                     extractor.selectTrack(source.index)
                     source.index to CopiedTrack(muxer.addTrack(source.format), suffixBytesOf(source))

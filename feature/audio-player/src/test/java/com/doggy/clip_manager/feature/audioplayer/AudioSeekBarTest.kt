@@ -4,7 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -73,6 +74,7 @@ class AudioSeekBarTest {
         assertEquals(emptyList<Long>(), controls.seeks)
 
         rule.onNodeWithTag(SEEK_SLIDER_TAG).performTouchInput { up() }
+        rule.waitRunningMain(5_000) { controls.seeks.isNotEmpty() }
         assertEquals(listOf(185_000L), controls.seeks)
     }
 }

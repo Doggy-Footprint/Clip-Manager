@@ -10,6 +10,7 @@ import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
 import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
 import com.doggy.clip_manager.feature.editor.engine.OverlayTransform
+import com.doggy.clip_manager.feature.editor.engine.QuarterTurn
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TextOverlayStyle
@@ -56,6 +57,10 @@ internal fun decodeRatioPreset(value: Any?): RatioPreset =
 internal fun encodeFrameMode(mode: FrameMode): Any = mode.name
 internal fun decodeFrameMode(value: Any?): FrameMode =
     runCatching { FrameMode.valueOf(value as String) }.getOrDefault(FrameMode.CROP)
+
+internal fun encodeTurn(turn: QuarterTurn): Any = turn.name
+internal fun decodeTurn(value: Any?): QuarterTurn =
+    runCatching { QuarterTurn.valueOf(value as String) }.getOrDefault(QuarterTurn.NONE)
 
 internal fun encodeTimeRange(range: TimeRange): Any = longArrayOf(range.startUs, range.endUs)
 

@@ -46,6 +46,7 @@ class ShadowRecordingMuxer {
 
     @Implementation
     fun stop() {
+        beforeStop()
         if (stopFails) throw IllegalStateException("Failed to stop the muxer")
     }
 
@@ -58,6 +59,7 @@ class ShadowRecordingMuxer {
         internal val samples = mutableListOf<WrittenSample>()
         internal var orientation = 0
         internal var stopFails = false
+        internal var beforeStop: () -> Unit = {}
 
         internal fun clear() {
             openedFormats.clear()
@@ -65,6 +67,7 @@ class ShadowRecordingMuxer {
             samples.clear()
             orientation = 0
             stopFails = false
+            beforeStop = {}
         }
     }
 }

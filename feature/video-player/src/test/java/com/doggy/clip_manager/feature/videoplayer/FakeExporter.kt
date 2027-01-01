@@ -8,7 +8,7 @@ import java.io.File
 import java.util.Collections
 
 internal class FakeExporter : MediaExporter {
-    data class Frame(val source: File, val positionMs: Long)
+    data class Frame(val source: File, val positionMs: Long, val maxSide: Int)
 
     data class Gif(val source: File, val clip: GifClip)
 
@@ -19,8 +19,8 @@ internal class FakeExporter : MediaExporter {
     @Volatile
     var write: (source: File, target: File, monitor: ExportMonitor) -> ExportStatus = ::saveEverything
 
-    override fun saveFrame(source: File, positionMs: Long, target: File, monitor: ExportMonitor): ExportStatus {
-        calls += Frame(source, positionMs)
+    override fun saveFrame(source: File, positionMs: Long, maxSide: Int, target: File, monitor: ExportMonitor): ExportStatus {
+        calls += Frame(source, positionMs, maxSide)
         return write(source, target, monitor)
     }
 

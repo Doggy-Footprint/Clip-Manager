@@ -95,6 +95,43 @@ class BatchRenamerTest {
         assertEquals(before + ("IMG_1.jpg" to "picture"), root.contents())
     }
 
+    private suspend fun undoneRenameOf(name: String): RenameResult =
+        harness.renamer().rename(namesIn(root, mapOf(name to "file_001.txt", "gone.txt" to "file_002.txt")))
+
+    @Test
+    fun undo_aNameWithSpacesAroundIt_comesBackExactly() = runBlocking {
+        File(root, " a.txt ").writeText("spaced")
+
+        val result = undoneRenameOf(" a.txt ")
+
+        assertEquals(RenameResult.Undone("gone.txt", complete = true), result)
+        assertEquals(before + (" a.txt " to "spaced"), root.contents())
+        assertEquals(emptyList<String>(), harness.journals())
+    }
+
+    @Test
+    fun undo_aNameThatDiffersFromANeighbourOnlyByASpace_comesBackExactly() = runBlocking {
+        File(root, " a.txt").writeText("spaced")
+        File(root, "a.txt").writeText("plain")
+
+        val result = undoneRenameOf(" a.txt")
+
+        assertEquals(RenameResult.Undone("gone.txt", complete = true), result)
+        assertEquals(before + mapOf(" a.txt" to "spaced", "a.txt" to "plain"), root.contents())
+        assertEquals(emptyList<String>(), harness.journals())
+    }
+
+    @Test
+    fun recover_aNameWithALeadingSpace_comesBackExactly() = runBlocking {
+        File(root, " a.txt").writeText("spaced")
+        killedAfterMove(1) { rename(namesIn(root, mapOf(" a.txt" to "file_001.txt", "1.mp4" to "file_002.mp4"))) }
+
+        harness.renamer().recover()
+
+        assertEquals(before + (" a.txt" to "spaced"), root.contents())
+        assertEquals(emptyList<String>(), harness.journals())
+    }
+
     @Test
     fun rename_aFolderAndAFileInsideIt_renamesBoth() = runBlocking {
         val trip = File(root, "trip").apply { mkdir() }

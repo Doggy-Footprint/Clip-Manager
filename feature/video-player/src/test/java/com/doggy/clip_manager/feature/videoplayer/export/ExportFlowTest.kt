@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.videoplayer.export
 
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +14,7 @@ import com.doggy.clip_manager.feature.videoplayer.contentsOf
 import com.doggy.clip_manager.feature.videoplayer.engine.ExportStatus
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +88,34 @@ class ExportFlowTest {
         startMp3(video("silent.mp4"))
 
         assertEquals("소리가 없는 동영상입니다", awaitMessage())
+    }
+
+    @Test
+    fun aScene_isSavedWithoutADialogOverTheVideo_andNamedInTheMessage() {
+        exporter.write = FakeExporter::saveHalfUntilStopped
+        show()
+
+        rule.runOnIdle { start(ExportRequest(ExportFormat.JPG, listOf(video("clip.mp4")), positionMs = 65_000)) }
+        rule.waitRunningMain(TIMEOUT_MS) { jobs.progress.value?.fraction == 0.5f }
+        rule.waitForIdle()
+        assertFalse(shows("장면 저장 중"))
+        jobs.cancel()
+        assertEquals("취소했습니다", awaitMessage())
+
+        messages.clear()
+        exporter.write = FakeExporter::saveEverything
+        rule.runOnIdle { start(ExportRequest(ExportFormat.JPG, listOf(File(temp.root, "clip.mp4")), positionMs = 65_000)) }
+        assertEquals("clip_00-01-05.jpg 파일을 저장했습니다", awaitMessage())
+    }
+
+    @Test
+    fun aSceneThatCannotBeRead_saysSo() {
+        exporter.write = FakeExporter.saveHalfAndEndWith(ExportStatus.UNREADABLE)
+        show()
+
+        rule.runOnIdle { start(ExportRequest(ExportFormat.JPG, listOf(video("clip.mp4")))) }
+
+        assertEquals("파일을 읽을 수 없습니다", awaitMessage())
     }
 
     @Test

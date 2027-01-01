@@ -36,6 +36,7 @@ import com.doggy.clip_manager.feature.editor.engine.CutMode
 import com.doggy.clip_manager.feature.editor.engine.FlipRange
 import com.doggy.clip_manager.feature.editor.engine.FrameLayout
 import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
+import com.doggy.clip_manager.feature.editor.engine.QuarterTurn
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import kotlinx.coroutines.FlowPreview
@@ -51,6 +52,8 @@ private data class EditorPreviewSnapshot(
     val frameLayout: FrameLayout,
     val flips: List<FlipRange>,
     val speeds: List<SpeedRange>,
+    val removeAudio: Boolean,
+    val turn: QuarterTurn,
 )
 
 @UnstableApi
@@ -86,6 +89,8 @@ fun EditorPane(
                     frameLayout = viewModel.frameLayout,
                     flips = viewModel.flips,
                     speeds = viewModel.speeds,
+                    removeAudio = viewModel.removeAudio,
+                    turn = viewModel.turn,
                 )
             },
             viewModel.overlays,
