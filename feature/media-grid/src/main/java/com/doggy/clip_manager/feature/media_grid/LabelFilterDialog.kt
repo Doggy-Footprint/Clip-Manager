@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.media_grid
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +79,7 @@ internal fun LabelFilterDialog(
                     modifier = Modifier.fillMaxWidth().testTag(LABEL_FIND_FIELD_TAG),
                 )
                 LazyColumn {
+                    if (kind == MediaKind.VIDEO) item { WatchStates(filter.watchStates, onToggle = { state -> onFilter { it.togglingWatchState(state) } }) }
                     item {
                         FilterChip(
                             selected = filter.untaggedOnly,
@@ -113,6 +115,22 @@ internal fun LabelFilterDialog(
             }
         },
     )
+}
+
+@Composable
+private fun WatchStates(chosen: Set<WatchState>, onToggle: (WatchState) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.feature_media_grid_dialog_spacing))) {
+        WatchState.entries.forEach { state ->
+            FilterChip(selected = state in chosen, onClick = { onToggle(state) }, label = { Text(stringResource(state.label())) })
+        }
+    }
+}
+
+@StringRes
+internal fun WatchState.label(): Int = when (this) {
+    WatchState.UNWATCHED -> R.string.feature_media_grid_unwatched
+    WatchState.STARTED -> R.string.feature_media_grid_started
+    WatchState.FINISHED -> R.string.feature_media_grid_finished
 }
 
 private fun List<LabelChoice>.offered(chosen: Set<Long>, find: String): List<LabelChoice> {
