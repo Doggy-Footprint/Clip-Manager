@@ -131,16 +131,66 @@ class TrashDialogTest {
         node("1개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertDoesNotExist()
     }
 
+    private fun assertNothingIsChosen() {
+        entries.forEach { node(it.name).assertIsOff() }
+        listOf("복원 (0)", "영구 삭제 (0)").forEach { node(it).assertIsNotEnabled() }
+    }
+
     @Test
-    fun whileWorkRuns_nothingCanBeRestoredOrDeleted() {
+    fun anItemListedAgainAfterItsRestore_isNotChosen() {
         show()
         tap("one.txt")
+        tap("복원 (1)")
+        assertEquals(listOf(listOf("id-1")), restored)
+
+        entries = listOf(two, three)
+        composeTestRule.waitForIdle()
+        entries = listOf(one, two, three)
+
+        assertNothingIsChosen()
+    }
+
+    @Test
+    fun anItemListedAgainAfterItsPermanentDelete_isNotChosen() {
+        show()
+        tap("one.txt")
+        tap("영구 삭제 (1)")
+        tap("영구 삭제")
+        assertEquals(listOf(listOf("id-1")), deleted)
+
+        entries = listOf(two, three)
+        composeTestRule.waitForIdle()
+        entries = listOf(one, two, three)
+
+        assertNothingIsChosen()
+    }
+
+    @Test
+    fun anItemListedAgainAfterTheTrashWasEmptied_isNotChosen() {
+        show()
+        tap("one.txt")
+        tap("비우기")
+        tap("비우기")
+        assertEquals(1, emptied)
+
+        entries = emptyList()
+        composeTestRule.waitForIdle()
+        entries = listOf(one)
+
+        assertNothingIsChosen()
+    }
+
+    @Test
+    fun whileWorkRuns_nothingCanBeChosenRestoredOrDeleted() {
+        show()
+        tap("one.txt")
+        val controls = listOf("one.txt", "two.txt", "전체 선택", "복원 (1)", "영구 삭제 (1)", "비우기")
 
         busy = true
-        listOf("복원 (1)", "영구 삭제 (1)", "비우기").forEach { node(it).assertIsNotEnabled() }
+        controls.forEach { node(it).assertIsNotEnabled() }
 
         busy = false
-        listOf("복원 (1)", "영구 삭제 (1)", "비우기").forEach { node(it).assertIsEnabled() }
+        controls.forEach { node(it).assertIsEnabled() }
 
         tap("영구 삭제 (1)")
         busy = true

@@ -128,6 +128,10 @@ internal fun TrashDialog(
         Removal.EVERYTHING -> entries.size
         null -> 0
     }
+    val choose = { ids: Set<String> ->
+        confirming = null
+        onChoose(ids)
+    }
     if (removedCount > 0) {
         val everything = confirming == Removal.EVERYTHING
         RemovalDialog(
@@ -136,16 +140,12 @@ internal fun TrashDialog(
             count = removedCount,
             enabled = !busy,
             onConfirm = {
-                confirming = null
+                choose(emptySet())
                 if (everything) onEmpty() else onDeleteForever(chosenIds)
             },
             onDismiss = { confirming = null },
         )
         return
-    }
-    val choose = { ids: Set<String> ->
-        confirming = null
-        onChoose(ids)
     }
     val canAct = chosenIds.isNotEmpty() && !busy
     AlertDialog(
@@ -155,7 +155,10 @@ internal fun TrashDialog(
                 Text(stringResource(R.string.feature_trash_trash), Modifier.weight(1f))
                 if (entries.isNotEmpty()) {
                     val allChosen = chosenIds.size == entries.size
-                    TextButton(onClick = { choose(if (allChosen) emptySet() else entries.mapTo(mutableSetOf()) { it.id }) }) {
+                    TextButton(
+                        onClick = { choose(if (allChosen) emptySet() else entries.mapTo(mutableSetOf()) { it.id }) },
+                        enabled = !busy,
+                    ) {
                         Text(stringResource(if (allChosen) R.string.feature_trash_choose_none else R.string.feature_trash_choose_all))
                     }
                 }
@@ -172,7 +175,7 @@ internal fun TrashDialog(
                 } else {
                     LazyColumn(Modifier.fillMaxWidth(), listState) {
                         items(entries, key = { it.id }) { entry ->
-                            TrashRow(entry, now, entry.id in chosen) { picked ->
+                            TrashRow(entry, now, picked = entry.id in chosen, enabled = !busy) { picked ->
                                 choose(if (picked) chosen + entry.id else chosen - entry.id)
                             }
                         }
@@ -185,7 +188,13 @@ internal fun TrashDialog(
                 DestructiveButton(stringResource(R.string.feature_trash_delete_count, chosenIds.size), enabled = canAct) {
                     confirming = Removal.CHOSEN
                 }
-                TextButton(onClick = { onRestore(chosenIds) }, enabled = canAct) {
+                TextButton(
+                    onClick = {
+                        choose(emptySet())
+                        onRestore(chosenIds)
+                    },
+                    enabled = canAct,
+                ) {
                     Text(stringResource(R.string.feature_trash_restore, chosenIds.size))
                 }
             }
@@ -202,7 +211,7 @@ internal fun TrashDialog(
 }
 
 @Composable
-private fun TrashRow(entry: TrashEntry, now: Long, picked: Boolean, onPick: (Boolean) -> Unit) {
+private fun TrashRow(entry: TrashEntry, now: Long, picked: Boolean, enabled: Boolean, onPick: (Boolean) -> Unit) {
     val place = when {
         entry.archiveOrigin != null -> File(entry.archiveOrigin).name
         File(entry.originalParent) == Environment.getExternalStorageDirectory() -> stringResource(R.string.feature_trash_internal_storage)
@@ -222,8 +231,8 @@ private fun TrashRow(entry: TrashEntry, now: Long, picked: Boolean, onPick: (Boo
                 },
             )
         },
-        leadingContent = { Checkbox(checked = picked, onCheckedChange = null) },
-        modifier = Modifier.toggleable(value = picked, role = Role.Checkbox, onValueChange = onPick),
+        leadingContent = { Checkbox(checked = picked, onCheckedChange = null, enabled = enabled) },
+        modifier = Modifier.toggleable(value = picked, enabled = enabled, role = Role.Checkbox, onValueChange = onPick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
