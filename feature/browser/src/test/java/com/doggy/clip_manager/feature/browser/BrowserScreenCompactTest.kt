@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
@@ -28,6 +30,26 @@ class BrowserScreenCompactTest {
     val composeTestRule = createComposeRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun theUpButtonInTheStrip_hasANameForTalkBack() {
+        val root = File("/storage/emulated/0")
+        var wentUp = false
+        composeTestRule.setContent {
+            BrowserScreen(
+                uiState = BrowserUiState.Success(currentDir = File(root, "Movies"), root = root, entries = emptyList()),
+                permissionGranted = true,
+                onRequestPermission = {},
+                onEntryClick = {},
+                onNavigateUp = { wentUp = true },
+                compact = true,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("상위 폴더로").performClick()
+
+        assertEquals(true, wentUp)
+    }
 
     @Test
     fun longClickCompactCell_keepsOpeningTheItemMenuInsteadOfSelecting() {
