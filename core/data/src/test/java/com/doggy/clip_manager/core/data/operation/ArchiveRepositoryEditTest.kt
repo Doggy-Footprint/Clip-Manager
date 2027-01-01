@@ -5,9 +5,15 @@ import java.util.Date
 import java.util.zip.CRC32
 import kotlinx.coroutines.test.runTest
 import net.lingala.zip4j.ZipFile
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipFile as ZipArchiveReader
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -230,5 +236,72 @@ class ArchiveRepositoryEditTest {
 
     private companion object {
         const val NEW_YEAR_2020 = 1_577_836_800_000L
+        const val WINDOWS_READ_ONLY = 1L
+    }
+
+    @Test
+    fun edit_zip_keepsTheModesAndLinksOfTheOtherEntries() = runTest {
+        val modes = mapOf("bin/" to "40750", "bin/run.sh" to "100755", "current" to "120777", "drop.txt" to "100644").mapValues { (_, mode) -> mode.toInt(radix = 8) }
+        val archive = tempFolder.newFile("project.zip").also { file ->
+            ZipArchiveOutputStream(file).use { zip ->
+                modes.forEach { (path, mode) ->
+                    zip.putArchiveEntry(ZipArchiveEntry(path).apply { unixMode = mode })
+                    if (path == "current") zip.write("bin/run.sh".toByteArray())
+                    zip.closeArchiveEntry()
+                }
+            }
+        }
+
+        repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+
+        val kept = ZipArchiveReader.builder().setFile(archive).get().use { zip -> zip.entries.asSequence().associate { it.name to it.unixMode } }
+        assertEquals(modes - "drop.txt", kept)
+        assertEquals("bin/run.sh", repository.open(archive, "current").decodeToString())
+    }
+
+    @Test
+    fun edit_zip_keepsTheReadOnlyFlagThatWindowsSet() = runTest {
+        val archive = tempFolder.newFile("windows.zip").also { file ->
+            ZipArchiveOutputStream(file).use { zip ->
+                listOf("locked.txt", "drop.txt").forEach { path ->
+                    zip.putArchiveEntry(ZipArchiveEntry(path).apply { externalAttributes = WINDOWS_READ_ONLY })
+                    zip.closeArchiveEntry()
+                }
+            }
+        }
+
+        repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+
+        val kept = ZipArchiveReader.builder().setFile(archive).get().use { zip -> zip.entries.asSequence().single() }
+        assertEquals("locked.txt" to WINDOWS_READ_ONLY, kept.name to kept.externalAttributes)
+    }
+
+    @Test
+    fun edit_sevenZ_keepsTheAttributesAndTimesOfTheOtherEntries() = runTest {
+        val archive = tempFolder.newFile("project.7z").also { file ->
+            SevenZOutputFile(file).use { sevenZ ->
+                listOf("locked.txt", "drop.txt").forEach { path ->
+                    val entry = SevenZArchiveEntry().apply {
+                        name = path
+                        creationDate = Date(NEW_YEAR_2020)
+                        lastModifiedDate = Date(NEW_YEAR_2020 + 1_000)
+                        accessDate = Date(NEW_YEAR_2020 + 2_000)
+                        windowsAttributes = WINDOWS_READ_ONLY.toInt()
+                    }
+                    sevenZ.putArchiveEntry(entry)
+                    sevenZ.write(path.toByteArray())
+                    sevenZ.closeArchiveEntry()
+                }
+            }
+        }
+        val before = sevenZFactsOf(archive)
+
+        repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+
+        assertEquals(before - "drop.txt", sevenZFactsOf(archive))
+    }
+
+    private fun sevenZFactsOf(archive: File): Map<String, List<Any>> = SevenZFile.builder().setFile(archive).get().use { sevenZ ->
+        sevenZ.entries.associate { it.name to listOf(it.hasCreationDate, it.hasAccessDate, it.lastModifiedDate, it.windowsAttributes) }
     }
 }
