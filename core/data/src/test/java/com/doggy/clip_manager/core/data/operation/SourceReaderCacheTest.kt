@@ -194,4 +194,15 @@ class SourceReaderCacheTest {
     private companion object {
         const val BYTES_FED_BEFORE_CANCEL = 4L * 1024 * 1024
     }
+
+    @Test
+    fun localFile_ofContentWithANameLongerThanTheDiskAllows_keepsItsBytesAndExtension() = runTest {
+        val name = "가".repeat(300) + ".pdf"
+        val source = FileOperationSource.Content(TestMediaContentProvider.register("long", name, "pdf bytes".toByteArray()).toString(), name)
+
+        val copy = SourceReader(context, archives).localFile(source)
+
+        assertEquals("pdf bytes", copy.readText())
+        assertEquals("pdf", copy.extension)
+    }
 }

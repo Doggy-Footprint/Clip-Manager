@@ -91,4 +91,21 @@ class CaseOnlyNameClashTest {
 
         assertEquals(setOf("one", "two"), folder.listFiles().orEmpty().map { it.readText() }.toSet())
     }
+
+    @Test
+    fun paste_autoRenamingANameNearTheLimit_keepsBothFiles() = runTest {
+        val name = "가".repeat(83) + ".mp4"
+        val source = File(tempFolder.newFolder("long-from"), name).apply { writeText("incoming") }
+        val destination = tempFolder.newFolder("long-to")
+        File(destination, name).writeText("already here")
+
+        val outcome = repository.copyOrMove(
+            listOf(FileOperationSource.Local(source)),
+            OperationDestination.Directory(destination),
+            ConflictPolicy.AUTO_RENAME,
+        ).single()
+
+        assertTrue("copy failed: ${outcome.error}", outcome.succeeded)
+        assertEquals(setOf("already here", "incoming"), destination.listFiles().orEmpty().map { it.readText() }.toSet())
+    }
 }

@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -64,5 +65,22 @@ class ZipNamingTest {
         assertEquals("a (3).mp4", nextFreeName("a.mp4", taken))
         assertEquals("my.trip (2)", nextFreeName("my.trip", taken, folder = true))
         assertEquals("b.mp4", nextFreeName("b.mp4", taken))
+    }
+
+    @Test
+    fun nextFreeName_ofANameNearTheLimit_dropsTheEndOfTheBaseToMakeRoomForTheNumber() {
+        val korean = "가".repeat(83) + ".mp4"
+        val emoji = "\uD83D\uDE00".repeat(62) + ".mp4"
+        val noExtension = "가".repeat(85)
+        val longEnding = "a." + "b".repeat(253)
+        val names = listOf(korean, emoji, noExtension, longEnding)
+
+        val free = names.map { nextFreeName(it, setOf(it)) }
+
+        assertEquals(
+            listOf("가".repeat(82) + " (2).mp4", "\uD83D\uDE00".repeat(61) + " (2).mp4", "가".repeat(83) + " (2)", "a." + "b".repeat(249) + " (2)"),
+            free,
+        )
+        assertTrue("sizes=${free.map { it.toByteArray().size }}", free.all { it.toByteArray().size <= 255 })
     }
 }
