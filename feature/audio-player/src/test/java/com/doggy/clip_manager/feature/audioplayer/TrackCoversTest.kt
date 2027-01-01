@@ -148,4 +148,43 @@ class TrackCoversTest {
 
         assertEquals(emptyList<Int>(), colors())
     }
+
+    private fun clearCoverStoredAs(path: String) {
+        runBlocking { bed.fileInfo.setCover(fingerprint, path) }
+        covers.clear(fingerprint)
+        awaitUntil { covers.change.value != CoverChange.RUNNING }
+        assertNull(coverPath())
+    }
+
+    private fun coverOfAnotherTrack(): File {
+        val other = bed.identified(audio("other.mp3"))
+        choose(fileOf("red.png", picture(Color.RED)), target = other)
+        return File(checkNotNull(coverPath(other)))
+    }
+
+    @Test
+    fun clearingACoverWhosePathClimbsOutOfTheCoverFolder_keepsTheOtherCovers() {
+        val other = coverOfAnotherTrack()
+
+        clearCoverStoredAs(File(appContext.noBackupFilesDir, "audio_covers/../cover.png").path)
+
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun clearingACoverThatNamesAnotherTracksFolderDifferently_keepsThatCover() {
+        val other = coverOfAnotherTrack()
+
+        clearCoverStoredAs("${other.parent}/./missing.png")
+        clearCoverStoredAs("${other.parent}/missing.png")
+
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun clearingACoverWithAnImpossiblePath_onlyForgetsIt() {
+        clearCoverStoredAs("${appContext.noBackupFilesDir}/audio_covers/a\u0000b/cover.png")
+
+        assertEquals(CoverChange.NONE, covers.change.value)
+    }
 }
