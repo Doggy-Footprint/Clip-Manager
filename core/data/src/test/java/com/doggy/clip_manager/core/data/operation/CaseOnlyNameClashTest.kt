@@ -60,4 +60,35 @@ class CaseOnlyNameClashTest {
         assertTrue(File(folder, "a.txt").isFile)
         assertEquals(emptyList<String>(), File(dir, "photos").list().orEmpty().toList())
     }
+
+    private val composed = "\uD55C.txt"
+    private val decomposed = "\u1112\u1161\u11AB.txt"
+
+    @Test
+    fun paste_ofTheSameNameInAnotherUnicodeForm_asksInsteadOfOverwriting() = runTest {
+        val source = File(tempFolder.newFolder("phone"), composed).apply { writeText("incoming") }
+        val destination = tempFolder.newFolder("from-a-mac")
+        File(destination, decomposed).writeText("already here")
+        suspend fun paste(policy: ConflictPolicy) =
+            repository.copyOrMove(listOf(FileOperationSource.Local(source)), OperationDestination.Directory(destination), policy, move = true).single()
+
+        val asked = paste(ConflictPolicy.ASK)
+        assertTrue("the same name in another form must ask: $asked", asked.conflict)
+        assertEquals(listOf("already here"), destination.listFiles().orEmpty().map { it.readText() })
+
+        assertTrue(paste(ConflictPolicy.AUTO_RENAME).succeeded)
+        assertEquals(setOf("already here", "incoming"), destination.listFiles().orEmpty().map { it.readText() }.toSet())
+    }
+
+    @Test
+    fun extract_ofAnArchiveThatHoldsOneNameInTwoUnicodeForms_keepsBothFiles() = runTest {
+        val archive = ArchiveFixtures.buildZip(
+            File(tempFolder.newFolder("two-forms"), "pack.zip"),
+            mapOf(composed to "one".toByteArray(), decomposed to "two".toByteArray()),
+        )
+
+        val folder = repository.extract(archive, password = null).getOrThrow()
+
+        assertEquals(setOf("one", "two"), folder.listFiles().orEmpty().map { it.readText() }.toSet())
+    }
 }

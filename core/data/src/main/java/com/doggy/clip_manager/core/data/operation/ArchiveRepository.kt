@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 
 internal const val OPEN_ENTRY_MAX_BYTES = 32 * 1024 * 1024
+private const val FOLDER_IN_THE_WAY = "같은 이름의 폴더에 파일이 들어 있어 덮어쓸 수 없습니다"
 
 open class ArchiveRepository @Inject constructor() {
 
@@ -156,6 +157,7 @@ open class ArchiveRepository @Inject constructor() {
         try {
             handler.reader(archive, null).use { reader ->
                 for (edit in edits) tree.applyEdit(edit, reader, archive, scratch)
+                if (tree.hasAPastedFileInPlaceOfAFolder()) throw UserFacingException(FOLDER_IN_THE_WAY)
                 handler.write(rewritten, tree.map { (path, source) -> source.writable(path, reader, meter) })
             }
             beforeReplace(rewritten, archive)
@@ -187,6 +189,8 @@ private sealed interface EntrySource {
     data class Original(val entry: RawArchiveEntry) : EntrySource
 
     data class Disk(val file: File) : EntrySource
+
+    data object Folder : EntrySource
 }
 
 private fun EntrySource.writable(path: String, reader: ArchiveEntryReader, meter: TransferMeter): WritableArchiveEntry = when (this) {
@@ -194,6 +198,7 @@ private fun EntrySource.writable(path: String, reader: ArchiveEntryReader, meter
         if (entry.isDirectory) WritableArchiveEntry.Folder(path, origin) else WritableArchiveEntry.Data(path, entry.size, TransferMeter(), origin) { reader.open(entry) }
     }
     is EntrySource.Disk -> WritableArchiveEntry.Data(path, file.length(), meter) { file.inputStream() }
+    EntrySource.Folder -> WritableArchiveEntry.Folder(path)
 }
 
 private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
@@ -219,6 +224,11 @@ private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
             val dir = ArchivePaths.normalize(edit.targetDir)
             this[if (dir.isEmpty()) edit.name else "$dir/${edit.name}"] = EntrySource.Disk(edit.file)
         }
+        is ArchiveEdit.PasteFolder -> {
+            val path = ArchivePaths.normalize(edit.path)
+            val alreadyAFolder = (this[path] as? EntrySource.Original)?.entry?.isDirectory == true
+            if (!alreadyAFolder) this[path] = EntrySource.Folder
+        }
         is ArchiveEdit.CreateZip -> {
             val selected = edit.paths.map(ArchivePaths::normalize).flatMap { root -> keys.filter { ArchivePaths.isUnder(it, root) } }.distinct()
             val nested = File.createTempFile(".clip-nested", ".zip", archive.parentFile).also { scratch += it }
@@ -226,6 +236,15 @@ private suspend fun LinkedHashMap<String, EntrySource>.applyEdit(
             this[ArchivePaths.normalize(edit.target)] = EntrySource.Disk(nested)
         }
     }
+}
+
+private fun Map<String, EntrySource>.hasAPastedFileInPlaceOfAFolder(): Boolean {
+    val folders = HashSet<String>()
+    for (path in keys) {
+        var folder = path.substringBeforeLast('/', "")
+        while (folder.isNotEmpty() && folders.add(folder)) folder = folder.substringBeforeLast('/', "")
+    }
+    return any { (path, source) -> source is EntrySource.Disk && path in folders }
 }
 
 private fun RawArchiveEntry.refusal(): ArchiveFailure? = ArchivePaths.refusalOf(path)

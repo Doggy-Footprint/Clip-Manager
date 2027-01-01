@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -36,9 +37,32 @@ internal fun sweepStalePartials(folder: File): Set<String> {
 internal fun placesOf(staged: File, target: File): List<String> =
     staged.walkTopDown().filter { it.isFile }.map { target.resolve(it.relativeTo(staged)).path }.toList()
 
-internal fun moveIntoPlace(staged: File, target: File) {
+internal suspend fun land(staged: File, wanted: File, policy: ConflictPolicy, beforeMove: suspend (File) -> Unit): File? = when (policy) {
+    ConflictPolicy.ASK, ConflictPolicy.SKIP -> wanted.takeIf { landAsNew(staged, it, beforeMove) }
+    ConflictPolicy.AUTO_RENAME -> landUnderFreeName(staged, wanted, beforeMove)
+    ConflictPolicy.REPLACE -> wanted.also {
+        beforeMove(it)
+        landReplacing(staged, it)
+    }
+}
+
+internal suspend fun landUnderFreeName(staged: File, wanted: File, beforeMove: suspend (File) -> Unit = {}): File =
+    numberedNames(wanted.name, folder = staged.isDirectory).map { File(wanted.parentFile, it) }.first { landAsNew(staged, it, beforeMove) }
+
+private suspend fun landAsNew(staged: File, target: File, beforeMove: suspend (File) -> Unit): Boolean {
+    if (target.exists()) return false
+    beforeMove(target)
+    return try {
+        Files.move(staged.toPath(), target.toPath())
+        true
+    } catch (_: FileAlreadyExistsException) {
+        false
+    }
+}
+
+private fun landReplacing(staged: File, target: File) {
     if (staged.isDirectory && target.isDirectory) {
-        staged.listFiles().orEmpty().forEach { moveIntoPlace(it, File(target, it.name)) }
+        staged.listFiles().orEmpty().forEach { landReplacing(it, File(target, it.name)) }
     } else {
         Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
