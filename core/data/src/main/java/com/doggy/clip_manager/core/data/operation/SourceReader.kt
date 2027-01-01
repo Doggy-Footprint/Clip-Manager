@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,8 +27,7 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Local -> source.file
         is FileOperationSource.Content -> cached("${source.uri}\n${contentVersionOf(Uri.parse(source.uri)).orEmpty()}", source.name) { target ->
             val job = currentCoroutineContext().job
-            context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.stoppedBy(job).copyTo(it) } }
-                ?: throw UserFacingException("파일을 열 수 없습니다")
+            streamOf(source).use { input -> target.outputStream().use { input.stoppedBy(job).copyTo(it) } }
         }
         is FileOperationSource.Archived -> {
             val archive = source.archive
@@ -46,11 +46,15 @@ class SourceReader @Inject constructor(
 
     suspend fun readText(source: FileOperationSource): String = when (source) {
         is FileOperationSource.Local -> source.file.readText(Charsets.UTF_8)
-        is FileOperationSource.Content -> context.contentResolver.openInputStream(Uri.parse(source.uri))
-            ?.use { it.readBytes().toString(Charsets.UTF_8) }
-            ?: throw UserFacingException("파일을 열 수 없습니다")
+        is FileOperationSource.Content -> streamOf(source).use { it.readBytes().toString(Charsets.UTF_8) }
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)
     }
+
+    private fun streamOf(source: FileOperationSource.Content): InputStream = try {
+        context.contentResolver.openInputStream(Uri.parse(source.uri))
+    } catch (e: RuntimeException) {
+        throw UserFacingException(CANNOT_OPEN, e)
+    } ?: throw UserFacingException(CANNOT_OPEN)
 
     private fun contentVersionOf(uri: Uri): String? = try {
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -79,6 +83,7 @@ class SourceReader @Inject constructor(
 
     private companion object {
         const val DIGEST_BYTES = 16
+        const val CANNOT_OPEN = "파일을 열 수 없습니다"
         val CONTENT_VERSION_COLUMNS = listOf(
             OpenableColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
