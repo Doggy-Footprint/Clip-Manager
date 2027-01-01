@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="feature_network_row_min_width">320dp</dimen>
+    <dimen name="feature_network_list_padding">8dp</dimen>
+    <dimen name="feature_network_field_gap">8dp</dimen>
+    <dimen name="feature_network_choice_padding">12dp</dimen>
+</resources>
