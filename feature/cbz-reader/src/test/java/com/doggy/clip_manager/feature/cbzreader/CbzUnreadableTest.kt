@@ -69,6 +69,13 @@ class CbzUnreadableTest {
     }
 
     @Test
+    fun aPageTooLargeForTheMemory_saysItCannotBeShown() {
+        reader.showContent { CbzReader(title = "book", pageCount = 1, loadPage = { _, _ -> throw OutOfMemoryError() }, onClose = {}) }
+
+        composeTestRule.onNodeWithText(UNREADABLE).assertExists()
+    }
+
+    @Test
     fun pagesOverTheOpenCapOrNotAnImage_eachSayTheyCannotBeShown() {
         val book = File(tempFolder.root, "book.cbz")
         ZipOutputStream(book.outputStream()).use { zip ->
