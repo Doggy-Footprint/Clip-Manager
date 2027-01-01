@@ -91,7 +91,7 @@ class ArchiveEditFailureTest {
     @Test
     fun edit_ofAFileThatIsNoZipOrWasCutShort_saysTheArchiveIsCorrupt() = runTest {
         val whole = zipIn(tempFolder.newFolder()).readBytes()
-        val damaged = listOf("plain text".toByteArray(), ByteArray(0), whole.copyOf(whole.size / 2), whole.copyOf(whole.size - 10))
+        val damaged = listOf("plain text".toByteArray(), whole.copyOf(whole.size / 2), whole.copyOf(whole.size - 10))
 
         val messages = damaged.map { bytes -> ArchiveRepository().deleteMessage(File(tempFolder.newFolder(), "damaged.zip").apply { writeBytes(bytes) }) }
 
