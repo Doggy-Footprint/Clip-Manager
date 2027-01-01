@@ -3,7 +3,6 @@ package com.doggy.clip_manager.feature.favorites
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,7 +14,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
-import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -23,9 +21,7 @@ import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -141,20 +137,6 @@ class FavoritesScreenshotTest {
 
     @Test
     fun withoutStorageAccess_onAPhone() = capture("permission", 287.dp, 320.dp, shelf = null, granted = false)
-
-    @OptIn(ExperimentalRoborazziApi::class)
-    @Test
-    fun zipDialog_onAPhone() {
-        compose.setContent {
-            ClipTheme(darkTheme = false, dynamicColor = false) {
-                Surface(Modifier.fillMaxSize()) {
-                    ZipNameDialog(File(STORAGE), "즐겨찾기.zip", onSubmit = { NameChange.AlreadyExists }, onDismiss = {})
-                }
-            }
-        }
-        compose.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/Favorites_zip_dialog.png")
-    }
 
     private companion object {
         val COMPACT_BELOW = 120.dp

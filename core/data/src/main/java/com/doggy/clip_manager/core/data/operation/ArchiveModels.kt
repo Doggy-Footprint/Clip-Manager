@@ -12,7 +12,7 @@ data class ArchiveListing(
 
 enum class ArchiveFailure(val message: String) {
     PASSWORD_REQUIRED("암호가 필요합니다"),
-    WRONG_PASSWORD("암호가 틀렸습니다"),
+    WRONG_PASSWORD("암호가 올바르지 않습니다"),
     CORRUPT("압축 파일이 손상되었거나 형식이 올바르지 않습니다"),
     UNSUPPORTED_METHOD("지원하지 않는 압축 방식입니다"),
     UNSAFE_ENTRY("저장소 밖을 가리키는 위험한 항목이 들어 있습니다"),

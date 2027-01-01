@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.clip.android.library)
+    alias(libs.plugins.clip.android.library.compose)
 }
 
 android {
@@ -10,10 +10,11 @@ dependencies {
     api(projects.core.data)
     api(libs.junit)
     api(libs.kotlinx.coroutines.test)
-    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui.test.junit4)
     implementation(libs.androidx.core.ktx)
     implementation(libs.robolectric)
+
+    testImplementation(libs.androidx.activity.compose)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

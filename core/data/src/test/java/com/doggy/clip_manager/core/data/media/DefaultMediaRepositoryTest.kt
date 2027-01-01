@@ -4,10 +4,21 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.MediaQuery
 import com.doggy.clip_manager.core.model.ViewerKind
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class DefaultMediaRepositoryTest {
 
     private class ThrowingMediaSource : MediaSource {
@@ -47,6 +58,24 @@ class DefaultMediaRepositoryTest {
         val result = repository.query(MediaQuery(setOf(MediaKind.VIDEO)))
 
         assertEquals(listOf(entry1, entry2), result)
+        assertEquals(listOf("source failure"), ShadowLog.getLogsForTag("MediaRepository").map { it.throwable.message })
+    }
+
+    @Test
+    fun query_cancelledWhileASourceRuns_isNotReportedAsAFailedSource() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val waiting = object : MediaSource {
+            override suspend fun query(query: MediaQuery): List<MediaEntry> {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val listing = launch { DefaultMediaRepository(setOf(waiting), emptySet()).query(MediaQuery(setOf(MediaKind.VIDEO))) }
+        started.await()
+
+        listing.cancelAndJoin()
+
+        assertTrue(ShadowLog.getLogsForTag("MediaRepository").isEmpty())
     }
 
     @Test

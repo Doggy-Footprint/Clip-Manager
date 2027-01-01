@@ -35,6 +35,7 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.operation.NAME_FIELD_TAG
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
@@ -576,11 +577,11 @@ class FavoritesRouteTest {
 
         runBarAction("ZIP")
         waitFor("즐겨찾기.zip", "${folder.root.path}에 저장됩니다")
-        compose.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement(" ")
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement(" ")
         compose.onNodeWithText("만들기").performClick()
         waitFor("이름을 입력하세요")
 
-        compose.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement("trip")
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("trip")
         compose.onNodeWithText("만들기").performClick()
 
         compose.waitRunningMain(TIMEOUT_MS) { File(folder.root, "trip.zip").length() > 0 && !operations.busy.value }
