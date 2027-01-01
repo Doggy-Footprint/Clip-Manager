@@ -254,7 +254,7 @@ class ClipAppTest {
     fun openComic_staysClearOfTheWindowEnd_andFillsTheWindowInFullscreen() {
         val window = compose.onRoot().getUnclippedBoundsInRoot()
         click(listItem(COMIC))
-        click(hasContentDescription(COMIC_FULLSCREEN))
+        click(hasContentDescription(compose.activity.run { getString(resources.getIdentifier(COMIC_FULLSCREEN, "string", packageName)) }))
         val fullscreen = compose.onNodeWithTag(COMIC_VIEWER).getUnclippedBoundsInRoot()
         pressBack()
         val beside = compose.onNodeWithTag(COMIC_VIEWER).getUnclippedBoundsInRoot()
@@ -504,7 +504,7 @@ class ClipAppTest {
         const val BROWSER_VIDEO = "clip.mp4"
         const val COMIC = "comic.cbz"
         const val COMIC_VIEWER = "cbz_reader"
-        const val COMIC_FULLSCREEN = "전체 화면"
+        const val COMIC_FULLSCREEN = "feature_cbz_reader_fullscreen"
         const val MEDIA_DIR = "media"
         const val GRID_VIDEO = "grid-video.mp4"
         const val URI_ONLY_VIDEO = "uri-only.mp4"

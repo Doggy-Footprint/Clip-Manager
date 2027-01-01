@@ -231,7 +231,7 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
 
     override fun isEncrypted(archive: File): Boolean = try {
         ZipFile(archive).fileHeaders.any { it.isEncrypted }
-    } catch (e: Exception) {
+    } catch (_: Zip4jException) {
         false
     }
 

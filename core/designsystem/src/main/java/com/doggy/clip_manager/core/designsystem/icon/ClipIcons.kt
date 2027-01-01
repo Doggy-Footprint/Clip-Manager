@@ -1,16 +1,16 @@
 package com.doggy.clip_manager.core.designsystem.icon
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Redo
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Movie
@@ -36,11 +35,10 @@ object ClipIcons {
     val ArrowBack = Icons.AutoMirrored.Rounded.ArrowBack
     val Folder = Icons.Rounded.Folder
     val FolderOpen = Icons.Rounded.FolderOpen
-    val FolderOutlined = Icons.Outlined.Folder
     val File = Icons.Rounded.Description
     val Video = Icons.Rounded.Movie
-    val Tag = Icons.Rounded.Label
-    val TagOutlined = Icons.Outlined.Label
+    val Tag = Icons.AutoMirrored.Rounded.Label
+    val TagOutlined = Icons.AutoMirrored.Outlined.Label
     val Audio = Icons.Rounded.Audiotrack
     val Image = Icons.Rounded.Image
     val Settings = Icons.Rounded.Settings
@@ -61,6 +59,6 @@ object ClipIcons {
     val Bookmark = Icons.Rounded.Bookmark
     val Favorite = Icons.Rounded.Favorite
     val FavoriteBorder = Icons.Rounded.FavoriteBorder
-    val HistoryBack = Icons.Rounded.Undo
-    val HistoryForward = Icons.Rounded.Redo
+    val HistoryBack = Icons.AutoMirrored.Rounded.Undo
+    val HistoryForward = Icons.AutoMirrored.Rounded.Redo
 }
