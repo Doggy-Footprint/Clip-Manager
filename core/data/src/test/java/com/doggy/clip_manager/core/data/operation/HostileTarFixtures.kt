@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.data.operation
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.CRC32
@@ -49,15 +50,34 @@ object HostileTarFixtures {
         header("a.txt", TarConstants.LF_NORMAL, 0)
     }
 
+    fun tarGzThatStartsWithEmptyParts(target: File, count: Int): File = target.also { file ->
+        val emptyPart = ByteArrayOutputStream().also { GZIPOutputStream(it).close() }.toByteArray()
+        file.outputStream().buffered().use { out ->
+            repeat(count) { out.write(emptyPart) }
+            GZIPOutputStream(out).use { it.header("a.txt", TarConstants.LF_NORMAL, 0) }
+        }
+    }
+
+    fun tarWithEveryKindOfHeaderBeforeALink(target: File, name: String, linkTarget: String): File = target.also { file ->
+        file.outputStream().buffered().use { tar ->
+            tar.described(TarConstants.LF_PAX_GLOBAL_EXTENDED_HEADER, paxRecord("comment=made for a test"))
+            tar.described(TarConstants.LF_PAX_EXTENDED_HEADER_LC, paxRecord("mtime=1546300800"))
+            tar.described(TarConstants.LF_GNUTYPE_LONGLINK, linkTarget)
+            tar.described(TarConstants.LF_GNUTYPE_LONGNAME, name)
+            tar.header("short", TarConstants.LF_SYMLINK, 0)
+            tar.write(ByteArray(2 * RECORD_BYTES))
+        }
+    }
+
+    fun tarWhoseSparseFileIsCutOff(target: File, segments: Int): File = target.also { file ->
+        val map = (0 until segments).joinToString("", prefix = "$segments\n") { "$it\n1\n" }.toByteArray()
+        file.outputStream().buffered().use { it.sparseHeaders(map, size = segments, stored = segments) }
+    }
+
     fun tarWithASparseFile(target: File, segments: Int): File = target.also { file ->
         val map = (0 until segments).joinToString("", prefix = "$segments\n") { "${2 * it + 1}\n1\n" }.toByteArray()
-        val pax = listOf("GNU.sparse.major=1", "GNU.sparse.minor=0", "GNU.sparse.name=disk.img", "GNU.sparse.realsize=${2 * segments}")
-            .joinToString("", transform = ::paxRecord).toByteArray()
         file.outputStream().buffered().use { tar ->
-            tar.header("pax", TarConstants.LF_PAX_EXTENDED_HEADER_LC, pax.size.toLong())
-            tar.padded(pax)
-            tar.header("disk.img", TarConstants.LF_NORMAL, (map.size + paddingOf(map.size) + segments).toLong())
-            tar.padded(map)
+            tar.sparseHeaders(map, size = 2 * segments, stored = segments)
             tar.padded(ByteArray(segments) { 1 })
             tar.write(ByteArray(2 * RECORD_BYTES))
         }
@@ -79,6 +99,18 @@ object HostileTarFixtures {
 
     private fun OutputStream.header(name: String, type: Byte, size: Long) {
         write(ByteArray(RECORD_BYTES).also { TarArchiveEntry(name, type).apply { this.size = size }.writeEntryHeader(it) })
+    }
+
+    private fun OutputStream.sparseHeaders(map: ByteArray, size: Int, stored: Int) {
+        val facts = listOf("GNU.sparse.major=1", "GNU.sparse.minor=0", "GNU.sparse.name=disk.img", "GNU.sparse.realsize=$size")
+        described(TarConstants.LF_PAX_EXTENDED_HEADER_LC, facts.joinToString("", transform = ::paxRecord))
+        header("disk.img", TarConstants.LF_NORMAL, (map.size + paddingOf(map.size) + stored).toLong())
+        padded(map)
+    }
+
+    private fun OutputStream.described(type: Byte, text: String) {
+        header("about the next", type, text.length.toLong())
+        padded(text.toByteArray())
     }
 
     private fun OutputStream.padded(bytes: ByteArray) {
