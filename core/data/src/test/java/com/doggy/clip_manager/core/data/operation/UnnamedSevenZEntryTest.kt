@@ -81,7 +81,7 @@ class UnnamedSevenZEntryTest {
     fun extractBeside_anEntryWithNoName_landsInAFolderNamedAfterTheArchive() = runTest {
         val archive = stdinArchive("stdin.7z")
 
-        val folder = operations.extract(archive, password = null).getOrThrow()
+        val folder = operations.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(File(archive.parentFile, "stdin"), folder)
         assertEquals("hello unnamed", File(folder, "stdin").readText())

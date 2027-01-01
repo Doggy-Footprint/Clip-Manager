@@ -10,6 +10,8 @@ data class ArchiveListing(
     val failureReason: ArchiveFailure?,
 )
 
+data class ExtractedFolder(val folder: File, val isWhole: Boolean)
+
 enum class ArchiveFailure(val message: String) {
     PASSWORD_REQUIRED("암호가 필요합니다"),
     WRONG_PASSWORD("암호가 올바르지 않습니다"),

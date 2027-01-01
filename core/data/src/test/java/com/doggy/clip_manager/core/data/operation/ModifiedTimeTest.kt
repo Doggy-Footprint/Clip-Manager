@@ -91,7 +91,7 @@ class ModifiedTimeTest {
             zip.closeEntry()
         }
 
-        val folder = operations.extract(archive, password = null).getOrThrow()
+        val folder = operations.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(
             mapOf("a.txt" to NEW_YEAR_2020, "sub" to NEW_YEAR_2020 + 2 * DAY, "sub/b.txt" to NEW_YEAR_2020 + DAY),
@@ -108,7 +108,7 @@ class ModifiedTimeTest {
             tar.closeArchiveEntry()
         }
 
-        val folder = operations.extract(archive, password = null).getOrThrow()
+        val folder = operations.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(NEW_YEAR_2020, File(folder, "a.txt").lastModified())
     }
@@ -121,7 +121,7 @@ class ModifiedTimeTest {
 
         val extracted = archives.associate { archive ->
             this@ModifiedTimeTest.archives.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
-            archive.name to timesUnder(operations.extract(archive, password = null).getOrThrow()) - ""
+            archive.name to timesUnder(operations.extract(archive, password = null).getOrThrow().folder) - ""
         }
 
         assertEquals(mapOf("trip.zip" to times - "drop.txt", "trip.7z" to times - "drop.txt"), extracted)

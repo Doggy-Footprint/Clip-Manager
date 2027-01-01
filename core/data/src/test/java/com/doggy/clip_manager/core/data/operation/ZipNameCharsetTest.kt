@@ -72,7 +72,7 @@ class ZipNameCharsetTest {
 
     @Test
     fun extract_ofAZipNamedInCp949_writesTheKoreanNames() = runTest {
-        val folder = files.extract(windowsZip(), password = null).getOrThrow()
+        val folder = files.extract(windowsZip(), password = null).getOrThrow().folder
 
         assertEquals("hi", File(folder, "사진/한글.txt").readText())
     }

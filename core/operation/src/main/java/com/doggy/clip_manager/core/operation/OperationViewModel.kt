@@ -299,9 +299,9 @@ class OperationViewModel @Inject constructor(
             fileOperationRepository.extract(archive, password) {
                 _passwordRequest.value = null
                 work.report(it)
-            }.onSuccess {
-                _extracted.value = ExtractedArchive(archive, folder = it)
-                _created.value = it
+            }.onSuccess { (folder, isWhole) ->
+                if (isWhole) _extracted.value = ExtractedArchive(archive, folder) else messages.say("압축 파일에 풀지 못한 내용이 더 있습니다")
+                _created.value = folder
                 filesChanged()
             }.onFailure { error ->
                 val ask = passwordRequestFor(archive, error)
