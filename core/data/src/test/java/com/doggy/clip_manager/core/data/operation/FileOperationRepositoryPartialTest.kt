@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
 import java.util.UUID
@@ -29,7 +30,13 @@ class FileOperationRepositoryPartialTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val archives = ArchiveRepository()
-    private val repository = FileOperationRepository(context, archives)
+    private val forgotten = mutableListOf<String>()
+    private val identities = object : MediaIdentityRepository {
+        override suspend fun resolve(path: String): String? = null
+        override suspend fun onMoved(from: String, to: String) = Unit
+        override suspend fun onGone(paths: Collection<String>) { forgotten += paths.map { File(it).name } }
+    }
+    private val repository = FileOperationRepository(context, archives, identities)
 
     private fun album(name: String, vararg sizes: Int): Map<String, ByteArray> {
         val folder = tempFolder.newFolder(name)
@@ -230,6 +237,13 @@ class FileOperationRepositoryPartialTest {
 
         assertEquals(mapOf("clip-AUTO_RENAME.mp4" to byAnotherApp, "clip-AUTO_RENAME (2).mp4" to "incoming"), files)
         assertEquals("clip-AUTO_RENAME (2).mp4", outcome.destinationName)
+    }
+
+    @Test
+    fun copy_toANameThatAnotherAppTakesMeanwhile_forgetsTheLabelsOfThePlaceItLandsAtOnly() = runTest {
+        ConflictPolicy.entries.forEach { copyWhileAnotherAppTakesTheName(it) }
+
+        assertEquals(listOf("clip-AUTO_RENAME (2).mp4", "clip-REPLACE.mp4"), forgotten)
     }
 
     @Test
