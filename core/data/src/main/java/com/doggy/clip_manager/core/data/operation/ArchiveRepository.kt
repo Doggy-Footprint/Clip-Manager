@@ -51,9 +51,17 @@ open class ArchiveRepository @Inject constructor() {
         withContext(Dispatchers.IO) {
             ArchivePaths.refusalOf(path)?.let { throw ArchiveException(it) }
             untrustedResult {
-                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
+                withEntry(archive, path, password) { reader, entry -> reader.open(entry).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
             }.getOrElse { e -> throw e as? ArchiveException ?: ArchiveException(ArchiveFailure.CORRUPT) }
         }
+
+    private suspend inline fun <T> withEntry(archive: File, path: String, password: CharArray?, read: (ArchiveEntryReader, RawArchiveEntry) -> T): T {
+        val handler = handlerOf(archive)
+        val wanted = ArchivePaths.normalize(path)
+        val entry = ArchiveListingCache.read(archive, handler, password).entries.lastOrNull { ArchivePaths.normalize(it.path) == wanted }
+            ?: throw ArchiveException(ArchiveFailure.CORRUPT)
+        return handler.reader(archive, password).use { reader -> read(reader, entry) }
+    }
 
     suspend fun extract(archive: File, path: String, destination: File, password: CharArray? = null): Result<List<File>> =
         withContext(Dispatchers.IO) { untrustedResult { extractThroughStaging(archive, path, destination, password) } }
@@ -96,8 +104,9 @@ open class ArchiveRepository @Inject constructor() {
         val meter = meterFor(selected)
         val disk = DiskPaths()
         val folders = mutableListOf<Pair<File, Long?>>()
+        var unpacked: Pair<Int, File>? = null
         handler.reader(archive, password).use { reader ->
-            for (entry in selected) {
+            for (entry in selected.sortedBy { it.tarPlace?.content ?: 0 }) {
                 val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')
                 val out = if (relative.isEmpty()) target else File(target, disk.of(relative))
                 if (entry.isDirectory) {
@@ -105,7 +114,10 @@ open class ArchiveRepository @Inject constructor() {
                     folders += out to entry.modifiedMillis
                 } else {
                     out.absoluteFile.parentFile?.mkdirs()
-                    transferFile(out, meter, entry.modifiedMillis) { reader.open(entry.path) }
+                    val content = entry.tarPlace?.content
+                    val sameContent = unpacked?.takeIf { it.first == content }?.second
+                    transferFile(out, meter, entry.modifiedMillis) { sameContent?.inputStream() ?: reader.open(entry) }
+                    unpacked = content?.let { it to out }
                 }
             }
         }
@@ -115,11 +127,8 @@ open class ArchiveRepository @Inject constructor() {
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =
         withContext(Dispatchers.IO) {
             if (ArchivePaths.refusalOf(path) != null) return@withContext null
-            val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
             untrustedResult {
-                ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
-                    reader.storedCrc(path) ?: reader.open(path).use { crc32Of(it) }
-                }
+                withEntry(archive, path, password) { reader, entry -> reader.storedCrc(entry) ?: reader.open(entry).use { crc32Of(it) } }
             }.getOrNull()
         }
 
@@ -140,7 +149,7 @@ open class ArchiveRepository @Inject constructor() {
         val tree = LinkedHashMap<String, EntrySource>()
         for (entry in raw) {
             val path = ArchivePaths.normalize(entry.path)
-            if (path.isNotEmpty()) tree[path] = if (entry.isDirectory) EntrySource.Folder else EntrySource.Original(entry.path, entry.size)
+            if (path.isNotEmpty()) tree[path] = EntrySource.Original(entry)
         }
         val scratch = mutableListOf<File>()
         val rewritten = Files.createTempFile(archive.absoluteFile.parentFile.toPath(), ".clip-edit", ".tmp").toFile()
@@ -175,16 +184,15 @@ private fun rewriteFailureOf(error: Exception): Exception {
 }
 
 private sealed interface EntrySource {
-    data object Folder : EntrySource
-
-    data class Original(val from: String, val size: Long) : EntrySource
+    data class Original(val entry: RawArchiveEntry) : EntrySource
 
     data class Disk(val file: File) : EntrySource
 }
 
 private fun EntrySource.writable(path: String, reader: ArchiveEntryReader, meter: TransferMeter): WritableArchiveEntry = when (this) {
-    EntrySource.Folder -> WritableArchiveEntry.Folder(path)
-    is EntrySource.Original -> WritableArchiveEntry.Data(path, size, TransferMeter()) { reader.open(from) }
+    is EntrySource.Original -> EntryOrigin(entry, reader).let { origin ->
+        if (entry.isDirectory) WritableArchiveEntry.Folder(path, origin) else WritableArchiveEntry.Data(path, entry.size, TransferMeter(), origin) { reader.open(entry) }
+    }
     is EntrySource.Disk -> WritableArchiveEntry.Data(path, file.length(), meter) { file.inputStream() }
 }
 
