@@ -95,7 +95,7 @@ class TrashBatchTest {
 
         val results = repository.restore(setOf(one.id, lost.id, two.id, "unknown"))
 
-        assertEquals(setOf(first, second), results.mapNotNull { it.getOrNull() }.toSet())
+        assertEquals(setOf(first, second), results.mapNotNull { it.getOrNull()?.file }.toSet())
         assertEquals(
             setOf("복원할 파일이 없습니다", "휴지통 항목을 찾을 수 없습니다"),
             results.mapNotNull { it.exceptionOrNull()?.message }.toSet(),
@@ -109,7 +109,7 @@ class TrashBatchTest {
         val (first) = trashed(source)
         val (second) = trashed(source.apply { writeText("newer") })
 
-        val restored = repository.restore(setOf(first.id, second.id)).map { it.getOrThrow() }
+        val restored = repository.restore(setOf(first.id, second.id)).map { it.getOrThrow().file }
 
         assertEquals(setOf("same.txt", "newer"), restored.map { it.readText() }.toSet())
         assertEquals(2, restored.toSet().size)

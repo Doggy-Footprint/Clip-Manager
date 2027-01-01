@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.operation
 
+import com.doggy.clip_manager.core.data.operation.RestoredItem
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import java.io.IOException
@@ -46,10 +47,19 @@ internal class TrashContents(
 
     suspend fun putBack(ids: List<String>, inShell: Boolean) {
         val results = repository.restore(ids.toSet())
+        listOfNotNull(failuresAmong(results), strayedAmong(results)).takeIf { it.isNotEmpty() }?.let { messages.say(it.joinToString(". "), inShell) }
+    }
+
+    private fun failuresAmong(results: List<Result<RestoredItem>>): String? {
         val failures = results.mapNotNull { it.exceptionOrNull() }
-        if (failures.isEmpty()) return
-        val reason = failures.first().message ?: "복원 실패"
-        messages.say(if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason", inShell)
+        val reason = failures.ifEmpty { return null }.first().message ?: "복원 실패"
+        return if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason"
+    }
+
+    private fun strayedAmong(results: List<Result<RestoredItem>>): String? {
+        val folders = results.mapNotNull { it.getOrNull()?.strayedTo }.ifEmpty { return null }
+        val where = folders.distinct().joinToString { "‘$it’" }
+        return if (results.size == 1) "원래 폴더 대신 $where 폴더로 복원했습니다" else "${folders.size}개는 원래 폴더 대신 $where 폴더로 복원했습니다"
     }
 
     suspend fun deleteForever(ids: List<String>) {
