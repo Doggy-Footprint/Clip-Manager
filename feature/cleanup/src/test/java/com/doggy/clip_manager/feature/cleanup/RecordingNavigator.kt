@@ -11,7 +11,8 @@ import com.doggy.clip_manager.core.model.FileOperationSource
 
 internal class RecordingNavigator(initial: OpenState = OpenState()) : ExtensionNavigator {
     override var openState by mutableStateOf(initial)
-    override val isFullscreen = false
+    private val fullscreenShown = mutableStateOf(false)
+    override val isFullscreen: Boolean get() = fullscreenShown.value
     val opened = mutableListOf<OpenSlot<OpenRequest>>()
 
     override fun open(request: OpenRequest, queue: List<OpenRequest>) {
@@ -33,7 +34,9 @@ internal class RecordingNavigator(initial: OpenState = OpenState()) : ExtensionN
         openState = openState.closeVideo()
     }
 
-    override fun setFullscreen(fullscreen: Boolean) = Unit
+    override fun setFullscreen(fullscreen: Boolean) {
+        fullscreenShown.value = fullscreen
+    }
 
     override fun openSettings(sectionId: String?) = Unit
 

@@ -53,17 +53,19 @@ private fun Modifier.cellGestures(actions: CellActions): Modifier =
         .semantics { if (actions.selected) selected = true }
 
 @Composable
+internal fun dateText(millis: Long): String = DateUtils.formatDateTime(LocalContext.current, millis, DATE_FLAGS)
+
+@Composable
 internal fun LargeFileCell(stored: StoredFile, folder: String, compact: Boolean, actions: CellActions) {
     val size = sizeText(stored.sizeBytes)
     if (compact) {
         StripCell(stored.file, size, actions)
     } else {
-        val date = DateUtils.formatDateTime(LocalContext.current, stored.modifiedMillis, DATE_FLAGS)
         ListItem(
             headlineContent = { Text(stored.file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
             supportingContent = {
                 Column {
-                    Text(stringResource(R.string.feature_cleanup_size_and_date, size, date), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.feature_cleanup_size_and_date, size, dateText(stored.modifiedMillis)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (folder.isNotEmpty()) Text(folder, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                 }
             },

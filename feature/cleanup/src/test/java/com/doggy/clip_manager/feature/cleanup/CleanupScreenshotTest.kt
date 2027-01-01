@@ -86,6 +86,7 @@ class CleanupScreenshotTest {
                             folderOf = { it.parent.orEmpty().removePrefix("$STORAGE/") },
                             operations = operations,
                             compact = width < COMPACT_BELOW,
+                            duplicatesEntry = { DuplicatesEntry(DuplicatesState(), width < COMPACT_BELOW) {} },
                         )
                     }
                 }
