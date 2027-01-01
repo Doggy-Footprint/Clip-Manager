@@ -53,6 +53,7 @@ internal fun MediaGridRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val gridState = rememberLazyGridState()
     val cards = (uiState as? MediaGridUiState.Success)?.cards.orEmpty()
+    val sections = (uiState as? MediaGridUiState.Success)?.sections.orEmpty()
     val favoriteFailed = stringResource(R.string.feature_media_grid_favorite_failed)
 
     BackHandler(enabled = filter.search != null && navigator.openState.current == null) {
@@ -80,10 +81,10 @@ internal fun MediaGridRoute(
     LaunchedEffect(openFile?.key) {
         openFile?.let { viewModel.rememberOpened(kind, it) }
     }
-    ScrollToLastOpenedOnce(gridState, cards) { openFile?.key ?: viewModel.lastOpened(kind) }
+    ScrollToLastOpenedOnce(gridState, cards, sections) { openFile?.key ?: viewModel.lastOpened(kind) }
 
     val highlighted = openFiles.map { it.entry.uri }.ifEmpty { listOfNotNull(selectedUri) }.toSet()
-    KeepInViewWhenTheWidthChanges(gridState) { cards.indexOfFirst { card -> card.files.any { it.entry.uri in highlighted } } }
+    KeepInViewWhenTheWidthChanges(gridState, sections) { cards.indexOfFirst { card -> card.files.any { it.entry.uri in highlighted } } }
 
     Box(modifier.fillMaxSize()) {
         MediaGridScreen(
@@ -114,27 +115,29 @@ internal fun MediaGridRoute(
 }
 
 @Composable
-private fun ScrollToLastOpenedOnce(gridState: LazyGridState, cards: List<MediaCard>, lastOpened: suspend () -> String?) {
+private fun ScrollToLastOpenedOnce(gridState: LazyGridState, cards: List<MediaCard>, sections: List<CardSection>, lastOpened: suspend () -> String?) {
     var arrived by rememberSaveable { mutableStateOf(false) }
     val shown by rememberUpdatedState(cards)
+    val shownSections by rememberUpdatedState(sections)
     LaunchedEffect(Unit) {
         if (arrived) return@LaunchedEffect
         snapshotFlow { shown.isNotEmpty() }.first { it }
         arrived = true
         val key = lastOpened() ?: return@LaunchedEffect
         val index = shown.indexOfFirst { card -> card.files.any { it.isAt(key) } }
-        if (index >= 0) gridState.bringIntoView(index)
+        if (index >= 0) gridState.bringIntoView(shownSections.itemOf(index))
     }
 }
 
 @Composable
-private fun KeepInViewWhenTheWidthChanges(gridState: LazyGridState, indexOf: () -> Int) {
+private fun KeepInViewWhenTheWidthChanges(gridState: LazyGridState, sections: List<CardSection>, indexOf: () -> Int) {
     val index by rememberUpdatedState(indexOf)
+    val shownSections by rememberUpdatedState(sections)
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.viewportSize.width }.filter { it > 0 }.drop(1).collect {
             withFrameNanos {}
             val shown = index()
-            if (shown >= 0) gridState.bringIntoView(shown)
+            if (shown >= 0) gridState.bringIntoView(shownSections.itemOf(shown))
         }
     }
 }

@@ -206,31 +206,33 @@ private fun CardGrid(
             verticalArrangement = Arrangement.spacedBy(gap),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(shown.cards, key = { it.entry.uri }) { card ->
-                val picked = card.isIn(selected)
-                MediaGridCell(
-                    card = card,
-                    parts = shown.parts,
-                    layout = layout,
-                    selected = card.files.any { it.entry.uri in openUris } || picked,
-                    onClick = {
-                        if (operations != null && selectionMode) {
-                            operations.toggleTogether(card.sources, selected)
-                            lastTouchedUri = card.entry.uri
-                        } else {
-                            onOpen(card)
-                        }
-                    },
-                    onLongClick = operations?.let {
-                        {
-                            it.selectAll(it.selected.value + shown.cards.sourcesUpTo(card, lastTouchedUri, it.selected.value))
-                            lastTouchedUri = card.entry.uri
-                        }
-                    },
-                    onFavorite = onFavorite?.takeIf { !selectionMode && card.files.all { it.entry.filePath != null } }?.let { { it(card) } },
-                    marked = picked.takeIf { selectionMode },
-                    played = shown.played[card.entry.uri],
-                )
+            sectioned(shown.cards, shown.sections) { cards ->
+                items(cards, key = { it.entry.uri }) { card ->
+                    val picked = card.isIn(selected)
+                    MediaGridCell(
+                        card = card,
+                        parts = shown.parts,
+                        layout = layout,
+                        selected = card.files.any { it.entry.uri in openUris } || picked,
+                        onClick = {
+                            if (operations != null && selectionMode) {
+                                operations.toggleTogether(card.sources, selected)
+                                lastTouchedUri = card.entry.uri
+                            } else {
+                                onOpen(card)
+                            }
+                        },
+                        onLongClick = operations?.let {
+                            {
+                                it.selectAll(it.selected.value + shown.cards.sourcesUpTo(card, lastTouchedUri, it.selected.value))
+                                lastTouchedUri = card.entry.uri
+                            }
+                        },
+                        onFavorite = onFavorite?.takeIf { !selectionMode && card.files.all { it.entry.filePath != null } }?.let { { it(card) } },
+                        marked = picked.takeIf { selectionMode },
+                        played = shown.played[card.entry.uri],
+                    )
+                }
             }
         }
         FastScrollbar(gridState, Modifier.align(Alignment.TopEnd))
