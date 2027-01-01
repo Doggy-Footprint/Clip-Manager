@@ -82,8 +82,10 @@ Picture pictureOf(const AVFrame *frame, AVRational timeBase) {
 }
 
 Media contentOf(const std::string &path) {
-    clip::InputPtr input = clip::openInput(path);
-    assert(input && input->nb_streams == 1);
+    AVFormatContext *saved = nullptr;
+    assert(avformat_open_input(&saved, path.c_str(), nullptr, nullptr) == 0);
+    clip::InputPtr input(saved);
+    assert(avformat_find_stream_info(saved, nullptr) >= 0 && input->nb_streams == 1);
     AVStream *stream = input->streams[0];
     const AVCodec *decoder = avcodec_find_decoder(stream->codecpar->codec_id);
     clip::CodecPtr codec(avcodec_alloc_context3(decoder));

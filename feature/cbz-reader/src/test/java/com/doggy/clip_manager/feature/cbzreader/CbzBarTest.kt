@@ -3,7 +3,7 @@ package com.doggy.clip_manager.feature.cbzreader
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -76,8 +76,8 @@ class CbzBarTest {
             )
         }
 
-        rule.onNodeWithContentDescription("전체 화면").performClick()
-        rule.onNodeWithContentDescription("전체 화면 끝내기").performClick()
+        rule.onNodeWithContentDescription("전체화면").performClick()
+        rule.onNodeWithContentDescription("전체화면 종료").performClick()
 
         assertEquals(listOf(true, false), asked)
     }
@@ -86,6 +86,6 @@ class CbzBarTest {
     fun withoutAShellThatCanFillTheScreen_theBarDoesNotOfferIt() {
         robot.show(pageCount = 5, openingBar = true)
 
-        rule.onNodeWithContentDescription("전체 화면").assertDoesNotExist()
+        rule.onNodeWithContentDescription("전체화면").assertDoesNotExist()
     }
 }

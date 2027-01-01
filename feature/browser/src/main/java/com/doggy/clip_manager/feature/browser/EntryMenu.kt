@@ -29,6 +29,7 @@ internal fun favoriteLabel(favorite: Boolean): Int =
 internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntry, actions: EntryActions, operations: OperationViewModel) {
     val source = actions.source
     val items = listOfNotNull(
+        actions.onSelectRange?.let { MenuItem(R.string.feature_browser_select_range, it) },
         actions.onOpenAsFolder?.let { MenuItem(R.string.feature_browser_open_as_folder, it) },
         actions.onOpenWith?.let { MenuItem(HandoffR.string.core_handoff_open_with, it) },
         actions.onShare?.let { MenuItem(HandoffR.string.core_handoff_share, it) },
@@ -41,6 +42,7 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
             MenuItem(R.string.feature_browser_extract) { operations.extract(archive) }
         },
         MenuItem(R.string.feature_browser_delete) { operations.delete(listOf(source), offerUndo = true) }.takeUnless { actions.readOnly },
+        actions.onCopyPath?.let { MenuItem(R.string.feature_browser_copy_path, it) },
         MenuItem(R.string.feature_browser_info) { operations.showProperties(listOf(source)) },
     )
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {

@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
@@ -39,17 +40,19 @@ internal class AudioPlayback(
     private val context: Context,
     private val library: TrackLibrary,
     private val voices: VoiceArchives,
-    private val newPlayer: () -> Player,
+    private val newEngine: () -> AudioEngine,
 ) : AudioControls {
     @Inject
     constructor(@ApplicationContext context: Context, library: TrackLibrary, voices: VoiceArchives, sources: SourceReader) :
-        this(context, library, voices, { queuePlayer(context, sources::localFile) })
+        this(context, library, voices, { queuePlayer(context, sources::localFile).asEngine() })
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val sleepTimer = SleepTimer(scope, ::pause)
     private val moves = MutableStateFlow(0)
     private val _state = MutableStateFlow<NowPlaying?>(null)
     private val chosenSubtitle = MutableStateFlow<Subtitle?>(null)
     private var queue: List<OpenRequest.File> = emptyList()
+    private var tracks = QueueTracks()
     private var track: Track? = null
     private var details = TrackDetails()
     private var voice = TrackVoice()
@@ -73,6 +76,18 @@ internal class AudioPlayback(
         }
 
     private val events = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) orderTracks()
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = orderTracks()
+
+        override fun onPlayerError(error: PlaybackException) = mark(unreadable = true)
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) mark(unreadable = false)
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) return
             queue.firstOrNull { it.mediaId == mediaItem?.mediaId }?.let { follow(it) }
@@ -107,18 +122,54 @@ internal class AudioPlayback(
         saveCurrent()
         stopFollowing()
         this.queue = queue
+        tracks = tracks.copy(unreadable = tracks.unreadable intersect queue.map { it.mediaId }.toSet())
         val player = player ?: start()
         resume?.let {
             player.setPlaybackSpeed(it.speed)
             player.repeatMode = it.repeat.playerMode
             player.shuffleModeEnabled = it.shuffle
         }
-        player.playWhenReady = false
+        sleepTimer.keepWhileSwitching { player.playWhenReady = false }
         val playable = queue.filterNot { it.isWork }
         player.setMediaItems(playable.map { it.mediaItem() }, playable.indexOf(request), resume?.positionMs ?: C.TIME_UNSET)
         player.prepare()
         follow(request, resumes = resume == null, plays = resume?.playing ?: true)
         moves.value++
+    }
+
+    @OptIn(UnstableApi::class)
+    fun play(track: OpenRequest.File) {
+        val player = player ?: return
+        when (val index = player.indexOf(track)) {
+            C.INDEX_UNSET -> Unit
+            player.currentMediaItemIndex -> Util.handlePlayButtonAction(player)
+            else -> player.seekToDefaultPosition(index)
+        }
+    }
+
+    fun move(track: OpenRequest.File, to: Int) {
+        val player = player?.takeUnless { it.shuffleModeEnabled } ?: return
+        val from = player.indexOf(track)
+        val target = tracks.inPlayOrder.getOrNull(to)?.let(player::indexOf) ?: return
+        if (from == C.INDEX_UNSET || target == C.INDEX_UNSET || from == target) return
+        queue = tracks.inPlayOrder.moved(track, to) + queue.filter { it.isWork }
+        player.moveMediaItem(from, target)
+        publish()
+    }
+
+    fun remove(track: OpenRequest.File) {
+        val player = player ?: return
+        val index = player.indexOf(track)
+        when {
+            index == C.INDEX_UNSET -> return
+            player.mediaItemCount == 1 -> return close()
+            index != player.currentMediaItemIndex -> {
+                queue = queue - track
+                player.removeMediaItem(index)
+            }
+            else -> removeCurrent(player, track)
+        }
+        publish()
     }
 
     fun minimize() {
@@ -131,6 +182,7 @@ internal class AudioPlayback(
 
     fun close() {
         val player = player ?: return
+        sleepTimer.cancel()
         saveCurrent()
         stopFollowing()
         saving?.cancel()
@@ -140,6 +192,7 @@ internal class AudioPlayback(
         player.release()
         this.player = null
         queue = emptyList()
+        tracks = QueueTracks()
         _state.value = null
     }
 
@@ -165,6 +218,17 @@ internal class AudioPlayback(
 
     fun renameBookmark(id: Long, note: String) {
         scope.launch { library.renameBookmark(id, note) }
+    }
+
+    private fun removeCurrent(player: Player, track: OpenRequest.File) {
+        if (!player.hasNextMediaItem() || player.playbackState == Player.STATE_ENDED) player.pause()
+        saveCurrent()
+        stopFollowing()
+        queue = queue - track
+        player.withoutRepeatingOne { removeMediaItem(currentMediaItemIndex) }
+        if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+        if (player.playerError != null) player.prepare()
+        queue.firstOrNull { it.mediaId == player.currentMediaItem?.mediaId }?.let { follow(it) }
     }
 
     @OptIn(UnstableApi::class)
@@ -198,7 +262,7 @@ internal class AudioPlayback(
         player?.setPlaybackSpeed(speed)
     }
 
-    private fun start(): Player = newPlayer().also { player ->
+    private fun start(): Player = newEngine().also(sleepTimer::follow).player.also { player ->
         this.player = player
         player.addListener(events)
         saving = scope.launch {
@@ -253,10 +317,19 @@ internal class AudioPlayback(
         if (player.currentMediaItem?.mediaMetadata != described.mediaMetadata) player.replaceMediaItem(player.currentMediaItemIndex, described)
     }
 
+    private fun orderTracks() {
+        player?.let { tracks = tracks.copy(inPlayOrder = it.tracksInPlayOrder(queue)) }
+    }
+
+    private fun mark(unreadable: Boolean) {
+        val id = player?.currentMediaItem?.mediaId ?: return
+        tracks = tracks.copy(unreadable = if (unreadable) tracks.unreadable + id else tracks.unreadable - id)
+    }
+
     private fun publish() {
         val player = player ?: return
         val current = queue.firstOrNull { it.mediaId == player.currentMediaItem?.mediaId } ?: return
-        _state.value = player.nowPlaying(queue, current, track?.fingerprint, details, voice)
+        _state.value = player.nowPlaying(queue, current, track?.fingerprint, details, voice, tracks)
     }
 
     private fun saveCurrent() {

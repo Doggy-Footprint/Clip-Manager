@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Constraints
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.designsystem.R as DesignR
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.SelectionTopBar
@@ -30,6 +31,7 @@ internal fun BrowserHeader(
     selectedCount: Int,
     operations: OperationViewModel?,
     onSelectAll: () -> Unit,
+    onInvert: () -> Unit,
     onNavigateUp: () -> Unit,
     onPlaceClick: (Place) -> Unit,
     onOptionsChange: ((ListingOptions) -> Unit)?,
@@ -38,6 +40,7 @@ internal fun BrowserHeader(
     onOpenComic: (ArchiveLocation) -> Unit,
     search: FolderSearch?,
     onSearchChange: ((String?) -> Unit)?,
+    onSearchFiltersChange: ((SearchFilters) -> Unit)?,
     favorites: FavoriteControls?,
 ) {
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
@@ -72,6 +75,7 @@ internal fun BrowserHeader(
                             onExit = { operations.clearSelection() },
                             modifier = Modifier.weight(1f),
                             onSelectAll = if (success != null) onSelectAll else null,
+                            onInvert = if (success != null && !compact) onInvert else null,
                         )
                     }
                 }
@@ -84,11 +88,12 @@ internal fun BrowserHeader(
                         onNavigateUp = onUp,
                     )
                     onUp != null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        IconButton(onClick = onUp) { Icon(ClipIcons.ArrowBack, contentDescription = null) }
+                        IconButton(onClick = onUp) { Icon(ClipIcons.ArrowBack, contentDescription = stringResource(DesignR.string.clip_navigate_up)) }
                     }
                 }
             },
         )
+        if (searching && onSearchFiltersChange != null) SearchFilterBar(search.filters, onSearchFiltersChange, compact)
         if (success != null && !compact && !searching) {
             if (!success.isAtRoot) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
             val storages = if (success.volumes.isEmpty()) null else Storages(StorageVolume(internalLabel, success.root), success.volumes, success.volumeRoot)

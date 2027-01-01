@@ -146,6 +146,11 @@ private fun PlayerContent(
         Toast.makeText(context, failure.message, Toast.LENGTH_SHORT).show()
         tracks.consumeFileFailure()
     }
+    LaunchedEffect(playback.soundRefused) {
+        if (!playback.soundRefused) return@LaunchedEffect
+        Toast.makeText(context, R.string.feature_video_player_sound_refused, Toast.LENGTH_SHORT).show()
+        playback.consumeSoundRefusal()
+    }
 
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionCount by remember { mutableIntStateOf(0) }
@@ -201,6 +206,7 @@ private fun PlayerContent(
         shuffle = viewModel.settings.shuffle,
         tracks = tracks.choices,
         subtitleText = subtitleText(viewModel),
+        subtitleLook = viewModel.settings.subtitles,
         speed = viewModel.speed,
         info = videoInfo(path, playback),
         pictureInPicture = pictureInPicture?.active == true,
@@ -219,6 +225,7 @@ private fun PlayerContent(
         onAudioTrackChange = tracks::selectAudio,
         onSubtitleChange = tracks::chooseSubtitle,
         onSubtitleOffsetChange = { tracks.subtitleOffsetMs = it },
+        onSubtitleLookChange = { edit -> viewModel.change { copy(subtitles = subtitles.edit()) } },
         onOpenSubtitleFile = { subtitleFilePicker.launch(arrayOf("*/*")) },
         fileActions = host.fileActions?.let { actions ->
             actions.copy(

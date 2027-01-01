@@ -1,4 +1,4 @@
-package com.doggy.clip_manager.feature.media_grid
+package com.doggy.clip_manager.core.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,38 +39,58 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal val SCROLLBAR_LINGER = 1_500.milliseconds
 
-internal data class RowWindow(val columns: Int, val rows: Int, val firstRow: Float, val rowHeight: Float, val shownRows: Float) {
-    private val lastTopRow: Float get() = (rows - shownRows).coerceAtLeast(0f)
-    val shownFraction: Float get() = (shownRows / rows).coerceIn(0f, 1f)
-    val position: Float get() = if (lastTopRow == 0f) 0f else (firstRow / lastTopRow).coerceIn(0f, 1f)
+internal data class ShownRow(val firstItem: Int, val items: Int, val top: Int, val height: Int) {
+    val nextItem: Int get() = firstItem + items
+
+    fun partAbove(edge: Int): Float = if (height == 0) 0f else ((edge - top).toFloat() / height).coerceIn(0f, 1f)
+}
+
+internal data class ScrollWindow(
+    val totalItems: Int,
+    val columns: Int,
+    val itemsAbove: Float,
+    val itemsBelow: Float,
+    val shownRows: List<ShownRow>,
+) {
+    private val travel: Float get() = itemsAbove + itemsBelow
+    val shownFraction: Float get() = (1f - travel / totalItems).coerceIn(0f, 1f)
+    val position: Float get() = if (travel == 0f) 0f else itemsAbove / travel
 
     fun placeAt(position: Float): Pair<Int, Int> {
-        val row = lastTopRow * position
-        return row.toInt() * columns to ((row - row.toInt()) * rowHeight).roundToInt()
+        val place = travel * position
+        val item = place.toInt()
+        val row = shownRows.firstOrNull { item in it.firstItem..<it.nextItem } ?: likelyRowOf(item)
+        return row.firstItem to ((place - row.firstItem) / row.items * row.height).roundToInt()
+    }
+
+    private fun likelyRowOf(item: Int): ShownRow {
+        val fullest = shownRows.asReversed().maxBy { it.items }
+        val start = (item - (item - shownRows.last().nextItem).mod(columns)).coerceAtLeast(0)
+        return fullest.copy(firstItem = start, items = columns)
     }
 }
 
-internal fun LazyGridLayoutInfo.rowWindow(): RowWindow? {
-    val first = visibleItemsInfo.firstOrNull() ?: return null
-    val last = visibleItemsInfo.last()
-    val columns = visibleItemsInfo.maxOf { it.column } + 1
-    val rowHeight = (last.offset.y + last.size.height + mainAxisItemSpacing - first.offset.y).toFloat() / (last.row - first.row + 1)
-    if (rowHeight <= 0f) return null
-    return RowWindow(
-        columns = columns,
-        rows = (totalItemsCount + columns - 1) / columns,
-        firstRow = first.row - first.offset.y / rowHeight,
-        rowHeight = rowHeight,
-        shownRows = (viewportSize.height - beforeContentPadding - afterContentPadding + mainAxisItemSpacing) / rowHeight,
+internal fun LazyGridLayoutInfo.scrollWindow(): ScrollWindow? {
+    val last = visibleItemsInfo.lastOrNull() ?: return null
+    val shownRows = visibleItemsInfo.groupBy { it.row }.values.map { items ->
+        ShownRow(items.first().index, items.size, items.first().offset.y, items.maxOf { it.size.height })
+    }
+    val end = viewportEndOffset - afterContentPadding
+    return ScrollWindow(
+        totalItems = totalItemsCount,
+        columns = maxSpan,
+        itemsAbove = shownRows.first().firstItem + shownRows.sumOf { it.items * it.partAbove(edge = 0).toDouble() }.toFloat(),
+        itemsBelow = totalItemsCount - 1 - last.index + shownRows.sumOf { it.items * (1.0 - it.partAbove(end)) }.toFloat(),
+        shownRows = shownRows,
     )
 }
 
 @Composable
-internal fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
-    var dragPosition by remember { mutableStateOf<Float?>(null) }
-    var lingering by remember { mutableStateOf(false) }
+fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
+    var dragPosition by remember(state) { mutableStateOf<Float?>(null) }
+    var lingering by remember(state) { mutableStateOf(false) }
     val moving = state.isScrollInProgress || dragPosition != null
-    LaunchedEffect(moving) {
+    LaunchedEffect(state, moving) {
         if (moving) {
             lingering = true
         } else {
@@ -80,7 +100,7 @@ internal fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) 
     }
     val canScroll by remember(state) { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
     AnimatedVisibility(lingering && canScroll, modifier = modifier.fillMaxHeight(), enter = fadeIn(), exit = fadeOut()) {
-        val window by remember(state) { derivedStateOf { state.layoutInfo.rowWindow() } }
+        val window by remember(state) { derivedStateOf { state.layoutInfo.scrollWindow() } }
         val shown = window ?: return@AnimatedVisibility
         ScrollThumb(
             shown = shown,
@@ -97,9 +117,9 @@ internal fun FastScrollbar(state: LazyGridState, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun ScrollThumb(shown: RowWindow, position: Float, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
-    val touchWidth = dimensionResource(R.dimen.feature_media_grid_touch_target)
-    val description = stringResource(R.string.feature_media_grid_fast_scroll)
+private fun ScrollThumb(shown: ScrollWindow, position: Float, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+    val touchWidth = dimensionResource(R.dimen.core_ui_scrollbar_touch_target)
+    val description = stringResource(R.string.core_ui_fast_scroll)
     BoxWithConstraints(Modifier.fillMaxHeight().width(touchWidth)) {
         val height = (maxHeight * shown.shownFraction).coerceAtLeast(touchWidth).coerceAtMost(maxHeight)
         val travel = with(LocalDensity.current) { (maxHeight - height).toPx() }
@@ -120,8 +140,8 @@ private fun ScrollThumb(shown: RowWindow, position: Float, onDrag: (Float) -> Un
             Box(
                 Modifier
                     .fillMaxHeight()
-                    .padding(end = dimensionResource(R.dimen.feature_media_grid_scrollbar_margin))
-                    .width(dimensionResource(R.dimen.feature_media_grid_scrollbar_width))
+                    .padding(end = dimensionResource(R.dimen.core_ui_scrollbar_margin))
+                    .width(dimensionResource(R.dimen.core_ui_scrollbar_width))
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
         }

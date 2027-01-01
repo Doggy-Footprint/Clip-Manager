@@ -24,6 +24,7 @@ internal fun AudioPlayerScreen(
     covers: TrackCovers,
     floating: FloatingSwitch,
     infoEditor: FileInfoEditor?,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navigator = LocalExtensionNavigator.current
@@ -33,9 +34,11 @@ internal fun AudioPlayerScreen(
     val metadata = now?.metadata ?: MediaMetadata.EMPTY
     val artwork = rememberEmbeddedArtwork(metadata)
     val positionMs by playback.positionMs.collectAsStateWithLifecycle(0L)
+    val sleep by playback.sleepTimer.sleep.collectAsStateWithLifecycle()
     val coverPicker = rememberCoverPicker(covers)
     val floatingToggle = rememberFloatingToggle(floating)
     var bookmarksOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
     var editedPath by rememberSaveable { mutableStateOf<String?>(null) }
     val path = (request.source as? FileOperationSource.Local)?.file?.path
     AudioPlayerPane(
@@ -59,6 +62,7 @@ internal fun AudioPlayerScreen(
                 canEditInfo = infoEditor != null && path != null,
                 subtitles = now?.voice?.subtitles.orEmpty(),
                 subtitle = now?.voice?.subtitle,
+                sleep = now?.let { SleepTools(sleep, trackLeftMs(it.playback, positionMs, it.speed)) },
             ),
             lines = now?.voice?.lines.orEmpty(),
             lineIndex = now?.lineIndex ?: -1,
@@ -68,11 +72,17 @@ internal fun AudioPlayerScreen(
         toolActions = TrackToolActions(
             onAddBookmark = playback::addBookmark,
             onOpenBookmarks = { bookmarksOpen = true },
+            onOpenQueue = { queueOpen = true },
             onChooseCover = { now?.fingerprint?.let(coverPicker.choose) },
             onClearCover = { now?.fingerprint?.let(covers::clear) },
             onToggleFloating = floatingToggle.onToggle,
             onEditInfo = { editedPath = path },
             onChooseSubtitle = playback::chooseSubtitle,
+            sleep = SleepActions(
+                onStartIn = playback.sleepTimer::startIn,
+                onStartAtTheEndOfTheTrack = playback.sleepTimer::startAtTheEndOfTheTrack,
+                onCancel = playback.sleepTimer::cancel,
+            ),
         ),
         modifier = modifier,
     )
@@ -85,7 +95,24 @@ internal fun AudioPlayerScreen(
             onDismiss = { bookmarksOpen = false },
         )
     }
+    state?.takeIf { queueOpen }?.let { playing ->
+        QueueSheet(
+            tracks = playing.tracks,
+            currentId = playing.current.mediaId,
+            shuffled = playing.shuffle,
+            actions = QueueActions(
+                onPlay = playback::play,
+                onMove = { track, to -> playback.move(track, to).also { navigator.openEdited(playback.state.value, onClose) } },
+                onRemove = { playback.remove(it).also { navigator.openEdited(playback.state.value, onClose) } },
+            ),
+            onDismiss = { queueOpen = false },
+        )
+    }
     editedPath?.let { infoEditor?.Content(it, MediaKind.AUDIO, onDismiss = { editedPath = null }) }
+}
+
+private fun ExtensionNavigator.openEdited(playing: NowPlaying?, onEmptied: () -> Unit) {
+    if (playing == null) onEmptied() else open(playing.current, playing.queue)
 }
 
 @Composable

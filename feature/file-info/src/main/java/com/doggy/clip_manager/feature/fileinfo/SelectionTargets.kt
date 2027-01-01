@@ -17,13 +17,6 @@ internal data class SelectionTargets(val folders: List<File>, val files: PathsBy
 
 internal data class ReadProgress(val done: Int, val total: Int)
 
-internal fun mediaKindOf(name: String): MediaKind? = when (ViewerKind.of(name)) {
-    ViewerKind.VIDEO -> MediaKind.VIDEO
-    ViewerKind.AUDIO -> MediaKind.AUDIO
-    ViewerKind.IMAGE -> MediaKind.IMAGE
-    ViewerKind.PDF, ViewerKind.TEXT, ViewerKind.CBZ, ViewerKind.UNSUPPORTED -> null
-}
-
 internal fun targetsOf(sources: List<FileOperationSource>): SelectionTargets {
     val local = sources.filterIsInstance<FileOperationSource.Local>().map { it.file }
     val (folders, files) = local.partition { it.isDirectory }
@@ -41,7 +34,7 @@ internal fun FileRepository.mediaUnder(folders: List<File>): Flow<PathsByKind> =
 }.flowOn(Dispatchers.IO)
 
 private fun List<File>.pathsByKind(): Map<MediaKind, List<String>> = buildMap<MediaKind, MutableList<String>> {
-    for (file in this@pathsByKind) mediaKindOf(file.name)?.let { getOrPut(it) { mutableListOf() }.add(file.path) }
+    for (file in this@pathsByKind) ViewerKind.of(file.name).mediaKind?.let { getOrPut(it) { mutableListOf() }.add(file.path) }
 }
 
 internal suspend fun MediaIdentityRepository.fingerprintsOf(paths: Collection<String>, onRead: (ReadProgress) -> Unit): Map<String, String> {

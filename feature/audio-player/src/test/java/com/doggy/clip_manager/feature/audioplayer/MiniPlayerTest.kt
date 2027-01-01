@@ -3,9 +3,10 @@ package com.doggy.clip_manager.feature.audioplayer
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -200,5 +201,27 @@ class MiniPlayerTest {
 
         rule.onNodeWithContentDescription("닫기").assertExists()
         rule.onNodeWithText("tone.mp3").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun aNarrowBar_leavesTheSkipsOut() {
+        showMinimized()
+
+        rule.onNodeWithContentDescription("다음 파일").assertDoesNotExist()
+        rule.onNodeWithContentDescription("이전 파일").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-160dpi")
+    fun aWideBar_skipsToTheNextFileAndBack() {
+        showMinimized()
+        rule.onNodeWithContentDescription("이전 파일").assertIsNotEnabled()
+
+        rule.onNodeWithContentDescription("다음 파일").performClick()
+        rule.onNodeWithText("next.mp3").assertExists()
+        rule.onNodeWithContentDescription("다음 파일").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("이전 파일").performClick()
+
+        rule.onNodeWithText("tone.mp3").assertExists()
     }
 }

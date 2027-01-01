@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -31,6 +32,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +50,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.TransferBar
+import com.doggy.clip_manager.core.ui.FastScrollbar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.RoomyGridCells
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
@@ -82,6 +85,7 @@ internal fun BrowserScreen(
     onRevealed: () -> Unit = {},
     search: FolderSearch? = null,
     onSearchChange: ((String?) -> Unit)? = null,
+    onSearchFiltersChange: ((SearchFilters) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
@@ -94,7 +98,7 @@ internal fun BrowserScreen(
     val shown = search?.results ?: success?.entries.orEmpty()
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
-    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query).toString()
+    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query, search?.filters).toString()
     var selectionPlace by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(place) {
         if (selectionPlace != place) operations?.leaveScreen()
@@ -103,6 +107,9 @@ internal fun BrowserScreen(
 
     val selectionMode = operations?.selectionMode?.collectAsStateWithLifecycle()?.value ?: false
     val selected = operations?.selected?.collectAsStateWithLifecycle()?.value ?: emptyList()
+    var lastTouched by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectionMode) { if (!selectionMode) lastTouched = null }
+    val rangeStart = remember(shown, lastTouched) { shown.indexOfFirst { it.file.path == lastTouched } }
     val staged = operations?.staged?.collectAsStateWithLifecycle()?.value ?: emptyList()
     val stagedMove = operations?.stagedMove?.collectAsStateWithLifecycle()?.value ?: false
     val conflict = operations?.conflict?.collectAsStateWithLifecycle()?.value
@@ -112,10 +119,21 @@ internal fun BrowserScreen(
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
     val handoff = rememberFileHandoff()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     fun zipRequest(sources: List<FileOperationSource>, parent: File): NameRequest? =
         success?.let { NameRequest.Zip(sources, parent, suggestZipName(it.zipBase(sources, shown, internalLabel), parent)) }
+
+    fun toggle(entry: FileEntry) {
+        operations?.toggle(sourceOf(entry))
+        lastTouched = entry.file.path
+    }
+
+    fun selectUpTo(entry: FileEntry) {
+        operations?.selectAll(selected + shown.rangeBetween(rangeStart, entry).map(::sourceOf))
+        lastTouched = entry.file.path
+    }
 
     fun actionsOf(entry: FileEntry): EntryActions {
         val source = sourceOf(entry)
@@ -128,13 +146,15 @@ internal fun BrowserScreen(
             selected = operations != null && selected.contains(source),
             playing = entry.file.absolutePath == playingPath,
             selecting = selectionMode,
-            onClick = { if (operations != null && selectionMode) operations.toggle(source) else onEntryClick(entry) },
-            onLongClick = { operations?.beginSelection(source) },
+            onClick = { if (operations != null && selectionMode) toggle(entry) else onEntryClick(entry) },
+            onLongClick = { selectUpTo(entry) },
+            onSelectRange = if (selectionMode && rangeStart >= 0 && shown[rangeStart].file != entry.file) { { selectUpTo(entry) } } else null,
             onOpenAsFolder = if (local && isArchiveName(entry.file.name)) { { onOpenAsFolder(entry) } } else null,
             onRename = if (local) { { nameRequest = NameRequest.Rename(entry) } } else null,
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
             favorite = if (local) favorites?.of(entry) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
+            onCopyPath = if (local) { { context.copyPath(entry.file) } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
         )
     }
@@ -194,6 +214,7 @@ internal fun BrowserScreen(
             selectedCount = selected.size,
             operations = operations,
             onSelectAll = { operations?.selectAll(shown.map(::sourceOf)) },
+            onInvert = { operations?.selectAll(shown.map(::sourceOf).filterNot(selected::contains)) },
             onNavigateUp = onNavigateUp,
             onPlaceClick = onPlaceClick,
             onOptionsChange = onOptionsChange,
@@ -202,6 +223,7 @@ internal fun BrowserScreen(
             onOpenComic = onOpenComic,
             search = search,
             onSearchChange = onSearchChange,
+            onSearchFiltersChange = onSearchFiltersChange,
             favorites = favorites,
         )
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -218,8 +240,14 @@ internal fun BrowserScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
-                    EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
+                search != null && shown.isEmpty() -> if (search.complete && search.asksForSomething) {
+                    val filtered = search.filters.active
+                    EmptyState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(if (filtered) R.string.feature_browser_filter_empty else R.string.feature_browser_search_empty),
+                        actionLabel = stringResource(R.string.feature_browser_filter_clear).takeIf { filtered },
+                        onAction = onSearchFiltersChange?.let { change -> { change(SearchFilters()) } },
+                    )
                 }
                 shown.isEmpty() -> Column(Modifier.padding(listPadding)) {
                     storageHeader?.invoke()
@@ -235,7 +263,12 @@ internal fun BrowserScreen(
                         },
                         modifier = Modifier.fillMaxSize(),
                         state = shownState,
-                        contentPadding = PaddingValues(listPadding),
+                        contentPadding = PaddingValues(
+                            start = listPadding,
+                            top = listPadding,
+                            end = if (compact) listPadding else dimensionResource(R.dimen.feature_browser_scrollbar_room),
+                            bottom = listPadding,
+                        ),
                         verticalArrangement = listGap,
                         horizontalArrangement = listGap,
                     ) {
@@ -255,6 +288,9 @@ internal fun BrowserScreen(
                                 )
                             }
                         }
+                    }
+                    if (!compact) {
+                        FastScrollbar(shownState, Modifier.align(Alignment.TopEnd).width(dimensionResource(R.dimen.feature_browser_scrollbar_touch_width)))
                     }
                 }
             }

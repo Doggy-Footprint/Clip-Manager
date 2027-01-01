@@ -5,7 +5,6 @@ import android.app.Application
 import android.os.Build
 import android.os.Environment
 import android.view.View
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -16,7 +15,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.doggy.clip_manager.core.testing.compose.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -34,7 +33,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -62,7 +60,6 @@ import org.robolectric.shadows.ShadowEnvironment
     qualifiers = "w411dp-h891dp-port-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
-@OptIn(ExperimentalTestApi::class)
 class ShellWindowTest {
 
     @get:Rule(order = 0)
@@ -82,7 +79,7 @@ class ShellWindowTest {
     }
 
     @get:Rule(order = 2)
-    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
+    val compose = createEmptyComposeRule()
 
     private lateinit var activity: ActivityController<MainActivity>
 

@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.data.backup
 
+import com.doggy.clip_manager.core.data.nestsDeeperThan
 import com.doggy.clip_manager.core.database.model.ActorEntity
 import com.doggy.clip_manager.core.database.model.ActorFiles
 import com.doggy.clip_manager.core.database.model.AliasEntity
@@ -21,9 +22,11 @@ import com.doggy.clip_manager.core.model.TagGender
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 
 private const val FORMAT = "clip-manager-metadata"
 private const val VERSION = 1
+private const val DEEPEST_NESTING = 16
 
 internal sealed interface ParsedBackup {
     class Readable(val snapshot: MetadataSnapshot) : ParsedBackup
@@ -81,6 +84,7 @@ internal object MetadataJson {
         .toString()
 
     fun read(json: String): ParsedBackup = try {
+        require(!nestsDeeperThan(DEEPEST_NESTING, json))
         val root = JSONObject(json)
         val version = root.getInt("version")
         when {
@@ -88,6 +92,8 @@ internal object MetadataJson {
             version > VERSION -> ParsedBackup.LaterVersion(version)
             else -> ParsedBackup.Readable(snapshotOf(root))
         }
+    } catch (_: IOException) {
+        ParsedBackup.Unreadable
     } catch (_: JSONException) {
         ParsedBackup.Unreadable
     } catch (_: IllegalArgumentException) {
