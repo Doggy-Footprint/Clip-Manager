@@ -76,8 +76,8 @@ class CbzBarTest {
             )
         }
 
-        rule.onNodeWithContentDescription("전체 화면").performClick()
-        rule.onNodeWithContentDescription("전체 화면 끝내기").performClick()
+        rule.onNodeWithContentDescription("전체화면").performClick()
+        rule.onNodeWithContentDescription("전체화면 종료").performClick()
 
         assertEquals(listOf(true, false), asked)
     }
@@ -86,6 +86,6 @@ class CbzBarTest {
     fun withoutAShellThatCanFillTheScreen_theBarDoesNotOfferIt() {
         robot.show(pageCount = 5, openingBar = true)
 
-        rule.onNodeWithContentDescription("전체 화면").assertDoesNotExist()
+        rule.onNodeWithContentDescription("전체화면").assertDoesNotExist()
     }
 }
