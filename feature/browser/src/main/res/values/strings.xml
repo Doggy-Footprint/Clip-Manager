@@ -15,6 +15,7 @@
     <string name="feature_browser_more">더보기</string>
     <string name="feature_browser_show_hidden">숨김 파일 표시</string>
     <string name="feature_browser_item_menu">%1$s 메뉴</string>
+    <string name="feature_browser_select_range">여기까지 선택</string>
     <string name="feature_browser_rename">이름 바꾸기</string>
     <string name="feature_browser_confirm">확인</string>
     <string name="feature_browser_cancel">취소</string>
