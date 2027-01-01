@@ -15,6 +15,8 @@ internal data class TrackDetails(
     val favorite: Boolean = false,
 )
 
+internal data class QueueTracks(val inPlayOrder: List<OpenRequest.File> = emptyList(), val unreadable: Set<String> = emptySet())
+
 internal data class NowPlaying(
     val queue: List<OpenRequest.File>,
     val current: OpenRequest.File,
@@ -30,6 +32,7 @@ internal data class NowPlaying(
     val details: TrackDetails,
     val voice: TrackVoice = TrackVoice(),
     val lineIndex: Int = -1,
+    val tracks: QueueTracks = QueueTracks(),
 ) {
     val title: String get() = metadata.title.text() ?: current.source.name
     val pictures: List<FileOperationSource> get() = details.covers.map(FileOperationSource::Local).ifEmpty { voice.pictures }
@@ -41,6 +44,7 @@ internal fun Player.nowPlaying(
     fingerprint: String?,
     details: TrackDetails,
     voice: TrackVoice,
+    tracks: QueueTracks,
 ): NowPlaying {
     val lineIndex = voice.lines.indexAt(currentPosition)
     return NowPlaying(
@@ -58,5 +62,6 @@ internal fun Player.nowPlaying(
         details = details,
         voice = voice,
         lineIndex = lineIndex,
+        tracks = tracks,
     )
 }
