@@ -89,7 +89,10 @@ open class FileOperationRepository @Inject constructor(
             materialize(source, staged, meter)
             verify(source, staged).also { verified ->
                 currentCoroutineContext().ensureActive()
-                if (verified) moveIntoPlace(staged, target)
+                if (verified) {
+                    identities.onGone(placesOf(staged, target))
+                    moveIntoPlace(staged, target)
+                }
             }
         }
         if (!verified) return OperationOutcome(source, error = "복사한 내용이 원본과 다릅니다")

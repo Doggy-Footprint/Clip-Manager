@@ -140,6 +140,7 @@ class TrashRepository @Inject constructor(
         val outcome = try {
             writingTrash { writeMetadata(trashDir, ledger + entry) { entry.deletedAtMillis } }
             try {
+                if (source is FileOperationSource.Local) identities.onGone(listOf(source.file.path))
                 moveToTrash(source, payload)
             } catch (e: Exception) {
                 payload.deleteRecursively()

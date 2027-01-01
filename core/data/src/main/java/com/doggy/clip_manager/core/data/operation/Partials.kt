@@ -33,6 +33,9 @@ internal fun sweepStalePartials(folder: File): Set<String> {
     return names
 }
 
+internal fun placesOf(staged: File, target: File): List<String> =
+    staged.walkTopDown().filter { it.isFile }.map { target.resolve(it.relativeTo(staged)).path }.toList()
+
 internal fun moveIntoPlace(staged: File, target: File) {
     if (staged.isDirectory && target.isDirectory) {
         staged.listFiles().orEmpty().forEach { moveIntoPlace(it, File(target, it.name)) }

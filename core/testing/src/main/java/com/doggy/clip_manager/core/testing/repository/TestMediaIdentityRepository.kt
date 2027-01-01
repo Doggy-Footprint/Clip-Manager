@@ -16,6 +16,10 @@ class TestMediaIdentityRepository(
 
     override suspend fun resolve(path: String): String? = store.state.value.fingerprints[path]
 
+    override suspend fun onGone(paths: Collection<String>) = store.change {
+        copy(fingerprints = fingerprints.filterKeys { known -> paths.none { known == it || known.startsWith("$it/") } })
+    }
+
     override suspend fun onMoved(from: String, to: String) {
         moves += from to to
         store.change {

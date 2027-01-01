@@ -35,6 +35,9 @@ abstract class MetadataTransactionDao(private val database: ClipDatabase) {
     @Query("DELETE FROM file_identity WHERE path = :path")
     protected abstract suspend fun forgetPath(path: String)
 
+    @Query("DELETE FROM file_identity WHERE path = :path OR (path > :path || '/' AND path < :path || '0')")
+    protected abstract suspend fun forgetPathAndBelow(path: String)
+
     @Query("DELETE FROM file_identity WHERE fingerprint = :fingerprint")
     protected abstract suspend fun forgetPathsOf(fingerprint: String)
 
@@ -92,6 +95,9 @@ abstract class MetadataTransactionDao(private val database: ClipDatabase) {
     open suspend fun movePaths(from: String, to: String) {
         if (from != to) PathTable.entries.forEach { execute(it.move, from, to) }
     }
+
+    @Transaction
+    open suspend fun forgetPaths(paths: Collection<String>) = paths.forEach { forgetPathAndBelow(it) }
 
     @Transaction
     open suspend fun copyMetadata(fromFingerprint: String, toFingerprint: String, mapPosition: (Long) -> Long?) {
