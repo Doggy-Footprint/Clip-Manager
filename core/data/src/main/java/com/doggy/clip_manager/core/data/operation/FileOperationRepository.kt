@@ -47,15 +47,14 @@ open class FileOperationRepository @Inject constructor(
         var finalName = baseName
         if (existingNames.contains(baseName)) {
             when (conflictPolicy) {
-                ConflictPolicy.ASK -> return OperationOutcome(source, conflict = true)
-                ConflictPolicy.SKIP -> return OperationOutcome(source, skipped = true)
+                ConflictPolicy.ASK, ConflictPolicy.SKIP -> return nameTaken(source, conflictPolicy)
                 ConflictPolicy.AUTO_RENAME -> finalName = nextFreeName(baseName, existingNames)
                 ConflictPolicy.REPLACE -> Unit
             }
         }
         return outcomeOf(source) {
             when (destination) {
-                is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, move, meter)
+                is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, conflictPolicy, move, meter)
                 is OperationDestination.ArchiveDirectory -> intoArchive(source, destination, finalName, move, meter)
             }
         }
@@ -72,26 +71,27 @@ open class FileOperationRepository @Inject constructor(
         source: FileOperationSource,
         directory: File,
         name: String,
+        policy: ConflictPolicy,
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
-        val target = File(directory, name)
-        if (move && source is FileOperationSource.Local && moveWithinVolume(source.file, target)) {
-            reportMove(source.file, target)
-            return OperationOutcome(source, destinationName = target.name)
+        val wanted = File(directory, name)
+        val mayRename = policy == ConflictPolicy.REPLACE || !wanted.exists()
+        if (move && source is FileOperationSource.Local && mayRename && moveWithinVolume(source.file, wanted)) {
+            reportMove(source.file, wanted)
+            return OperationOutcome(source, destinationName = name)
         }
-        refuseOverlap(source, target)
+        refuseOverlap(source, wanted)
         directory.mkdirs()
         val originals = Originals()
-        val verified = withPartial(directory) { staging ->
+        val target = withPartial(directory) { staging ->
             val staged = File(staging.apply { mkdir() }, name)
             materialize(source, staged, meter, originals)
             val matches = if (move && source is FileOperationSource.Local) matchesEach(originals, source.file, staged) else verify(source, staged)
             currentCoroutineContext().ensureActive()
-            if (matches) moveIntoPlace(staged, target)
-            matches
-        }
-        if (!verified) return OperationOutcome(source, error = "복사한 내용이 원본과 다릅니다")
+            if (!matches) throw UserFacingException("복사한 내용이 원본과 다릅니다")
+            land(staged, wanted, policy)
+        } ?: return nameTaken(source, policy)
         if (!move) return OperationOutcome(source, destinationName = target.name)
         currentCoroutineContext().ensureActive()
         val moved = deleteSource(source, originals)
@@ -100,6 +100,9 @@ open class FileOperationRepository @Inject constructor(
         }
         return movedOutcome(source, target.name)
     }
+
+    private fun nameTaken(source: FileOperationSource, policy: ConflictPolicy): OperationOutcome =
+        OperationOutcome(source, conflict = policy == ConflictPolicy.ASK, skipped = policy == ConflictPolicy.SKIP)
 
     private suspend fun matchesEach(originals: Originals, root: File, staged: File): Boolean =
         originals.files.all { verify(FileOperationSource.Local(it), it.movedFrom(root, staged)) }
@@ -313,11 +316,10 @@ open class FileOperationRepository @Inject constructor(
             val files = payloads.flatMap { (_, payload) -> payload.walkTopDown().filter { it.isFile }.toList() }
             val meter = TransferMeter(files.sumOf { it.length() }, files.size, onProgress)
             val entries = payloads.flatMap { (name, payload) -> zipEntries(name, payload, meter) }
-            withPartial(parent) { partial ->
+            return withPartial(parent) { partial ->
                 ZipFormatHandler.write(partial, entries)
-                moveIntoPlace(partial, target)
+                landUnderFreeName(partial, target)
             }
-            return target
         } finally {
             staging.deleteRecursively()
         }
