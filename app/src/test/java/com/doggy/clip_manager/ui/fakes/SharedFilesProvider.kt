@@ -9,32 +9,47 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 class SharedFilesProvider : ContentProvider() {
-    private class Shared(val name: String, val type: String, val file: File)
+    private class Shared(val name: String, val type: String, val file: File, val answersQueries: Boolean, val opensAfter: CountDownLatch)
 
     companion object {
         const val AUTHORITY = "com.example.chat.files"
-        private val shared = mutableMapOf<String, Shared>()
+        private val shared = ConcurrentHashMap<String, Shared>()
+        private val named = CopyOnWriteArrayList<String>()
 
-        fun share(name: String, type: String, bytes: ByteArray): Uri {
+        val namesRead: List<String> get() = named
+
+        fun share(
+            name: String,
+            type: String,
+            bytes: ByteArray,
+            answersQueries: Boolean = true,
+            opensAfter: CountDownLatch = CountDownLatch(0),
+        ): Uri {
             val id = "attachment-${shared.size + 1}"
             val file = File.createTempFile(id, null).apply {
                 deleteOnExit()
                 writeBytes(bytes)
             }
-            shared[id] = Shared(name, type, file)
+            shared[id] = Shared(name, type, file, answersQueries, opensAfter)
             return uri(id)
         }
 
         fun uri(id: String): Uri = Uri.parse("content://$AUTHORITY/$id")
 
-        fun revokeAll() = shared.clear()
+        fun revokeAll() {
+            shared.clear()
+            named.clear()
+        }
     }
 
     override fun onCreate() = true
 
-    override fun getType(uri: Uri): String? = shared[uri.lastPathSegment]?.type
+    override fun getType(uri: Uri): String? = uri.lastPathSegment?.let(shared::get)?.type
 
     override fun query(
         uri: Uri,
@@ -43,13 +58,16 @@ class SharedFilesProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor? {
-        val file = shared[uri.lastPathSegment] ?: return null
+        val file = uri.lastPathSegment?.let(shared::get) ?: return null
+        if (!file.answersQueries) throw UnsupportedOperationException("this provider only opens files")
         val columns = projection?.filter { it == OpenableColumns.DISPLAY_NAME }.orEmpty().toTypedArray()
+        if (columns.isNotEmpty()) named += file.name
         return MatrixCursor(columns).apply { addRow(columns.map { file.name }) }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val file = shared[uri.lastPathSegment] ?: throw FileNotFoundException("no such attachment: $uri")
+        val file = uri.lastPathSegment?.let(shared::get) ?: throw FileNotFoundException("no such attachment: $uri")
+        file.opensAfter.await()
         return ParcelFileDescriptor.open(file.file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
