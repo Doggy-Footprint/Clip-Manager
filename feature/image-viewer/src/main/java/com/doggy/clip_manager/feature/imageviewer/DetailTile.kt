@@ -111,7 +111,9 @@ private class RegionSource(private val resolver: ContentResolver, private val ur
         decoder?.let { return it }
         val opened = try {
             resolver.read(uri, ::regionDecoder)
-        } catch (e: IOException) {
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
             null
         }
         decoder = opened

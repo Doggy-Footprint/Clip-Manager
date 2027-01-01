@@ -64,8 +64,6 @@ private fun ContentResolver.text(uri: Uri, column: String, where: String? = null
         val index = cursor.getColumnIndex(column)
         if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
     }
-} catch (_: SecurityException) {
-    null
-} catch (_: IllegalArgumentException) {
+} catch (_: RuntimeException) {
     null
 }
