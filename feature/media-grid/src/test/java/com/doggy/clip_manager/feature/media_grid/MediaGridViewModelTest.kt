@@ -114,6 +114,21 @@ class MediaGridViewModelTest {
     }
 
     @Test
+    fun months_headTheImagesOnlyWhileTheyAreSortedByDate() = runTest {
+        val photos = listOf(1_790_000_000L, 1_780_000_000L).map { mediaEntry("$it.jpg", MediaKind.IMAGE, modifiedSeconds = it) }
+        val viewModel = GridBackend(*photos.toTypedArray(), beach, city).viewModel()
+        assertEquals(emptyList<CardSection>(), viewModel.shown(MediaKind.IMAGE).sections)
+
+        viewModel.chooseSort(MediaKind.IMAGE, GridSort.MODIFIED)
+        viewModel.chooseSort(MediaKind.VIDEO, GridSort.MODIFIED)
+        assertEquals(listOf(0, 1), viewModel.shown(MediaKind.IMAGE) { it.sections.isNotEmpty() }.sections.map { it.firstCard })
+        assertEquals(emptyList<CardSection>(), viewModel.shown { it.query.sort.key == GridSort.MODIFIED }.sections)
+
+        viewModel.changeFilter(MediaKind.IMAGE) { it.copy(search = "nothing") }
+        assertEquals(emptyList<CardSection>(), viewModel.shown(MediaKind.IMAGE) { it.cards.isEmpty() }.sections)
+    }
+
+    @Test
     fun watchStates_narrowTheListAndComeBackAfterTheProcessWasKilled() = runTest {
         val backend = GridBackend(watchable("new.mp4"), watchable("half.mp4"), watchable("done.mp4"), mediaEntry("unknown length.mp4"))
         backend.played(watchable("half.mp4"), positionMs = 50_000, atMs = 1)

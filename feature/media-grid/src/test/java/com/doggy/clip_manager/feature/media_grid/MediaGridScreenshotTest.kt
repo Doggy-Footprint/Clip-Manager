@@ -40,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -94,8 +95,9 @@ class MediaGridScreenshotTest {
         played: Map<String, Played> = emptyMap(),
         resumable: ResumableCard? = null,
         openUris: Set<String> = emptySet(),
+        sections: List<CardSection> = emptyList(),
     ) = MediaGridScreen(
-        uiState = MediaGridUiState.Success(cards, GridQuery(filter, SortOrder.startingFor(kind)), choices, parts, layout, played, resumable),
+        uiState = MediaGridUiState.Success(cards, GridQuery(filter, SortOrder.startingFor(kind)), choices, parts, layout, played, resumable, sections),
         permissionGranted = true,
         onRequestPermission = {},
         onOpen = {},
@@ -154,6 +156,12 @@ class MediaGridScreenshotTest {
     @Test
     fun list_inTheDarkWithoutThumbnails() = captureSide("list_text_dark", DpSize(311.dp, 387.dp), dark = true) {
         Grid(layout = CardLayout.LIST, parts = CardParts(thumbnail = false), cards = cards() + longName)
+    }
+
+    @Test
+    fun imagesByMonth_onAPhone() = captureSide("months_phone", DpSize(360.dp, 560.dp)) {
+        val photos = List(6) { MediaCard(mediaEntry("IMG_$it.jpg", MediaKind.IMAGE, sizeBytes = 3_000_000)) }
+        Grid(kind = MediaKind.IMAGE, cards = photos, sections = listOf(CardSection(YearMonth.of(2026, 12), 0), CardSection(YearMonth.of(2026, 9), 4), CardSection(null, 5)))
     }
 
     @Test

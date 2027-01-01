@@ -44,6 +44,7 @@ internal sealed interface MediaGridUiState {
         val layout: CardLayout = CardLayout.GRID,
         val played: Map<String, Played> = emptyMap(),
         val resumable: ResumableCard? = null,
+        val sections: List<CardSection> = emptyList(),
     ) : MediaGridUiState
 }
 
@@ -94,7 +95,9 @@ internal class MediaGridViewModel @Inject constructor(
         }
         return combine(played, filters.getValue(kind), looks) { all, filter, (parts, layout) ->
             val known = filter.knownIn(all.choices)
-            all.copy(cards = all.cards.matching(known, all.played), query = all.query.copy(filter = known), parts = parts, layout = layout)
+            val cards = all.cards.matching(known, all.played)
+            val sections = if (kind == MediaKind.IMAGE && all.query.sort.key == GridSort.MODIFIED) cards.monthSections() else emptyList()
+            all.copy(cards = cards, sections = sections, query = all.query.copy(filter = known), parts = parts, layout = layout)
         }.flowOn(Dispatchers.Default)
     }
 
