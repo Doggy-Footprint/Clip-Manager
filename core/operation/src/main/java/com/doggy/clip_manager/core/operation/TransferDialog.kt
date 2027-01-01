@@ -34,6 +34,7 @@ enum class TransferKind(val title: String, val cancellable: Boolean = true) {
     ZIP("압축하는 중"),
     RESTORE("복원 중", cancellable = false),
     EMPTY_TRASH("휴지통 비우는 중", cancellable = false),
+    DELETE_FOREVER("완전히 삭제하는 중", cancellable = false),
 }
 
 @Composable
