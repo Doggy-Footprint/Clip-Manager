@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,6 +77,7 @@ internal fun SubtitleLine(text: String, style: TextStyle, color: SubtitleColor, 
         style = style.copy(
             color = colorResource(color.color),
             textAlign = TextAlign.Center,
+            lineBreak = LineBreak.Heading,
             shadow = Shadow(
                 color = colorResource(R.color.feature_video_player_subtitle_shadow),
                 offset = Offset(shadowRadius / 2, shadowRadius / 2),
