@@ -40,6 +40,7 @@ internal data class PlayerUiState(
     val info: VideoInfo? = null,
     val tracks: TrackChoices = TrackChoices(),
     val subtitleText: String? = null,
+    val subtitleLook: SubtitleLook = SubtitleLook(),
     val speed: Float = NORMAL_SPEED,
     val pictureInPicture: Boolean = false,
     val shuffle: Boolean = false,
