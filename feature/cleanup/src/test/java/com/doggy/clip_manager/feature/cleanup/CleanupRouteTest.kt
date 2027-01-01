@@ -72,9 +72,10 @@ class CleanupRouteTest {
                 .grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
         val viewModel = fixture.viewModel(savedState)
+        val duplicates = DuplicatesFixture(folder.root).duplicates()
         compose.setContent {
             CompositionLocalProvider(LocalThumbnailLoader provides ThumbnailLoader { _, _ -> null }) {
-                CleanupRoute(navigator = navigator, viewModel = viewModel, operations = operations)
+                CleanupRoute(navigator = navigator, viewModel = viewModel, duplicates = duplicates, operations = operations)
             }
         }
     }

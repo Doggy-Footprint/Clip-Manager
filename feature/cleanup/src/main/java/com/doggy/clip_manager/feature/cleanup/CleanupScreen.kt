@@ -69,6 +69,7 @@ internal fun CleanupScreen(
     operations: OperationViewModel,
     compact: Boolean,
     gridState: LazyGridState = rememberLazyGridState(),
+    duplicatesEntry: @Composable () -> Unit = {},
 ) {
     when {
         !permissionGranted -> EmptyState(
@@ -86,7 +87,7 @@ internal fun CleanupScreen(
             actionLabel = stringResource(R.string.feature_cleanup_retry),
             onAction = onRetry,
         )
-        state is ReportState.Ready -> Report(state.report, only, onShowOnly, openFile, onOpen, folderOf, operations, compact, gridState)
+        state is ReportState.Ready -> Report(state.report, only, onShowOnly, openFile, onOpen, folderOf, operations, compact, gridState, duplicatesEntry)
     }
 }
 
@@ -101,6 +102,7 @@ private fun Report(
     operations: OperationViewModel,
     compact: Boolean,
     gridState: LazyGridState,
+    duplicatesEntry: @Composable () -> Unit,
 ) {
     val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
     val selected by operations.selected.collectAsStateWithLifecycle()
@@ -123,6 +125,7 @@ private fun Report(
                 contentPadding = PaddingValues(dimensionResource(R.dimen.feature_cleanup_side_padding)),
             ) {
                 wide("space") { SpaceCard(report, compact) }
+                wide("duplicates") { duplicatesEntry() }
                 wide("title") { LargeFilesTitle(compact, canSelect = large.shown.isNotEmpty() && !selectionMode, onSelect = operations::enterSelection) }
                 wide("types") { TypeChips(only, onShowOnly) }
                 if (large.shown.isEmpty()) {

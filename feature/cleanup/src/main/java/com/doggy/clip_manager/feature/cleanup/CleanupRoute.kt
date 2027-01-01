@@ -21,8 +21,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
 import com.doggy.clip_manager.core.handoff.rememberFileHandoff
+import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.ui.rememberStoragePermissionState
+import java.io.File
 import kotlinx.coroutines.launch
 
 @Composable
@@ -31,15 +33,13 @@ internal fun CleanupRoute(
     compact: Boolean = false,
     navigator: ExtensionNavigator = LocalExtensionNavigator.current,
     viewModel: CleanupViewModel = hiltViewModel(),
+    duplicates: DuplicatesViewModel = hiltViewModel(),
     operations: OperationViewModel = hiltViewModel(),
 ) {
     val permission = rememberStoragePermissionState()
-    val state by viewModel.report.collectAsStateWithLifecycle()
-    val only by viewModel.only.collectAsStateWithLifecycle()
     val refreshTick by operations.refreshTick.collectAsStateWithLifecycle()
-    val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
-    val handoff = rememberFileHandoff()
-    val scope = rememberCoroutineScope()
+    val duplicatesOpen by duplicates.isOpen.collectAsStateWithLifecycle()
+    val open = rememberOpenFile(navigator)
 
     var entered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -50,32 +50,76 @@ internal fun CleanupRoute(
         if (permission.granted) viewModel.reload()
         onPauseOrDispose {}
     }
-    SelectionFollowsTheList(state, only, operations)
-    BackHandler(enabled = selectionMode && navigator.openState.overlay == null) { operations.clearSelection() }
 
     Box(modifier.fillMaxSize()) {
-        CleanupScreen(
-            state = state,
-            only = only,
-            onShowOnly = viewModel::showOnly,
-            onRetry = viewModel::retry,
-            permissionGranted = permission.granted,
-            onRequestPermission = permission::request,
-            openFile = navigator.openState.current?.localFile,
-            onOpen = { stored, shown ->
-                when (val opening = openingOf(stored.file)) {
-                    is Opening.InViewer -> navigator.open(opening.request, shown.mapNotNull { (openingOf(it.file) as? Opening.InViewer)?.request })
-                    Opening.AsFolder -> navigator.browse(stored.source)
-                    Opening.InAnotherApp -> scope.launch { handoff.openWith(stored.source) }
+        if (duplicatesOpen && permission.granted) {
+            DuplicatesRoute(duplicates, operations, navigator, onOpen = { open(it, emptyList()) }, compact)
+        } else {
+            LargeFilesRoute(
+                viewModel = viewModel,
+                operations = operations,
+                permissionGranted = permission.granted,
+                onRequestPermission = permission::request,
+                navigator = navigator,
+                onOpen = open,
+                compact = compact,
+            ) {
+                val found by duplicates.state.collectAsStateWithLifecycle()
+                DuplicatesEntry(found, compact) {
+                    operations.clearSelection()
+                    duplicates.open()
                 }
-            },
-            folderOf = viewModel.places::folderOf,
-            operations = operations,
-            compact = compact,
-            gridState = viewModel.gridState,
-        )
+            }
+        }
         OperationMessages(operations, Modifier.align(Alignment.BottomCenter))
     }
+}
+
+@Composable
+private fun rememberOpenFile(navigator: ExtensionNavigator): (File, List<File>) -> Unit {
+    val handoff = rememberFileHandoff()
+    val scope = rememberCoroutineScope()
+    return { file, shown ->
+        when (val opening = openingOf(file)) {
+            is Opening.InViewer -> navigator.open(opening.request, shown.mapNotNull { (openingOf(it) as? Opening.InViewer)?.request })
+            Opening.AsFolder -> navigator.browse(FileOperationSource.Local(file))
+            Opening.InAnotherApp -> scope.launch { handoff.openWith(FileOperationSource.Local(file)) }
+        }
+    }
+}
+
+@Composable
+private fun LargeFilesRoute(
+    viewModel: CleanupViewModel,
+    operations: OperationViewModel,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    navigator: ExtensionNavigator,
+    onOpen: (File, List<File>) -> Unit,
+    compact: Boolean,
+    duplicatesEntry: @Composable () -> Unit,
+) {
+    val state by viewModel.report.collectAsStateWithLifecycle()
+    val only by viewModel.only.collectAsStateWithLifecycle()
+    val selectionMode by operations.selectionMode.collectAsStateWithLifecycle()
+
+    SelectionFollowsTheList(state, only, operations)
+    BackHandler(enabled = selectionMode && navigator.openState.overlay == null) { operations.clearSelection() }
+    CleanupScreen(
+        state = state,
+        only = only,
+        onShowOnly = viewModel::showOnly,
+        onRetry = viewModel::retry,
+        permissionGranted = permissionGranted,
+        onRequestPermission = onRequestPermission,
+        openFile = navigator.openState.current?.localFile,
+        onOpen = { stored, shown -> onOpen(stored.file, shown.map { it.file }) },
+        folderOf = viewModel.places::folderOf,
+        operations = operations,
+        compact = compact,
+        gridState = viewModel.gridState,
+        duplicatesEntry = duplicatesEntry,
+    )
 }
 
 @Composable
