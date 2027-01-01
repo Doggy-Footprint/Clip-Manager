@@ -160,8 +160,21 @@ class OperationViewModelArchiveTest {
         assertArrayEquals(photo, File(folder, "photo.jpg").readBytes())
         assertEquals("a", File(folder, "notes/a.txt").readText())
         assertEquals(folder, viewModel.created.value)
+        assertEquals(ExtractedArchive(archive, folder), viewModel.extracted.value)
         assertNull(viewModel.transfer.value)
         assertNull(viewModel.passwordRequest.value)
+    }
+
+    @Test
+    fun extract_thatFails_offersNoArchiveToDelete_notEvenTheOneBefore() {
+        val dir = tempFolder.newFolder("extract-broken")
+        viewModel.extract(zipOf(File(dir, "good.zip"), mapOf("a.txt" to "a".toByteArray())))
+        awaitRunningMain(TIMEOUT_MS) { viewModel.extracted.value != null && !viewModel.busy.value }
+
+        viewModel.extract(File(dir, "broken.zip").apply { writeText("not a zip") })
+        awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.message.value != null }
+
+        assertNull(viewModel.extracted.value)
     }
 
     @Test
@@ -208,6 +221,7 @@ class OperationViewModelArchiveTest {
         awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value && viewModel.message.value != null }
 
         assertEquals(listOf("huge.zip"), dir.list().orEmpty().toList())
+        assertNull(viewModel.extracted.value)
         assertNull(viewModel.transfer.value)
         assertNull(viewModel.created.value)
         assertTrue("message=${viewModel.message.value}", viewModel.message.value.orEmpty().contains("취소"))

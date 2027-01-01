@@ -25,8 +25,12 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -113,7 +117,7 @@ class FileOperationsHostTest {
         compose.waitRunningMain(TIMEOUT_MS) { !TestConsentContentProvider.stillPresent("granted") && !operations.busy.value }
     }
 
-    private fun showsTrashedSnackbar() = compose.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다").fetchSemanticsNodes().isNotEmpty()
+    private fun showsTrashedSnackbar() = compose.onAllNodesWithText("1개 항목을 휴지통으로 옮겼습니다. 7일 동안 보관합니다").fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun deleteOfferingShellUndo_showsTheUndoOverTheApp_andUndoPutsTheFileBack() {
@@ -174,6 +178,55 @@ class FileOperationsHostTest {
         trashGoesOn.countDown()
         compose.waitRunningMain(TIMEOUT_MS) { !operations.busy.value }
         assertTrue(viewed.exists())
+    }
+
+    private fun extractedZip(): File {
+        val archive = File(tempFolder.newFolder("zips"), "trip.zip")
+        ZipOutputStream(archive.outputStream()).use { out ->
+            out.putNextEntry(ZipEntry("a.txt"))
+            out.write("a".toByteArray())
+        }
+        operations.extract(archive)
+        compose.waitRunningMain(TIMEOUT_MS) { operations.extracted.value != null && !operations.busy.value }
+        return archive
+    }
+
+    @Test
+    fun extraction_offersToDeleteTheArchive_andUndoPutsItBack() {
+        showHost()
+        val archive = extractedZip()
+        compose.waitRunningMain(TIMEOUT_MS) { shows("압축을 풀었습니다") }
+
+        compose.onNodeWithText("원본 삭제").performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { showsTrashedSnackbar() }
+        assertFalse(archive.exists())
+        assertEquals("a", File(archive.parentFile, "trip/a.txt").readText())
+
+        compose.onNodeWithText("실행 취소").performClick()
+        compose.waitRunningMain(TIMEOUT_MS) { archive.exists() && !operations.busy.value }
+    }
+
+    @Test
+    fun extraction_keepsTheArchive_whenTheOfferClosesByItself() {
+        showHost()
+        val archive = extractedZip()
+        compose.waitRunningMain(TIMEOUT_MS) { shows("압축을 풀었습니다") }
+
+        compose.mainClock.advanceTimeBy(UNDO_WINDOW_MS + 1_000)
+        compose.waitRunningMain(TIMEOUT_MS) { !shows("압축을 풀었습니다") }
+
+        assertNull(operations.extracted.value)
+        assertTrue(archive.exists())
+    }
+
+    @Test
+    fun extraction_ofAnArchiveThatIsGoneByNow_offersNothing() {
+        extractedZip().delete()
+
+        showHost()
+        compose.waitRunningMain(TIMEOUT_MS) { operations.extracted.value == null }
+
+        assertFalse(shows("원본 삭제"))
     }
 
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

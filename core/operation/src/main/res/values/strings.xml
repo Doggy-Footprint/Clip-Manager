@@ -4,7 +4,9 @@
     <string name="core_operation_name_reserved">이 이름은 쓸 수 없습니다</string>
     <string name="core_operation_name_illegal_character">이름에 \" * / : &lt; &gt; ? \\ | 기호와 제어 문자를 쓸 수 없습니다</string>
     <string name="core_operation_name_too_long">이름이 너무 깁니다</string>
-    <string name="core_operation_trashed">%1$d개 항목을 휴지통으로 옮겼습니다</string>
+    <string name="core_operation_trashed">%1$d개 항목을 휴지통으로 옮겼습니다. %2$d일 동안 보관합니다</string>
+    <string name="core_operation_extracted">압축을 풀었습니다</string>
+    <string name="core_operation_delete_archive">원본 삭제</string>
     <string name="core_operation_delete">삭제</string>
     <string name="core_operation_cancel">취소</string>
     <string name="core_operation_staged_move">옮길 항목 %1$d개</string>
