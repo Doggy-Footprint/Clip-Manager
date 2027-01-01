@@ -81,10 +81,11 @@ open class ArchiveRepository @Inject constructor() {
         }
     }
 
-    internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) =
+    internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) {
         untrustedResult { unpackSelected(archive, path, password, target) { meter } }.getOrThrow()
+    }
 
-    internal suspend fun unpackAll(archive: File, password: CharArray?, target: File, onProgress: (TransferProgress) -> Unit) =
+    internal suspend fun unpackAll(archive: File, password: CharArray?, target: File, onProgress: (TransferProgress) -> Unit): Boolean =
         unpackSelected(archive, "", password, target) { entries ->
             val files = entries.filterNot { it.isDirectory }
             TransferMeter(files.sumOf { it.size.coerceAtLeast(0L) }, files.size, onProgress).also { onProgress(it.progress) }
@@ -96,10 +97,11 @@ open class ArchiveRepository @Inject constructor() {
         password: CharArray?,
         target: File,
         meterFor: (List<RawArchiveEntry>) -> TransferMeter,
-    ) = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(Dispatchers.IO) {
         val handler = handlerOf(archive)
         val prefix = ArchivePaths.normalize(path)
-        val selected = handler.readEntries(archive, password).filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
+        val listing = handler.readListing(archive, password)
+        val selected = listing.entries.filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
         if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
         selected.firstNotNullOfOrNull { it.refusal() }?.let { throw ArchiveException(it) }
         val meter = meterFor(selected)
@@ -123,6 +125,7 @@ open class ArchiveRepository @Inject constructor() {
             }
         }
         folders.forEach { (out, millis) -> millis?.let(out::keepModified) }
+        !listing.holdsMore
     }
 
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =
@@ -145,7 +148,9 @@ open class ArchiveRepository @Inject constructor() {
     private suspend fun replaceWithEdited(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter) {
         val handler = handlerOf(archive)
         if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
-        val raw = handler.readEntries(archive, null)
+        val listing = handler.readListing(archive, null)
+        if (listing.holdsMore) throw ArchiveException(ArchiveFailure.CORRUPT)
+        val raw = listing.entries
         raw.firstNotNullOfOrNull { ArchivePaths.refusalOf(it.path) }?.let { throw ArchiveException(it) }
         val tree = LinkedHashMap<String, EntrySource>()
         for (entry in raw) {

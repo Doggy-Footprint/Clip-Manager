@@ -54,7 +54,7 @@ class CaseOnlyNameClashTest {
         File(dir, "photos").mkdir()
         val archive = ArchiveFixtures.buildZip(File(dir, "Photos.zip"), mapOf("a.txt" to payload(4)))
 
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
 
         assertEquals("Photos (2)", folder.name)
         assertTrue(File(folder, "a.txt").isFile)
@@ -87,7 +87,7 @@ class CaseOnlyNameClashTest {
             mapOf(composed to "one".toByteArray(), decomposed to "two".toByteArray()),
         )
 
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(setOf("one", "two"), folder.listFiles().orEmpty().map { it.readText() }.toSet())
     }

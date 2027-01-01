@@ -13,7 +13,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.Date
 
 internal fun lzmaMemoryLimitKb(maxHeapBytes: Long = Runtime.getRuntime().maxMemory()): Int = (maxHeapBytes / 4 * 3 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
@@ -111,18 +110,7 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
 
     override fun reader(archive: File, password: CharArray?): ArchiveEntryReader {
         val file = open(archive, password, NonCancellable)
-        val entries = file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry }
-        return object : ArchiveEntryReader {
-            override fun open(entry: RawArchiveEntry): InputStream = try {
-                file.getInputStream(entries[ArchivePaths.normalize(entry.path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
-            } catch (e: MemoryLimitException) {
-                throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
-            }
-
-            override fun storedCrc(entry: RawArchiveEntry): Long? = entries[ArchivePaths.normalize(entry.path)]?.takeIf { it.hasCrc }?.crcValue
-
-            override fun close() = file.close()
-        }
+        return SevenZEntryReader(file, file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry })
     }
 
     override suspend fun write(target: File, entries: List<WritableArchiveEntry>) {
@@ -134,10 +122,10 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
             }
             for (entry in entries) {
                 val archiveEntry = SevenZArchiveEntry()
-                entry.modifiedMillis?.let { archiveEntry.lastModifiedDate = Date(it) }
+                entry.original()?.let(archiveEntry::keepFactsOf)
                 when (entry) {
                     is WritableArchiveEntry.Folder -> {
-                        archiveEntry.name = entry.path.trimEnd('/') + "/"
+                        archiveEntry.name = entry.path.trimEnd('/')
                         archiveEntry.isDirectory = true
                         out.putArchiveEntry(archiveEntry)
                     }
@@ -152,4 +140,28 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
             }
         }
     }
+}
+
+private fun WritableArchiveEntry.original(): SevenZArchiveEntry? = origin?.let { (it.reader as? SevenZEntryReader)?.entryAt(it.entry.path) }
+
+private fun SevenZArchiveEntry.keepFactsOf(original: SevenZArchiveEntry) {
+    if (original.hasLastModifiedDate) lastModifiedTime = original.lastModifiedTime
+    if (original.hasCreationDate) creationTime = original.creationTime
+    if (original.hasAccessDate) accessTime = original.accessTime
+    hasWindowsAttributes = original.hasWindowsAttributes
+    windowsAttributes = original.windowsAttributes
+}
+
+private class SevenZEntryReader(private val file: SevenZFile, private val entries: Map<String, SevenZArchiveEntry>) : ArchiveEntryReader {
+    override fun open(entry: RawArchiveEntry): InputStream = try {
+        file.getInputStream(entryAt(entry.path) ?: throw ArchiveException(ArchiveFailure.CORRUPT))
+    } catch (e: MemoryLimitException) {
+        throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
+    }
+
+    override fun storedCrc(entry: RawArchiveEntry): Long? = entryAt(entry.path)?.takeIf { it.hasCrc }?.crcValue
+
+    override fun close() = file.close()
+
+    fun entryAt(path: String): SevenZArchiveEntry? = entries[ArchivePaths.normalize(path)]
 }

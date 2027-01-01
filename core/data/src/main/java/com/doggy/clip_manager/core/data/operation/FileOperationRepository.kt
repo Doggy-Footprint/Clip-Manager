@@ -223,17 +223,17 @@ open class FileOperationRepository @Inject constructor(
         }
     }
 
-    suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
+    suspend fun extract(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit = {}): Result<ExtractedFolder> =
         withContext(Dispatchers.IO) { untrustedResult { extractBeside(archive, password, onProgress) }.withUserMessage() }
 
-    private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): File {
+    private suspend fun extractBeside(archive: File, password: CharArray?, onProgress: (TransferProgress) -> Unit): ExtractedFolder {
         val parent = archive.absoluteFile.parentFile ?: throw UserFacingException("상위 폴더가 없습니다")
         sweepStalePartials(parent)
         return withPartial(parent) { staging ->
-            archives.unpackAll(archive, password, staging, onProgress)
+            val isWhole = archives.unpackAll(archive, password, staging, onProgress)
             val target = File(parent, nextFreeName(ArchiveFormats.stem(archive.name), caseInsensitiveNames(parent.list().orEmpty().asList()), folder = true))
             if (!staging.renameTo(target)) throw UserFacingException("${target.name} 폴더를 만들 수 없습니다")
-            target
+            ExtractedFolder(target, isWhole)
         }
     }
 

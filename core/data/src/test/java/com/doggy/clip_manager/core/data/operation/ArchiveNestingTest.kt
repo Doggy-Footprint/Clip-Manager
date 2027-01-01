@@ -59,11 +59,12 @@ class ArchiveNestingTest {
     }
 
     @Test
-    fun everyUse_ofATarGzThatStartsWithTwoHundredThousandEmptyParts_reportsCorrupt() = runTest {
+    fun listAndEdit_ofATarGzThatStartsWithTwoHundredThousandEmptyParts_work() = runTest {
         val archive = HostileTarFixtures.tarGzThatStartsWithEmptyParts(tempFolder.newFile("parts.tar.gz"), count = 200_000)
 
-        assertEquals(ArchiveFailure.CORRUPT, repository.list(archive).failureReason)
-        assertEveryWayToUnpackIsRefused(archive)
+        repository.edit(archive, listOf(ArchiveEdit.Rename("a.txt", "b.txt"))).getOrThrow()
+
+        assertEquals(listOf("b.txt"), repository.list(archive).entries.map { it.path })
     }
 
     @Test

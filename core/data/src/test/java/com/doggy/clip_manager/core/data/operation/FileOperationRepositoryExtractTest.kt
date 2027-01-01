@@ -34,7 +34,7 @@ class FileOperationRepositoryExtractTest {
         val big = payload(COPY_BUFFER_BYTES + 7, seed = 1)
         val archive = ArchiveFixtures.buildZip(File(dir, "bundle.zip"), mapOf("a.txt" to payload(5, seed = 2), "sub/big.bin" to big))
 
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(File(dir, "bundle"), folder)
         assertArrayEquals(payload(5, seed = 2), File(folder, "a.txt").readBytes())
@@ -52,7 +52,7 @@ class FileOperationRepositoryExtractTest {
             ArchiveFixtures.buildZip(File(dir, "comic.cbz"), mapOf("001.png" to payload(3))),
         )
 
-        val folders = archives.map { repository.extract(it, password = null).getOrThrow().name }
+        val folders = archives.map { repository.extract(it, password = null).getOrThrow().folder.name }
 
         assertEquals(listOf("clips", "notes", "pics", "comic"), folders)
     }
@@ -64,7 +64,7 @@ class FileOperationRepositoryExtractTest {
         File(dir, "my.trip (2)").mkdir()
         val archive = ArchiveFixtures.buildZip(File(dir, "my.trip.zip"), mapOf("a.txt" to payload(4)))
 
-        val folder = repository.extract(archive, password = null).getOrThrow()
+        val folder = repository.extract(archive, password = null).getOrThrow().folder
 
         assertEquals("my.trip (3)", folder.name)
         assertTrue(File(folder, "a.txt").isFile)
@@ -112,7 +112,7 @@ class FileOperationRepositoryExtractTest {
 
         val withoutPassword = repository.extract(archive, password = null).exceptionOrNull()
         val withWrongPassword = repository.extract(archive, password = "nope".toCharArray()).exceptionOrNull()
-        val folder = repository.extract(archive, password = secret).getOrThrow()
+        val folder = repository.extract(archive, password = secret).getOrThrow().folder
 
         assertEquals(ArchiveFailure.PASSWORD_REQUIRED, (withoutPassword as ArchiveException).failure)
         assertEquals(ArchiveFailure.WRONG_PASSWORD, (withWrongPassword as ArchiveException).failure)

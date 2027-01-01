@@ -67,7 +67,7 @@ class ArchiveEntryNamesTest {
         val dir = tempFolder.newFolder("dot")
         val archive = ArchiveFixtures.buildTarGz(File(dir, "dot.tar.gz"), dotTar)
 
-        val folder = files.extract(archive, password = null).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(setOf("a.txt", "sub"), folder.list().orEmpty().toSet())
         assertArrayEquals(payload(7, seed = 2), File(folder, "sub/b.txt").readBytes())
@@ -79,7 +79,7 @@ class ArchiveEntryNamesTest {
         val archive = ArchiveFixtures.buildTarGz(File(dir, "dot.tar.gz"), dotTar)
 
         archives.edit(archive, listOf(ArchiveEdit.Rename("a.txt", "c.txt"))).getOrThrow()
-        val folder = files.extract(archive, password = null).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(setOf("c.txt", "sub"), folder.list().orEmpty().toSet())
         assertArrayEquals(payload(5, seed = 1), File(folder, "c.txt").readBytes())
@@ -125,7 +125,7 @@ class ArchiveEntryNamesTest {
             ),
         )
 
-        val folder = files.extract(archive, password = null).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(setOf("what_.txt", "EP 1_ pilot", "a_b_c_d.txt", "ok.txt"), folder.list().orEmpty().toSet())
         assertArrayEquals(payload(3, seed = 1), File(folder, "what_.txt").readBytes())
@@ -139,7 +139,7 @@ class ArchiveEntryNamesTest {
         val archive = ArchiveFixtures.buildZip(File(dir, "episodes.zip"), mapOf("1: intro.mp4" to payload(3, seed = 1), "ok.txt" to payload(4, seed = 2)))
 
         val listing = archives.list(archive)
-        val folder = files.extract(archive, password = null).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow().folder
 
         assertEquals(listOf("1: intro.mp4", "ok.txt"), listing.entries.map { it.path })
         assertFalse(listing.readOnly)
@@ -152,7 +152,7 @@ class ArchiveEntryNamesTest {
         val dir = tempFolder.newFolder("same-safe-name")
         val archive = ArchiveFixtures.buildZip(File(dir, "pair.zip"), mapOf("a?.txt" to payload(3, seed = 1), "a_.txt" to payload(4, seed = 2)))
 
-        val folder = files.extract(archive, password = null).getOrThrow()
+        val folder = files.extract(archive, password = null).getOrThrow().folder
 
         val contents = folder.listFiles().orEmpty().map { it.readBytes().toList() }.toSet()
         assertEquals(setOf(payload(3, seed = 1).toList(), payload(4, seed = 2).toList()), contents)

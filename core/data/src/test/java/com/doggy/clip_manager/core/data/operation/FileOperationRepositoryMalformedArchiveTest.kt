@@ -31,7 +31,7 @@ class FileOperationRepositoryMalformedArchiveTest {
     fun extract_cancelled_throwsInsteadOfReturningAFailure() = runTest {
         val dir = tempFolder.newFolder("cancel")
         val archive = ArchiveFixtures.buildZip(File(dir, "big.zip"), mapOf("one.bin" to payload(COPY_BUFFER_BYTES * 4)))
-        var returned: Result<File>? = null
+        var returned: Result<ExtractedFolder>? = null
         lateinit var job: Job
 
         job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {

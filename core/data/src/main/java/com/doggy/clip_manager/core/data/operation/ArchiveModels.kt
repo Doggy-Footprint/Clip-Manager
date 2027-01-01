@@ -10,6 +10,8 @@ data class ArchiveListing(
     val failureReason: ArchiveFailure?,
 )
 
+data class ExtractedFolder(val folder: File, val isWhole: Boolean)
+
 enum class ArchiveFailure(val message: String) {
     PASSWORD_REQUIRED("암호가 필요합니다"),
     WRONG_PASSWORD("암호가 올바르지 않습니다"),
@@ -18,6 +20,7 @@ enum class ArchiveFailure(val message: String) {
     UNSAFE_ENTRY("저장소 밖을 가리키는 위험한 항목이 들어 있습니다"),
     TOO_DEEP("폴더가 너무 깊게 겹친 항목이 들어 있습니다"),
     BROKEN_LINK("원본 파일이 빠진 링크가 들어 있습니다"),
+    SPARSE_FILE("빈 구간을 생략해 저장한 파일이 들어 있어 수정할 수 없습니다"),
     TOO_LARGE("항목이 너무 커서 열 수 없습니다"),
     NOT_ENOUGH_MEMORY("메모리가 부족해 열 수 없습니다"),
 }

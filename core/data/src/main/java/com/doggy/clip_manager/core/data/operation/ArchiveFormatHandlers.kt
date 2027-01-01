@@ -6,10 +6,10 @@ import kotlinx.coroutines.job
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException as Zip4jException
 import net.lingala.zip4j.model.FileHeader
-import java.io.BufferedOutputStream
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import java.io.Closeable
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -17,8 +17,6 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 internal data class TarPlace(val header: Int, val content: Int?)
 
@@ -31,6 +29,8 @@ internal data class RawArchiveEntry(
     val crc: Long? = null,
     val tarPlace: TarPlace? = null,
 )
+
+internal class RawListing(val entries: List<RawArchiveEntry>, val holdsMore: Boolean)
 
 internal class EntryOrigin(val entry: RawArchiveEntry, val reader: ArchiveEntryReader)
 
@@ -95,6 +95,7 @@ internal object ArchiveFormats {
 
 internal interface ArchiveFormatHandler {
     suspend fun readEntries(archive: File, password: CharArray?): List<RawArchiveEntry>
+    suspend fun readListing(archive: File, password: CharArray?): RawListing = RawListing(readEntries(archive, password), holdsMore = false)
     fun isEncrypted(archive: File): Boolean
     fun reader(archive: File, password: CharArray?): ArchiveEntryReader
     suspend fun write(target: File, entries: List<WritableArchiveEntry>)
@@ -251,21 +252,27 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
     }
 
     override suspend fun write(target: File, entries: List<WritableArchiveEntry>) {
-        ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { out ->
+        ZipArchiveOutputStream(target).use { out ->
             for (entry in entries) {
-                when (entry) {
-                    is WritableArchiveEntry.Folder -> out.putNextEntry(entry.zipEntry(entry.path.trimEnd('/') + "/"))
-                    is WritableArchiveEntry.Data -> {
-                        out.putNextEntry(entry.zipEntry(entry.path))
-                        entry.writeTo(out)
-                    }
-                }
-                out.closeEntry()
+                out.putArchiveEntry(entry.zipEntry())
+                if (entry is WritableArchiveEntry.Data) entry.writeTo(out)
+                out.closeArchiveEntry()
             }
         }
     }
 
-    private fun WritableArchiveEntry.zipEntry(name: String) = ZipEntry(name).also { zipped -> modifiedMillis?.let { zipped.time = it } }
+    private fun WritableArchiveEntry.zipEntry(): ZipArchiveEntry {
+        val zipped = ZipArchiveEntry(if (this is WritableArchiveEntry.Folder) "${path.trimEnd('/')}/" else path)
+        modifiedMillis?.let { zipped.time = it }
+        val original = origin?.let { (it.reader as? ZipEntryReader)?.header(it.entry.path) } ?: return zipped
+        val attributes = readLeInt(original.externalFileAttributes, 0)
+        if (original.versionMadeBy ushr Byte.SIZE_BITS == ZipArchiveEntry.PLATFORM_UNIX) {
+            zipped.unixMode = attributes ushr Short.SIZE_BITS
+        } else {
+            zipped.externalAttributes = attributes.toLong()
+        }
+        return zipped
+    }
 }
 
 private class ZipEntryReader(private val zipFile: ZipFile, private val hasPassword: Boolean) : ArchiveEntryReader {
@@ -291,5 +298,5 @@ private class ZipEntryReader(private val zipFile: ZipFile, private val hasPasswo
 
     override fun close() = zipFile.close()
 
-    private fun header(path: String): FileHeader = headers[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT)
+    fun header(path: String): FileHeader = headers[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT)
 }
