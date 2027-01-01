@@ -48,7 +48,6 @@
     <string name="feature_media_grid_favorite_add">%1$s 즐겨찾기에 추가</string>
     <string name="feature_media_grid_favorite_remove">%1$s 즐겨찾기에서 빼기</string>
     <string name="feature_media_grid_favorite_failed">파일을 읽지 못해 즐겨찾기를 바꾸지 못했습니다</string>
-    <string name="feature_media_grid_fast_scroll">빠른 스크롤</string>
     <string name="feature_media_grid_merge">병합</string>
     <string name="feature_media_grid_merged">파일 %1$d개를 병합했습니다</string>
     <string name="feature_media_grid_merge_unreadable">읽지 못한 파일이 있어 병합하지 못했습니다</string>
