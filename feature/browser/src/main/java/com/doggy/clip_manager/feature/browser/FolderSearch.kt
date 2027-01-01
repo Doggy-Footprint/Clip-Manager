@@ -15,29 +15,40 @@ import kotlin.time.Duration.Companion.milliseconds
 private val TYPING_PAUSE = 250.milliseconds
 private const val INITIAL_SLOTS = 16
 
-data class FolderSearch(val query: String, val results: List<FileEntry> = emptyList(), val complete: Boolean = false)
+data class FolderSearch(
+    val query: String,
+    val results: List<FileEntry> = emptyList(),
+    val complete: Boolean = false,
+    val filters: SearchFilters = SearchFilters(),
+) {
+    val asksForSomething: Boolean get() = query.isNotBlank() || filters.active
+}
 
 internal fun searchFolder(
     root: File,
     query: String,
     options: ListingOptions,
+    filters: SearchFilters = SearchFilters(),
     list: suspend (File) -> List<FileEntry>,
 ): Flow<FolderSearch> = flow {
-    if (query.isNotBlank()) delay(TYPING_PAUSE)
+    val search = FolderSearch(query, filters = filters)
+    if (search.asksForSomething) delay(TYPING_PAUSE)
     val results = Matches()
-    emit(FolderSearch(query))
+    emit(search)
+    val matchesName = nameMatcher(query)
+    val accepts = filters.accepting(now = System.currentTimeMillis())
     val pending = ArrayDeque<File>()
-    if (query.isNotBlank()) pending.add(root)
+    if (search.asksForSomething) pending.add(root)
     while (pending.isNotEmpty()) {
         val children = FileListing.arrange(list(pending.removeFirst()), options)
-        val matches = children.filter { it.file.name.contains(query, ignoreCase = true) }
+        val matches = children.filter { matchesName(it.file.name) && accepts(it) }
         if (matches.isNotEmpty()) {
             results.addAll(matches)
-            emit(FolderSearch(query, results.snapshot()))
+            emit(search.copy(results = results.snapshot()))
         }
         children.filter { it.isDirectory }.forEach { pending.addLast(it.file) }
     }
-    emit(FolderSearch(query, results.snapshot(), complete = true))
+    emit(search.copy(results = results.snapshot(), complete = true))
 }.flowOn(Dispatchers.IO)
 
 internal fun refreshSearch(
@@ -47,7 +58,7 @@ internal fun refreshSearch(
     list: suspend (File) -> List<FileEntry>,
 ): Flow<FolderSearch> = flow {
     emit(shown.copy(results = shown.results.filter { it.file.exists() }))
-    emit(searchFolder(root, shown.query, options, list).last())
+    emit(searchFolder(root, shown.query, options, shown.filters, list).last())
 }.flowOn(Dispatchers.IO)
 
 private class Matches {

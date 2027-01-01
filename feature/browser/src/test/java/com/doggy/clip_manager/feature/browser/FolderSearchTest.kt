@@ -101,6 +101,78 @@ class FolderSearchTest {
         assertEquals(listOf(0, 1, 2, 3, 3).map { all.take(it) }, emitted.map { it.paths() })
     }
 
+    private val documents = SearchFilters(types = setOf(EntryType.DOCUMENT))
+
+    @Test
+    fun search_anEmptyQueryWithAFilter_walksFoldersThatDoNotMatch() = runTest {
+        val done = searchFolder(root, "", ListingOptions(), documents) { tree[it].orEmpty() }.last()
+
+        assertEquals(listOf("/storage/Movies/notes.txt", "/storage/Movies/Trip2025/TRIP.txt"), done.paths())
+        assertEquals(documents, done.filters)
+        assertEquals(true, done.complete)
+    }
+
+    @Test
+    fun search_theQueryAndTheFilterMustBothMatch() = runTest {
+        val done = searchFolder(root, "trip*", ListingOptions(), documents) { tree[it].orEmpty() }.last()
+
+        assertEquals(listOf("/storage/Movies/Trip2025/TRIP.txt"), done.paths())
+    }
+
+    @Test
+    fun search_anEmptyQueryWithNoFilterReadsNothing() = runTest {
+        val read = mutableListOf<File>()
+
+        val done = searchFolder(root, "", ListingOptions()) { dir -> tree[dir].orEmpty().also { read += dir } }.last()
+
+        assertEquals(emptyList<File>(), read)
+        assertEquals(emptyList<String>(), done.paths())
+    }
+
+    @Test
+    fun search_aFilteredSearchStreamsAndStopsWalkingWhenItIsClosed() = runTest {
+        val cancelled = Channel<Unit>(Channel.UNLIMITED)
+        val repository = object : FileRepository {
+            override val rootDir = root
+            override val removableVolumes = MutableStateFlow(emptyList<StorageVolume>())
+
+            override suspend fun list(dir: File): List<FileEntry> {
+                if (dir != trip) return tree[dir].orEmpty()
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.trySend(Unit)
+                }
+            }
+        }
+        val viewModel = browse(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+
+        viewModel.setSearch("")
+        viewModel.setSearchFilters(documents)
+        val early = viewModel.search.first { it != null && it.results.isNotEmpty() }
+        assertEquals(listOf("/storage/Movies/notes.txt"), early?.paths())
+        assertEquals(false, early?.complete)
+
+        viewModel.setSearch(null)
+        cancelled.receive()
+        assertEquals(null, viewModel.search.first { it == null })
+    }
+
+    @Test
+    fun search_theNextSearchStartsWithNoFilter() = runTest {
+        val viewModel = browse(TestDirFileRepository(tempFolder.newFolder("filter-home")))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.search.collect() }
+        viewModel.setSearch("a")
+        viewModel.setSearchFilters(documents)
+        viewModel.search.first { it?.filters == documents }
+
+        viewModel.setSearch(null)
+        viewModel.setSearch("b")
+
+        assertEquals(SearchFilters(), viewModel.search.first { it?.query == "b" }?.filters)
+    }
+
     @Test
     fun search_aBurstOfKeystrokesStartsOneWalk() = runTest {
         val walks = AtomicInteger()
