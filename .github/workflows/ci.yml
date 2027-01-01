@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -76,13 +76,22 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Read the Robolectric version
+        id: robolectric
+        run: |
+          version="$(sed -n 's/^robolectric = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Restore Robolectric runtime jars
         id: robolectric-restore
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-restore
-          restore-keys: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-
+          key: robolectric-${{ steps.robolectric.outputs.version }}-restore
+          restore-keys: |
+            robolectric-${{ steps.robolectric.outputs.version }}-
+            robolectric-
 
       - name: Unit and screenshot tests
         run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue

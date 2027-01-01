@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.media3.common.Player
 import org.junit.After

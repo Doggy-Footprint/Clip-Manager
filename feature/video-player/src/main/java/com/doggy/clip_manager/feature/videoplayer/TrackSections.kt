@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.videoplayer
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -72,17 +73,23 @@ internal fun SubtitleSection(
 }
 
 @Composable
+internal fun SettingTitle(@StringRes title: Int) {
+    val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(start = padding, end = padding, top = padding / 2),
+    )
+}
+
+@Composable
 private fun SubtitleSyncRow(offsetMs: Long, onOffsetChange: (offsetMs: Long) -> Unit) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     val step = seconds(SUBTITLE_SYNC_STEP_MS)
     val earlier = stringResource(R.string.feature_video_player_subtitle_sync_earlier_action, step)
     val later = stringResource(R.string.feature_video_player_subtitle_sync_later_action, step)
     val reset = stringResource(R.string.feature_video_player_subtitle_sync_reset_action)
-    Text(
-        text = stringResource(R.string.feature_video_player_subtitle_sync_title),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.padding(start = padding, end = padding, top = padding / 2),
-    )
+    SettingTitle(R.string.feature_video_player_subtitle_sync_title)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(padding / 2),
         itemVerticalAlignment = Alignment.CenterVertically,

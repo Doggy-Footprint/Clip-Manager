@@ -4,9 +4,10 @@ import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
@@ -91,5 +92,20 @@ class ViewerScreenPasswordTest {
 
         composeTestRule.onNodeWithText("1/1").assertExists()
         composeTestRule.onNodeWithText("암호").assertDoesNotExist()
+    }
+
+    @Test
+    fun theKeyboardsDoneKey_opensAnEncryptedCbz() {
+        val books = CbzBooks(SourceReader(context, ArchiveRepository()), ArchiveRepository(), CbzReadingStore(context))
+        val cbz = copyFixture()
+        composeTestRule.setContent {
+            CbzViewerScreen(source = FileOperationSource.Local(cbz), onClose = {}, books = books)
+        }
+        composeTestRule.waitUntilAtLeastOneExists(hasText("암호"), 5_000)
+
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("cbz-secret")
+        composeTestRule.onNode(hasSetTextAction()).performImeAction()
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("1/1"), 5_000)
     }
 }

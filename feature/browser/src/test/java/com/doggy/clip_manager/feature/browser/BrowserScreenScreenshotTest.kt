@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.data.SortKey
@@ -276,7 +276,35 @@ class BrowserScreenScreenshotTest {
                 complete = true,
             ),
             onSearchChange = {},
+            onSearchFiltersChange = {},
         )
+    }
+
+    @Composable
+    private fun FilteredSearch(results: List<FileEntry>) = BrowserScreen(
+        uiState = BrowserUiState.Success(currentDir = storage, root = storage, entries = entries),
+        permissionGranted = true,
+        onRequestPermission = {},
+        onEntryClick = {},
+        onNavigateUp = {},
+        onOptionsChange = {},
+        search = FolderSearch(
+            query = "",
+            results = results,
+            complete = true,
+            filters = SearchFilters(types = setOf(EntryType.VIDEO, EntryType.IMAGE), minSize = MinSize.MB_100),
+        ),
+        onSearchChange = {},
+        onSearchFiltersChange = {},
+    )
+
+    @Test
+    fun aFilteredSearchThatFoundNothing_inTheDark() = capture("search_filter_empty_dark", dark = true) { FilteredSearch(emptyList()) }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun aFilteredSearch_onATablet() = capture("search_filter_tablet") {
+        FilteredSearch(listOf(FileEntry(File(movies, "trip.ts"), isDirectory = false, isVideo = true, sizeBytes = 734_003_200L, modifiedMillis = MODIFIED)))
     }
 
     @Test

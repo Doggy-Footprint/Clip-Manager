@@ -248,6 +248,8 @@ class MetadataBackupTest {
             "blank tag" to edited { getJSONArray("tags").getJSONObject(0).put("name", " _ ") },
             "negative votes" to edited { getJSONArray("votes").getJSONObject(0).put("likes", -5) },
             "version zero" to edited { put("version", 0) },
+            "lists nested without end" to valid.replaceFirst("[", "[".repeat(200_000) + "]".repeat(199_999) + ","),
+            "objects nested without end" to valid.replaceFirst("{", "{\"extra\":" + "{\"extra\":".repeat(100_000) + "0" + "}".repeat(100_000) + ","),
         )
 
         assertEquals(unreadable.mapValues { MetadataImport.Unreadable }, unreadable.mapValues { new.import(it.value) })

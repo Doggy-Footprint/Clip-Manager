@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -237,5 +238,78 @@ class ArchiveRepositorySecurityTest {
         val extracted = repository.extract(tarWithSymlink, "", destination)
         assertTrue(extracted.isFailure)
         assertFalse(File(destination, "escape-link").let { it.exists() && it.canonicalFile != it })
+    }
+
+    @Test
+    fun list_tarXzThatDeclaresADictionaryLargerThanTheHeap_reportsTooLittleMemory() = runTest {
+        val archive = HostileTarFixtures.tarXzThatDeclaresA1536MibDictionary(tempFolder.newFile("dictionary.tar.xz"))
+
+        assertEquals(ArchiveFailure.NOT_ENOUGH_MEMORY, repository.list(archive).failureReason)
+    }
+
+    @Test
+    fun list_tarGzWithAnEntryNameOfHundredsOfMegabytes_reportsCorrupt() = runTest {
+        val archive = HostileTarFixtures.tarGzWithLongNames(tempFolder.newFile("name.tar.gz"), names = 1, bytesPerName = 400 * MIB)
+
+        assertEquals("a ${archive.length()} byte archive", ArchiveFailure.CORRUPT, repository.list(archive).failureReason)
+    }
+
+    @Test
+    fun list_tarGzWithAPaxValueOfHundredsOfMegabytes_reportsCorrupt() = runTest {
+        val archive = HostileTarFixtures.tarGzWithAPaxValue(tempFolder.newFile("pax.tar.gz"), bytes = 400 * MIB)
+
+        assertEquals("a ${archive.length()} byte archive", ArchiveFailure.CORRUPT, repository.list(archive).failureReason)
+    }
+
+    @Test
+    fun list_tarGzWhoseNamesTogetherOutgrowTheHeap_reportsTooLittleMemory() = runTest {
+        val archive = HostileTarFixtures.tarGzWithLongNames(tempFolder.newFile("names.tar.gz"), names = 6_000, bytesPerName = 100_000)
+
+        assertEquals("a ${archive.length()} byte archive", ArchiveFailure.NOT_ENOUGH_MEMORY, repository.list(archive).failureReason)
+    }
+
+    @Test
+    fun list_tarGzWithThirtyThousandNameHeadersForOneEntry_reportsCorrupt() = runTest {
+        val archive = HostileTarFixtures.tarGzWithLongNameHeadersInARow(tempFolder.newFile("headers.tar.gz"), count = 30_000)
+
+        assertEquals("a ${archive.length()} byte archive", ArchiveFailure.CORRUPT, repository.list(archive).failureReason)
+    }
+
+    @Test
+    fun listAndExtract_sparseFileInTwentyThousandPieces_readsEveryByte() = runTest {
+        val archive = HostileTarFixtures.tarWithASparseFile(tempFolder.newFile("sparse.tar"), segments = 20_000)
+        val destination = tempFolder.newFolder("extract-sparse")
+
+        val listing = repository.list(archive)
+        repository.extract(archive, "", destination).getOrThrow()
+
+        assertEquals(listOf("disk.img"), listing.entries.map { it.path })
+        assertArrayEquals(ByteArray(40_000) { (it % 2).toByte() }, File(destination, "disk.img").readBytes())
+    }
+
+    @Test
+    fun listAndExtract_zipWithThirtyThousandNestedFolders_reportsThatTheFoldersAreTooDeep() = runTest {
+        val archive = tempFolder.newFile("deep.zip")
+        java.util.zip.ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("a/".repeat(30_000) + "f"))
+            zip.write(1)
+            zip.closeEntry()
+            zip.putNextEntry(java.util.zip.ZipEntry("b.txt"))
+            zip.closeEntry()
+        }
+        val destination = tempFolder.newFolder("extract-deep")
+
+        val listing = repository.list(archive)
+        val extracted = repository.extract(archive, "", destination)
+
+        assertEquals(listOf("b.txt"), listing.entries.map { it.path })
+        assertEquals("폴더가 너무 깊게 겹친 항목이 들어 있습니다", listing.failureReason?.message)
+        assertTrue(listing.readOnly)
+        assertEquals("폴더가 너무 깊게 겹친 항목이 들어 있습니다", extracted.exceptionOrNull()?.message)
+        assertTrue(destination.listFiles().orEmpty().isEmpty())
+    }
+
+    private companion object {
+        const val MIB = 1024 * 1024
     }
 }

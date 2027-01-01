@@ -4,14 +4,16 @@ import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -165,6 +167,35 @@ class BrowserScreenRouteSearchTest {
 
         composeTestRule.onNode(hasSetTextAction()).performTextReplacement("trip-")
         composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") && !shows("trip.pdf") }
+
+        assertEquals(emptyList<FileOperationSource>(), selectedHidden())
+        assertFalse(shows("선택 해제 (1)"))
+    }
+
+    @Test
+    fun filter_withNoQuery_listsEveryMatchingFileUntilItIsClearedFromTheEmptyState() {
+        search("")
+        tap("폴더")
+        composeTestRule.waitRunningMain(5_000) { shows("photos") && shows("Trip2025") && !shows("trip-notes.txt") }
+
+        composeTestRule.onNodeWithText("1GB 이상").performScrollTo().performClick()
+        composeTestRule.waitRunningMain(5_000) { shows("조건에 맞는 항목이 없습니다") }
+        tap("필터 지우기")
+
+        composeTestRule.waitRunningMain(5_000) { !shows("조건에 맞는 항목이 없습니다") && !shows("photos") }
+        assertFalse(composeTestRule.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty())
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("trip*")
+        composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") && shows("trip.pdf") && shows("Trip2025") }
+    }
+
+    @Test
+    fun filter_changingIt_leavesNoHiddenResultSelected() {
+        search("trip")
+        longPress("trip.pdf")
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
+
+        tap("폴더")
+        composeTestRule.waitRunningMain(5_000) { shows("Trip2025") && !shows("trip.pdf") }
 
         assertEquals(emptyList<FileOperationSource>(), selectedHidden())
         assertFalse(shows("선택 해제 (1)"))

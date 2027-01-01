@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 
+#include "../export/FfmpegPtr.h"
 #include "DisplayGeometry.h"
 #include "DisplayRotation.h"
 #include "PlayerLog.h"
@@ -36,13 +37,8 @@ Player::Player(JavaVM *vm) : vm_(vm) {}
 Player::~Player() { release(); }
 
 bool Player::open(const std::string &path) {
-    if (avformat_open_input(&fmt_, path.c_str(), nullptr, nullptr) != 0) {
-        return false;
-    }
-    if (avformat_find_stream_info(fmt_, nullptr) < 0) {
-        avformat_close_input(&fmt_);
-        return false;
-    }
+    fmt_ = openInput(path).release();
+    if (fmt_ == nullptr) return false;
     int videoStream = av_find_best_stream(fmt_, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
     std::optional<VideoSource> video = videoStream >= 0 ? describeVideo(videoStream) : std::nullopt;
     if (!video) {

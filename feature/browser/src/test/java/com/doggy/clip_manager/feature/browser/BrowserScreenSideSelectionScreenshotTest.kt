@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,6 +66,7 @@ class BrowserScreenSideSelectionScreenshotTest {
                             compact = true,
                             search = FolderSearch("trip", results = listOf(entries[2]), complete = true),
                             onSearchChange = {},
+                            onSearchFiltersChange = {},
                         )
                     }
                 }

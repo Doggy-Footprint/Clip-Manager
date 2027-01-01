@@ -40,6 +40,7 @@ class PlayerViewModel @Inject internal constructor(
     private val settingsRepository: PlayerSettingsRepository,
     mergedVideos: MergedVideos,
     appSettings: AppSettingsRepository,
+    sound: SoundFocus,
 ) : ViewModel() {
     var path: String? by mutableStateOf(null)
         private set
@@ -47,7 +48,7 @@ class PlayerViewModel @Inject internal constructor(
         private set
     internal var settings: PlayerSettings by mutableStateOf(PlayerSettings())
         private set
-    internal val playback = TimelinePlayer(viewModelScope, { speedSession.speed }, onFileLeft = ::record, onFileEntered = ::followPlayback)
+    internal val playback = TimelinePlayer(viewModelScope, { speedSession.speed }, sound, onFileLeft = ::record, onFileEntered = ::followPlayback)
     internal val seeking = Seeking(playback)
     internal val tracks = TrackSession(viewModelScope) { playback.player }
     internal val background: StateFlow<ViewerBackground> =

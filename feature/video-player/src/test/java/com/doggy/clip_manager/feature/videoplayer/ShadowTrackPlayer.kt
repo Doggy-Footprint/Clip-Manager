@@ -110,7 +110,7 @@ class ShadowTrackPlayer {
     fun nativeTrackLabels(handle: Long): Array<String> = arrayOf("eng", "", "kor", "", "", "")
 
     @Implementation
-    fun nativeAudioTrack(handle: Long): Int = audioTrack
+    fun nativeAudioTrack(handle: Long): Int = if (names[handle] in silent) NO_AUDIO_TRACK else audioTrack
 
     @Implementation
     fun nativeSelectAudioTrack(handle: Long, streamIndex: Int): Boolean {
@@ -137,6 +137,7 @@ class ShadowTrackPlayer {
         const val DURATION_MS = 7_000L
         private const val NO_PLAYER = 0L
         private const val NOT_A_VIDEO = -1L
+        private const val NO_AUDIO_TRACK = -1
         private val handles = AtomicLong()
         private val names = ConcurrentHashMap<Long, String>()
         private val positions = ConcurrentHashMap<Long, Long>()
@@ -169,6 +170,7 @@ class ShadowTrackPlayer {
         val turnedBy = ConcurrentHashMap<String, Int>()
         val durationsMs = ConcurrentHashMap<String, Long>()
         val unreadable = mutableSetOf<String>()
+        val silent = mutableSetOf<String>()
         var videoWidth = 0
         var videoHeight = 0
         var audioTrack = 1
@@ -197,6 +199,7 @@ class ShadowTrackPlayer {
             positions.clear()
             durationsMs.clear()
             unreadable.clear()
+            silent.clear()
             videoWidth = 0
             videoHeight = 0
             audioTrack = 1

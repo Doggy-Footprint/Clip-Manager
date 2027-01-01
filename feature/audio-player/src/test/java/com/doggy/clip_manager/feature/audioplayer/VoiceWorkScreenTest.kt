@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.graphics.Color
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,7 +37,7 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-160dpi")
 class VoiceWorkScreenTest {
     @get:Rule
-    val rule = mainThreadComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val zip = zipOf(
         "work_one.zip",
