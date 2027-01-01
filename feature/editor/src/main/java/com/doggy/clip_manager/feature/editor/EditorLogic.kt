@@ -11,6 +11,7 @@ import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.ImageOverlay
 import com.doggy.clip_manager.feature.editor.engine.NormalizedPoint
 import com.doggy.clip_manager.feature.editor.engine.OverlaySpec
+import com.doggy.clip_manager.feature.editor.engine.QuarterTurn
 import com.doggy.clip_manager.feature.editor.engine.SpeedRange
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
@@ -127,6 +128,8 @@ internal fun editorExportSpec(
     frameLayout: FrameLayout,
     flips: List<FlipRange>,
     speeds: List<SpeedRange>,
+    removeAudio: Boolean = false,
+    turn: QuarterTurn = QuarterTurn.NONE,
 ): EditSpec {
     val keepRanges = listOf(selection)
     return EditSpec(
@@ -140,6 +143,8 @@ internal fun editorExportSpec(
             overlays = toOutputOverlays(keepRanges, speeds, overlays.filterNot { it.isBlankText }),
         ),
         concatStrategy = ConcatStrategy.SEGMENT_CONCAT,
+        removeAudio = removeAudio,
+        turn = turn,
     )
 }
 

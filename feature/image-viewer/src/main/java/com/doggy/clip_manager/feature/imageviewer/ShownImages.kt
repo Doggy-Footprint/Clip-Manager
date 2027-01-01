@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.FileOperationSource
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,10 +46,21 @@ internal fun ContentResolver.storedPathOf(request: OpenRequest.Overlay): String?
     }
 }
 
+internal fun ContentResolver.requestShowing(path: String, before: OpenRequest.Overlay): OpenRequest.Overlay = when {
+    before !is OpenRequest.Image || storedPathOf(before.uri) == path -> before
+    else -> uriBeside(before.uri, path)?.let { OpenRequest.Image(it) } ?: OpenRequest.File(FileOperationSource.Local(File(path)))
+}
+
+private fun ContentResolver.uriBeside(uri: String, path: String): String? {
+    val collection = Uri.parse(uri.substringBeforeLast('/'))
+    val id = text(collection, MediaStore.MediaColumns._ID, "${MediaStore.MediaColumns.DATA} = ?", path) ?: return null
+    return Uri.withAppendedPath(collection, id).toString()
+}
+
 private fun ContentResolver.storedPathOf(uri: String): String? = text(Uri.parse(uri), MediaStore.MediaColumns.DATA)
 
-private fun ContentResolver.text(uri: Uri, column: String): String? = try {
-    query(uri, arrayOf(column), null, null, null)?.use { cursor ->
+private fun ContentResolver.text(uri: Uri, column: String, where: String? = null, vararg values: String): String? = try {
+    query(uri, arrayOf(column), where, values.takeIf { where != null }, null)?.use { cursor ->
         val index = cursor.getColumnIndex(column)
         if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
     }

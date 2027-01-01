@@ -15,7 +15,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -34,6 +36,7 @@ import com.doggy.clip_manager.feature.editor.engine.EditSpec
 import com.doggy.clip_manager.feature.editor.engine.EditState
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
 import com.doggy.clip_manager.feature.editor.engine.SlowState
+import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -190,6 +193,75 @@ class EditorToolPanelScreenshotTest {
     }
 
     @Test
+    fun removingTheSound_isOneSwitchThatTheExportFollows() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel)
+
+        rule.onNodeWithText("소리 없애기").assertIsOff().assertHeightIsAtLeast(48.dp).performClick().assertIsOn()
+
+        assertEquals(true, viewModel.exportSpec()?.removeAudio)
+    }
+
+    @Test
+    fun aClipWithoutSound_showsTheSoundSwitchOffAndDisabledAndSaysWhy() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel, source = sourceOf("clip.mp4", "video/avc"))
+
+        rule.onNodeWithText("소리 없애기").assertIsOff().assertIsNotEnabled()
+        rule.onNodeWithText("소리가 없는 영상입니다").assertExists()
+    }
+
+    @Test
+    fun aClipStillBeingRead_keepsTheSoundSwitchDisabled() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel, source = null)
+
+        rule.onNodeWithText("소리 없애기").assertIsNotEnabled()
+        rule.onNodeWithText("소리가 없는 영상입니다").assertDoesNotExist()
+    }
+
+    @Test
+    fun soundThatBlocksALosslessCut_stopsBlockingOnceItIsRemoved() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply {
+            begin(CLIP_PATH, 10 * SEC)
+            chooseCutMode(CutMode.FAST)
+        }
+        show(viewModel, source = sourceOf("clip.mp4", "video/avc", "audio/mpeg"))
+        rule.onNodeWithText("내보내기").assertIsNotEnabled()
+
+        rule.onNodeWithText("소리 없애기").performClick()
+
+        rule.onNodeWithText("다시 인코딩하지 않고 mp4 파일로 저장합니다", substring = true).assertExists()
+        rule.onNodeWithText("내보내기").assertIsEnabled()
+    }
+
+    @Test
+    fun turning_goesRoundInQuarterTurnsAndSaysWhereItIs() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel)
+        rule.onNodeWithText("회전 없음").assertExists()
+
+        listOf("오른쪽으로 90° 회전", "180° 회전", "왼쪽으로 90° 회전", "회전 없음").forEach { shown ->
+            rule.onNodeWithText("90° 돌리기").performClick()
+
+            rule.onNodeWithText(shown).assertExists()
+        }
+    }
+
+    @Test
+    fun aTurnedWebm_saysThatItIsEncodedAgain() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply {
+            begin(CLIP_PATH, 10 * SEC)
+            chooseCutMode(CutMode.FAST)
+            turnRight()
+        }
+        show(viewModel, source = sourceOf("clip.webm", "video/x-vnd.on2.vp9", "audio/opus"))
+
+        rule.onNodeWithText("이 형식은 돌린 방향을 담지 못해 다시 인코딩합니다").assertExists()
+        rule.onNodeWithText("내보내기").assertIsEnabled()
+    }
+
+    @Test
     fun theTopOfThePanel_namesTheFileAndEndsTheEditing() {
         val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
         show(viewModel)
@@ -205,10 +277,10 @@ class EditorToolPanelScreenshotTest {
         rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/EditorToolPanel_$name.png")
     }
 
-    private fun show(viewModel: EditorViewModel, height: Dp = Dp.Unspecified, onOpen: (String) -> Unit = {}) {
+    private fun show(viewModel: EditorViewModel, height: Dp = Dp.Unspecified, source: SourceVerdict? = AacMp4, onOpen: (String) -> Unit = {}) {
         rule.setContent {
             val overlays by viewModel.overlays.collectAsState()
-            WithEditorSources {
+            WithEditorSources(source = source) {
                 Box(Modifier.fillMaxSize().background(colorResource(R.color.feature_editor_background))) {
                     EditorToolPanel(
                         viewModel = viewModel,

@@ -10,9 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
@@ -25,7 +23,6 @@ import com.doggy.clip_manager.core.extension.OpenState
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
@@ -69,9 +66,6 @@ internal class RecordingControls : AudioControls {
         speeds += speed
     }
 }
-
-@OptIn(ExperimentalTestApi::class)
-internal fun mainThreadComposeRule() = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
 internal val pausedPane = AudioPaneState(
     fileName = "02_second_tone.mp3",

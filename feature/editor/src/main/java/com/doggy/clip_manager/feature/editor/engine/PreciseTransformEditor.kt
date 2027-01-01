@@ -25,23 +25,21 @@ internal object PreciseTransformEditor {
 
     suspend fun edit(
         context: Context,
-        inputPath: String,
+        spec: EditSpec,
         segments: List<EditSegment>,
-        frameLayout: FrameLayout,
         sourceWidth: Int,
         sourceHeight: Int,
         overlays: List<OverlaySpec>,
         outputPath: String,
         tempDir: File,
-        strategy: ConcatStrategy,
         timeModel: ExpectedTimeModel,
         onProgress: suspend (Float) -> Unit,
     ) {
-        when (strategy) {
+        when (spec.concatStrategy) {
             ConcatStrategy.SINGLE_COMPOSITION -> {
                 export(
                     context,
-                    buildComposition(context, inputPath, segments, frameLayout, sourceWidth, sourceHeight, overlays, 0L),
+                    buildComposition(context, spec, segments, sourceWidth, sourceHeight, overlays, 0L),
                     outputPath,
                     onProgress,
                 )
@@ -59,7 +57,7 @@ internal object PreciseTransformEditor {
                     segments.forEachIndexed { index, segment ->
                         export(
                             context,
-                            buildComposition(context, inputPath, listOf(segment), frameLayout, sourceWidth, sourceHeight, overlays, producedUs),
+                            buildComposition(context, spec, listOf(segment), sourceWidth, sourceHeight, overlays, producedUs),
                             segmentFiles[index].path,
                         ) { fraction -> onProgress(progress.overall(index, fraction)) }
                         producedUs += segmentsUs[index]
@@ -76,16 +74,15 @@ internal object PreciseTransformEditor {
 
     private fun buildComposition(
         context: Context,
-        inputPath: String,
+        spec: EditSpec,
         segments: List<EditSegment>,
-        frameLayout: FrameLayout,
         sourceWidth: Int,
         sourceHeight: Int,
         overlays: List<OverlaySpec>,
         outputOffsetStartUs: Long,
     ): Composition {
         val items = EditedMediaItemFactory.buildItems(
-            context, inputPath, segments, frameLayout, sourceWidth, sourceHeight, overlays, outputOffsetStartUs,
+            context, spec, segments, sourceWidth, sourceHeight, overlays, outputOffsetStartUs,
         )
         val sequence = EditedMediaItemSequence.Builder(items).build()
         return Composition.Builder(listOf(sequence)).build()

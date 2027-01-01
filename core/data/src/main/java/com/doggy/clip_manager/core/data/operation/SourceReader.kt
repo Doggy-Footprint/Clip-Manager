@@ -59,9 +59,7 @@ class SourceReader @Inject constructor(
                 cursor.getColumnIndex(column).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getString).orEmpty()
             }
         }
-    } catch (e: SecurityException) {
-        null
-    } catch (e: IllegalArgumentException) {
+    } catch (e: RuntimeException) {
         null
     }
 

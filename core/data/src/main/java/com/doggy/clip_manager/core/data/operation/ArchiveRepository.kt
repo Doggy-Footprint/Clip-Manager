@@ -23,9 +23,7 @@ open class ArchiveRepository @Inject constructor() {
             val handler = ArchiveFormats.handlerFor(format)
             untrustedResult {
                 val read = ArchiveListingCache.read(archive, handler, password)
-                val raw = read.entries
-                val safe = raw.filter { it.isSafe() }
-                val hasUnsafe = safe.size != raw.size
+                val (safe, refused) = read.entries.partition { it.refusal() == null }
                 val dirPrefix = ArchivePaths.normalize(path)
                 val direct = LinkedHashMap<String, ArchiveEntry>()
                 for (entry in safe) {
@@ -46,17 +44,25 @@ open class ArchiveRepository @Inject constructor() {
                         ArchiveEntry(childPath, true, 0)
                     }
                 }
-                ArchiveListing(direct.values.toList(), readOnly = read.encrypted || hasUnsafe, failureReason = if (hasUnsafe) ArchiveFailure.UNSAFE_ENTRY else null)
+                ArchiveListing(direct.values.toList(), readOnly = read.encrypted || refused.isNotEmpty(), failureReason = refused.firstOrNull()?.refusal())
             }.getOrElse { e -> ArchiveListing(emptyList(), readOnly = true, failureReason = (e as? ArchiveException)?.failure ?: ArchiveFailure.CORRUPT) }
         }
 
     suspend fun open(archive: File, path: String, password: CharArray? = null): ByteArray =
         withContext(Dispatchers.IO) {
-            if (!ArchivePaths.isSafe(path)) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+            ArchivePaths.refusalOf(path)?.let { throw ArchiveException(it) }
             untrustedResult {
-                handlerOf(archive).reader(archive, password).use { reader -> reader.open(path).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
+                withEntry(archive, path, password) { reader, entry -> reader.open(entry).use { it.readAtMost(OPEN_ENTRY_MAX_BYTES) } }
             }.getOrElse { e -> throw e as? ArchiveException ?: ArchiveException(ArchiveFailure.CORRUPT) }
         }
+
+    private suspend inline fun <T> withEntry(archive: File, path: String, password: CharArray?, read: (ArchiveEntryReader, RawArchiveEntry) -> T): T {
+        val handler = handlerOf(archive)
+        val wanted = ArchivePaths.normalize(path)
+        val entry = ArchiveListingCache.read(archive, handler, password).entries.lastOrNull { ArchivePaths.normalize(it.path) == wanted }
+            ?: throw ArchiveException(ArchiveFailure.CORRUPT)
+        return handler.reader(archive, password).use { reader -> read(reader, entry) }
+    }
 
     suspend fun extract(archive: File, path: String, destination: File, password: CharArray? = null): Result<List<File>> =
         withContext(Dispatchers.IO) { untrustedResult { extractThroughStaging(archive, path, destination, password) } }
@@ -95,12 +101,13 @@ open class ArchiveRepository @Inject constructor() {
         val prefix = ArchivePaths.normalize(path)
         val selected = handler.readEntries(archive, password).filter { ArchivePaths.isUnder(ArchivePaths.normalize(it.path), prefix) }
         if (selected.isEmpty()) throw ArchiveException(ArchiveFailure.CORRUPT)
-        if (selected.any { !it.isSafe() }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        selected.firstNotNullOfOrNull { it.refusal() }?.let { throw ArchiveException(it) }
         val meter = meterFor(selected)
         val disk = DiskPaths()
         val folders = mutableListOf<Pair<File, Long?>>()
+        var unpacked: Pair<Int, File>? = null
         handler.reader(archive, password).use { reader ->
-            for (entry in selected) {
+            for (entry in selected.sortedBy { it.tarPlace?.content ?: 0 }) {
                 val relative = ArchivePaths.normalize(entry.path).removePrefix(prefix).trimStart('/')
                 val out = if (relative.isEmpty()) target else File(target, disk.of(relative))
                 if (entry.isDirectory) {
@@ -108,7 +115,10 @@ open class ArchiveRepository @Inject constructor() {
                     folders += out to entry.modifiedMillis
                 } else {
                     out.absoluteFile.parentFile?.mkdirs()
-                    transferFile(out, meter, entry.modifiedMillis) { reader.open(entry.path) }
+                    val content = entry.tarPlace?.content
+                    val sameContent = unpacked?.takeIf { it.first == content }?.second
+                    transferFile(out, meter, entry.modifiedMillis) { sameContent?.inputStream() ?: reader.open(entry) }
+                    unpacked = content?.let { it to out }
                 }
             }
         }
@@ -117,12 +127,9 @@ open class ArchiveRepository @Inject constructor() {
 
     open suspend fun checksum(archive: File, path: String, password: CharArray? = null): Long? =
         withContext(Dispatchers.IO) {
-            if (!ArchivePaths.isSafe(path)) return@withContext null
-            val format = ArchiveFormats.detect(archive.name) ?: return@withContext null
+            if (ArchivePaths.refusalOf(path) != null) return@withContext null
             untrustedResult {
-                ArchiveFormats.handlerFor(format).reader(archive, password).use { reader ->
-                    reader.storedCrc(path) ?: reader.open(path).use { crc32Of(it) }
-                }
+                withEntry(archive, path, password) { reader, entry -> reader.storedCrc(entry) ?: reader.open(entry).use { crc32Of(it) } }
             }.getOrNull()
         }
 
@@ -139,11 +146,11 @@ open class ArchiveRepository @Inject constructor() {
         val handler = handlerOf(archive)
         if (handler.isEncrypted(archive)) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
         val raw = handler.readEntries(archive, null)
-        if (raw.any { !ArchivePaths.isSafe(it.path) }) throw ArchiveException(ArchiveFailure.UNSAFE_ENTRY)
+        raw.firstNotNullOfOrNull { ArchivePaths.refusalOf(it.path) }?.let { throw ArchiveException(it) }
         val tree = LinkedHashMap<String, EntrySource>()
         for (entry in raw) {
             val path = ArchivePaths.normalize(entry.path)
-            if (path.isNotEmpty()) tree[path] = if (entry.isDirectory) EntrySource.Folder else EntrySource.Original(entry.path, entry.size)
+            if (path.isNotEmpty()) tree[path] = EntrySource.Original(entry)
         }
         val scratch = mutableListOf<File>()
         val rewritten = Files.createTempFile(archive.absoluteFile.parentFile.toPath(), ".clip-edit", ".tmp").toFile()
@@ -179,16 +186,15 @@ private fun rewriteFailureOf(error: Exception): Exception {
 }
 
 private sealed interface EntrySource {
-    data object Folder : EntrySource
-
-    data class Original(val from: String, val size: Long) : EntrySource
+    data class Original(val entry: RawArchiveEntry) : EntrySource
 
     data class Disk(val file: File) : EntrySource
 }
 
 private fun EntrySource.writable(path: String, reader: ArchiveEntryReader, meter: TransferMeter): WritableArchiveEntry = when (this) {
-    EntrySource.Folder -> WritableArchiveEntry.Folder(path)
-    is EntrySource.Original -> WritableArchiveEntry.Data(path, size, TransferMeter()) { reader.open(from) }
+    is EntrySource.Original -> EntryOrigin(entry, reader).let { origin ->
+        if (entry.isDirectory) WritableArchiveEntry.Folder(path, origin) else WritableArchiveEntry.Data(path, entry.size, TransferMeter(), origin) { reader.open(entry) }
+    }
     is EntrySource.Disk -> WritableArchiveEntry.Data(path, file.length(), meter) { file.inputStream() }
 }
 
@@ -234,8 +240,8 @@ private fun Map<String, EntrySource>.hasAPastedFileInPlaceOfAFolder(): Boolean {
     return any { (path, source) -> source is EntrySource.Disk && path in folders }
 }
 
-private fun RawArchiveEntry.isSafe(): Boolean =
-    ArchivePaths.isSafe(path) && (symlinkTarget == null || ArchivePaths.resolveSymlink(path, symlinkTarget) != null)
+private fun RawArchiveEntry.refusal(): ArchiveFailure? = ArchivePaths.refusalOf(path)
+    ?: ArchiveFailure.UNSAFE_ENTRY.takeIf { symlinkTarget != null && ArchivePaths.resolveSymlink(path, symlinkTarget) == null }
 
 private fun <V> LinkedHashMap<String, V>.removeSubtree(root: String) {
     keys.removeAll { ArchivePaths.isUnder(it, root) }

@@ -1,9 +1,13 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.util.Date
 import java.util.zip.CRC32
 import kotlinx.coroutines.test.runTest
 import net.lingala.zip4j.ZipFile
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,5 +178,57 @@ class ArchiveRepositoryEditTest {
                 head[2] == 0x7A.toByte() && head[3] == 0x58.toByte() && head[4] == 0x5A.toByte() -> "xz"
             else -> "tar"
         }
+    }
+
+    @Test
+    fun edit_tarThatHoldsTwoVersionsOfAFile_keepsTheLatest() = runTest {
+        val archive = tempFolder.newFile("versions.tar").also { file ->
+            TarArchiveOutputStream(file.outputStream()).use { tar ->
+                listOf("notes.txt" to "old", "drop.txt" to "drop", "notes.txt" to "the newer text").forEach { (path, text) ->
+                    tar.putArchiveEntry(TarArchiveEntry(path).apply { size = text.length.toLong() })
+                    tar.write(text.toByteArray())
+                    tar.closeArchiveEntry()
+                }
+            }
+        }
+        val latest = ArchiveEntry("notes.txt", false, "the newer text".length.toLong())
+        assertTrue(latest in repository.list(archive).entries)
+        assertEquals("the newer text", repository.open(archive, "notes.txt").decodeToString())
+
+        repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+
+        assertEquals(listOf(latest), repository.list(archive).entries)
+        assertEquals("the newer text", repository.open(archive, "notes.txt").decodeToString())
+    }
+
+    @Test
+    fun edit_tar_keepsTheModeOwnerAndTimeOfTheOtherEntries() = runTest {
+        val archive = tempFolder.newFile("project.tar").also { file ->
+            TarArchiveOutputStream(file.outputStream()).use { tar ->
+                listOf("bin/", "bin/run.sh", "drop.txt").forEach { path ->
+                    val entry = TarArchiveEntry(path).apply {
+                        mode = "0750".toInt(radix = 8)
+                        setIds(1000, 1001)
+                        setNames("me", "us")
+                        modTime = Date(NEW_YEAR_2020)
+                    }
+                    tar.putArchiveEntry(entry)
+                    tar.closeArchiveEntry()
+                }
+            }
+        }
+        val before = tarHeadersOf(archive)
+
+        repository.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+
+        assertEquals(before - "drop.txt", tarHeadersOf(archive))
+    }
+
+    private fun tarHeadersOf(archive: File): Map<String, List<Any>> = TarArchiveInputStream(archive.inputStream()).use { tar ->
+        generateSequence { tar.nextEntry }.associate { it.name to listOf(it.mode, it.longUserId, it.longGroupId, it.userName, it.groupName, it.modTime) }
+    }
+
+    private companion object {
+        const val NEW_YEAR_2020 = 1_577_836_800_000L
     }
 }

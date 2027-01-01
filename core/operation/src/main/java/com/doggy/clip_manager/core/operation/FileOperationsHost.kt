@@ -20,16 +20,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doggy.clip_manager.core.data.operation.TRASH_RETENTION_DAYS
 import com.doggy.clip_manager.core.extension.RootContent
+import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.withContext
 
 internal class FileOperationsHost @Inject constructor() : RootContent {
     @Composable
@@ -57,12 +61,26 @@ private fun ShellSnackbars(operations: OperationViewModel) {
     LaunchedEffect(operations) {
         operations.shellUndoableTrash.filter { it.isNotEmpty() }.collectLatest { entries ->
             val result = snackbars.showSnackbar(
-                resources.getString(R.string.core_operation_trashed, entries.size),
+                resources.getString(R.string.core_operation_trashed, entries.size, TRASH_RETENTION_DAYS),
                 actionLabel = resources.getString(R.string.core_operation_undo),
                 duration = SnackbarDuration.Long,
             )
             operations.takeShellUndo()
             if (result == SnackbarResult.ActionPerformed) operations.undoTrash(entries, inShell = true)
+        }
+    }
+    LaunchedEffect(operations) {
+        operations.extracted.collectLatest { extracted ->
+            val archive = extracted?.archive ?: return@collectLatest
+            if (withContext(Dispatchers.IO) { archive.isFile }) {
+                val result = snackbars.showSnackbar(
+                    resources.getString(R.string.core_operation_extracted),
+                    actionLabel = resources.getString(R.string.core_operation_delete_archive),
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) operations.deleteOfferingShellUndo(listOf(FileOperationSource.Local(archive)))
+            }
+            operations.takeExtracted()
         }
     }
     LaunchedEffect(operations) {

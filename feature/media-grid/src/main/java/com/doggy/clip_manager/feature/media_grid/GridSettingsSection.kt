@@ -103,6 +103,7 @@ internal fun GridSettings(viewModel: GridSettingsViewModel) {
         }
         ChosenFolders(R.string.feature_media_grid_settings_video_folders, MediaKind.VIDEO, settings, viewModel)
         ChosenFolders(R.string.feature_media_grid_settings_audio_folders, MediaKind.AUDIO, settings, viewModel)
+        ChosenFolders(R.string.feature_media_grid_settings_image_folders, MediaKind.IMAGE, settings, viewModel)
     }
 }
 

@@ -83,7 +83,7 @@ class CoverViewModelTest {
         val cover = checkNotNull(coverOf(moment.fingerprint))
         assertEquals("jpg", cover.extension)
         assertEquals("made from clip.mp4", cover.readText())
-        assertEquals(listOf<Any>(FakeExporter.Frame(video, 4_000)), exporter.calls)
+        assertEquals(listOf<Any>(FakeExporter.Frame(video, 4_000, maxSide = 1_280)), exporter.calls)
         assertEquals(mapOf("clip.mp4" to "video"), contentsOf(temp.root))
     }
 

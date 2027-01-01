@@ -34,6 +34,7 @@ RULES = {
     "fp/test-skip": "FP-4.2: a skipped or assumed-away test proves nothing. Make the test deterministic or delete it.",
     "fp/spec-code-test-name": "A test name must say what the test checks. A spec code such as V1, PL9, c3, obligationV2, field01 or case4 means nothing without the spec. Name the subject, the condition and the result, and put any code-to-name map in the commit message.",
     "fp/compose-wait-until": "Under Robolectric's paused looper, Compose waitUntil runs the main looper only when its condition reads semantics, so a wait on plain state (a flag, a list, a file) times out at random. Call waitRunningMain from core:testing, which idles the main looper on every poll.",
+    "fp/compose-rule": "The Compose test rules of androidx resume an effect on the thread that finished its background work, so a test updates the screen off the main thread and fails at random, which the app never does. Import createComposeRule, createAndroidComposeRule or createEmptyComposeRule from com.doggy.clip_manager.core.testing.compose.",
     "fp/robolectric-sleep": "A Robolectric test that sleeps is waiting on real threads. With MainDispatcherRule, view-model code resumes on those worker threads, so the test reads state between steps that share one Main thread in the app. Without the rule, nothing on the main looper runs while it sleeps. Drop MainDispatcherRule and wait with awaitRunningMain or waitRunningMain from core:testing, which idle the main looper on every poll.",
     "fp/stub": "FP-4.5: stubs and TODO markers ship unfinished work. Implement it or remove the call path.",
     "fp/run-catching-suspend": "FP-1.2: runCatching around a suspend call also catches CancellationException, so a cancelled coroutine turns into a failure. Use try/catch for the specific exception the call throws.",
@@ -104,6 +105,11 @@ def gradle_project_refs(text: str) -> list[tuple[int, str]]:
 SUPPRESSION = re.compile(r"@(file:)?Suppress(Lint)?\(")
 TEST_SKIP = re.compile(r"@Ignore\b|\bassume(True|False|NotNull|That)\(")
 COMPOSE_WAIT_UNTIL = re.compile(r"(?<![\w])waitUntil\s*[({]")
+COMPOSE_RULE = re.compile(
+    r"\bandroidx\.compose\.ui\.test\.junit4\.(?:v2\.)?(?:create\w*ComposeRule\b|\*)"
+    r"|\bAndroidComposeTestRule\s*(?:<[^()]*>)?\("
+    r"|\brun\w*ComposeUiTest\b|\bAndroidComposeUiTestEnvironment\b"
+)
 ROBOLECTRIC_RUNNER = re.compile(r"\bRobolectricTestRunner\b")
 THREAD_SLEEP = re.compile(r"\bThread\.sleep\s*\(")
 STUB = re.compile(r"\bTODO\(|NotImplementedError")
@@ -187,6 +193,8 @@ def lint_kotlin(mod: Module, f: str, text: str, suspend_names: set[str]) -> list
             out.append(Violation("fp/test-skip", mod.path, f, i, line.strip()))
         if is_local_test and COMPOSE_WAIT_UNTIL.search(code):
             out.append(Violation("fp/compose-wait-until", mod.path, f, i, line.strip()))
+        if is_test and COMPOSE_RULE.search(code):
+            out.append(Violation("fp/compose-rule", mod.path, f, i, line.strip()))
         if is_robolectric_test and THREAD_SLEEP.search(code):
             out.append(Violation("fp/robolectric-sleep", mod.path, f, i, line.strip()))
         if is_main and STUB.search(line):

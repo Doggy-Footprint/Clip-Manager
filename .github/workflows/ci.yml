@@ -6,8 +6,8 @@ on:
     branches: [master]
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
   checks:
     name: Lint and host tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,6 +51,9 @@ jobs:
       - name: Worktree file sync tests
         run: python3 -I -m unittest discover -s scripts/worktree -p 'test_*.py'
 
+      - name: Thread dump tool tests
+        run: python3 -I -m unittest discover -s scripts/ci -p 'test_*.py'
+
       - name: Screenshot verify mode is committed
         run: scripts/check-screenshot-config.sh
 
@@ -76,16 +79,43 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Read the Robolectric version
+        id: robolectric
+        run: |
+          version="$(sed -n 's/^robolectric = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Restore Robolectric runtime jars
         id: robolectric-restore
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-restore
-          restore-keys: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}-
+          key: robolectric-${{ steps.robolectric.outputs.version }}-restore
+          restore-keys: |
+            robolectric-${{ steps.robolectric.outputs.version }}-
+            robolectric-
 
       - name: Unit and screenshot tests
-        run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+        timeout-minutes: 30
+        env:
+          FIRST_DUMP_AFTER_SECONDS: 900
+          SECONDS_BETWEEN_DUMPS: 240
+        run: |
+          python3 -I scripts/ci/with_thread_dumps.py "$FIRST_DUMP_AFTER_SECONDS" "$SECONDS_BETWEEN_DUMPS" build/thread-dumps \
+            ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
+
+      - name: Samba for the SMB tests
+        id: samba
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends samba
+
+      - name: SMB tests against Samba
+        if: ${{ !cancelled() && steps.samba.outcome == 'success' }}
+        timeout-minutes: 8
+        run: scripts/test-smb.sh
 
       - name: Name the Robolectric jar set
         id: robolectric-set
@@ -112,4 +142,5 @@ jobs:
           path: |
             **/build/outputs/roborazzi/
             **/build/reports/tests/
+            build/thread-dumps/
           if-no-files-found: ignore

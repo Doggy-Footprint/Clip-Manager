@@ -3,7 +3,7 @@ package com.doggy.clip_manager.feature.videoplayer
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.model.ViewerBackground
 import org.junit.Assert.assertEquals
 import org.junit.Before

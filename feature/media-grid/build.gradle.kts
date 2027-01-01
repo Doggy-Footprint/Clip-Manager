@@ -5,9 +5,11 @@ plugins {
 
 android {
     namespace = "com.doggy.clip_manager.feature.media_grid"
+    compileOptions.isCoreLibraryDesugaringEnabled = true
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(projects.core.data)
     implementation(projects.core.model)
     implementation(projects.core.operation)

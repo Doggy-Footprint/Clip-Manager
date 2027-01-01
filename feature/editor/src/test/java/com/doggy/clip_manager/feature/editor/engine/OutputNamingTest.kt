@@ -68,4 +68,23 @@ class OutputNamingTest {
 
         assertEquals(File("/d/clip_edit_20260917_130509.webm"), result)
     }
+
+    @Test
+    fun outputFileFor_aLongKoreanNameIsShortenedToWhatTheDiskAllows() {
+        val taken = mutableSetOf<File>()
+        val names = List(12) {
+            OutputNaming.outputFileFor(File("/d", "가".repeat(80) + ".mp4"), "webm", nowMillis, zone, taken::contains).also { taken += it }.name
+        }
+
+        assertEquals(emptyList<String>(), names.filter { it.toByteArray().size > 255 })
+        assertEquals("가".repeat(76) + "_edit_20260917_130509.webm", names.first())
+        assertEquals("가".repeat(75) + "_edit_20260917_130509_11.webm", names.last())
+    }
+
+    @Test
+    fun outputFileFor_shorteningNeverSplitsAnEmoji() {
+        val result = OutputNaming.outputFileFor(File("/d", "a" + "😀".repeat(60) + ".mp4"), "mp4", nowMillis, zone) { false }
+
+        assertEquals("a" + "😀".repeat(57) + "_edit_20260917_130509.mp4", result.name)
+    }
 }

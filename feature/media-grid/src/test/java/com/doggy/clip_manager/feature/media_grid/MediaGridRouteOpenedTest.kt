@@ -6,7 +6,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isHeading
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -58,6 +59,25 @@ class MediaGridRouteOpenedTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("clip 1.mp4").assertIsDisplayed()
+    }
+
+    @Test
+    fun enteringTheImageTab_findsTheLastOpenedPhotoBelowTheMonthHeaders() {
+        val photos = (1..90).map { mediaEntry("photo $it.jpg", MediaKind.IMAGE, modifiedSeconds = 1_800_000_000L - it * 2_000_000L) }
+        val backend = GridBackend(*photos.toTypedArray())
+        runBlocking {
+            backend.settings.update {
+                it.choosingSort(MediaKind.IMAGE, GridSort.MODIFIED).copy(lastOpened = mapOf(MediaKind.IMAGE to checkNotNull(photos[69].filePath)))
+            }
+        }
+        val grid = GridRouteHarness(composeTestRule, backend.viewModel())
+        grid.open(MediaKind.IMAGE)
+
+        grid.awaitText("photo 70.jpg")
+
+        composeTestRule.onNodeWithText("photo 70.jpg").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        composeTestRule.onAllNodes(isHeading())[0].assertIsDisplayed()
     }
 
     @Test

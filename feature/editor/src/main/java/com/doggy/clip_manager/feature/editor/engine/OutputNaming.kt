@@ -5,6 +5,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private const val LONGEST_NAME_BYTES = 255
+
 object OutputNaming {
 
     private val TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
@@ -25,10 +27,18 @@ object OutputNaming {
         var suffix = ""
         var counter = 1
         while (true) {
-            val candidate = File(parent, "${base}_edit_$timestamp$suffix.$extension")
+            val candidate = File(parent, fittingName(base, "_edit_$timestamp$suffix.$extension"))
             if (!exists(candidate)) return candidate
             suffix = "_$counter"
             counter++
         }
     }
+
+    private fun fittingName(base: String, ending: String): String {
+        var kept = base
+        while (bytesOf(kept) + bytesOf(ending) > LONGEST_NAME_BYTES) kept = kept.substring(0, kept.offsetByCodePoints(kept.length, -1))
+        return kept + ending
+    }
+
+    private fun bytesOf(text: String): Int = text.toByteArray(Charsets.UTF_8).size
 }

@@ -37,11 +37,9 @@ class OperationViewModel @Inject constructor(
     savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    private val _selectionMode = MutableStateFlow(false)
-    val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
-
-    private val _selected = MutableStateFlow(Selection())
-    val selected: StateFlow<List<FileOperationSource>> = _selected.asStateFlow()
+    private val selection = SelectionState()
+    val selectionMode: StateFlow<Boolean> = selection.mode
+    val selected: StateFlow<List<FileOperationSource>> = selection.sources
 
     private val staging = Staging(savedState)
     val staged: StateFlow<List<FileOperationSource>> = staging.sources
@@ -59,16 +57,14 @@ class OperationViewModel @Inject constructor(
     val transfer: StateFlow<TransferProgress?> = work.progress
     val transferKind: StateFlow<TransferKind> = work.kind
 
-    private val _trashEntries = MutableStateFlow<List<TrashEntry>>(emptyList())
-    val trashEntries: StateFlow<List<TrashEntry>> = _trashEntries.asStateFlow()
+    private val trash = TrashContents(trashRepository, messages, viewModelScope)
+    val trashEntries: StateFlow<List<TrashEntry>> = trash.entries
+    val showTrash: StateFlow<Boolean> = trash.shown
 
     private val trashUndo = TrashUndo(viewModelScope)
     val undoableTrash: StateFlow<List<TrashEntry>> = trashUndo.onScreen
     val shellUndoableTrash: StateFlow<List<TrashEntry>> = trashUndo.inShell
     val trashed: SharedFlow<FileOperationSource> = trashUndo.trashed
-
-    private val _showTrash = MutableStateFlow(false)
-    val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
 
     private val _consentRequest = MutableStateFlow<IntentSender?>(null)
     val consentRequest: StateFlow<IntentSender?> = _consentRequest.asStateFlow()
@@ -79,6 +75,9 @@ class OperationViewModel @Inject constructor(
 
     private val _passwordRequest = MutableStateFlow<ArchivePasswordRequest?>(null)
     val passwordRequest: StateFlow<ArchivePasswordRequest?> = _passwordRequest.asStateFlow()
+
+    private val _extracted = MutableStateFlow<ExtractedArchive?>(null)
+    val extracted: StateFlow<ExtractedArchive?> = _extracted.asStateFlow()
 
     private val _created = MutableStateFlow<File?>(null)
     val created: StateFlow<File?> = _created.asStateFlow()
@@ -96,41 +95,22 @@ class OperationViewModel @Inject constructor(
         _refreshTick.update { it + 1 }
     }
 
-    fun enterSelection() {
-        _selectionMode.value = true
-    }
+    fun enterSelection() = selection.enter()
 
-    fun beginSelection(source: FileOperationSource) {
-        _selectionMode.value = true
-        _selected.value += source
-    }
+    fun beginSelection(source: FileOperationSource) = selection.beginWith(source)
 
-    fun selectAll(sources: List<FileOperationSource>) {
-        _selectionMode.value = true
-        _selected.value = Selection(sources)
-    }
+    fun selectAll(sources: List<FileOperationSource>) = selection.replaceWith(sources)
 
-    fun clearSelection() {
-        _selectionMode.value = false
-        _selected.value = Selection()
-    }
+    fun clearSelection() = selection.clear()
+
+    fun toggle(source: FileOperationSource) = selection.toggle(source)
 
     private fun refusedWhileBusy(inShell: Boolean = false, why: String = "다른 작업이 끝난 뒤에 다시 하세요"): Boolean =
         work.running.also { if (it) messages.say(why, inShell) }
 
-    private fun deselect(sources: List<FileOperationSource>) {
-        _selected.value = _selected.value.without(sources)
-        if (_selected.value.isEmpty()) _selectionMode.value = false
-    }
-
-    fun toggle(source: FileOperationSource) {
-        val selection = _selected.value
-        _selected.value = if (source in selection) selection - source else selection + source
-    }
-
     fun leaveScreen() = clearSelection()
 
-    fun stage(move: Boolean, sources: List<FileOperationSource> = _selected.value) {
+    fun stage(move: Boolean, sources: List<FileOperationSource> = selected.value) {
         if (sources.isEmpty()) return
         staging.set(if (move) sources.withoutContentsOfOthers() else sources, move)
         clearSelection()
@@ -224,7 +204,7 @@ class OperationViewModel @Inject constructor(
     private fun startDelete(sources: List<FileOperationSource>, restorable: List<TrashEntry>?, undoInShell: Boolean): Boolean {
         if (refusedWhileBusy(inShell = undoInShell)) return false
         val outermost = sources.withoutContentsOfOthers()
-        deselect(sources - outermost.toSet())
+        selection.drop(sources - outermost.toSet())
         work.begin(TransferKind.DELETE)
         stoppable = viewModelScope.launch { runDeleteQueue(outermost, restorable, undoInShell) }
         return true
@@ -254,7 +234,7 @@ class OperationViewModel @Inject constructor(
             val paused = pendingConsent is PendingConsent.DeleteRetry
             if (!paused && done < sources.size) messages.say("취소됨, 완료 ${done}건")
             if (!paused && !trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell)
-            deselect(sources.take(done))
+            selection.drop(sources.take(done))
             filesChanged()
             work.end()
         }
@@ -263,12 +243,14 @@ class OperationViewModel @Inject constructor(
     fun undoTrash(entries: List<TrashEntry>, inShell: Boolean = false) {
         if (entries == trashUndo.onScreen.value) trashUndo.dropFromScreen()
         if (refusedWhileBusy(inShell, why = "다른 작업 중이라 되돌리지 못했습니다. 휴지통에서 복원하세요")) return
-        work.begin(TransferKind.RESTORE, TransferProgress(currentName = entries.firstOrNull()?.name))
-        viewModelScope.launch {
-            val failure = entries.map { trashRepository.restore(it.id) }.firstNotNullOfOrNull { it.exceptionOrNull() }
-            failure?.let { messages.say(it.message ?: "복원 실패") }
+        putBack(entries.map { it.id }, entries.firstOrNull()?.name, inShell)
+    }
+
+    private fun putBack(ids: List<String>, firstName: String?, inShell: Boolean) {
+        launchWork(TransferKind.RESTORE, TransferProgress(currentName = firstName)) {
+            trash.putBack(ids, inShell)
+            if (trash.shown.value) trash.reload()
             filesChanged()
-            work.end()
         }
     }
 
@@ -303,7 +285,7 @@ class OperationViewModel @Inject constructor(
         if (sources.isEmpty() || refusedWhileBusy()) return
         launchStoppable(TransferKind.ZIP, TransferProgress(currentName = target.name)) {
             fileOperationRepository.zip(sources, target, work::report).onSuccess {
-                deselect(sources)
+                selection.drop(sources)
                 _created.value = it
                 filesChanged()
             }.onFailure { messages.say(it.message ?: "ZIP 생성 실패") }
@@ -312,11 +294,13 @@ class OperationViewModel @Inject constructor(
 
     fun extract(archive: File, password: CharArray? = null) {
         if (refusedWhileBusy()) return
+        takeExtracted()
         launchStoppable(TransferKind.EXTRACT) {
             fileOperationRepository.extract(archive, password) {
                 _passwordRequest.value = null
                 work.report(it)
             }.onSuccess {
+                _extracted.value = ExtractedArchive(archive, folder = it)
                 _created.value = it
                 filesChanged()
             }.onFailure { error ->
@@ -328,13 +312,21 @@ class OperationViewModel @Inject constructor(
     }
 
     private fun launchStoppable(kind: TransferKind, progress: TransferProgress = TransferProgress(), block: suspend () -> Unit) {
-        work.begin(kind, progress)
-        stoppable = viewModelScope.launch {
+        stoppable = launchWork(kind, progress) {
             try {
                 block()
             } catch (e: CancellationException) {
                 messages.say("취소됨")
                 throw e
+            }
+        }
+    }
+
+    private fun launchWork(kind: TransferKind, progress: TransferProgress = TransferProgress(), block: suspend () -> Unit): Job {
+        work.begin(kind, progress)
+        return viewModelScope.launch {
+            try {
+                block()
             } finally {
                 work.end()
             }
@@ -345,43 +337,38 @@ class OperationViewModel @Inject constructor(
         _passwordRequest.value = null
     }
 
+    internal fun takeExtracted() {
+        _extracted.value = null
+    }
+
     fun consumeCreated() {
         _created.value = null
     }
 
     fun openTrash() {
-        _showTrash.value = true
-        viewModelScope.launch { _trashEntries.value = trashRepository.list() }
+        viewModelScope.launch { trash.open() }
     }
 
-    fun closeTrash() {
-        _showTrash.value = false
+    fun closeTrash() = trash.close()
+
+    fun restore(id: String) = restore(listOf(id))
+
+    fun restore(ids: List<String>) {
+        if (ids.isEmpty() || refusedWhileBusy(inShell = true)) return
+        putBack(ids, trashEntries.value.firstOrNull { it.id in ids }?.name, inShell = true)
     }
 
-    fun restore(id: String) {
-        if (refusedWhileBusy()) return
-        work.begin(TransferKind.RESTORE, TransferProgress(currentName = _trashEntries.value.firstOrNull { it.id == id }?.name))
-        viewModelScope.launch {
-            val result = trashRepository.restore(id)
-            result.exceptionOrNull()?.let { messages.say(it.message ?: "복원 실패") }
-            _trashEntries.value = trashRepository.list()
-            if (result.isSuccess) filesChanged()
-            work.end()
-        }
+    fun deleteForever(ids: List<String>) {
+        if (ids.isEmpty() || refusedWhileBusy(inShell = true)) return
+        launchWork(TransferKind.DELETE_FOREVER) { trash.deleteForever(ids) }
+    }
+
+    fun emptyTrash() {
+        if (refusedWhileBusy(inShell = true)) return
+        launchWork(TransferKind.EMPTY_TRASH) { trash.empty() }
     }
 
     fun consumeMessage() = messages.consume()
-
-    fun emptyTrash() {
-        if (refusedWhileBusy()) return
-        work.begin(TransferKind.EMPTY_TRASH)
-        viewModelScope.launch {
-            val result = trashRepository.empty()
-            result.exceptionOrNull()?.let { messages.say(it.message ?: "휴지통 비우기 실패") }
-            _trashEntries.value = trashRepository.list()
-            work.end()
-        }
-    }
 
     fun onConsentResult(granted: Boolean) {
         _consentRequest.value = null

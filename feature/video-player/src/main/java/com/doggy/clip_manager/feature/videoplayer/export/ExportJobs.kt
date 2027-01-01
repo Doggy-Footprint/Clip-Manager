@@ -19,13 +19,19 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val GIF_FILE_MAX_SIDE = 480
+private const val SCENE_MAX_SIDE = 3_840
 private const val PROGRESS_STEPS = 100
 
 private val FOLDER_SOUND_EXTENSIONS = setOf("wav", "mp4")
 
-internal enum class ExportFormat(val extension: String) { GIF("gif"), MP3("mp3") }
+internal enum class ExportFormat(val extension: String) { GIF("gif"), MP3("mp3"), JPG("jpg") }
 
-internal data class ExportRequest(val format: ExportFormat, val sources: List<File>, val audioStream: Int? = null)
+internal data class ExportRequest(
+    val format: ExportFormat,
+    val sources: List<File>,
+    val audioStream: Int? = null,
+    val positionMs: Long = 0L,
+)
 
 internal data class ExportProgress(
     val format: ExportFormat,
@@ -50,13 +56,17 @@ internal fun soundFilesIn(folder: File): List<File> = folder.listFiles().orEmpty
 private class ExportItem(val source: File, val name: String, val savedNames: Set<String> = emptySet())
 
 private fun ExportRequest.items(): List<ExportItem> = sources.flatMap { source ->
-    if (source.isDirectory) {
-        val sounds = soundFilesIn(source)
-        val names = ExportNames(format, sounds)
-        sounds.map { ExportItem(it, names.of(it), names.savedNamesOf(it)) }
-    } else {
-        val beside = if (format == ExportFormat.MP3) source.absoluteFile.parentFile?.let(::soundFilesIn).orEmpty() else emptyList()
-        listOf(ExportItem(source, ExportNames(format, beside).of(source)))
+    when {
+        source.isDirectory -> {
+            val sounds = soundFilesIn(source)
+            val names = ExportNames(format, sounds)
+            sounds.map { ExportItem(it, names.of(it), names.savedNamesOf(it)) }
+        }
+        format == ExportFormat.JPG -> listOf(ExportItem(source, sceneNameOf(source, positionMs)))
+        else -> {
+            val beside = if (format == ExportFormat.MP3) source.absoluteFile.parentFile?.let(::soundFilesIn).orEmpty() else emptyList()
+            listOf(ExportItem(source, ExportNames(format, beside).of(source)))
+        }
     }
 }
 
@@ -138,6 +148,7 @@ internal class ExportJobs @Inject constructor(
         return when (request.format) {
             ExportFormat.GIF -> exporter.saveGif(source, GifClip(startMs = 0, endMs = null, maxSide = GIF_FILE_MAX_SIDE), target, monitor)
             ExportFormat.MP3 -> exporter.saveMp3(source, request.audioStream, target, monitor)
+            ExportFormat.JPG -> exporter.saveFrame(source, request.positionMs, SCENE_MAX_SIDE, target, monitor)
         }
     }
 }
