@@ -100,10 +100,10 @@ class LabelFilterDialogTest {
     fun watchStates_canBeCombined_andAreOfferedForVideosOnly() {
         open(MediaKind.VIDEO)
 
-        composeTestRule.onNodeWithText("안 본 영상").performClick()
-        composeTestRule.onNodeWithText("보던 영상").performClick()
+        composeTestRule.onNodeWithText("안 봄").performClick()
+        composeTestRule.onNodeWithText("보는 중").performClick()
         assertEquals(setOf(WatchState.UNWATCHED, WatchState.STARTED), filter.watchStates)
-        composeTestRule.onNodeWithText("안 본 영상").performClick()
+        composeTestRule.onNodeWithText("안 봄").performClick()
         assertEquals(setOf(WatchState.STARTED), filter.watchStates)
         composeTestRule.onNodeWithText("모두 해제").performClick()
 
@@ -114,7 +114,7 @@ class LabelFilterDialogTest {
     fun watchStates_areNotOfferedForAudio() {
         open(MediaKind.AUDIO)
 
-        composeTestRule.onAllNodesWithText("안 본 영상").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("안 봄").assertCountEquals(0)
     }
 
     @Test
@@ -174,7 +174,7 @@ class LabelFilterDialogTest {
         filter = GridFilter(tagRules = mapOf(1L to LabelRule.INCLUDE, 2L to LabelRule.ANY_OF), actorRules = mapOf(1L to LabelRule.EXCLUDE), watchStates = setOf(WatchState.FINISHED))
         composeTestRule.setContent { Column { FilterBar(filter, choices, compact = false, onFilter = { filter = it(filter) }) } }
 
-        composeTestRule.onNodeWithText("다 본 영상").performClick()
+        composeTestRule.onNodeWithText("다 봄").performClick()
         assertEquals(emptySet<WatchState>(), filter.watchStates)
         composeTestRule.onNodeWithText("포함 여행_2024").assertIsDisplayed()
         composeTestRule.onNodeWithText("OR 바다").assertIsDisplayed().performClick()
