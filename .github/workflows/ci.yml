@@ -89,7 +89,9 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ steps.robolectric.outputs.version }}-restore
-          restore-keys: robolectric-${{ steps.robolectric.outputs.version }}-
+          restore-keys: |
+            robolectric-${{ steps.robolectric.outputs.version }}-
+            robolectric-
 
       - name: Unit and screenshot tests
         run: ./gradlew testDebugUnitTest verifyRoborazziDebug --continue
