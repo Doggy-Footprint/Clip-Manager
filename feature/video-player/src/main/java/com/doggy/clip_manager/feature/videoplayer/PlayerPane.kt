@@ -200,6 +200,7 @@ private fun PlayerContent(
         shuffle = viewModel.settings.shuffle,
         tracks = tracks.choices,
         subtitleText = subtitleText(viewModel),
+        subtitleLook = viewModel.settings.subtitles,
         speed = viewModel.speed,
         info = videoInfo(path, playback),
         pictureInPicture = pictureInPicture?.active == true,
@@ -218,6 +219,7 @@ private fun PlayerContent(
         onAudioTrackChange = tracks::selectAudio,
         onSubtitleChange = tracks::chooseSubtitle,
         onSubtitleOffsetChange = { tracks.subtitleOffsetMs = it },
+        onSubtitleLookChange = { edit -> viewModel.change { copy(subtitles = subtitles.edit()) } },
         onOpenSubtitleFile = { subtitleFilePicker.launch(arrayOf("*/*")) },
         fileActions = host.fileActions?.let { actions ->
             actions.copy(

@@ -28,7 +28,8 @@ class PlayerSettingsTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val changed = PlayerSettings(repeat = RepeatMode.ALL, shuffle = true, aspect = AspectMode.FILL)
+    private val look = SubtitleLook(SubtitleSize.LARGE, SubtitleColor.YELLOW, background = true, SubtitleHeight.HIGH)
+    private val changed = PlayerSettings(repeat = RepeatMode.ALL, shuffle = true, aspect = AspectMode.FILL, subtitles = look)
 
     private fun <T> withRepository(use: suspend (PlayerSettingsRepository) -> T): T = runBlocking {
         val job = Job()
@@ -48,7 +49,7 @@ class PlayerSettingsTest {
     }
 
     @Test
-    fun repeatShuffleAndAspect_areReadBackAfterTheAppRestarts() {
+    fun everySetting_isReadBackAfterTheAppRestarts() {
         withRepository { it.update { changed } }
 
         assertEquals(changed, withRepository { it.settings.first() })
@@ -74,6 +75,20 @@ class PlayerSettingsTest {
     }
 
     @Test
+    fun aStoredSubtitleLookThisVersionDoesNotKnow_fallsBackToTheDefault() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        context.getSharedPreferences(PLAYER_SETTINGS_NAME, Context.MODE_PRIVATE).edit {
+            putString("subtitle_size", "GIGANTIC")
+            putString("subtitle_color", "GREEN")
+            putString("subtitle_height", "")
+        }
+
+        val settings = PlayerSettingsRepository(playerSettingsStore(context)).settings.first()
+
+        assertEquals(SubtitleLook(color = SubtitleColor.GREEN), settings.subtitles)
+    }
+
+    @Test
     fun aBackup_bringsTheSettingsToAnotherDevice() = runBlocking {
         val old = PlayerSettingsRepository(InMemoryPreferences()).apply { update { changed } }
         val new = PlayerSettingsRepository(InMemoryPreferences())
@@ -90,5 +105,14 @@ class PlayerSettingsTest {
         PlayerSettingsBackup(repository).import("""{"repeat":"BACKWARDS","shuffle":true,"aspect":"FILL","crossfade":3}""")
 
         assertEquals(PlayerSettings(RepeatMode.OFF, shuffle = true, AspectMode.FILL), repository.settings.first())
+    }
+
+    @Test
+    fun aBackupWithAnUnknownSubtitleLook_keepsTheValuesItKnows() = runBlocking {
+        val repository = PlayerSettingsRepository(InMemoryPreferences())
+
+        PlayerSettingsBackup(repository).import("""{"subtitles":{"size":"GIGANTIC","color":"SKY","font":"Serif"}}""")
+
+        assertEquals(SubtitleLook(color = SubtitleColor.SKY), repository.settings.first().subtitles)
     }
 }
