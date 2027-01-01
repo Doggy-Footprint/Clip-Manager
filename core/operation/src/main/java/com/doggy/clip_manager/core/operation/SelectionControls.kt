@@ -3,6 +3,7 @@ package com.doggy.clip_manager.core.operation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FolderZip
@@ -67,6 +69,7 @@ fun SelectionTopBar(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectAll: (() -> Unit)? = null,
+    onInvert: (() -> Unit)? = null,
 ) {
     if (!selectionMode) {
         Row(modifier.fillMaxWidth().padding(BarPadding), horizontalArrangement = Arrangement.End) {
@@ -74,9 +77,11 @@ fun SelectionTopBar(
         }
         return
     }
+    val invertLabel = stringResource(R.string.core_operation_invert)
     val exitLabel = "선택 해제 ($count)"
     val icons = @Composable {
         if (onSelectAll != null) IconButton(onClick = onSelectAll) { Icon(Icons.Rounded.SelectAll, contentDescription = "전체 선택") }
+        if (onInvert != null) IconButton(onClick = onInvert) { Icon(Icons.AutoMirrored.Rounded.Rule, contentDescription = invertLabel) }
         IconButton(onClick = onExit) { Icon(Icons.Rounded.Close, contentDescription = exitLabel) }
     }
     FirstFitting(
@@ -84,6 +89,7 @@ fun SelectionTopBar(
             @Composable {
                 Row(Modifier.fillMaxWidth().padding(BarPadding), horizontalArrangement = Arrangement.End) {
                     if (onSelectAll != null) TextButton(onClick = onSelectAll) { Text("전체 선택") }
+                    if (onInvert != null) TextButton(onClick = onInvert) { Text(invertLabel) }
                     TextButton(onClick = onExit) { Text(exitLabel) }
                 }
             },
@@ -93,7 +99,7 @@ fun SelectionTopBar(
                     icons()
                 }
             },
-            @Composable { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { icons() } },
+            @Composable { FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { icons() } },
         ),
         modifier.fillMaxWidth(),
     )
