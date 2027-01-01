@@ -34,20 +34,30 @@ internal fun sweepStalePartials(folder: File): Set<String> {
     return names
 }
 
-internal fun land(staged: File, wanted: File, policy: ConflictPolicy): File? = when (policy) {
-    ConflictPolicy.ASK, ConflictPolicy.SKIP -> wanted.takeIf { landAsNew(staged, it) }
-    ConflictPolicy.AUTO_RENAME -> landUnderFreeName(staged, wanted)
-    ConflictPolicy.REPLACE -> wanted.also { landReplacing(staged, it) }
+internal fun placesOf(staged: File, target: File): List<String> =
+    staged.walkTopDown().filter { it.isFile }.map { target.resolve(it.relativeTo(staged)).path }.toList()
+
+internal suspend fun land(staged: File, wanted: File, policy: ConflictPolicy, beforeMove: suspend (File) -> Unit): File? = when (policy) {
+    ConflictPolicy.ASK, ConflictPolicy.SKIP -> wanted.takeIf { landAsNew(staged, it, beforeMove) }
+    ConflictPolicy.AUTO_RENAME -> landUnderFreeName(staged, wanted, beforeMove)
+    ConflictPolicy.REPLACE -> wanted.also {
+        beforeMove(it)
+        landReplacing(staged, it)
+    }
 }
 
-internal fun landUnderFreeName(staged: File, wanted: File): File =
-    numberedNames(wanted.name, folder = staged.isDirectory).map { File(wanted.parentFile, it) }.first { landAsNew(staged, it) }
+internal suspend fun landUnderFreeName(staged: File, wanted: File, beforeMove: suspend (File) -> Unit = {}): File =
+    numberedNames(wanted.name, folder = staged.isDirectory).map { File(wanted.parentFile, it) }.first { landAsNew(staged, it, beforeMove) }
 
-private fun landAsNew(staged: File, target: File): Boolean = try {
-    Files.move(staged.toPath(), target.toPath())
-    true
-} catch (_: FileAlreadyExistsException) {
-    false
+private suspend fun landAsNew(staged: File, target: File, beforeMove: suspend (File) -> Unit): Boolean {
+    if (target.exists()) return false
+    beforeMove(target)
+    return try {
+        Files.move(staged.toPath(), target.toPath())
+        true
+    } catch (_: FileAlreadyExistsException) {
+        false
+    }
 }
 
 private fun landReplacing(staged: File, target: File) {
