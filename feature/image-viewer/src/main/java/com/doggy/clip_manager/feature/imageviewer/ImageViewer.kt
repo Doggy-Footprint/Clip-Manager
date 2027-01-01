@@ -8,6 +8,7 @@ import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.ViewerProvider
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.operation.OperationViewModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -25,7 +26,8 @@ internal class ImageViewer @Inject constructor(
     @Composable
     override fun Content(request: OpenRequest?, modifier: Modifier) {
         if (request !is OpenRequest.Overlay) return
-        ImageViewerScreen(hiltViewModel(), sources, editor.orElse(null), request, modifier)
+        val operations: OperationViewModel = hiltViewModel()
+        ImageViewerScreen(hiltViewModel(), sources, editor.orElse(null), request, operations::filesChanged, modifier)
     }
 }
 
@@ -35,4 +37,7 @@ internal interface ImageViewerModule {
     @Binds
     @IntoSet
     fun viewer(viewer: ImageViewer): ViewerProvider
+
+    @Binds
+    fun photoIndex(index: SystemPhotoIndex): PhotoIndex
 }

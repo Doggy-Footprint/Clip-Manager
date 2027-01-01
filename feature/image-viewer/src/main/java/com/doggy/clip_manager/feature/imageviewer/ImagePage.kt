@@ -30,9 +30,9 @@ import com.doggy.clip_manager.core.ui.zoomable
 internal class LoadedPage(val name: String, val uri: String, val image: DecodedImage)
 
 @Composable
-internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, isCurrent: Boolean, turns: Int) {
+internal fun ImagePage(shown: ShownImages, request: OpenRequest.Overlay, timesSaved: Int, isCurrent: Boolean, turns: Int) {
     val resolver = LocalContext.current.contentResolver
-    val state = rememberViewerState(request) {
+    val state = rememberViewerState(request to timesSaved) {
         val image = shown.of(request)
         LoadedPage(image.name, image.uri, decodeImage(resolver, image.uri))
     }

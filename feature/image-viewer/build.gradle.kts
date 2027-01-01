@@ -9,5 +9,6 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.operation)
     testImplementation(libs.androidx.test.core)
 }

@@ -20,6 +20,12 @@ internal fun ExtensionNavigator.queueAround(request: OpenRequest.Overlay): Image
     return ImageQueue(before + request + neighbors(request, step = 1), before.size)
 }
 
+internal fun ExtensionNavigator.replaceOverlay(before: OpenRequest.Overlay, now: OpenRequest.Overlay) {
+    val slot = openState.overlaySlot
+    if (slot == null || before == now) return
+    open(if (slot.request == before) now else slot.request, slot.queue.map { if (it == before) now else it })
+}
+
 private fun ExtensionNavigator.neighbors(request: OpenRequest.Overlay, step: Int): List<OpenRequest.Overlay> =
     generateSequence(step) { it + step }
         .map { adjacent(request, it) as? OpenRequest.Overlay }
