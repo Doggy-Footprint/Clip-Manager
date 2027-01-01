@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.operation)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.media3.common)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
 }
