@@ -54,6 +54,7 @@ internal class EntryActions(
     val favorite: FavoriteAction?,
     val onOpenWith: (() -> Unit)?,
     val onShare: (() -> Unit)?,
+    val onCopyPath: (() -> Unit)?,
 )
 
 @Composable

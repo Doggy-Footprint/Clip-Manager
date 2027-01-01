@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
 import com.doggy.clip_manager.core.model.FileOperationSource
@@ -65,6 +65,13 @@ class CbzUnreadableTest {
         reader.tapRight()
 
         reader.assertBadge("2/2")
+        composeTestRule.onNodeWithText(UNREADABLE).assertExists()
+    }
+
+    @Test
+    fun aPageTooLargeForTheMemory_saysItCannotBeShown() {
+        reader.showContent { CbzReader(title = "book", pageCount = 1, loadPage = { _, _ -> throw OutOfMemoryError() }, onClose = {}) }
+
         composeTestRule.onNodeWithText(UNREADABLE).assertExists()
     }
 

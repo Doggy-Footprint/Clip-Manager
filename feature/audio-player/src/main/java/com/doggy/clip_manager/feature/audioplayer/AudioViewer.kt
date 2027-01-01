@@ -43,9 +43,10 @@ internal class AudioViewer @Inject constructor(
     private fun Player(request: OpenRequest.File, modifier: Modifier) {
         val navigator = LocalExtensionNavigator.current
         EndWhenClosed(playback, navigator)
+        val close = { navigator.audioQueue(request).workOf(request)?.let(navigator::open) ?: navigator.closeOverlay() }
         ViewerFrame(
             ViewerState.Ready(request),
-            onClose = { navigator.audioQueue(request).workOf(request)?.let(navigator::open) ?: navigator.closeOverlay() },
+            onClose = close,
             modifier = modifier,
             actions = {
                 PlayingFavorite(request, playback)
@@ -60,7 +61,7 @@ internal class AudioViewer @Inject constructor(
                 }
             },
         ) {
-            AudioPlayerScreen(it, playback, covers, floating, infoEditor.orElse(null), Modifier.fillMaxSize())
+            AudioPlayerScreen(it, playback, covers, floating, infoEditor.orElse(null), close, Modifier.fillMaxSize())
         }
     }
 }

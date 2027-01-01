@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.cbzreader
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +55,9 @@ import com.doggy.clip_manager.core.ui.rememberZoomState
 import com.doggy.clip_manager.core.ui.zoomable
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+
+private const val LOG_TAG = "CbzReader"
 
 private sealed interface CbzPageImage {
     data object Loading : CbzPageImage
@@ -102,7 +106,7 @@ internal fun CbzReader(
     var page by remember(pageIndex) { mutableStateOf<CbzPageImage>(CbzPageImage.Loading) }
     LaunchedEffect(pageIndex) {
         onPageChange(pageIndex)
-        page = runCatching { loadPage(pageIndex, null) }.getOrNull()?.let(CbzPageImage::Shown) ?: CbzPageImage.Unreadable
+        page = loadOrNull(loadPage, pageIndex, maxSidePx = null)?.let(CbzPageImage::Shown) ?: CbzPageImage.Unreadable
     }
     val bitmap = (page as? CbzPageImage.Shown)?.bitmap
     val zoom = key(pageIndex) { rememberZoomState(bitmap?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: Size.Zero) }
@@ -208,7 +212,7 @@ internal fun CbzReader(
                 items(pageCount) { i ->
                     var thumb by remember(i) { mutableStateOf<Bitmap?>(null) }
                     LaunchedEffect(i) {
-                        thumb = runCatching { loadPage(i, thumbMaxPx) }.getOrNull()
+                        thumb = loadOrNull(loadPage, i, thumbMaxPx)
                     }
                     Box(
                         Modifier
@@ -254,3 +258,12 @@ private fun DirectionToggle(direction: CbzDirection, onChange: (CbzDirection) ->
 
 private const val BAR_ALPHA = 0.85f
 private val TOP_BAR_HEIGHT = 48.dp
+
+private suspend fun loadOrNull(loadPage: suspend (Int, Int?) -> Bitmap?, index: Int, maxSidePx: Int?): Bitmap? = try {
+    loadPage(index, maxSidePx)
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Log.w(LOG_TAG, "could not show page $index", e)
+    null
+}

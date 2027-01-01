@@ -42,6 +42,7 @@ internal fun EntryMenu(expanded: Boolean, onDismiss: () -> Unit, entry: FileEntr
             MenuItem(R.string.feature_browser_extract) { operations.extract(archive) }
         },
         MenuItem(R.string.feature_browser_delete) { operations.delete(listOf(source), offerUndo = true) }.takeUnless { actions.readOnly },
+        actions.onCopyPath?.let { MenuItem(R.string.feature_browser_copy_path, it) },
         MenuItem(R.string.feature_browser_info) { operations.showProperties(listOf(source)) },
     )
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {

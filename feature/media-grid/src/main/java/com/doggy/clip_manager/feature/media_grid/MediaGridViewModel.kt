@@ -88,11 +88,13 @@ internal class MediaGridViewModel @Inject constructor(
         val hiddenAt = store.settings.map { it.resumeHiddenAtMs[kind] ?: 0L }.distinctUntilChanged()
         val played = combine(labelled, history, hiddenAt) { all, playbacks, hiddenAtMs ->
             val played = all.cards.mapNotNull { card -> playbacks.of(card)?.let { card.entry.uri to it } }.toMap()
-            all.copy(played = played, resumable = resumable(all.cards, played, hiddenAtMs))
+            val sort = all.query.sort
+            val cards = if (sort.key == GridSort.PLAYED) all.cards.inPlayedOrder(sort.descending, played) else all.cards
+            all.copy(cards = cards, played = played, resumable = resumable(all.cards, played, hiddenAtMs))
         }
         return combine(played, filters.getValue(kind), looks) { all, filter, (parts, layout) ->
             val known = filter.knownIn(all.choices)
-            all.copy(cards = all.cards.matching(known), query = all.query.copy(filter = known), parts = parts, layout = layout)
+            all.copy(cards = all.cards.matching(known, all.played), query = all.query.copy(filter = known), parts = parts, layout = layout)
         }.flowOn(Dispatchers.Default)
     }
 
@@ -155,6 +157,6 @@ private fun MediaEntry.stamp(): FileStamp? = filePath?.let { FileStamp(it, sizeB
 private fun filterKey(kind: MediaKind) = "mediaGrid.filter.${kind.name}"
 
 private const val MILLIS_PER_SECOND = 1_000L
-private const val REMEMBERED_PLAYBACKS = 2_000
+private const val REMEMBERED_PLAYBACKS = 20_000
 private const val KEY_SELECTED_URI = "mediaGrid.selectedUri"
 private const val KEY_TREAT_AS_PATHLESS = "mediaGrid.treatAsPathless"

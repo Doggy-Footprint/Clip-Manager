@@ -55,6 +55,8 @@
     <string name="feature_browser_zip_failed">ZIP 파일을 만들지 못했습니다</string>
     <string name="feature_browser_extract">압축 풀기</string>
     <string name="feature_browser_delete">삭제</string>
+    <string name="feature_browser_copy_path">경로 복사</string>
+    <string name="feature_browser_path_copied">경로를 복사했습니다</string>
     <string name="feature_browser_info">정보</string>
     <string name="feature_browser_favorite_add">즐겨찾기에 추가</string>
     <string name="feature_browser_favorite_remove">즐겨찾기에서 빼기</string>

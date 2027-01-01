@@ -3,12 +3,8 @@ package com.doggy.clip_manager.feature.cbzreader
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.doggy.clip_manager.core.data.NaturalOrder
 import com.doggy.clip_manager.core.data.operation.ArchiveEntry
 import com.doggy.clip_manager.core.data.operation.ArchiveFailure
@@ -29,6 +24,7 @@ import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.extension.ViewerProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.ui.ArchivePasswordDialog
 import com.doggy.clip_manager.core.ui.ViewerFrame
 import com.doggy.clip_manager.core.ui.ViewerState
 import com.doggy.clip_manager.core.ui.loadViewerState
@@ -131,30 +127,11 @@ internal fun CbzViewerScreen(
     ViewerFrame(current, onClose = onClose, modifier = modifier, title = source.name, immersive = immersive) { content ->
         when (content) {
             is CbzContent.Pages -> CbzPages(content, books, onClose, fullscreen, onFullscreenChange) { books.savePage(source, it) }
-            is CbzContent.PasswordRequired -> {
-                var input by remember(content.archive) { mutableStateOf("") }
-                AlertDialog(
-                    onDismissRequest = onClose,
-                    title = { Text("암호") },
-                    text = {
-                        Column {
-                            OutlinedTextField(
-                                value = input,
-                                onValueChange = { input = it },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                            )
-                            if (content.wrong) Text("암호가 올바르지 않습니다")
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { scope.launch { state = loadViewerState { books.open(source, input.toCharArray()) } } }) {
-                            Text("확인")
-                        }
-                    },
-                    dismissButton = { TextButton(onClick = onClose) { Text("취소") } },
-                )
-            }
+            is CbzContent.PasswordRequired -> ArchivePasswordDialog(
+                wrong = content.wrong,
+                onSubmit = { scope.launch { state = loadViewerState { books.open(source, it) } } },
+                onDismiss = onClose,
+            )
         }
     }
 }
@@ -178,9 +155,7 @@ private fun CbzPages(
         initialPage = pages.startPage,
         initialDirection = books.direction,
         loadPage = { index, maxSidePx ->
-            withContext(Dispatchers.IO) {
-                runCatching { decodePage(books.page(pages, index), maxSidePx) }.getOrNull()
-            }
+            withContext(Dispatchers.IO) { decodePage(books.page(pages, index), maxSidePx) }
         },
         onClose = onClose,
         onPageChange = onPageChange,

@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import com.doggy.clip_manager.core.extension.BackupPart
 import com.doggy.clip_manager.core.extension.ClipRange
 import com.doggy.clip_manager.core.extension.ExtensionBindingsModule
