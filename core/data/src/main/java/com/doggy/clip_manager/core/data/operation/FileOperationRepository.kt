@@ -92,7 +92,7 @@ open class FileOperationRepository @Inject constructor(
                 if (verified) moveIntoPlace(staged, target)
             }
         }
-        if (!verified) return OperationOutcome(source, error = "검증 실패")
+        if (!verified) return OperationOutcome(source, error = "복사한 내용이 원본과 다릅니다")
         if (move) {
             currentCoroutineContext().ensureActive()
             deleteSource(source)
@@ -141,7 +141,7 @@ open class FileOperationRepository @Inject constructor(
     private suspend fun materialize(source: FileOperationSource, target: File, meter: TransferMeter) = when (source) {
         is FileOperationSource.Local -> copyLocal(source.file, target, meter)
         is FileOperationSource.Content -> transferFile(target, meter) {
-            resolver.openInputStream(Uri.parse(source.uri)) ?: throw UserFacingException("URI를 열 수 없습니다")
+            resolver.openInputStream(Uri.parse(source.uri)) ?: throw UserFacingException("파일을 열 수 없습니다")
         }
         is FileOperationSource.Archived -> archives.unpack(source.archive, source.path, source.password, target, meter)
     }
