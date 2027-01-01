@@ -5,6 +5,7 @@ import android.os.Process
 import android.view.View
 import android.view.WindowManager
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
@@ -37,7 +38,9 @@ internal class AudioTestBed(identities: MediaIdentityRepository? = null, val arc
 
     fun playback(player: Player) = playback { player }
 
-    fun playback(newPlayer: () -> Player) = AudioPlayback(appContext, library, voices, newPlayer)
+    fun playback(newPlayer: () -> Player) = engine { newPlayer().let { (it as? ExoPlayer)?.asEngine() ?: AudioEngine(it) {} } }
+
+    fun engine(newEngine: () -> AudioEngine) = AudioPlayback(appContext, library, voices, newEngine)
 
     fun identified(request: OpenRequest.File, fingerprint: String = "fp-${request.source.name}"): String {
         identities.setFingerprint((request.source as FileOperationSource.Local).file.path, fingerprint)
