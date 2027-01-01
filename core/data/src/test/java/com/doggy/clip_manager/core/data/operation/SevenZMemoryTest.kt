@@ -76,12 +76,12 @@ class SevenZMemoryTest {
 
     @Test
     fun memoryLimit_ofA128MbHeap_admitsThe64MibDictionaryOf7zipUltra() {
-        assertTrue(LZMA2InputStream.getMemoryUsage(64 * MIB) <= sevenZMemoryLimitKb(128L * MIB))
+        assertTrue(LZMA2InputStream.getMemoryUsage(64 * MIB) <= lzmaMemoryLimitKb(128L * MIB))
     }
 
     @Test
     fun memoryLimit_ofA512MbHeap_refusesA1_5GbDictionary() {
-        assertTrue(LZMA2InputStream.getMemoryUsage(1536 * MIB) > sevenZMemoryLimitKb(512L * MIB))
+        assertTrue(LZMA2InputStream.getMemoryUsage(1536 * MIB) > lzmaMemoryLimitKb(512L * MIB))
     }
 
     private companion object {
