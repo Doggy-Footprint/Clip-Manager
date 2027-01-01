@@ -15,11 +15,5 @@
     <string name="feature_favorites_permission_title">저장소 접근 권한이 필요합니다</string>
     <string name="feature_favorites_permission_body">즐겨찾기한 파일과 폴더를 보려면 모든 파일 접근을 허용해 주세요.</string>
     <string name="feature_favorites_permission_action">권한 허용</string>
-    <string name="feature_favorites_zip_title">ZIP 만들기</string>
-    <string name="feature_favorites_zip_location">%1$s에 저장됩니다</string>
-    <string name="feature_favorites_zip_name_label">파일 이름</string>
-    <string name="feature_favorites_zip_confirm">만들기</string>
-    <string name="feature_favorites_zip_cancel">취소</string>
-    <string name="feature_favorites_zip_failed">ZIP 파일을 만들지 못했습니다</string>
     <string name="feature_favorites_delete_files">파일 삭제</string>
 </resources>

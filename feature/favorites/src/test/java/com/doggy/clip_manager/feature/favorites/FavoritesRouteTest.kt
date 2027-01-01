@@ -3,7 +3,6 @@ package com.doggy.clip_manager.feature.favorites
 import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -12,7 +11,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,6 +34,7 @@ import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.ViewerKind
+import com.doggy.clip_manager.core.operation.NAME_FIELD_TAG
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
@@ -53,16 +53,14 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.test.StandardTestDispatcher
 
 private const val TIMEOUT_MS = 5_000L
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp")
-@OptIn(ExperimentalTestApi::class)
 class FavoritesRouteTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -576,11 +574,11 @@ class FavoritesRouteTest {
 
         runBarAction("ZIP")
         waitFor("즐겨찾기.zip", "${folder.root.path}에 저장됩니다")
-        compose.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement(" ")
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement(" ")
         compose.onNodeWithText("만들기").performClick()
         waitFor("이름을 입력하세요")
 
-        compose.onNodeWithTag(ZIP_NAME_FIELD_TAG).performTextReplacement("trip")
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("trip")
         compose.onNodeWithText("만들기").performClick()
 
         compose.waitRunningMain(TIMEOUT_MS) { File(folder.root, "trip.zip").length() > 0 && !operations.busy.value }

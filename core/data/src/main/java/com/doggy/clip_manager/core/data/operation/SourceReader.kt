@@ -27,7 +27,7 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Content -> cached("${source.uri}\n${contentVersionOf(Uri.parse(source.uri)).orEmpty()}", source.name) { target ->
             val job = currentCoroutineContext().job
             context.contentResolver.openInputStream(Uri.parse(source.uri))?.use { input -> target.outputStream().use { input.stoppedBy(job).copyTo(it) } }
-                ?: throw UserFacingException("URI를 열 수 없습니다")
+                ?: throw UserFacingException("파일을 열 수 없습니다")
         }
         is FileOperationSource.Archived -> {
             val archive = source.archive
@@ -48,7 +48,7 @@ class SourceReader @Inject constructor(
         is FileOperationSource.Local -> source.file.readText(Charsets.UTF_8)
         is FileOperationSource.Content -> context.contentResolver.openInputStream(Uri.parse(source.uri))
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
-            ?: throw UserFacingException("URI를 열 수 없습니다")
+            ?: throw UserFacingException("파일을 열 수 없습니다")
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)
     }
 

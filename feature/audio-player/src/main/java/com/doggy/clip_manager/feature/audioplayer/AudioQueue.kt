@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.audioplayer
 
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -63,6 +64,24 @@ private fun playableUri(source: FileOperationSource): Uri = when (source) {
 internal fun List<OpenRequest>.workOf(track: OpenRequest.File): OpenRequest.File? {
     val archive = (track.source as? FileOperationSource.Archived)?.archive ?: return null
     return filterIsInstance<OpenRequest.File>().firstOrNull { it.isWork && (it.source as? FileOperationSource.Local)?.file == archive }
+}
+
+internal fun List<OpenRequest.File>.moved(track: OpenRequest.File, to: Int): List<OpenRequest.File> =
+    (this - track).toMutableList().apply { add(to, track) }
+
+internal fun Player.indexOf(track: OpenRequest.File): Int =
+    (0 until mediaItemCount).firstOrNull { getMediaItemAt(it).mediaId == track.mediaId } ?: C.INDEX_UNSET
+
+internal fun Player.tracksInPlayOrder(queue: List<OpenRequest.File>): List<OpenRequest.File> {
+    val byId = queue.associateBy { it.mediaId }
+    return currentTimeline.playOrder(shuffleModeEnabled).mapNotNull { byId[getMediaItemAt(it).mediaId] }.distinct().toList()
+}
+
+internal fun Player.withoutRepeatingOne(change: Player.() -> Unit) {
+    val chosen = repeatMode
+    if (chosen == Player.REPEAT_MODE_ONE) repeatMode = Player.REPEAT_MODE_OFF
+    change()
+    repeatMode = chosen
 }
 
 internal class NavigatorFollowsPlayer(private val navigator: ExtensionNavigator) : Player.Listener {

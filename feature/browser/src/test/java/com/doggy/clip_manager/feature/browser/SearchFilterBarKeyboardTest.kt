@@ -4,7 +4,7 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat

@@ -17,6 +17,12 @@
     <string name="feature_audio_player_return">플레이어로 돌아가기</string>
     <string name="feature_audio_player_close">닫기</string>
     <string name="feature_audio_player_edit_info">정보 편집</string>
+    <string name="feature_audio_player_queue">재생 목록</string>
+    <string name="feature_audio_player_queue_shuffled">셔플이 켜져 있어 순서를 바꿀 수 없습니다</string>
+    <string name="feature_audio_player_queue_remove">%1$s 재생 목록에서 빼기</string>
+    <string name="feature_audio_player_queue_reorder">%1$s 순서 바꾸기</string>
+    <string name="feature_audio_player_queue_move_up">위로 옮기기</string>
+    <string name="feature_audio_player_queue_move_down">아래로 옮기기</string>
     <string name="feature_audio_player_bookmark_add">북마크 추가</string>
     <string name="feature_audio_player_bookmark_open_list">북마크 목록 보기</string>
     <string name="feature_audio_player_bookmark_list_title">북마크</string>
@@ -41,6 +47,11 @@
     <string name="feature_audio_player_favorite_remove">%1$s 즐겨찾기에서 빼기</string>
     <string name="feature_audio_player_subtitle">자막 고르기</string>
     <string name="feature_audio_player_subtitle_chosen">지금 자막</string>
+    <string name="feature_audio_player_sleep">취침 타이머</string>
+    <string name="feature_audio_player_sleep_left">취침 타이머, %1$s 남음</string>
+    <string name="feature_audio_player_sleep_minutes">%1$d분</string>
+    <string name="feature_audio_player_sleep_end_of_track">이 트랙이 끝나면</string>
+    <string name="feature_audio_player_sleep_off">끄기</string>
     <string name="feature_audio_player_line_seek">이 대사로 이동</string>
     <string name="feature_audio_player_work_tracks">트랙 %1$d개</string>
     <string name="feature_audio_player_work_empty">음성 파일이 없습니다</string>

@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.media_grid
 
 import com.doggy.clip_manager.core.model.RecentPlayback
+import kotlinx.serialization.Serializable
 
 private const val BARELY_STARTED_MS = 5_000L
 private const val NEARLY_OVER_MS = 5_000L
@@ -10,6 +11,23 @@ internal data class Played(val positionMs: Long, val lengthMs: Long, val atMs: L
     val finished: Boolean get() = leftMs <= NEARLY_OVER_MS
     val unfinished: Boolean get() = positionMs >= BARELY_STARTED_MS && !finished
     val fraction: Float get() = if (finished) 1f else positionMs.toFloat() / lengthMs
+}
+
+@Serializable
+internal enum class WatchState { UNWATCHED, STARTED, FINISHED }
+
+internal val Played?.watchState: WatchState
+    get() = when {
+        this == null -> WatchState.UNWATCHED
+        finished -> WatchState.FINISHED
+        unfinished -> WatchState.STARTED
+        else -> WatchState.UNWATCHED
+    }
+
+internal fun List<MediaCard>.inPlayedOrder(descending: Boolean, played: Map<String, Played>): List<MediaCard> {
+    val (watched, neverWatched) = partition { it.entry.uri in played }
+    val oldestFirst = compareBy<MediaCard> { played[it.entry.uri]?.atMs }
+    return watched.sortedWith(if (descending) oldestFirst.reversed() else oldestFirst) + neverWatched
 }
 
 internal data class ResumableCard(val card: MediaCard, val played: Played)

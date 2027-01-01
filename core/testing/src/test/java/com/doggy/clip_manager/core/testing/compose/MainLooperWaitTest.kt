@@ -3,7 +3,6 @@ package com.doggy.clip_manager.core.testing.compose
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.test.ComposeTimeoutException
-import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test

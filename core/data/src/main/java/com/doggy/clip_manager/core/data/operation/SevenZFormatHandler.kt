@@ -14,16 +14,14 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
 
-internal fun sevenZMemoryLimitKb(maxHeapBytes: Long): Int = (maxHeapBytes / 4 * 3 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+internal fun lzmaMemoryLimitKb(maxHeapBytes: Long = Runtime.getRuntime().maxMemory()): Int = (maxHeapBytes / 4 * 3 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 internal object SevenZFormatHandler : ArchiveFormatHandler {
-    private val memoryLimitKb: Int get() = sevenZMemoryLimitKb(Runtime.getRuntime().maxMemory())
-
     private fun openRaw(archive: File, password: CharArray?, job: Job): SevenZFile =
         try {
             val builder = SevenZFile.builder()
                 .setSeekableByteChannel(FileInputStream(archive).channel.stoppedBy(job))
-                .setMaxMemoryLimitKb(memoryLimitKb)
+                .setMaxMemoryLimitKb(lzmaMemoryLimitKb())
             if (password != null) builder.setPassword(password)
             builder.get()
         } catch (e: MemoryLimitException) {

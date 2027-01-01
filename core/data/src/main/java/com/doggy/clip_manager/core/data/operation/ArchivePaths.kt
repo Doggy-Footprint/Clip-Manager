@@ -1,17 +1,23 @@
 package com.doggy.clip_manager.core.data.operation
 
 internal object ArchivePaths {
+    private const val MAX_DEPTH = 256
     private val windowsDrive = Regex("^[A-Za-z]:(/|$)")
 
     fun normalize(path: String): String =
         path.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
 
-    fun isSafe(path: String): Boolean {
+    fun refusalOf(path: String): ArchiveFailure? {
         val normalized = normalize(path)
-        if (normalized.isEmpty()) return true
-        if (path.startsWith("/") || path.startsWith("\\")) return false
-        if (windowsDrive.containsMatchIn(normalized)) return false
-        return normalized.split('/').none { it == ".." }
+        val segments = normalized.split('/')
+        return when {
+            normalized.isEmpty() -> null
+            path.startsWith("/") || path.startsWith("\\") -> ArchiveFailure.UNSAFE_ENTRY
+            windowsDrive.containsMatchIn(normalized) -> ArchiveFailure.UNSAFE_ENTRY
+            segments.any { it == ".." } -> ArchiveFailure.UNSAFE_ENTRY
+            segments.size > MAX_DEPTH -> ArchiveFailure.TOO_DEEP
+            else -> null
+        }
     }
 
     fun resolveSymlink(entryPath: String, linkTarget: String): String? {

@@ -13,6 +13,7 @@ import com.doggy.clip_manager.core.extension.SelectionAction
 import com.doggy.clip_manager.core.extension.SettingsSection
 import com.doggy.clip_manager.core.model.FileOperationSource
 import com.doggy.clip_manager.core.model.MediaKind
+import com.doggy.clip_manager.core.model.ViewerKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import dagger.Binds
 import dagger.Module
@@ -29,7 +30,7 @@ internal class SheetFileInfoEditor @Inject constructor() : FileInfoEditor {
 }
 
 private fun List<FileOperationSource>.anyFolderOr(accepts: (MediaKind) -> Boolean): Boolean =
-    any { it is FileOperationSource.Local && (it.file.isDirectory || mediaKindOf(it.name)?.let(accepts) == true) }
+    any { it is FileOperationSource.Local && (it.file.isDirectory || ViewerKind.of(it.name).mediaKind?.let(accepts) == true) }
 
 internal class TagSelectionAction @Inject constructor() : SelectionAction {
     override val id = "fileinfo.tags"

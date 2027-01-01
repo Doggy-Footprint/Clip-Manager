@@ -4,8 +4,10 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import java.io.FileNotFoundException
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,5 +48,17 @@ class ViewerStateTest {
         val shown = failedWith(IOException("file not in PDF format or corrupted"))
 
         assertEquals(ViewerState.Failed("파일을 열 수 없습니다"), shown)
+    }
+
+    @Test
+    fun aFileTooLargeForTheMemory_saysItCannotOpen() {
+        val shown = runBlocking { loadViewerState<Unit> { throw OutOfMemoryError() } }
+
+        assertEquals(ViewerState.Failed("파일을 열 수 없습니다"), shown)
+    }
+
+    @Test
+    fun aCancelledLoad_isNotShownAsAFailure() {
+        assertThrows(CancellationException::class.java) { failedWith(CancellationException("the viewer closed")) }
     }
 }
