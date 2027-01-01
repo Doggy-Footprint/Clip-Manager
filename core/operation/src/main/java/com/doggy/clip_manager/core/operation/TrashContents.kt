@@ -44,24 +44,25 @@ internal class TrashContents(
         }
     }
 
-    suspend fun putBack(ids: List<String>, inShell: Boolean) {
+    suspend fun putBack(ids: List<String>): String? {
         val results = repository.restore(ids.toSet())
         val failures = results.mapNotNull { it.exceptionOrNull() }
-        if (failures.isEmpty()) return
+        if (failures.isEmpty()) return null
         val reason = failures.first().message ?: "복원 실패"
-        messages.say(if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason", inShell)
+        return if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason"
     }
 
-    suspend fun deleteForever(ids: List<String>) {
+    suspend fun deleteForever(ids: List<String>): String? {
         val chosen = ids.toSet()
         repository.deleteForever(chosen)
         reload()
         val left = _entries.value.count { it.id in chosen }
-        if (left > 0) messages.say("${left}개를 완전히 삭제하지 못했습니다", inShell = true)
+        return "${left}개를 완전히 삭제하지 못했습니다".takeIf { left > 0 }
     }
 
-    suspend fun empty() {
-        repository.empty().exceptionOrNull()?.let { messages.say(it.message ?: "휴지통 비우기 실패", inShell = true) }
+    suspend fun empty(): String? {
+        val failure = repository.empty().exceptionOrNull()
         reload()
+        return failure?.let { it.message ?: "휴지통 비우기 실패" }
     }
 }
