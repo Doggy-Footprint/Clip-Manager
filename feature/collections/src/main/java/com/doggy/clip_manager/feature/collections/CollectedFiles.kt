@@ -24,7 +24,7 @@ internal class CollectedFiles(
         var query = asked
         while (true) {
             val found = stored.find(query).getOrElse { return Result.failure(it) }
-            val shown = found.mapNotNull(::shownFile)
+            val shown = found.mapNotNull(::shownFile).distinctBy { it.file.path }
             val wanted = asked.limit ?: return Result.success(shown)
             val limit = query.limit ?: wanted
             if (shown.size >= wanted || found.size < limit) return Result.success(shown.take(wanted))
