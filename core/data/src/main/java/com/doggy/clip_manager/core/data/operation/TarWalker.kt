@@ -8,12 +8,13 @@ import java.io.FilterInputStream
 import java.io.InputStream
 
 private const val MAX_HEADER_BYTES = 256L * 1024
-private const val SPARSE_READ_BYTES = 1024
+private const val MAX_NESTED_HEADERS = 32
+private const val SPARSE_READ_BYTES = 256
 private const val SKIP_BUFFER_BYTES = 8 * 1024
 
 internal class TarWalker(input: InputStream) : Closeable {
     private val source = HeaderLimitedStream(input)
-    private val tar = TarArchiveInputStream(source)
+    private val tar = ShallowTarStream(source)
     private val skipped = ByteArray(SKIP_BUFFER_BYTES)
 
     fun next(): TarArchiveEntry? = try {
@@ -33,6 +34,20 @@ internal class TarWalker(input: InputStream) : Closeable {
     }
 
     override fun close() = tar.close()
+}
+
+private class ShallowTarStream(input: InputStream) : TarArchiveInputStream(input) {
+    private var nestedHeaders = 0
+
+    override fun getNextEntry(): TarArchiveEntry? {
+        if (nestedHeaders == MAX_NESTED_HEADERS) throw ArchiveException(ArchiveFailure.CORRUPT)
+        nestedHeaders++
+        return try {
+            super.getNextEntry()
+        } finally {
+            nestedHeaders--
+        }
+    }
 }
 
 private class HeaderLimitedStream(input: InputStream) : FilterInputStream(input) {

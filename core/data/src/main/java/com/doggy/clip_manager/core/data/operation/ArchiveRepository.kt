@@ -82,7 +82,7 @@ open class ArchiveRepository @Inject constructor() {
     }
 
     internal suspend fun unpack(archive: File, path: String, password: CharArray?, target: File, meter: TransferMeter) =
-        unpackSelected(archive, path, password, target) { meter }
+        untrustedResult { unpackSelected(archive, path, password, target) { meter } }.getOrThrow()
 
     internal suspend fun unpackAll(archive: File, password: CharArray?, target: File, onProgress: (TransferProgress) -> Unit) =
         unpackSelected(archive, "", password, target) { entries ->
