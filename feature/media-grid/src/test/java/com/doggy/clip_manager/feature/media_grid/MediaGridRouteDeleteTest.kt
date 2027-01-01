@@ -3,9 +3,7 @@ package com.doggy.clip_manager.feature.media_grid
 import android.Manifest
 import android.app.Application
 import android.content.Context
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,9 +14,9 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,11 +30,10 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
-@OptIn(ExperimentalTestApi::class)
 class MediaGridRouteDeleteTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule(effectContext = StandardTestDispatcher())
+    val composeTestRule = createComposeRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 

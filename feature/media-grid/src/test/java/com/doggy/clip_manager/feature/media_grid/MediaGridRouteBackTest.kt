@@ -2,8 +2,6 @@ package com.doggy.clip_manager.feature.media_grid
 
 import android.Manifest
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -14,8 +12,9 @@ import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.model.MediaEntry
 import com.doggy.clip_manager.core.model.MediaKind
 import com.doggy.clip_manager.core.operation.OperationViewModel
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
-import kotlinx.coroutines.test.StandardTestDispatcher
+import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -26,11 +25,13 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
-@OptIn(ExperimentalTestApi::class)
 class MediaGridRouteBackTest {
 
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val clip = MediaEntry(
         uri = "content://media/external/video/1",
