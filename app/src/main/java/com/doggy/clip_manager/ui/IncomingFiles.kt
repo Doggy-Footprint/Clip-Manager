@@ -50,9 +50,7 @@ internal class IncomingFiles(private val context: Context, private val storage: 
         resolver.openFileDescriptor(uri, "r")
     } catch (e: FileNotFoundException) {
         null
-    } catch (e: SecurityException) {
-        null
-    } catch (e: IllegalArgumentException) {
+    } catch (e: RuntimeException) {
         null
     }
 
@@ -67,9 +65,7 @@ internal class IncomingFiles(private val context: Context, private val storage: 
             val index = cursor.getColumnIndex(name)
             if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
         }
-    } catch (e: IllegalArgumentException) {
-        null
-    } catch (e: SecurityException) {
+    } catch (e: RuntimeException) {
         null
     }
 }
