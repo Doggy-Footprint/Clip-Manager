@@ -20,6 +20,13 @@ import com.hierynomus.smbj.share.DiskEntry
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File
 import java.util.EnumSet
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 
 private const val SELF_AND_PARENT = 2
 
@@ -31,8 +38,14 @@ internal class SmbRemoteClient(
     private val limits: SmbTimeLimits = SmbTimeLimits(),
     private val maxEntries: Int = MAX_LISTED_ENTRIES,
 ) : RemoteClient {
-    private val lock = Any()
-    private var connection: SmbConnection? = null
+    private val lock = ReentrantLock()
+    private var connected: Connected? = null
+
+    @Volatile
+    private var attempt: FutureTask<DiskShare>? = null
+
+    @Volatile
+    private var closed = false
 
     override fun list(folder: RemotePath): RemoteListing = asking { share ->
         share.openDirectory(folder.onServer(), EnumSet.of(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
@@ -72,36 +85,61 @@ internal class SmbRemoteClient(
         }
     }
 
-    override fun close() = synchronized(lock) { drop() }
+    override fun close() {
+        closed = true
+        attempt?.cancel(true)
+        lock.withLock { drop() }
+    }
 
     private fun <T> asking(ask: (DiskShare) -> T): T {
         val (share, reused) = shareToAsk()
         return try {
             share.answering { ask(share) }
         } catch (e: RemoteException) {
-            if (e.failure !in reconnecting) throw e
-            drop(share)
-            if (!reused || Thread.currentThread().isInterrupted) throw e
+            if (e.failure !in reconnecting || Thread.currentThread().isInterrupted) throw e
+            lock.withLock { if (connected?.share === share) drop() }
+            if (!reused) throw e
             shareToAsk().first.let { fresh -> fresh.answering { ask(fresh) } }
         }
     }
 
-    private fun shareToAsk(): Pair<DiskShare, Boolean> = synchronized(lock) {
-        connection?.let { it.share to true } ?: (connect().share to false)
+    private fun shareToAsk(): Pair<DiskShare, Boolean> {
+        lock.lockInterruptibly()
+        return try {
+            connected?.let { it.share to true } ?: (connect().share to false)
+        } finally {
+            lock.unlock()
+        }
     }
 
-    private fun connect(): SmbConnection {
-        val known = credentials()
-        if (known == null && server.user != null) throw RemoteException(RemoteFailure.NO_CREDENTIALS)
-        return known.use { SmbConnection.open(server, it, limits) }.also { connection = it }
+    private fun connect(): Connected {
+        val connection = SmbConnection(limits)
+        val opening = FutureTask { credentials().use { connection.open(server, it) } }
+        attempt = opening
+        try {
+            if (closed) throw RemoteException(RemoteFailure.CONNECTION_LOST)
+            thread(isDaemon = true, name = "smb-connect", block = opening::run)
+            return Connected(connection, opening.outcome()).also { connected = it }
+        } finally {
+            attempt = null
+            if (connected?.connection !== connection) connection.close()
+        }
     }
-
-    private fun drop(share: DiskShare) = synchronized(lock) { if (connection?.share === share) drop() }
 
     private fun drop() {
-        connection?.close()
-        connection = null
+        connected?.connection?.close()
+        connected = null
     }
+}
+
+private class Connected(val connection: SmbConnection, val share: DiskShare)
+
+private fun <T> Future<T>.outcome(): T = try {
+    get()
+} catch (e: ExecutionException) {
+    throw e.cause ?: e
+} catch (e: CancellationException) {
+    throw RemoteException(RemoteFailure.CONNECTION_LOST)
 }
 
 private inline fun <T> DiskShare.answering(ask: () -> T): T = try {

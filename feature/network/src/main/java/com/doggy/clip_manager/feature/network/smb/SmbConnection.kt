@@ -4,7 +4,6 @@ import com.doggy.clip_manager.feature.network.Credentials
 import com.doggy.clip_manager.feature.network.RemoteException
 import com.doggy.clip_manager.feature.network.RemoteFailure
 import com.doggy.clip_manager.feature.network.RemoteServer
-import com.hierynomus.protocol.commons.socket.ProxySocketFactory
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
@@ -14,6 +13,7 @@ import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import java.io.Closeable
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 
 internal data class SmbTimeLimits(
     val connectMillis: Int = 10_000,
@@ -21,30 +21,34 @@ internal data class SmbTimeLimits(
     val readMillis: Long = 5_000L,
 )
 
-internal class SmbConnection private constructor(private val transport: GuardedTransport, val share: DiskShare) : Closeable {
-    override fun close() = transport.hangUp()
+internal class SmbConnection(private val limits: SmbTimeLimits) : Closeable {
+    private val sockets = AbortableSockets(limits.connectMillis)
+    private val transport = GuardedTransport()
 
-    companion object {
-        fun open(server: RemoteServer, credentials: Credentials?, limits: SmbTimeLimits): SmbConnection {
-            val transport = GuardedTransport()
-            var connected: SmbConnection? = null
-            try {
-                val connection = naming(otherwise = RemoteFailure.NOT_SMB, lost = RemoteFailure.NOT_SMB) {
-                    SMBClient(configOf(credentials, limits, transport)).connect(server.host, server.port)
-                }
-                val session = if (credentials == null) connection.signInAsGuest() else connection.signInAs(credentials)
-                val share = naming(otherwise = RemoteFailure.REFUSED) { session.connectShare(server.share) }
-                if (share !is DiskShare) throw RemoteException(RemoteFailure.NO_SUCH_SHARE)
-                return SmbConnection(transport, share).also { connected = it }
-            } finally {
-                if (connected == null) transport.hangUp()
+    fun open(server: RemoteServer, credentials: Credentials?): DiskShare {
+        if (credentials == null && server.user != null) throw RemoteException(RemoteFailure.NO_CREDENTIALS)
+        var opened: DiskShare? = null
+        try {
+            val connection = naming(otherwise = RemoteFailure.NOT_SMB, lost = RemoteFailure.NOT_SMB) {
+                SMBClient(configOf(credentials, limits, sockets, transport)).connect(server.host, server.port)
             }
+            val session = if (credentials == null) connection.signInAsGuest() else connection.signInAs(credentials)
+            val share = naming(otherwise = RemoteFailure.REFUSED) { session.connectShare(server.share) }
+            if (share !is DiskShare) throw RemoteException(RemoteFailure.NO_SUCH_SHARE)
+            return share.also { opened = it }
+        } finally {
+            if (opened == null) close()
         }
+    }
+
+    override fun close() {
+        sockets.abort()
+        transport.hangUp()
     }
 }
 
-private fun configOf(credentials: Credentials?, limits: SmbTimeLimits, transport: GuardedTransport): SmbConfig = SmbConfig.builder()
-    .withSocketFactory(ProxySocketFactory(limits.connectMillis))
+private fun configOf(credentials: Credentials?, limits: SmbTimeLimits, sockets: SocketFactory, transport: GuardedTransport): SmbConfig = SmbConfig.builder()
+    .withSocketFactory(sockets)
     .withTransportLayerFactory(transport)
     .withAuthenticators(NtlmAuthenticator.Factory())
     .withTimeout(limits.requestMillis, TimeUnit.MILLISECONDS)

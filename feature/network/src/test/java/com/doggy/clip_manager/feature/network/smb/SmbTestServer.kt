@@ -8,6 +8,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 internal enum class Ask(val code: Int) {
@@ -39,6 +41,7 @@ internal class SmbTestServer(
     private val connections = CopyOnWriteArrayList<Socket>()
     private val conversations = CopyOnWriteArrayList<Thread>()
     val asked = CopyOnWriteArrayList<Ask>()
+    private val silenced = CountDownLatch(1)
 
     @Volatile
     var silent = false
@@ -50,6 +53,10 @@ internal class SmbTestServer(
     }
 
     fun pauseBeforeListing() = Thread.sleep(listingMillis)
+
+    fun fellSilent() = silenced.countDown()
+
+    fun awaitSilence(): Boolean = silenced.await(5L, TimeUnit.SECONDS)
 
     fun everybodyHungUp(): Boolean = conversations.onEach { it.join(5_000L) }.none { it.isAlive }
 

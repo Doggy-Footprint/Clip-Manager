@@ -54,8 +54,10 @@ private fun knownFailureOf(cause: Throwable): RemoteFailure? = when (cause) {
     else -> null
 }
 
+private fun causesOf(error: Throwable): List<Throwable> = generateSequence(error) { it.cause }.take(MAX_CAUSES).toList()
+
 private fun failureOf(error: Throwable, otherwise: RemoteFailure): RemoteFailure {
-    val causes = generateSequence(error) { it.cause }.take(MAX_CAUSES).toList()
+    val causes = causesOf(error)
     return causes.firstNotNullOfOrNull(::knownFailureOf)
         ?: if (causes.any { it is TransportException }) RemoteFailure.CONNECTION_LOST else otherwise
 }
@@ -63,7 +65,12 @@ private fun failureOf(error: Throwable, otherwise: RemoteFailure): RemoteFailure
 internal inline fun <T> naming(otherwise: RemoteFailure, lost: RemoteFailure = RemoteFailure.CONNECTION_LOST, block: () -> T): T = try {
     block()
 } catch (e: Exception) {
+    keepInterrupt(e)
     throw RemoteException(nameOf(e, otherwise, lost))
+}
+
+internal fun keepInterrupt(error: Exception) {
+    if (causesOf(error).any { it is InterruptedException }) Thread.currentThread().interrupt()
 }
 
 internal fun nameOf(error: Exception, otherwise: RemoteFailure, lost: RemoteFailure): RemoteFailure =

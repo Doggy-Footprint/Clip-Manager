@@ -18,6 +18,8 @@ private const val MAX_LINKS_IN_A_ROW = 40
 
 internal class GuardedTransport : TransportLayerFactory<SMBPacketData<*>, SMBPacket<*, *>> {
     private val tcp = DirectTcpTransportFactory<SMBPacketData<*>, SMBPacket<*, *>>()
+
+    @Volatile
     private var line: TransportLayer<SMBPacket<*, *>>? = null
 
     fun hangUp() {

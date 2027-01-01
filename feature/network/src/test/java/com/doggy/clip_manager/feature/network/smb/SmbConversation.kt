@@ -44,7 +44,10 @@ internal class SmbConversation(private val server: SmbTestServer) {
     fun answer(message: ByteArray): ByteArray? {
         val request = SmbRequest(key?.let { openedIfSealed(message, it) } ?: message)
         server.asked += request.ask
-        if (server.silent || request.ask == server.silentOn) return null
+        if (server.silent || request.ask == server.silentOn) {
+            server.fellSilent()
+            return null
+        }
         if (request.ask == server.garbageOn) return replyOf(request, OK, SESSION, byteArrayOf(9, 0, -1, -1), key, server.signing)
         val answer = when (request.ask) {
             Ask.NEGOTIATE -> Answer(OK, negotiated())
