@@ -121,6 +121,21 @@ class LosslessCutTest {
     }
 
     @Test
+    fun aCutWithoutItsSound_copiesOnlyThePictureEvenIfTheSoundCouldNotBeCopied() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(audioFormat(MediaFormat.MIMETYPE_AUDIO_MPEG), audioSamples("mp3", seconds = 1)),
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 1)),
+            FakeTrack(audioFormat(MediaFormat.MIMETYPE_AUDIO_AAC), audioSamples("en", seconds = 1)),
+        )
+
+        val state = cut("clip.mp4", TimeRange(0L, SEC), removeAudio = true)
+
+        assertTrue("ended as $state", state is EditState.Completed)
+        assertEquals(listOf(MediaFormat.MIMETYPE_VIDEO_AVC), ShadowRecordingMuxer.mimes)
+        assertEquals(listOf("v0" to 0L, "v500" to 500_000L), ShadowRecordingMuxer.samples.map { it.payload to it.timeUs })
+    }
+
+    @Test
     fun aWriterThatCannotFinishTheFile_failsTheCutAndLeavesNoOutput() {
         ShadowRecordingMuxer.stopFails = true
         ShadowSampleExtractor.tracks = listOf(
@@ -260,14 +275,14 @@ class LosslessCutTest {
     fun aVideoWhoseFormatLacksItsSize_isUnreadableInsteadOfACrash() {
         ShadowSampleExtractor.tracks = listOf(FakeTrack(MediaFormat().apply { setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_VIDEO_AVC) }, emptyList()))
 
-        assertEquals(UnreadableSource, runBlocking { ProbedStreamCopyCheck.check(folder.newFile("clip.mp4").path) })
+        assertEquals(UnreadableSource, runBlocking { ProbedSourceCheck.check(folder.newFile("clip.mp4").path) })
         assertTrue((cut("other.mp4", TimeRange(0L, SEC)) as EditState.Failed).error is InputNotReadableException)
     }
 
-    private fun cut(name: String, vararg ranges: TimeRange): EditState {
+    private fun cut(name: String, vararg ranges: TimeRange, removeAudio: Boolean = false): EditState {
         val input = folder.newFile(name)
         val editor = VideoEditor(ApplicationProvider.getApplicationContext<Context>(), ExpectedTimeModel(NoCoefficients))
-        val job = editor.start(EditSpec(input.path, ranges.toList(), CutMode.FAST))
+        val job = editor.start(EditSpec(input.path, ranges.toList(), CutMode.FAST, removeAudio = removeAudio))
         return runBlocking {
             withTimeout(JOB_TIMEOUT_MS) {
                 job.state.first { it is EditState.Completed || it is EditState.Failed || it is EditState.Cancelled }

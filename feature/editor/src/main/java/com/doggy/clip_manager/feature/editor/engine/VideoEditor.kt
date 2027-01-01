@@ -72,7 +72,7 @@ class VideoEditor(
                     }
                     val keepRanges = keepRangesResult.getOrThrow()
                     val effectiveMode = EditPlanner.effectiveCutMode(spec.cutMode, spec.effects)
-                    val losslessCut = if (effectiveMode == CutMode.FAST) planLosslessCut(probe, keepRanges) else null
+                    val losslessCut = if (effectiveMode == CutMode.FAST) planLosslessCut(probe, keepRanges, spec.removeAudio) else null
 
                     val segments = EditPlanner.plan(probe.durationUs, keepRanges, spec.effects).segments
                     val outputDurationUs = losslessCut?.let { EditPlanner.outputDurationUs(it.keepRanges) }
@@ -94,19 +94,17 @@ class VideoEditor(
 
                     val output = PendingOutputs.use(context, input.parentFile) { pending ->
                         if (losslessCut != null) {
-                            FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, pending.path, onProgress)
+                            FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, spec.removeAudio, pending.path, onProgress)
                         } else {
                             PreciseTransformEditor.edit(
                                 context,
-                                spec.inputPath,
+                                spec,
                                 segments,
-                                spec.effects.frameLayout,
                                 probe.width,
                                 probe.height,
                                 overlays,
                                 pending.path,
                                 tempDir,
-                                spec.concatStrategy,
                                 timeModel,
                                 onProgress,
                             )
@@ -133,8 +131,8 @@ class VideoEditor(
         }
     }
 
-    private fun planLosslessCut(probe: ProbeResult, keepRanges: List<TimeRange>): LosslessCut {
-        val container = when (val copy = probe.streamCopy()) {
+    private fun planLosslessCut(probe: ProbeResult, keepRanges: List<TimeRange>, removeAudio: Boolean): LosslessCut {
+        val container = when (val copy = probe.source().streamCopy(removeAudio)) {
             is StreamCopy.Possible -> copy.container
             is StreamCopy.Blocked -> throw UnsupportedStreamCopyException(copy.block)
         }

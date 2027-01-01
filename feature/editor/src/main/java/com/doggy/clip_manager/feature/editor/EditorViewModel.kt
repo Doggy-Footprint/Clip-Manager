@@ -75,6 +75,8 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
         private set
     var speeds: List<SpeedRange> by savedStateHandle.persisted(KEY_SPEEDS, emptyList(), ::encodeSpeeds, ::decodeSpeeds)
         private set
+    var removeAudio: Boolean by savedStateHandle.persisted(KEY_REMOVE_AUDIO, false, { it }, { it as? Boolean ?: false })
+        private set
     var stowedOverlayIds: Set<String> by savedStateHandle.persisted(KEY_STOWED, emptySet(), ::encodeStringSet, ::decodeStringSet)
         private set
     var fullscreen: Boolean by savedStateHandle.persisted(KEY_FULLSCREEN, false, { it }, { it as? Boolean ?: false })
@@ -122,6 +124,7 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
             frameMode = FrameMode.CROP
             flips = emptyList()
             speeds = emptyList()
+            removeAudio = false
         }
         if (range != null) setSelection(range.startUs, range.endUs)
         editing = true
@@ -137,6 +140,10 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
 
     fun chooseCutMode(mode: CutMode) {
         cutMode = mode
+    }
+
+    fun chooseRemoveAudio(remove: Boolean) {
+        removeAudio = remove
     }
 
     internal fun chooseRatio(preset: RatioPreset) {
@@ -238,7 +245,7 @@ class EditorViewModel @Inject constructor(savedStateHandle: SavedStateHandle) : 
 
     fun exportSpec(): EditSpec? {
         val input = path ?: return null
-        return editorExportSpec(input, selection, cutMode, overlays.value, frameLayout, flips, speeds)
+        return editorExportSpec(input, selection, cutMode, overlays.value, frameLayout, flips, speeds, removeAudio)
     }
 }
 
@@ -252,6 +259,7 @@ private const val KEY_RATIO = "editor.ratioPreset"
 private const val KEY_FRAME_MODE = "editor.frameMode"
 private const val KEY_FLIPS = "editor.flips"
 private const val KEY_SPEEDS = "editor.speeds"
+private const val KEY_REMOVE_AUDIO = "editor.removeAudio"
 private const val KEY_STOWED = "editor.stowedOverlayIds"
 private const val KEY_FULLSCREEN = "editor.fullscreen"
 private const val KEY_OVERLAYS = "editor.overlays"

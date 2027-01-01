@@ -87,7 +87,10 @@ class LosslessContainersTest {
     private fun assertRefused(asset: String) {
         val input = copyAsset(asset)
 
-        val shownBeforeTheExport = runBlocking { ProbedStreamCopyCheck.check(input.path) }
+        val shownBeforeTheExport = when (val source = runBlocking { ProbedSourceCheck.check(input.path) }) {
+            is ReadableSource -> source.streamCopy(removeAudio = false)
+            UnreadableSource -> UnreadableSource
+        }
         val state = cut(input, MIDDLE)
 
         val refusal = when (val error = (state as EditState.Failed).error) {

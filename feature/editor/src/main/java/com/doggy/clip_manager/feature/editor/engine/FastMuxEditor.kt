@@ -19,6 +19,7 @@ internal object FastMuxEditor {
         probe: ProbeResult,
         container: CopyContainer,
         keepRanges: List<TimeRange>,
+        removeAudio: Boolean,
         outputPath: String,
         onProgress: suspend (Float) -> Unit,
     ) {
@@ -27,7 +28,7 @@ internal object FastMuxEditor {
             extractor.setDataSource(probe.path)
             MediaMuxer(outputPath, container.muxerFormat).writeToEnd { muxer ->
                 muxer.setOrientationHint(probe.video.format.intOrZero(MediaFormat.KEY_ROTATION))
-                val sources = listOf(probe.video) + probe.audio
+                val sources = listOf(probe.video) + if (removeAudio) emptyList() else probe.audio
                 val tracks = sources.associate { source ->
                     extractor.selectTrack(source.index)
                     source.index to CopiedTrack(muxer.addTrack(source.format), suffixBytesOf(source))

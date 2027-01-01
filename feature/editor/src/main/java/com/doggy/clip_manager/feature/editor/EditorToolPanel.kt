@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
 import com.doggy.clip_manager.core.ui.formatTime
-import com.doggy.clip_manager.feature.editor.engine.EditPlanner
 import com.doggy.clip_manager.feature.editor.engine.EditService
 import com.doggy.clip_manager.feature.editor.engine.EditState
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
@@ -56,7 +55,8 @@ internal fun EditorToolPanel(
     val padding = dimensionResource(R.dimen.feature_editor_overlay_padding_horizontal)
     val contentColor = colorResource(R.color.feature_editor_content)
 
-    val outcome = rememberCutOutcome(viewModel)
+    val source = rememberSource(viewModel.path)
+    val outcome = viewModel.exportSpec()?.let { cutOutcome(it, source) } ?: CutOutcome.Checking
     val selection = viewModel.selection
     Column(modifier.background(colorResource(R.color.feature_editor_scrim))) {
         Column(
@@ -108,6 +108,8 @@ internal fun EditorToolPanel(
                 onSelect = viewModel::chooseCutMode,
                 onAddText = { viewModel.addTextOverlay(defaultText) },
             )
+
+            RemoveAudioRow(source, viewModel.removeAudio, contentColor, viewModel::chooseRemoveAudio)
 
             Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
                 RatioPreset.entries.forEach { preset ->
@@ -208,17 +210,13 @@ private fun ExportFooter(viewModel: EditorViewModel, outcome: CutOutcome, conten
     }
 }
 
-@UnstableApi
 @Composable
-private fun rememberCutOutcome(viewModel: EditorViewModel): CutOutcome {
-    val check = LocalStreamCopyCheck.current
-    val path = viewModel.path
-    val verdict by produceState<SourceVerdict?>(null, check, path) {
+private fun rememberSource(path: String?): SourceVerdict? {
+    val check = LocalSourceCheck.current
+    return produceState<SourceVerdict?>(null, check, path) {
         value = null
         value = path?.let { check.check(it) }
-    }
-    val spec = viewModel.exportSpec() ?: return CutOutcome.Checking
-    return cutOutcome(spec.cutMode, EditPlanner.effectiveCutMode(spec.cutMode, spec.effects), verdict)
+    }.value
 }
 
 @Composable
