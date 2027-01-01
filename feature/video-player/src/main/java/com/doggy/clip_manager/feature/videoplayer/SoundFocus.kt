@@ -43,8 +43,8 @@ internal class SoundFocus @Inject constructor(@param:ApplicationContext private 
             return false
         }
         if (state == Claim.NONE) {
-            val removed = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-            ContextCompat.registerReceiver(context, headphoneRemoval, removed, ContextCompat.RECEIVER_NOT_EXPORTED)
+            val onlySentByTheSystem = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            ContextCompat.registerReceiver(context, headphoneRemoval, onlySentByTheSystem, ContextCompat.RECEIVER_EXPORTED)
         }
         state = Claim.HELD
         return true

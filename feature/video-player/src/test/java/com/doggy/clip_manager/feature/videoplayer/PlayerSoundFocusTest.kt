@@ -167,6 +167,16 @@ class PlayerSoundFocusTest {
     }
 
     @Test
+    @Config(sdk = [29])
+    fun beforeAndroid13_removingTheHeadphonesPausesTheVideoToo() {
+        player.show(video())
+
+        headphonesAreRemoved()
+
+        assertPaused("the sound moved to the speaker")
+    }
+
+    @Test
     fun removingTheHeadphonesDuringAnInterruption_keepsTheVideoPausedAfterIt() {
         player.show(video())
         anotherAppTakesTheSoundForAMoment()
