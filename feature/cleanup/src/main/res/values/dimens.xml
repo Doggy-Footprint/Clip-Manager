@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="feature_cleanup_side_padding">4dp</dimen>
+    <dimen name="feature_cleanup_row_min_width">270dp</dimen>
+    <dimen name="feature_cleanup_row_picture_size">40dp</dimen>
+    <dimen name="feature_cleanup_strip_padding">4dp</dimen>
+    <dimen name="feature_cleanup_card_padding">16dp</dimen>
+    <dimen name="feature_cleanup_card_strip_padding">8dp</dimen>
+    <dimen name="feature_cleanup_card_spacing">12dp</dimen>
+    <dimen name="feature_cleanup_bar_height">8dp</dimen>
+    <dimen name="feature_cleanup_bar_gap">2dp</dimen>
+    <dimen name="feature_cleanup_legend_dot">10dp</dimen>
+    <dimen name="feature_cleanup_legend_dot_gap">6dp</dimen>
+    <dimen name="feature_cleanup_legend_spacing">16dp</dimen>
+    <dimen name="feature_cleanup_legend_line_spacing">6dp</dimen>
+    <dimen name="feature_cleanup_header_padding">8dp</dimen>
+    <dimen name="feature_cleanup_chip_spacing">8dp</dimen>
+    <dimen name="feature_cleanup_note_padding">8dp</dimen>
+    <dimen name="feature_cleanup_empty_padding">24dp</dimen>
+</resources>

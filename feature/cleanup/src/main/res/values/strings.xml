@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_cleanup_tab">정리</string>
+    <string name="feature_cleanup_all">전체</string>
+    <string name="feature_cleanup_videos">동영상</string>
+    <string name="feature_cleanup_images">이미지</string>
+    <string name="feature_cleanup_audio">음성</string>
+    <string name="feature_cleanup_comics">만화</string>
+    <string name="feature_cleanup_documents">문서</string>
+    <string name="feature_cleanup_others">기타</string>
+    <string name="feature_cleanup_stored">저장된 파일 %1$s</string>
+    <string name="feature_cleanup_type_size">%1$s %2$s</string>
+    <string name="feature_cleanup_large_title">큰 파일</string>
+    <string name="feature_cleanup_large_capped">가장 큰 %1$d개만 보입니다. 모두 %2$d개입니다.</string>
+    <string name="feature_cleanup_large_empty">100 MB가 넘는 파일이 없습니다</string>
+    <string name="feature_cleanup_large_empty_type">100 MB가 넘는 %1$s 파일이 없습니다</string>
+    <string name="feature_cleanup_trash_note">삭제한 파일은 휴지통에 %1$d일 동안 남습니다. 휴지통을 비우면 바로 공간이 생깁니다.</string>
+    <string name="feature_cleanup_size_and_date">%1$s · %2$s</string>
+    <string name="feature_cleanup_select">선택</string>
+    <string name="feature_cleanup_selected_size">선택한 파일 %1$s</string>
+    <string name="feature_cleanup_delete">삭제</string>
+    <string name="feature_cleanup_permission_title">저장소 접근 권한이 필요합니다</string>
+    <string name="feature_cleanup_permission_body">큰 파일을 찾아 정리하려면 모든 파일 접근을 허용해 주세요.</string>
+    <string name="feature_cleanup_permission_action">권한 허용</string>
+    <string name="feature_cleanup_failed_title">파일 목록을 읽지 못했습니다</string>
+    <string name="feature_cleanup_failed_body">저장소를 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="feature_cleanup_retry">다시 시도</string>
+</resources>
