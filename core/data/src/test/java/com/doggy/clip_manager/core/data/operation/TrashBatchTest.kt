@@ -116,6 +116,19 @@ class TrashBatchTest {
     }
 
     @Test
+    fun restore_ofALongNameThatIsTakenAgain_shortensItAndKeepsTheExtension() = runTest {
+        val source = File(tempFolder.newFolder("long"), "가".repeat(82) + "aaaaa.mp4").apply { writeText("first") }
+        val (trashed) = trashed(source)
+        source.writeText("second")
+
+        val restored = repository.restore(trashed.id).getOrThrow()
+
+        assertEquals("first", restored.readText())
+        assertEquals("second", source.readText())
+        assertTrue(restored.name, restored.name.startsWith("가".repeat(81)) && restored.name.endsWith("_restore.mp4"))
+    }
+
+    @Test
     fun withSizes_measuresFilesAndFoldersAndLeavesAMissingFileUnknown() = runTest {
         val (_, _, gone) = trashed(file("four"), folderWithFiles("folder"), file("gone.txt"))
         payloadOf(gone).delete()
