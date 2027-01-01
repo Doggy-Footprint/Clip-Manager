@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.media_grid
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -13,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.doggy.clip_manager.core.extension.OpenRequest
 import com.doggy.clip_manager.core.model.MediaKind
-import com.doggy.clip_manager.core.testing.util.MainDispatcherRule
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,12 +27,10 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp")
+@OptIn(ExperimentalTestApi::class)
 class MediaGridRouteSearchTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
-
-    @get:Rule
-    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     private fun harness() = GridRouteHarness(
         composeTestRule,
