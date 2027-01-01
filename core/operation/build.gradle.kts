@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.extensionApi)
     implementation(projects.core.handoff)
+    implementation(projects.core.ui)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

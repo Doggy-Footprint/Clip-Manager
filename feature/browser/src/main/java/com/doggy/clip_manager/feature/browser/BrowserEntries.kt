@@ -47,6 +47,7 @@ internal class EntryActions(
     val selecting: Boolean,
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
+    val onSelectRange: (() -> Unit)?,
     val onOpenAsFolder: (() -> Unit)?,
     val onRename: (() -> Unit)?,
     val onZip: (() -> Unit)?,

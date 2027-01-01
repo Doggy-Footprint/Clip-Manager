@@ -59,6 +59,16 @@ class SamiTest {
     }
 
     @Test
+    fun numericReferences_areShownAsTheirLetters_andANumericSpaceClearsTheLine() {
+        val text = "<SAMI><BODY><SYNC Start=0><P Class=KRCC>It&#39;s &#xAC00;<SYNC Start=2000><P Class=KRCC>&#160;</BODY></SAMI>"
+
+        val track = sami(text).single().track
+
+        assertEquals("It's 가", track.textAt(1_000))
+        assertNull(track.textAt(3_000))
+    }
+
+    @Test
     fun sourceLineBreaksAreSpaces_andOnlyBrBreaksTheLine() {
         val text = "<SAMI><BODY>\n<SYNC Start=0><P Class=KRCC>첫 줄\r\n이어서<br/>둘째 줄\n<SYNC Start=2000><P Class=KRCC>&nbsp;\n</BODY></SAMI>"
 

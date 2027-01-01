@@ -36,12 +36,17 @@ private const val TAG = "PlayerSettings"
 private val REPEAT_MODE = stringPreferencesKey("repeat_mode")
 private val SHUFFLE = booleanPreferencesKey("shuffle")
 private val ASPECT_MODE = stringPreferencesKey("aspect_mode")
+private val SUBTITLE_SIZE = stringPreferencesKey("subtitle_size")
+private val SUBTITLE_COLOR = stringPreferencesKey("subtitle_color")
+private val SUBTITLE_BACKGROUND = booleanPreferencesKey("subtitle_background")
+private val SUBTITLE_HEIGHT = stringPreferencesKey("subtitle_height")
 
 @Serializable
 internal data class PlayerSettings(
     val repeat: RepeatMode = RepeatMode.OFF,
     val shuffle: Boolean = false,
     val aspect: AspectMode = AspectMode.FIT,
+    val subtitles: SubtitleLook = SubtitleLook(),
 )
 
 internal fun playerSettingsStore(context: Context): DataStore<Preferences> = PreferenceDataStoreFactory.create(
@@ -62,6 +67,10 @@ internal class PlayerSettingsRepository(private val store: DataStore<Preferences
                 stored[REPEAT_MODE] = changed.repeat.name
                 stored[SHUFFLE] = changed.shuffle
                 stored[ASPECT_MODE] = changed.aspect.name
+                stored[SUBTITLE_SIZE] = changed.subtitles.size.name
+                stored[SUBTITLE_COLOR] = changed.subtitles.color.name
+                stored[SUBTITLE_BACKGROUND] = changed.subtitles.background
+                stored[SUBTITLE_HEIGHT] = changed.subtitles.height.name
             }
         } catch (e: IOException) {
             Log.w(TAG, "player settings were not saved", e)
@@ -74,6 +83,12 @@ internal class PlayerSettingsRepository(private val store: DataStore<Preferences
             repeat = named(this[REPEAT_MODE], defaults.repeat),
             shuffle = this[SHUFFLE] ?: defaults.shuffle,
             aspect = named(this[ASPECT_MODE], defaults.aspect),
+            subtitles = SubtitleLook(
+                size = named(this[SUBTITLE_SIZE], defaults.subtitles.size),
+                color = named(this[SUBTITLE_COLOR], defaults.subtitles.color),
+                background = this[SUBTITLE_BACKGROUND] ?: defaults.subtitles.background,
+                height = named(this[SUBTITLE_HEIGHT], defaults.subtitles.height),
+            ),
         )
     }
 }

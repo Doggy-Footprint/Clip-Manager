@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.util.Log
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
 import com.doggy.clip_manager.core.data.repository.readRemovableVolumes
 import com.doggy.clip_manager.core.model.FileOperationSource
@@ -11,6 +12,7 @@ import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.model.holding
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,6 +44,7 @@ sealed interface TrashOutcome {
     data class Failed(override val source: FileOperationSource, val error: String) : TrashOutcome
 }
 
+private const val TAG = "TrashRepository"
 const val TRASH_RETENTION_DAYS = 7
 private val TRASH_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(TRASH_RETENTION_DAYS.toLong())
 internal const val TRASH_DIR_NAME = ".clip_trash"
@@ -134,7 +137,7 @@ class TrashRepository @Inject constructor(
             deletedAtMillis = now,
         )
         val payload = payloadOf(trashDir, entry)
-        return try {
+        val outcome = try {
             writingTrash { writeMetadata(trashDir, ledger + entry) { entry.deletedAtMillis } }
             try {
                 moveToTrash(source, payload)
@@ -149,6 +152,12 @@ class TrashRepository @Inject constructor(
         } catch (e: Exception) {
             TrashOutcome.Failed(source, userMessageOf(e, DELETE_FAILED))
         }
+        if (outcome is TrashOutcome.Trashed && source is FileOperationSource.Archived) identifyAgain(source.archive)
+        return outcome
+    }
+
+    private suspend fun identifyAgain(edited: File) {
+        untrustedResult { identities.resolve(edited.path) }.onFailure { Log.w(TAG, "an archive has no identity after an item was trashed", it) }
     }
 
     private suspend fun moveToTrash(source: FileOperationSource, payload: File) {
@@ -165,9 +174,7 @@ class TrashRepository @Inject constructor(
             }
             is FileOperationSource.Archived -> {
                 archives.unpack(source.archive, source.path, source.password, payload, TransferMeter())
-                val editResult = archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path)))
-                editResult.exceptionOrNull()?.let { throw it }
-                identities.resolve(source.archive.path)
+                withContext(NonCancellable) { archives.edit(source.archive, listOf(ArchiveEdit.Delete(source.path))) }.getOrThrow()
             }
         }
     }

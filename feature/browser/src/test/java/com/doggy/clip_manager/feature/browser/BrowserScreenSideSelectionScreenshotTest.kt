@@ -66,6 +66,7 @@ class BrowserScreenSideSelectionScreenshotTest {
                             compact = true,
                             search = FolderSearch("trip", results = listOf(entries[2]), complete = true),
                             onSearchChange = {},
+                            onSearchFiltersChange = {},
                         )
                     }
                 }
