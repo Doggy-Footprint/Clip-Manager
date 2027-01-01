@@ -88,6 +88,23 @@ class TrashRepositoryVolumeTest {
     }
 
     @Test
+    fun deleteForever_ofItemsOnBothVolumes_removesTheChosenOnesOnly() = runTest {
+        val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
+            parentFile?.mkdirs()
+            writeText("internal")
+        }
+        val (gone, kept) = listOf("gone.mp3", "kept.mp3").map { File(card, it).apply { writeText(it) } }
+        repository.delete(listOf(internal, gone, kept).map { FileOperationSource.Local(it) })
+        val chosen = repository.list().filter { it.name != "kept.mp3" }.map { it.id }.toSet()
+
+        assertEquals(2, repository.deleteForever(chosen).getOrThrow())
+
+        assertEquals(listOf("kept.mp3"), repository.list().map { it.name })
+        assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
+        assertEquals(repository.list().map { it.id }, payloadsIn(card))
+    }
+
+    @Test
     fun delete_aCardThatCannotHoldATrashFailsItsFileAndStillTrashesTheRest() = runTest {
         File(card, ".clip_trash").writeText("a file where the trash folder belongs")
         val onCard = File(card, "clip.mp4").apply { writeText("card bytes") }
