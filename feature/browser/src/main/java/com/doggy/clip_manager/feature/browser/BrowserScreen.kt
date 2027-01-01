@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -31,6 +32,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +50,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.TransferBar
+import com.doggy.clip_manager.core.ui.FastScrollbar
 import com.doggy.clip_manager.core.ui.LocalThumbnailLoader
 import com.doggy.clip_manager.core.ui.RoomyGridCells
 import com.doggy.clip_manager.core.ui.ThumbnailLoader
@@ -116,6 +119,7 @@ internal fun BrowserScreen(
     fun sourceOf(entry: FileEntry): FileOperationSource = operationSource(entry, success?.archive)
 
     val handoff = rememberFileHandoff()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     fun zipRequest(sources: List<FileOperationSource>, parent: File): NameRequest? =
@@ -150,6 +154,7 @@ internal fun BrowserScreen(
             onZip = zipFolder?.let { dir -> { nameRequest = zipRequest(listOf(source), dir) } },
             favorite = if (local) favorites?.of(entry) else null,
             onOpenWith = if (file) { { scope.launch { handoff.openWith(source) } } } else null,
+            onCopyPath = if (local) { { context.copyPath(entry.file) } } else null,
             onShare = if (file) { { scope.launch { handoff.share(listOf(source)) } } } else null,
         )
     }
@@ -257,7 +262,12 @@ internal fun BrowserScreen(
                         },
                         modifier = Modifier.fillMaxSize(),
                         state = shownState,
-                        contentPadding = PaddingValues(listPadding),
+                        contentPadding = PaddingValues(
+                            start = listPadding,
+                            top = listPadding,
+                            end = if (compact) listPadding else dimensionResource(R.dimen.feature_browser_scrollbar_room),
+                            bottom = listPadding,
+                        ),
                         verticalArrangement = listGap,
                         horizontalArrangement = listGap,
                     ) {
@@ -277,6 +287,9 @@ internal fun BrowserScreen(
                                 )
                             }
                         }
+                    }
+                    if (!compact) {
+                        FastScrollbar(shownState, Modifier.align(Alignment.TopEnd).width(dimensionResource(R.dimen.feature_browser_scrollbar_touch_width)))
                     }
                 }
             }
