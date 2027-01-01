@@ -132,7 +132,7 @@ class FastScrollbarTest {
         assertEquals(1f, shownWindow().position, 0.001f)
     }
 
-    private fun shownWindow() = checkNotNull(state.layoutInfo.rowWindow())
+    private fun shownWindow() = checkNotNull(state.layoutInfo.scrollWindow())
 
     private fun showTallCardAbove(items: Int, columns: Int, cardHeight: Dp = 250.dp) {
         composeTestRule.setContent {
@@ -173,22 +173,58 @@ class FastScrollbarTest {
     }
 
     @Test
-    fun fullWidthFirstRow_keepsTheRowsBelowItInPlace() {
+    fun placeOfTheBar_leadsBackToTheRowsOnScreen() {
         showTallCardAbove(items = 400, columns = 4)
         composeTestRule.runOnIdle { state.requestScrollToItem(201, 10) }
         composeTestRule.waitForIdle()
 
-        val window = shownWindow()
+        assertEquals(201 to 10, shownWindow().run { placeAt(position) })
+    }
 
-        assertEquals(101, window.rows)
-        assertEquals(201 to 10, window.placeAt(window.position))
+    private fun showShortSections(sections: Int) {
+        composeTestRule.setContent {
+            Box(Modifier.size(300.dp, 600.dp)) {
+                LazyVerticalGrid(GridCells.Fixed(8), state = state) {
+                    repeat(sections) { section ->
+                        item(span = { GridItemSpan(maxLineSpan) }) { Text("section $section", Modifier.height(30.dp)) }
+                        items(1 + section % 11) { Text("$it", Modifier.height(50.dp)) }
+                    }
+                }
+                FastScrollbar(state, Modifier.align(Alignment.TopEnd))
+            }
+        }
+        composeTestRule.waitForIdle()
     }
 
     @Test
-    fun fullWidthFirstRowAlone_alreadyCountsTheColumnsBelowIt() {
-        showTallCardAbove(items = 400, columns = 4, cardHeight = 700.dp)
+    fun sectionHeaders_neverMoveTheBarBackWhileTheListGoesDown() {
+        showShortSections(sections = 30)
 
-        assertEquals(101, shownWindow().rows)
+        val positions = positionsWhileScrollingDown()
+
+        assertEquals(0f, positions.first(), 0.001f)
+        assertEquals(1f, positions.last(), 0.001f)
+        assertEquals(emptyList<Pair<Float, Float>>(), positions.zipWithNext().filter { (before, after) -> after < before })
+    }
+
+    @Test
+    fun draggingDownOverSectionHeaders_neverGoesBackByMoreThanARow() {
+        showShortSections(sections = 200)
+        composeTestRule.mainClock.autoAdvance = false
+        flingUp()
+        settle()
+        val bar = composeTestRule.onNodeWithContentDescription("빠른 스크롤")
+        bar.performTouchInput { down(center) }
+
+        val firstItems = List(40) {
+            bar.performTouchInput { moveBy(Offset(0f, 10f)) }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.mainClock.advanceTimeByFrame()
+            state.firstVisibleItemIndex
+        }
+
+        assertTrue("$firstItems", firstItems.last() > firstItems.first() + 300)
+        assertEquals("$firstItems", emptyList<Pair<Int, Int>>(), firstItems.zipWithNext().filter { (before, after) -> after < before - 8 })
     }
 
     @Test
@@ -215,8 +251,8 @@ class FastScrollbarTest {
     }
 
     @Test
-    fun rowWindow_mapsBothEndsOfTheBarToBothEndsOfTheList() {
-        val window = RowWindow(columns = 3, emptySlots = 0, rows = 100, rowsAbove = 45f, rowsBelow = 45f, shownRows = List(10) { ShownRow(45 + it, it * 200, 200) })
+    fun scrollWindow_mapsBothEndsOfTheBarToBothEndsOfTheList() {
+        val window = ScrollWindow(totalItems = 300, columns = 3, itemsAbove = 135f, itemsBelow = 135f, shownRows = List(10) { ShownRow(135 + it * 3, 3, it * 200, 200) })
 
         assertEquals(0.5f, window.position, 0.001f)
         assertEquals(0.1f, window.shownFraction, 0.001f)

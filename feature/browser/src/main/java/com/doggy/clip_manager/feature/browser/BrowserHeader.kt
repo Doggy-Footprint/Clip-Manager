@@ -38,6 +38,7 @@ internal fun BrowserHeader(
     onOpenComic: (ArchiveLocation) -> Unit,
     search: FolderSearch?,
     onSearchChange: ((String?) -> Unit)?,
+    onSearchFiltersChange: ((SearchFilters) -> Unit)?,
     favorites: FavoriteControls?,
 ) {
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
@@ -89,6 +90,7 @@ internal fun BrowserHeader(
                 }
             },
         )
+        if (searching && onSearchFiltersChange != null) SearchFilterBar(search.filters, onSearchFiltersChange, compact)
         if (success != null && !compact && !searching) {
             if (!success.isAtRoot) Breadcrumbs(success.crumbs(internalLabel), onCrumbClick = onPlaceClick)
             val storages = if (success.volumes.isEmpty()) null else Storages(StorageVolume(internalLabel, success.root), success.volumes, success.volumeRoot)
