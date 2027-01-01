@@ -172,7 +172,7 @@ internal fun AndroidComposeTestRule<*, ComponentActivity>.setScreen(
         ClipTheme(dynamicColor = false) {
             CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
                 Surface {
-                    AudioPlayerScreen(navigator.openState.current as OpenRequest.File, playback, bed.covers, bed.floating, infoEditor)
+                    AudioPlayerScreen(navigator.openState.current as OpenRequest.File, playback, bed.covers, bed.floating, infoEditor, navigator::closeOverlay)
                 }
             }
         }
