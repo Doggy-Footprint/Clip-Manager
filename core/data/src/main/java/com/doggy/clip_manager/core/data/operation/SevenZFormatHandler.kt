@@ -125,7 +125,7 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
                 entry.original()?.let(archiveEntry::keepFactsOf)
                 when (entry) {
                     is WritableArchiveEntry.Folder -> {
-                        archiveEntry.name = entry.path.trimEnd('/') + "/"
+                        archiveEntry.name = entry.path.trimEnd('/')
                         archiveEntry.isDirectory = true
                         out.putArchiveEntry(archiveEntry)
                     }
@@ -148,7 +148,8 @@ private fun SevenZArchiveEntry.keepFactsOf(original: SevenZArchiveEntry) {
     if (original.hasLastModifiedDate) lastModifiedTime = original.lastModifiedTime
     if (original.hasCreationDate) creationTime = original.creationTime
     if (original.hasAccessDate) accessTime = original.accessTime
-    if (original.hasWindowsAttributes) windowsAttributes = original.windowsAttributes
+    hasWindowsAttributes = original.hasWindowsAttributes
+    windowsAttributes = original.windowsAttributes
 }
 
 private class SevenZEntryReader(private val file: SevenZFile, private val entries: Map<String, SevenZArchiveEntry>) : ArchiveEntryReader {
