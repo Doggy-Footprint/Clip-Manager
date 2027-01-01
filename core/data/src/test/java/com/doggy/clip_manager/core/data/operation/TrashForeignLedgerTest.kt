@@ -94,33 +94,34 @@ class TrashForeignLedgerTest {
     }
 
     @Test
-    fun restore_ofACardItemToAFolderOffTheCard_isRefused_andTheItemStays() = runTest {
-        File(cardTrash, "payload").writeText("planted")
+    fun restore_ofACardItemToAFolderOffTheCard_goesToTheDownloadFolderOfTheCard() = runTest {
         val off = listOf(row("payload", parent = context.filesDir), row("payload", archive = File(context.filesDir, "a.zip")), row("payload", parent = storage))
 
-        off.forEach { row ->
+        off.forEachIndexed { index, row ->
+            File(cardTrash, "payload").writeText("planted $index")
             writeLedger(cardTrash, row)
 
-            assertEquals("이 폴더로는 복원할 수 없습니다", repository.restore("payload").exceptionOrNull()?.message)
+            val restored = repository.restore("payload").getOrThrow()
+
+            assertEquals(File(card, "Download"), restored.parentFile)
+            assertEquals("planted $index", restored.readText())
         }
 
-        assertEquals("planted", File(cardTrash, "payload").readText())
         assertFalse(File(context.filesDir, "holiday.jpg").exists())
         assertFalse(File(storage, "holiday.jpg").exists())
     }
 
     @Test
-    fun restore_ofAnInternalItemIntoThePrivateFolder_isRefused() = runTest {
-        File(internalTrash, "payload").writeText("planted")
+    fun restore_ofAnInternalItemIntoThePrivateFolder_goesToDownload() = runTest {
         val detour = File(storage, context.dataDir.pathFrom(storage) + "/databases")
 
         listOf(context.dataDir, File(context.filesDir, "new"), detour, File("/data/data/${context.packageName}")).forEach { parent ->
+            File(internalTrash, "payload").writeText("planted")
             writeLedger(internalTrash, row("payload", parent = parent))
 
-            assertTrue("restored into $parent", repository.restore("payload").isFailure)
+            assertEquals("row with $parent", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), repository.restore("payload").getOrThrow().parentFile)
         }
 
-        assertEquals("planted", File(internalTrash, "payload").readText())
         assertFalse(File(context.dataDir, "databases/holiday.jpg").exists())
     }
 
@@ -141,6 +142,28 @@ class TrashForeignLedgerTest {
 
         assertEquals(listOf("payload"), repository.list().map { it.name })
         assertEquals(File(card, "Download/payload"), repository.restore("payload").getOrThrow())
+    }
+
+    @Test
+    fun twoRowsWithOneId_countOnce_andTheNewerOneDecidesWhenItExpires() = runTest {
+        File(cardTrash, "payload").writeText("bytes")
+        writeLedger(cardTrash, row("payload", deletedAt = 0L), row("payload", deletedAt = now))
+
+        assertEquals(listOf("payload"), repository.list().map { it.id })
+        assertEquals(1, repository.restore(setOf("payload")).size)
+        assertEquals("bytes", File(card, "holiday.jpg").readText())
+        assertTrue(repository.list().isEmpty())
+    }
+
+    @Test
+    fun list_withALedgerThatNestsTooDeep_keepsItsTextAside_andShowsTheFiles() = runTest {
+        val deep = "[".repeat(200_000) + "]".repeat(200_000)
+        File(cardTrash, "payload").writeText("bytes")
+        File(cardTrash, "metadata.json").writeText(deep)
+
+        assertEquals(listOf("payload"), repository.list().map { it.name })
+
+        assertEquals(deep, cardTrash.listFiles().orEmpty().single { it.name.startsWith("metadata.json.broken-") }.readText())
     }
 
     @Test

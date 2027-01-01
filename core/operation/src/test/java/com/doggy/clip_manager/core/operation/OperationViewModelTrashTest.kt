@@ -2,6 +2,8 @@ package com.doggy.clip_manager.core.operation
 
 import android.content.Context
 import android.os.Environment
+import android.os.Process
+import android.os.storage.StorageManager
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -19,7 +21,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.StorageVolumeBuilder
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -82,6 +86,52 @@ class OperationViewModelTrashTest {
         assertEquals("3개 중 2개를 복원하지 못했습니다: 복원할 파일이 없습니다", viewModel.shellMessage.value)
         assertEquals(listOf("a.txt", "c.txt"), listedNames())
         assertTrue(File(tempFolder.root, "b.txt").exists())
+    }
+
+    private fun mountCard(): File {
+        val card = tempFolder.newFolder("1A2B-3C4D")
+        val volume = StorageVolumeBuilder("public:179,1", card, "SD 카드", Process.myUserHandle(), Environment.MEDIA_MOUNTED)
+            .setIsPrimary(false)
+            .setIsRemovable(true)
+            .build()
+        shadowOf(context.getSystemService(StorageManager::class.java)).addStorageVolume(volume)
+        return card
+    }
+
+    private fun awaitListed(count: Int) = awaitRunningMain(TIMEOUT_MS) { viewModel.trashEntries.value.size == count }
+
+    @Test
+    fun restore_ofATrashCopiedToACard_saysWhichFolderTheFileWentTo() {
+        openTrashOf("a.txt")
+        val card = mountCard()
+        trashDir.copyRecursively(File(card, ".clip_trash"))
+        val id = viewModel.trashEntries.value.single().id
+
+        viewModel.restore(listOf(id))
+        awaitIdle()
+        assertNull(viewModel.shellMessage.value)
+        viewModel.restore(listOf(id))
+        awaitIdle()
+
+        assertEquals("원래 폴더 대신 ‘SD 카드/Download’ 폴더로 복원했습니다", viewModel.shellMessage.value)
+        assertTrue(File(card, "Download/a.txt").exists())
+    }
+
+    @Test
+    fun restore_ofFilesWhoseOldFolderIsUnknown_countsThemAndNamesTheFolder() {
+        val entries = openTrashOf("a.txt", "b.txt", "c.txt")
+        File(trashDir, "metadata.json").writeText("[")
+        File(trashDir, entries.getValue("c.txt").id).delete()
+        viewModel.openTrash()
+        awaitListed(2)
+
+        viewModel.restore(viewModel.trashEntries.value.map { it.id } + "unknown")
+        awaitIdle()
+
+        assertEquals(
+            "3개 중 1개를 복원하지 못했습니다: 휴지통 항목을 찾을 수 없습니다. 2개는 원래 폴더 대신 ‘Download’ 폴더로 복원했습니다",
+            viewModel.shellMessage.value,
+        )
     }
 
     @Test

@@ -87,6 +87,41 @@ class TrashRepositoryVolumeTest {
         assertEquals(emptyList<String>(), payloadsIn(card))
     }
 
+    private suspend fun trashedOnBothVolumes(): String {
+        val internal = Environment.getExternalStorageDirectory()
+        val note = File(internal, "note.txt").apply {
+            parentFile?.mkdirs()
+            writeText("internal")
+        }
+        val outcome = repository.delete(listOf(FileOperationSource.Local(note))).single() as TrashOutcome.Trashed
+        File(internal, ".clip_trash").copyRecursively(File(card, ".clip_trash"))
+        return outcome.entry.id
+    }
+
+    @Test
+    fun aTrashCopiedToTheCard_listsItsItemOnce_andDeleteForeverTakesOneCopy() = runTest {
+        val id = trashedOnBothVolumes()
+        assertEquals(listOf(id), repository.list().map { it.id })
+
+        assertEquals(1, repository.deleteForever(setOf(id)).getOrThrow())
+
+        assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
+        assertEquals(listOf(id), payloadsIn(card))
+        assertEquals(listOf(id), repository.list().map { it.id })
+    }
+
+    @Test
+    fun aTrashCopiedToTheCard_restoresTheInternalCopyFirst_andTheOtherOneOnTheCard() = runTest {
+        val id = trashedOnBothVolumes()
+
+        assertEquals(1, repository.restore(setOf(id)).size)
+        assertEquals("internal", File(Environment.getExternalStorageDirectory(), "note.txt").readText())
+        assertEquals(listOf(id), payloadsIn(card))
+
+        assertEquals(File(card, "Download/note.txt"), repository.restore(id).getOrThrow())
+        assertTrue(repository.list().isEmpty())
+    }
+
     @Test
     fun deleteForever_ofItemsOnBothVolumes_removesTheChosenOnesOnly() = runTest {
         val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
