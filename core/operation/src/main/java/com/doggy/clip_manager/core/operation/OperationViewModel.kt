@@ -371,9 +371,9 @@ class OperationViewModel @Inject constructor(
         launchWork(TransferKind.DELETE_FOREVER) { trash.deleteForever(ids)?.let { tell(it, inShell = true) } }
     }
 
-    fun emptyTrash(listed: List<String>) {
+    fun emptyTrash() {
         if (refusedWhileBusy(inShell = true)) return
-        launchWork(TransferKind.EMPTY_TRASH) { trash.empty(listed)?.let { tell(it, inShell = true) } }
+        launchWork(TransferKind.EMPTY_TRASH) { trash.empty()?.let { tell(it, inShell = true) } }
     }
 
     fun consumeMessage() = messages.consume()
@@ -389,7 +389,12 @@ class OperationViewModel @Inject constructor(
                 if (!granted) session.dropNext()
                 pasteJob = viewModelScope.launch { runPasteQueue(session, null) }
             }
-            is PendingConsent.DeleteRetry -> startDelete(if (granted) pending.sources else pending.sources.drop(1), pending.restorable, pending.undoInShell)
+            is PendingConsent.DeleteRetry -> {
+                if (refusedWhileBusy(inShell = pending.undoInShell)) return
+                val left = if (granted) pending.sources else pending.sources.drop(1)
+                work.resume(TransferProgress(filesTotal = left.size))
+                stoppable = viewModelScope.launch { runDeleteQueue(left, pending.restorable, pending.undoInShell) }
+            }
         }
     }
 }

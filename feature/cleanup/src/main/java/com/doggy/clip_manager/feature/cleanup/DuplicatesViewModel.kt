@@ -12,8 +12,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,9 +51,7 @@ internal class DuplicatesViewModel @Inject constructor(
     fun scan(scope: ScanScope = _state.value.scope) {
         val previous = scanning
         scanning = viewModelScope.launch {
-            previous?.cancel()
-            withContext(NonCancellable) { previous?.join() }
-            ensureActive()
+            previous?.cancelAndJoin()
             _state.value = DuplicatesState(scope, ScanPhase.Running(percent = null))
             val phase = try {
                 withContext(Dispatchers.IO) { scanner.scan(scope.minBytes, ::onScanEvent) }.fold({ ScanPhase.Finished }, { ScanPhase.Failed })

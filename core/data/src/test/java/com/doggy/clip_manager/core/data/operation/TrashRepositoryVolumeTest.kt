@@ -87,6 +87,41 @@ class TrashRepositoryVolumeTest {
         assertEquals(emptyList<String>(), payloadsIn(card))
     }
 
+    private suspend fun trashedOnBothVolumes(): String {
+        val internal = Environment.getExternalStorageDirectory()
+        val note = File(internal, "note.txt").apply {
+            parentFile?.mkdirs()
+            writeText("internal")
+        }
+        val outcome = repository.delete(listOf(FileOperationSource.Local(note))).single() as TrashOutcome.Trashed
+        File(internal, ".clip_trash").copyRecursively(File(card, ".clip_trash"))
+        return outcome.entry.id
+    }
+
+    @Test
+    fun aTrashCopiedToTheCard_listsItsItemOnce_andDeleteForeverTakesOneCopy() = runTest {
+        val id = trashedOnBothVolumes()
+        assertEquals(listOf(id), repository.list().map { it.id })
+
+        assertEquals(1, repository.deleteForever(setOf(id)).count { it.isSuccess })
+
+        assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))
+        assertEquals(listOf(id), payloadsIn(card))
+        assertEquals(listOf(id), repository.list().map { it.id })
+    }
+
+    @Test
+    fun aTrashCopiedToTheCard_restoresTheInternalCopyFirst_andTheOtherOneOnTheCard() = runTest {
+        val id = trashedOnBothVolumes()
+
+        assertEquals(1, repository.restore(setOf(id)).size)
+        assertEquals("internal", File(Environment.getExternalStorageDirectory(), "note.txt").readText())
+        assertEquals(listOf(id), payloadsIn(card))
+
+        assertEquals(File(card, "Download/note.txt"), repository.restore(id).getOrThrow())
+        assertTrue(repository.list().isEmpty())
+    }
+
     @Test
     fun deleteForever_ofItemsOnBothVolumes_removesTheChosenOnesOnly() = runTest {
         val internal = File(Environment.getExternalStorageDirectory(), "note.txt").apply {
@@ -97,7 +132,7 @@ class TrashRepositoryVolumeTest {
         repository.delete(listOf(internal, gone, kept).map { FileOperationSource.Local(it) })
         val chosen = repository.list().filter { it.name != "kept.mp3" }.map { it.id }.toSet()
 
-        assertEquals(2, repository.deleteForever(chosen).getOrThrow())
+        assertEquals(2, repository.deleteForever(chosen).count { it.isSuccess })
 
         assertEquals(listOf("kept.mp3"), repository.list().map { it.name })
         assertEquals(emptyList<String>(), payloadsIn(Environment.getExternalStorageDirectory()))

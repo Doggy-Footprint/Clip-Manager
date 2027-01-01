@@ -54,13 +54,12 @@ internal fun BatchRenameHost(renames: BatchRenameViewModel, operations: Operatio
         renames.consumeNews()
     }
     val progress by renames.progress.collectAsStateWithLifecycle()
-    val busy by operations.busy.collectAsStateWithLifecycle()
     if (renames.sources.isNotEmpty()) {
         BatchRenameDialog(
             count = renames.sources.size,
             form = renames.form,
             preview = renames.preview,
-            applicable = renames.applicable && !busy,
+            applicable = renames.applicable,
             progress = progress,
             undone = renames.undone,
             onEdit = renames::edit,

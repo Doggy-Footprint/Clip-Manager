@@ -20,8 +20,6 @@ import com.doggy.clip_manager.core.testing.compose.assertAboveKeyboard
 import com.doggy.clip_manager.core.testing.compose.showKeyboardUnderDialog
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,27 +93,6 @@ class BatchRenameHostTest {
         assertEquals("2개 이름을 바꿨습니다", operations.shellMessage.value)
         assertFalse(operations.selectionMode.value)
         assertEquals(1, operations.refreshTick.value)
-    }
-
-    @Test
-    fun whileFilesAreDeleted_nothingCanBeRenamed() {
-        val goOn = CountDownLatch(1)
-        operations = OperationViewModel(
-            harness.repository(),
-            TrashRepository(ApplicationProvider.getApplicationContext<Context>(), ArchiveRepository()) { goOn.await(5, TimeUnit.SECONDS).let { 0L } },
-        )
-        val renames = showHost()
-        askFor(renames)
-        composeTestRule.onNodeWithText("앞에 붙이기").performClick()
-        composeTestRule.onNodeWithTag("renameText").performTextReplacement("trip-")
-        composeTestRule.waitRunningMain(5_000) { renames.applicable }
-
-        composeTestRule.runOnUiThread { operations.delete(listOf(FileOperationSource.Local(files.first()))) }
-        composeTestRule.onNodeWithText("바꾸기").assertIsNotEnabled()
-
-        goOn.countDown()
-        composeTestRule.waitRunningMain(5_000) { !operations.busy.value }
-        composeTestRule.onNodeWithText("바꾸기").assertIsEnabled()
     }
 
     @Test

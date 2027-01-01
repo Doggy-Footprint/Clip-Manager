@@ -37,7 +37,7 @@ class TrashDialogTest {
     private var busy by mutableStateOf(false)
     private val restored = mutableListOf<List<String>>()
     private val deleted = mutableListOf<List<String>>()
-    private val emptied = mutableListOf<List<String>>()
+    private var emptied = 0
 
     private fun show(now: Long = System.currentTimeMillis()) = composeTestRule.setContent {
         TrashDialog(
@@ -47,7 +47,7 @@ class TrashDialogTest {
             onChoose = { chosen = it },
             onRestore = { restored += it },
             onDeleteForever = { deleted += it },
-            onEmpty = { emptied += it },
+            onEmpty = { emptied++ },
             onDismiss = {},
             now = now,
         )
@@ -171,7 +171,7 @@ class TrashDialogTest {
         tap("one.txt")
         tap("비우기")
         tap("비우기")
-        assertEquals(listOf(entries.map { it.id }), emptied)
+        assertEquals(1, emptied)
 
         entries = emptyList()
         composeTestRule.waitForIdle()
@@ -212,7 +212,7 @@ class TrashDialogTest {
         tap("one.txt")
 
         tap("비우기")
-        assertEquals(emptyList<List<String>>(), emptied)
+        assertEquals(0, emptied)
         node("3개를 완전히 지웁니다. 되돌릴 수 없습니다.").assertIsDisplayed()
         tap("취소")
         node("one.txt").assertIsDisplayed()
@@ -220,7 +220,7 @@ class TrashDialogTest {
         tap("비우기")
         tap("비우기")
 
-        assertEquals(listOf(entries.map { it.id }), emptied)
+        assertEquals(1, emptied)
         assertEquals(emptyList<List<String>>(), deleted)
     }
 

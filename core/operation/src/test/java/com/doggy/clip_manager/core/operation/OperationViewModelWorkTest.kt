@@ -177,7 +177,7 @@ class OperationViewModelWorkTest {
     @Test
     fun emptyTrash_showsItIsWorkingUntilItEnds() {
         holdTrashCall = 1
-        viewModel.emptyTrash(emptyList())
+        viewModel.emptyTrash()
         awaitTrashHeld()
 
         assertEquals(TransferKind.EMPTY_TRASH, viewModel.transferKind.value)

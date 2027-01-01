@@ -59,16 +59,16 @@ class TrashOpenedDuringHiddenDeleteTest {
     }
 
     @Test
-    fun emptyingTheListFromBeforeTheDeleteEnded_keepsTheFilesItDidNotShow() {
+    fun emptyingTheTrashAfterTheDeleteEnded_removesOnlyWhatItShowed() {
         val viewModel = openTheTrashAfterTheFirstOfThree()
-        val shown = viewModel.trashEntries.value.map { it.id }
         goOn.countDown()
         awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
+        val shown = viewModel.trashEntries.value.map { it.name }
 
-        viewModel.emptyTrash(shown)
+        viewModel.emptyTrash()
         awaitRunningMain(TIMEOUT_MS) { !viewModel.busy.value }
 
-        assertEquals(listOf("b.jpg", "c.jpg"), namesInTrash())
+        assertEquals(listOf("a.jpg", "b.jpg", "c.jpg") - shown.toSet(), namesInTrash())
     }
 
     @Test
