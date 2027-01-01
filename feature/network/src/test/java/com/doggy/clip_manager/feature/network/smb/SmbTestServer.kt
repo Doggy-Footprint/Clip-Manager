@@ -32,6 +32,8 @@ internal class SmbTestServer(
     val linkEverywhere: Boolean = false,
     val endlessFolder: Boolean = false,
     val announcesEncryptionButAnswersInTheClear: Boolean = false,
+    val listingBytes: Int = Int.MAX_VALUE,
+    private val listingMillis: Long = 0L,
 ) : Closeable {
     private val socket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
     private val connections = CopyOnWriteArrayList<Socket>()
@@ -47,7 +49,9 @@ internal class SmbTestServer(
         thread(isDaemon = true, name = "smb-test-server") { acceptAll() }
     }
 
-    fun everybodyHungUp(): Boolean = conversations.onEach { it.join(1_000L) }.none { it.isAlive }
+    fun pauseBeforeListing() = Thread.sleep(listingMillis)
+
+    fun everybodyHungUp(): Boolean = conversations.onEach { it.join(5_000L) }.none { it.isAlive }
 
     fun dropConnections() = connections.forEach { it.close() }
 

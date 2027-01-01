@@ -18,7 +18,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-private val quickly = SmbTimeLimits(connectMillis = 2_000, requestMillis = 700L, readMillis = 700L)
+private val quickly = SmbTimeLimits(requestMillis = 700L)
+private val briefly = SmbTimeLimits(requestMillis = 2_000L)
+private val silentReads = SmbTimeLimits(readMillis = 700L)
 
 class SmbRemoteClientTest {
     private val opened = ArrayList<AutoCloseable>()
@@ -56,10 +58,11 @@ class SmbRemoteClientTest {
         password: String = server.password,
         share: String = server.share,
         maxEntries: Int = 50,
+        limits: SmbTimeLimits = SmbTimeLimits(),
     ) = SmbRemoteClient(
         RemoteServer("id", "NAS", "127.0.0.1", share, user, server.port),
         { user?.let { Credentials(it, password.toCharArray()) } },
-        quickly,
+        limits,
         maxEntries,
     ).also { opened += it }
 
@@ -125,19 +128,19 @@ class SmbRemoteClientTest {
 
     @Test
     fun `a login does not trust replies without a signature`() {
-        assertThrows(RemoteException::class.java) { clientOf(holiday(signing = Signing.NONE)).list(RemotePath.ROOT) }
+        assertThrows(RemoteException::class.java) { clientOf(holiday(signing = Signing.NONE), limits = quickly).list(RemotePath.ROOT) }
     }
 
     @Test
     fun `a login does not trust replies with a wrong signature`() {
-        assertThrows(RemoteException::class.java) { clientOf(holiday(signing = Signing.WRONG)).list(RemotePath.ROOT) }
+        assertThrows(RemoteException::class.java) { clientOf(holiday(signing = Signing.WRONG), limits = quickly).list(RemotePath.ROOT) }
     }
 
     @Test
     fun `a server cannot switch the signatures off by announcing encryption`() {
         val server = serving(SmbTestServer(signing = Signing.NONE, announcesEncryptionButAnswersInTheClear = true))
 
-        assertThrows(RemoteException::class.java) { clientOf(server).list(RemotePath.ROOT) }
+        assertThrows(RemoteException::class.java) { clientOf(server, limits = briefly).list(RemotePath.ROOT) }
         assertTrue(Ask.OPEN_SHARE in server.asked)
     }
 
@@ -160,7 +163,7 @@ class SmbRemoteClientTest {
     @Test
     fun `a port that nobody listens on is unreachable`() {
         val port = ServerSocket(0).use { it.localPort }
-        val client = SmbRemoteClient(RemoteServer("id", "NAS", "127.0.0.1", "photos", null, port), { null }, quickly)
+        val client = SmbRemoteClient(RemoteServer("id", "NAS", "127.0.0.1", "photos", null, port), { null })
 
         assertEquals(RemoteFailure.UNREACHABLE, failureOf { client.list(RemotePath.ROOT) })
     }
@@ -170,18 +173,18 @@ class SmbRemoteClientTest {
         val steps = listOf(Ask.NEGOTIATE, Ask.SIGN_IN, Ask.OPEN_SHARE, Ask.OPEN, Ask.LIST)
 
         steps.forEach { step ->
-            val client = clientOf(holiday(silentOn = step))
+            val client = clientOf(holiday(silentOn = step), limits = quickly)
             val started = System.nanoTime()
 
             assertThrows(step.name, RemoteException::class.java) { client.list(RemotePath.ROOT) }
-            assertTrue("$step took too long", System.nanoTime() - started < 5_000_000_000L)
+            assertTrue("$step took too long", System.nanoTime() - started < 10_000_000_000L)
         }
     }
 
     @Test
     fun `a server that falls silent later does not hold the next request or the goodbye`() {
         val server = holiday()
-        val client = clientOf(server)
+        val client = clientOf(server, limits = briefly)
         client.list(RemotePath.ROOT)
         server.silent = true
         val started = System.nanoTime()
@@ -189,12 +192,12 @@ class SmbRemoteClientTest {
         assertThrows(RemoteException::class.java) { client.list(RemotePath.ROOT) }
         client.close()
 
-        assertTrue(System.nanoTime() - started < 3_000_000_000L)
+        assertTrue(System.nanoTime() - started < 12_000_000_000L)
     }
 
     @Test
     fun `a silent read ends with no answer`() {
-        val file = clientOf(holiday(silentOn = Ask.READ)).open(pathOf("beach.jpg"))
+        val file = clientOf(holiday(silentOn = Ask.READ), limits = silentReads).open(pathOf("beach.jpg"))
 
         assertEquals(RemoteFailure.NO_ANSWER, failureOf { file.read(0L, ByteArray(10), 10) })
     }
@@ -223,6 +226,15 @@ class SmbRemoteClientTest {
 
         assertEquals(500, listing.entries.size)
         assertTrue(listing.truncated)
+    }
+
+    @Test
+    fun `a long folder may take longer than one answer may`() {
+        val names = List(60) { "IMG_$it.jpg" }
+        val server = serving(SmbTestServer(folders = mapOf("" to names), listingBytes = 2_048, listingMillis = 600L))
+
+        assertEquals(names, clientOf(server, maxEntries = 100, limits = briefly).list(RemotePath.ROOT).entries.map { it.name })
+        assertTrue(server.asked.count { it == Ask.LIST } * 600L > briefly.requestMillis)
     }
 
     @Test

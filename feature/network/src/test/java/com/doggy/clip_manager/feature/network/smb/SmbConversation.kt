@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.network.smb
 
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
 private const val OK = 0
@@ -103,7 +104,7 @@ internal class SmbConversation(private val server: SmbTestServer) {
 
     private fun list(request: SmbRequest): Answer {
         val handle = handles.getValue(request.long(HEADER_BYTES + 8))
-        val room = request.int(HEADER_BYTES + 28)
+        val room = minOf(request.int(HEADER_BYTES + 28), server.listingBytes)
         val entries = ArrayList<ByteArray>()
         var used = 0
         while (true) {
@@ -116,7 +117,8 @@ internal class SmbConversation(private val server: SmbTestServer) {
         }
         if (entries.isEmpty()) return error(NO_MORE_FILES)
         ByteBuffer.wrap(entries.last()).putInt(0, 0)
-        return dataAnswer(entries.reduce(ByteArray::plus))
+        server.pauseBeforeListing()
+        return dataAnswer(ByteArrayOutputStream(used).also { listing -> entries.forEach(listing::write) }.toByteArray())
     }
 
     private fun entryOf(folder: String, name: String): ByteArray {

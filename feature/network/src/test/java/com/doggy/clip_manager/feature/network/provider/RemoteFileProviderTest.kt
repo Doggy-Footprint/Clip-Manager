@@ -12,10 +12,16 @@ import com.doggy.clip_manager.feature.network.FakeRemoteClient
 import com.doggy.clip_manager.feature.network.R
 import com.doggy.clip_manager.feature.network.RemoteClients
 import com.doggy.clip_manager.feature.network.RemoteFailure
+import com.doggy.clip_manager.feature.network.RemoteFile
 import com.doggy.clip_manager.feature.network.RemotePath
 import com.doggy.clip_manager.feature.network.nasServer
 import com.doggy.clip_manager.feature.network.storeIn
 import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -151,9 +157,24 @@ class RemoteFileProviderTest {
     }
 
     @Test
-    fun `a pipe delivers the whole file`() {
-        val read = ParcelFileDescriptor.AutoCloseInputStream(pipeOf(BlockReader(client.open(photo)))).use { it.readBytes() }
+    @Config(shadows = [ShadowKernelPipe::class])
+    fun `a reader of the pipe waits for the server until the whole file is there`() {
+        val content = ByteArray(300_000) { it.toByte() }
+        client.put(photo, content)
+        val file = client.open(photo)
+        val firstAnswer = CountDownLatch(1)
+        val slow = object : RemoteFile by file {
+            override fun read(position: Long, into: ByteArray, count: Int): Int {
+                firstAnswer.await(5L, TimeUnit.SECONDS)
+                return file.read(position, into, count)
+            }
+        }
+        val received = FutureTask { ParcelFileDescriptor.AutoCloseInputStream(pipeOf(BlockReader(slow))).use { it.readBytes() } }
+        thread(isDaemon = true, block = received::run)
 
-        assertArrayEquals(ByteArray(2_000) { it.toByte() }, read)
+        assertThrows(TimeoutException::class.java) { received.get(300L, TimeUnit.MILLISECONDS) }
+        firstAnswer.countDown()
+
+        assertArrayEquals(content, received.get(10L, TimeUnit.SECONDS))
     }
 }
