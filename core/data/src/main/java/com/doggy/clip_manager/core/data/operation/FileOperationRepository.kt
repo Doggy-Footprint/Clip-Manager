@@ -109,7 +109,7 @@ open class FileOperationRepository @Inject constructor(
 
     private suspend fun reportMove(from: File, to: File) {
         if (from == to) return
-        identities.onMoved(from.path, to.path)
+        followUp("the file identity") { identities.onMoved(from.path, to.path) }
         moveObservers.report(from.path, to.path)
     }
 
@@ -293,7 +293,7 @@ open class FileOperationRepository @Inject constructor(
 
     private suspend fun editArchive(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()) {
         archives.edit(archive, edits, meter).exceptionOrNull()?.let { throw it }
-        identities.resolve(archive.path)
+        followUp("the file identity") { identities.resolve(archive.path) }
     }
 
     suspend fun zip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
