@@ -2,6 +2,9 @@
     <string name="feature_image_viewer_favorite">즐겨찾기</string>
     <string name="feature_image_viewer_edit_file_info">태그, 배우, 별칭 편집</string>
     <string name="feature_image_viewer_rotate">회전</string>
+    <string name="feature_image_viewer_save_turn">회전 저장</string>
+    <string name="feature_image_viewer_turn_saved">회전을 저장했습니다</string>
+    <string name="feature_image_viewer_turn_not_saved">회전을 저장하지 못했습니다. 원본은 그대로입니다</string>
     <string name="feature_image_viewer_info">정보</string>
     <string name="feature_image_viewer_info_close">닫기</string>
     <string name="feature_image_viewer_info_name">이름</string>
