@@ -113,6 +113,38 @@ class StreamCopyTest {
     }
 
     @Test
+    fun withoutItsSound_aFileIsJudgedByItsPictureOnly() {
+        val mp3InMp4 = ReadableSource("/sdcard/clip.mp4", SourceTrack(AVC), listOf(SourceTrack(MP3)))
+        val aacInWebm = ReadableSource("/sdcard/clip.webm", SourceTrack(VP9), listOf(SourceTrack(AAC)))
+        val mpeg2 = ReadableSource("/sdcard/clip.mp4", SourceTrack("video/mpeg2"), listOf(SourceTrack(AAC)))
+
+        assertEquals(blockedAudio(MP3), mp3InMp4.streamCopy(removeAudio = false, sdk = BAKLAVA))
+        assertEquals(StreamCopy.Possible(CopyContainer.MP4), mp3InMp4.streamCopy(removeAudio = true, sdk = BAKLAVA))
+        assertEquals(StreamCopy.Possible(CopyContainer.WEBM), aacInWebm.streamCopy(removeAudio = true, sdk = BAKLAVA))
+        assertEquals(blockedVideo("video/mpeg2"), mpeg2.streamCopy(removeAudio = true, sdk = BAKLAVA))
+    }
+
+    @Test
+    fun aTurnedFile_isCopiedOnlyIntoAContainerThatStoresTheTurn() {
+        val mp4 = ReadableSource("/sdcard/clip.mp4", SourceTrack(AVC), listOf(SourceTrack(AAC)))
+        val threeGp = ReadableSource("/sdcard/clip.3gp", SourceTrack(H263), listOf(SourceTrack(AMR_NB)))
+        val webm = ReadableSource("/sdcard/clip.webm", SourceTrack(VP9), listOf(SourceTrack(VORBIS)))
+        val mp3 = ReadableSource("/sdcard/clip.mp4", SourceTrack(AVC), listOf(SourceTrack(MP3)))
+
+        val turned = listOf(mp4, threeGp, webm, mp3).map { it.streamCopy(removeAudio = false, QuarterTurn.RIGHT, BAKLAVA) }
+
+        assertEquals(
+            listOf(
+                StreamCopy.Possible(CopyContainer.MP4),
+                StreamCopy.Possible(CopyContainer.THREE_GP),
+                StreamCopy.LosesTurn,
+                blockedAudio(MP3),
+            ),
+            turned,
+        )
+    }
+
+    @Test
     fun aLargeVideoConfig_isBlockedOnReleasesWhoseMp4WriterAbortsOnIt() {
         val largest = SourceTrack(HEVC, configBytes = 78)
         val tooLarge = SourceTrack(HEVC, configBytes = 79)

@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer.export
 
 import java.io.File
+import java.util.Locale
 
 private const val LONGEST_NAME_BYTES = 255
 
@@ -10,6 +11,12 @@ private fun nameOf(stem: String, ending: String): String {
     var kept = stem
     while (bytesOf(kept) + bytesOf(ending) > LONGEST_NAME_BYTES) kept = kept.substring(0, kept.offsetByCodePoints(kept.length, -1))
     return kept + ending
+}
+
+internal fun sceneNameOf(source: File, positionMs: Long): String {
+    val seconds = positionMs / 1_000
+    val time = String.format(Locale.ROOT, "%02d-%02d-%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)
+    return nameOf(source.nameWithoutExtension, "_$time.${ExportFormat.JPG.extension}")
 }
 
 internal class ExportNames(private val format: ExportFormat, sounds: List<File>) {

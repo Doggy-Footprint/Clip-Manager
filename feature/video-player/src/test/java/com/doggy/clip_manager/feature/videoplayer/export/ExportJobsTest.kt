@@ -79,6 +79,52 @@ class ExportJobsTest {
         assertEquals("made from clip.mkv", File(movies, "clip.gif").readText())
     }
 
+    private fun saveScene(video: File, positionMs: Long): ExportSummary {
+        assertTrue(jobs.start(ExportRequest(ExportFormat.JPG, listOf(video), positionMs = positionMs)))
+        return waitForSummary().also { jobs.consumeSummary() }
+    }
+
+    @Test
+    fun aScene_isSavedBesideTheVideoUnderItsNameAndTime() {
+        val video = file("trip.day1.mp4")
+
+        val summary = saveScene(video, positionMs = 3_725_900)
+
+        val saved = File(movies, "trip.day1_01-02-05.jpg")
+        assertEquals(ExportSummary(ExportFormat.JPG, saved = listOf(saved)), summary)
+        assertEquals(mapOf("trip.day1.mp4" to "source trip.day1.mp4", saved.name to "made from trip.day1.mp4"), contentsOf(movies))
+        assertEquals(listOf<Any>(FakeExporter.Frame(video, 3_725_900, maxSide = 3_840)), exporter.calls)
+        assertEquals(listOf(saved), indexed)
+    }
+
+    @Test
+    fun twoScenesOfTheSameSecond_areBothKept() {
+        val video = file("clip.mp4")
+
+        val names = listOf(5_000L, 5_400L).flatMap { saveScene(video, it).saved }.map { it.name }
+
+        assertEquals(listOf("clip_00-00-05.jpg", "clip_00-00-05 (2).jpg"), names)
+    }
+
+    @Test
+    fun aSceneOfAVideoWithTheLongestName_keepsItsTime() {
+        val stem = "\uAC00".repeat(83)
+
+        val saved = saveScene(file("$stem.mp4"), positionMs = 0).saved.single()
+
+        assertEquals("${"\uAC00".repeat(80)}_00-00-00.jpg", saved.name)
+    }
+
+    @Test
+    fun aSceneOnFullStorage_leavesOnlyTheVideo() {
+        val video = file("clip.mp4")
+        exporter.write = FakeExporter.saveHalfAndEndWith(ExportStatus.NO_SPACE)
+
+        assertEquals(listOf(ExportStatus.NO_SPACE), saveScene(video, 0).failures)
+
+        assertEquals(mapOf("clip.mp4" to "source clip.mp4"), contentsOf(movies))
+    }
+
     @Test
     fun anExistingFile_isNeverOverwritten() {
         file("clip.mp4")

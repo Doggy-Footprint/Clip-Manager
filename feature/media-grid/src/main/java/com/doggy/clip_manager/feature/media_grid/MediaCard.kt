@@ -90,5 +90,6 @@ private val SortOrder.comparator: Comparator<MediaCard>
             GridSort.PLAYED -> Comparator { _, _ -> 0 }
         }
         val directed = if (descending) byKey.reversed() else byKey
-        return directed.thenBy(NaturalOrder) { it.name }.thenBy { it.files.first().key }
+        val undatedLast = compareBy<MediaCard> { key == GridSort.MODIFIED && it.modifiedSeconds <= 0 }
+        return undatedLast.then(directed).thenBy(NaturalOrder) { it.name }.thenBy { it.files.first().key }
     }

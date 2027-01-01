@@ -1,0 +1,17 @@
+<resources>
+    <string name="feature_network_failure_unknown_host">서버 주소를 찾을 수 없습니다. 주소를 확인하세요</string>
+    <string name="feature_network_failure_unreachable">서버에 연결할 수 없습니다. 서버가 켜져 있고 같은 네트워크인지 확인하세요</string>
+    <string name="feature_network_failure_no_answer">서버가 제때 응답하지 않았습니다</string>
+    <string name="feature_network_failure_not_smb">이 주소는 SMB 2 이상의 공유 폴더 서버로 응답하지 않습니다</string>
+    <string name="feature_network_failure_login_refused">사용자 이름이나 비밀번호가 맞지 않습니다</string>
+    <string name="feature_network_failure_guest_instead">서버가 이 계정 대신 손님으로 연결하려 해서 중단했습니다. 사용자 이름을 확인하세요</string>
+    <string name="feature_network_failure_guest_refused">이 서버는 손님 접속을 허용하지 않습니다. 계정을 입력하세요</string>
+    <string name="feature_network_failure_no_credentials">저장된 로그인 정보를 읽을 수 없습니다. 서버를 편집해 다시 입력하세요</string>
+    <string name="feature_network_failure_no_such_share">공유 폴더 이름을 찾을 수 없습니다</string>
+    <string name="feature_network_failure_access_denied">이 항목을 볼 권한이 없습니다</string>
+    <string name="feature_network_failure_not_found">서버에서 이 항목을 찾을 수 없습니다</string>
+    <string name="feature_network_failure_in_use">다른 기기가 이 파일을 사용 중입니다</string>
+    <string name="feature_network_failure_connection_lost">서버와 연결이 끊겼습니다</string>
+    <string name="feature_network_failure_not_tapped">네트워크 탭에서 서버에 다시 연결하세요</string>
+    <string name="feature_network_failure_refused">서버가 요청을 처리하지 못했습니다</string>
+</resources>

@@ -13,6 +13,7 @@ ff -display_rotation:v:0 -90 -i "$out/upright.mp4" -c copy "$out/turned.mp4"
 green="color=0x28B43C:size=1280x720:rate=10:duration=1,format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
 ff -f lavfi -i "$green" -c:v libx264 -crf 5 -colorspace bt709 -color_primaries bt709 -color_trc bt709 "$out/hd_green.mp4"
 ff -f lavfi -i "$green,setparams=colorspace=unknown" -c:v libx264 -crf 5 "$out/hd_green_untagged.mp4"
+ff -f lavfi -i "color=red:size=4096x2160:rate=10:duration=0.1" -pix_fmt yuv420p -c:v libx264 "$out/cinema.mp4"
 ff -f lavfi -i "color=red:size=64x64:rate=10:duration=20" -f lavfi -i "color=blue:size=64x64:rate=10:duration=20" \
     -filter_complex "concat" -pix_fmt yuv420p -c:v libx264 -g 50 "$out/long_halves.mp4"
 ff -f lavfi -i "testsrc2=size=320x240:rate=25:duration=2" -pix_fmt yuv420p -c:v libx264 "$out/detailed.mp4"

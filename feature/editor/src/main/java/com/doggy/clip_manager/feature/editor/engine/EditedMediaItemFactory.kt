@@ -21,46 +21,20 @@ import java.io.File
 @UnstableApi
 object EditedMediaItemFactory {
 
-    fun build(
-        context: Context,
-        inputPath: String,
-        durationUs: Long,
-        keepRanges: List<TimeRange>,
-        effects: EditEffects,
-        sourceWidth: Int,
-        sourceHeight: Int,
-        outputOffsetStartUs: Long = 0L,
-    ): List<EditedMediaItem> {
-        val segments = EditPlanner.plan(durationUs, keepRanges, effects).segments
-        return buildItems(
-            context,
-            inputPath,
-            segments,
-            effects.frameLayout,
-            sourceWidth,
-            sourceHeight,
-            effects.overlays,
-            outputOffsetStartUs,
-            sourceDurationUs = durationUs,
-        )
-    }
-
     internal fun buildItems(
         context: Context,
-        inputPath: String,
+        spec: EditSpec,
         segments: List<EditSegment>,
-        frameLayout: FrameLayout,
         sourceWidth: Int,
         sourceHeight: Int,
         overlays: List<OverlaySpec>,
         outputOffsetStartUs: Long,
-        sourceDurationUs: Long? = null,
     ): List<EditedMediaItem> {
         val overlayFactory = OverlayCompositionFactory(context)
         val overlaysBySegment = EditPlanner.overlaysBySegment(segments, overlays, outputOffsetStartUs)
         return segments.zip(overlaysBySegment) { segment, segmentOverlays ->
             val mediaItem = MediaItem.Builder()
-                .setUri(Uri.fromFile(File(inputPath)))
+                .setUri(Uri.fromFile(File(spec.inputPath)))
                 .setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionUs(segment.range.startUs)
@@ -68,12 +42,10 @@ object EditedMediaItemFactory {
                         .build(),
                 )
                 .build()
-            val videoEffects = buildVideoEffects(frameLayout, sourceWidth, sourceHeight, segment) + overlayFactory.create(segmentOverlays)
+            val videoEffects = buildVideoEffects(spec, sourceWidth, sourceHeight, segment) + overlayFactory.create(segmentOverlays)
             val builder = EditedMediaItem.Builder(mediaItem)
+                .setRemoveAudio(spec.removeAudio)
                 .setEffects(Effects(emptyList(), videoEffects))
-            if (sourceDurationUs != null) {
-                builder.setDurationUs(sourceDurationUs)
-            }
             if (segment.speed != 1f) {
                 builder.setSpeed(
                     SpeedParameters(
@@ -91,17 +63,30 @@ object EditedMediaItemFactory {
     }
 
     private fun buildVideoEffects(
-        frameLayout: FrameLayout,
+        spec: EditSpec,
         sourceWidth: Int,
         sourceHeight: Int,
         segment: EditSegment,
     ): List<Effect> {
-        val effects = buildFrameLayoutEffects(frameLayout, sourceWidth, sourceHeight).toMutableList()
+        val effects = buildFrameEffects(spec, sourceWidth, sourceHeight).toMutableList()
         effects += ScaleAndRotateTransformation.Builder()
             .setScale(if (segment.horizontalFlip) -1f else 1f, if (segment.verticalFlip) -1f else 1f)
             .build()
         return effects
     }
+
+    private fun buildFrameEffects(spec: EditSpec, sourceWidth: Int, sourceHeight: Int): List<Effect> {
+        val turned = shownSize(sourceWidth, sourceHeight, spec.turn.degrees)
+        return buildTurnEffects(spec.turn) + buildFrameLayoutEffects(spec.effects.frameLayout, turned.width, turned.height)
+    }
+
+    private fun buildTurnEffects(turn: QuarterTurn): List<Effect> =
+        if (turn == QuarterTurn.NONE) {
+            emptyList()
+        } else {
+            val counterclockwiseDegrees = -turn.degrees.toFloat()
+            listOf(ScaleAndRotateTransformation.Builder().setRotationDegrees(counterclockwiseDegrees).build())
+        }
 
     private fun buildFrameLayoutEffects(
         frameLayout: FrameLayout,
@@ -145,32 +130,29 @@ object EditedMediaItemFactory {
 
     fun buildPreview(
         context: Context,
-        inputPath: String,
+        spec: EditSpec,
         durationUs: Long,
-        keepRanges: List<TimeRange>,
-        effects: EditEffects,
         sourceWidth: Int,
         sourceHeight: Int,
     ): List<EditedMediaItem> {
-        EditPlanner.validateEffects(effects, durationUs)
-        val kept = EditPlanner.normalizeKeepRanges(durationUs, keepRanges)
+        EditPlanner.validateEffects(spec.effects, durationUs)
+        val kept = EditPlanner.normalizeKeepRanges(durationUs, spec.keepRanges)
         val overlayFactory = OverlayCompositionFactory(context)
         return kept.map { keepRange ->
-            buildPreviewItem(inputPath, durationUs, keepRange, effects, sourceWidth, sourceHeight, overlayFactory)
+            buildPreviewItem(spec, durationUs, keepRange, sourceWidth, sourceHeight, overlayFactory)
         }
     }
 
     private fun buildPreviewItem(
-        inputPath: String,
+        spec: EditSpec,
         sourceDurationUs: Long,
         keepRange: TimeRange,
-        effects: EditEffects,
         sourceWidth: Int,
         sourceHeight: Int,
         overlayFactory: OverlayCompositionFactory,
     ): EditedMediaItem {
         val mediaItem = MediaItem.Builder()
-            .setUri(Uri.fromFile(File(inputPath)))
+            .setUri(Uri.fromFile(File(spec.inputPath)))
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionUs(keepRange.startUs)
@@ -179,6 +161,7 @@ object EditedMediaItemFactory {
             )
             .build()
 
+        val effects = spec.effects
         val speedSteps = EditPlanner.speedSegments(keepRange, effects.speeds)
         val hasSpeedChange = speedSteps.any { (_, speed) -> speed != 1f }
 
@@ -190,12 +173,13 @@ object EditedMediaItemFactory {
             audioProcessors += speedChange.first
             videoEffects += speedChange.second
         }
-        videoEffects += buildFrameLayoutEffects(effects.frameLayout, sourceWidth, sourceHeight)
+        videoEffects += buildFrameEffects(spec, sourceWidth, sourceHeight)
         videoEffects += TimeBasedFlip(keepRange, effects.flips, effects.speeds)
         videoEffects += overlayFactory.create(effects.overlays)
 
         return EditedMediaItem.Builder(mediaItem)
             .setDurationUs(sourceDurationUs)
+            .setRemoveAudio(spec.removeAudio)
             .setEffects(Effects(audioProcessors, videoEffects))
             .build()
     }

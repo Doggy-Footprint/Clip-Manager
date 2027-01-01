@@ -137,7 +137,7 @@ class CoverViewModel @Inject internal constructor(
                 isActive
             }
             val status = if (clip == null) {
-                exporter.saveFrame(source.file, source.positionMs, draft, monitor)
+                exporter.saveFrame(source.file, source.positionMs, COVER_FRAME_MAX_SIDE, draft, monitor)
             } else {
                 exporter.saveGif(source.file, clip, draft, monitor)
             }

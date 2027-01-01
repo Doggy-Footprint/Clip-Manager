@@ -20,9 +20,18 @@ internal sealed interface SourceVerdict
 
 internal data object UnreadableSource : SourceVerdict
 
-internal sealed interface StreamCopy : SourceVerdict {
+internal data class ReadableSource(val path: String, val video: SourceTrack, val audio: List<SourceTrack>) : SourceVerdict {
+    fun streamCopy(removeAudio: Boolean, turn: QuarterTurn = QuarterTurn.NONE, sdk: Int = Build.VERSION.SDK_INT): StreamCopy {
+        val copy = planStreamCopy(path, video, if (removeAudio) emptyList() else audio, sdk)
+        val turnIsLost = turn != QuarterTurn.NONE && copy is StreamCopy.Possible && !copy.container.keepsTurn
+        return if (turnIsLost) StreamCopy.LosesTurn else copy
+    }
+}
+
+internal sealed interface StreamCopy {
     data class Possible(val container: CopyContainer) : StreamCopy
     data class Blocked(val block: CopyBlock) : StreamCopy
+    data object LosesTurn : StreamCopy
 }
 
 internal data class CopyRule(val sinceSdk: Int = Build.VERSION_CODES.N, val maxChannels: Int = Int.MAX_VALUE)
@@ -44,6 +53,7 @@ internal enum class CopyContainer(
     val extension: String,
     val muxerFormat: Int,
     val sinceSdk: Int,
+    val keepsTurn: Boolean,
     private val severalAudioTracksSinceSdk: Int,
     private val reorderedFramesSinceSdk: Int,
     private val largeConfigSinceSdk: Int,
@@ -53,6 +63,7 @@ internal enum class CopyContainer(
         extension = "mp4",
         muxerFormat = MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
         sinceSdk = Build.VERSION_CODES.N,
+        keepsTurn = true,
         severalAudioTracksSinceSdk = Build.VERSION_CODES.O,
         reorderedFramesSinceSdk = Build.VERSION_CODES.N_MR1,
         largeConfigSinceSdk = Build.VERSION_CODES.Q,
@@ -62,6 +73,7 @@ internal enum class CopyContainer(
         extension = "3gp",
         muxerFormat = MediaMuxer.OutputFormat.MUXER_OUTPUT_3GPP,
         sinceSdk = Build.VERSION_CODES.O,
+        keepsTurn = true,
         severalAudioTracksSinceSdk = Build.VERSION_CODES.O,
         reorderedFramesSinceSdk = Build.VERSION_CODES.O,
         largeConfigSinceSdk = Build.VERSION_CODES.Q,
@@ -71,6 +83,7 @@ internal enum class CopyContainer(
         extension = "webm",
         muxerFormat = MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM,
         sinceSdk = Build.VERSION_CODES.N,
+        keepsTurn = false,
         severalAudioTracksSinceSdk = NEVER,
         reorderedFramesSinceSdk = NEVER,
         largeConfigSinceSdk = Build.VERSION_CODES.N,
@@ -113,14 +126,14 @@ internal fun planStreamCopy(path: String, video: SourceTrack, audio: List<Source
     return plans.firstOrNull { it is StreamCopy.Possible } ?: plans.first()
 }
 
-internal fun interface StreamCopyCheck {
+internal fun interface SourceCheck {
     suspend fun check(path: String): SourceVerdict
 }
 
-internal object ProbedStreamCopyCheck : StreamCopyCheck {
+internal object ProbedSourceCheck : SourceCheck {
     override suspend fun check(path: String): SourceVerdict = withContext(Dispatchers.IO) {
         try {
-            MediaProbe.probe(path).streamCopy()
+            MediaProbe.probe(path).source()
         } catch (_: InputNotReadableException) {
             UnreadableSource
         }

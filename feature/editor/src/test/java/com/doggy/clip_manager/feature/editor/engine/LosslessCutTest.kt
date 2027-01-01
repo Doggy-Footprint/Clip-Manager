@@ -93,6 +93,36 @@ class LosslessCutTest {
     }
 
     @Test
+    fun aTurn_isAddedToTheRotationTheClipAlreadyHas() {
+        val turned = QuarterTurn.entries.map { turn ->
+            ShadowSampleExtractor.tracks = listOf(
+                FakeTrack(
+                    videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC).apply { setInteger(MediaFormat.KEY_ROTATION, 270) },
+                    framesWithKeyframeEverySecond(seconds = 1),
+                ),
+            )
+            cut("$turn.mp4", TimeRange(0L, SEC), turn = turn)
+            ShadowRecordingMuxer.orientation
+        }
+
+        assertEquals(listOf(270, 0, 90, 180), turned)
+    }
+
+    @Test
+    fun aClipStoredSideways_isMeasuredTheWayItIsShown() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(
+                videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC).apply { setInteger(MediaFormat.KEY_ROTATION, 90) },
+                framesWithKeyframeEverySecond(seconds = 1),
+            ),
+        )
+
+        val probe = MediaProbe.probe(folder.newFile("clip.mp4").path)
+
+        assertEquals(180 to 320, probe.width to probe.height)
+    }
+
+    @Test
     fun severalKeptRanges_areJoinedOnOneTimeline() {
         ShadowSampleExtractor.tracks = listOf(
             FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 5)),
@@ -121,6 +151,21 @@ class LosslessCutTest {
     }
 
     @Test
+    fun aCutWithoutItsSound_copiesOnlyThePictureEvenIfTheSoundCouldNotBeCopied() {
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(audioFormat(MediaFormat.MIMETYPE_AUDIO_MPEG), audioSamples("mp3", seconds = 1)),
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 1)),
+            FakeTrack(audioFormat(MediaFormat.MIMETYPE_AUDIO_AAC), audioSamples("en", seconds = 1)),
+        )
+
+        val state = cut("clip.mp4", TimeRange(0L, SEC), removeAudio = true)
+
+        assertTrue("ended as $state", state is EditState.Completed)
+        assertEquals(listOf(MediaFormat.MIMETYPE_VIDEO_AVC), ShadowRecordingMuxer.mimes)
+        assertEquals(listOf("v0" to 0L, "v500" to 500_000L), ShadowRecordingMuxer.samples.map { it.payload to it.timeUs })
+    }
+
+    @Test
     fun aWriterThatCannotFinishTheFile_failsTheCutAndLeavesNoOutput() {
         ShadowRecordingMuxer.stopFails = true
         ShadowSampleExtractor.tracks = listOf(
@@ -131,6 +176,20 @@ class LosslessCutTest {
 
         assertTrue("ended as $state", state is EditState.Failed)
         assertEquals(listOf("clip.mp4"), folder.root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun aCutThatIsStillBeingWritten_hasNoFileThatLooksFinished() {
+        var whileWriting = emptyList<String>()
+        ShadowRecordingMuxer.beforeStop = { whileWriting = folder.root.list().orEmpty().filterNot { it.startsWith(".") } }
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 1)),
+        )
+
+        val completed = cut("clip.mp4", TimeRange(0L, SEC)) as EditState.Completed
+
+        assertEquals(listOf("clip.mp4"), whileWriting)
+        assertEquals(setOf("clip.mp4", File(completed.outputPath).name), folder.root.list().orEmpty().toSet())
     }
 
     @Test
@@ -246,14 +305,14 @@ class LosslessCutTest {
     fun aVideoWhoseFormatLacksItsSize_isUnreadableInsteadOfACrash() {
         ShadowSampleExtractor.tracks = listOf(FakeTrack(MediaFormat().apply { setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_VIDEO_AVC) }, emptyList()))
 
-        assertEquals(UnreadableSource, runBlocking { ProbedStreamCopyCheck.check(folder.newFile("clip.mp4").path) })
+        assertEquals(UnreadableSource, runBlocking { ProbedSourceCheck.check(folder.newFile("clip.mp4").path) })
         assertTrue((cut("other.mp4", TimeRange(0L, SEC)) as EditState.Failed).error is InputNotReadableException)
     }
 
-    private fun cut(name: String, vararg ranges: TimeRange): EditState {
+    private fun cut(name: String, vararg ranges: TimeRange, removeAudio: Boolean = false, turn: QuarterTurn = QuarterTurn.NONE): EditState {
         val input = folder.newFile(name)
         val editor = VideoEditor(ApplicationProvider.getApplicationContext<Context>(), ExpectedTimeModel(NoCoefficients))
-        val job = editor.start(EditSpec(input.path, ranges.toList(), CutMode.FAST))
+        val job = editor.start(EditSpec(input.path, ranges.toList(), CutMode.FAST, removeAudio = removeAudio, turn = turn))
         return runBlocking {
             withTimeout(JOB_TIMEOUT_MS) {
                 job.state.first { it is EditState.Completed || it is EditState.Failed || it is EditState.Cancelled }

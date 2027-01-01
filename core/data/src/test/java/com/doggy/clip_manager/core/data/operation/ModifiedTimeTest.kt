@@ -8,6 +8,8 @@ import java.util.Date
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.Assert.assertEquals
@@ -109,5 +111,38 @@ class ModifiedTimeTest {
         val folder = operations.extract(archive, password = null).getOrThrow()
 
         assertEquals(NEW_YEAR_2020, File(folder, "a.txt").lastModified())
+    }
+
+    @Test
+    fun edit_ofAnArchive_keepsTheTimeOfEveryOtherEntry() = runTest {
+        val times = mapOf("sub" to NEW_YEAR_2020 + 2 * DAY, "sub/b.txt" to NEW_YEAR_2020 + DAY, "a.txt" to NEW_YEAR_2020, "drop.txt" to NEW_YEAR_2020)
+        val root = tempFolder.newFolder("edited")
+        val archives = listOf(datedZip(File(root, "trip.zip"), times), datedSevenZ(File(root, "trip.7z"), times))
+
+        val extracted = archives.associate { archive ->
+            this@ModifiedTimeTest.archives.edit(archive, listOf(ArchiveEdit.Delete("drop.txt"))).getOrThrow()
+            archive.name to timesUnder(operations.extract(archive, password = null).getOrThrow()) - ""
+        }
+
+        assertEquals(mapOf("trip.zip" to times - "drop.txt", "trip.7z" to times - "drop.txt"), extracted)
+    }
+
+    private fun datedZip(target: File, times: Map<String, Long>): File = target.also { file ->
+        ZipOutputStream(file.outputStream()).use { zip ->
+            times.forEach { (path, millis) ->
+                zip.putNextEntry(ZipEntry(if (path == "sub") "sub/" else path).apply { time = millis })
+                zip.closeEntry()
+            }
+        }
+    }
+
+    private fun datedSevenZ(target: File, times: Map<String, Long>): File = target.also { file ->
+        SevenZOutputFile(file).use { sevenZ ->
+            times.forEach { (path, millis) ->
+                sevenZ.putArchiveEntry(SevenZArchiveEntry().apply { name = path; isDirectory = path == "sub"; lastModifiedDate = Date(millis) })
+                if (path != "sub") sevenZ.write(path.toByteArray())
+                sevenZ.closeArchiveEntry()
+            }
+        }
     }
 }

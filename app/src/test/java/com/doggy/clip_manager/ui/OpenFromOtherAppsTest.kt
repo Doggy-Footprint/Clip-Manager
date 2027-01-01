@@ -7,12 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.doggy.clip_manager.core.testing.compose.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -24,7 +23,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
-import kotlinx.coroutines.test.StandardTestDispatcher
+import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -50,14 +49,13 @@ import org.robolectric.shadows.ShadowToast
     qualifiers = "w1280dp-h800dp-land-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
-@OptIn(ExperimentalTestApi::class)
 class OpenFromOtherAppsTest {
 
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
-    val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
+    val compose = createEmptyComposeRule()
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val activities = mutableListOf<ActivityController<MainActivity>>()
@@ -83,6 +81,32 @@ class OpenFromOtherAppsTest {
         launch(view(notes, "text/plain"))
 
         shows("hello from a chat app")
+    }
+
+    @Test
+    fun attachmentFromAnAppThatAnswersNoQueries_opensInTheTextViewer() {
+        val notes = SharedFilesProvider.share("notes.txt", "text/plain", "hello from a bare provider".toByteArray(), answersQueries = false)
+
+        launch(view(notes, "text/plain"))
+
+        shows("hello from a bare provider")
+    }
+
+    @Test
+    fun attachmentThatDoesNotArrive_doesNotBlockTheNextOne() {
+        val arrival = CountDownLatch(1)
+        val stuck = SharedFilesProvider.share("stuck.txt", "text/plain", "stuck attachment".toByteArray(), opensAfter = arrival)
+        val next = SharedFilesProvider.share("next.txt", "text/plain", "next attachment".toByteArray())
+        val activity = launch(view(stuck, "text/plain"))
+        compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.filesOpened }
+        try {
+            activity.newIntent(view(next, "text/plain"))
+
+            shows("next attachment")
+        } finally {
+            arrival.countDown()
+            compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.namesRead }
+        }
     }
 
     @Test

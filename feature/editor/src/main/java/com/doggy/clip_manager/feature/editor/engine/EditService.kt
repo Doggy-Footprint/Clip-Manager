@@ -151,6 +151,8 @@ class EditService : Service() {
         private const val EXTRA_ENDS = "ends"
         private const val EXTRA_CUT_MODE = "cut_mode"
         private const val EXTRA_CONCAT_STRATEGY = "concat_strategy"
+        private const val EXTRA_REMOVE_AUDIO = "remove_audio"
+        private const val EXTRA_TURN = "turn"
         internal const val EXTRA_FRAME_WIDTH = "frame_width"
         internal const val EXTRA_FRAME_HEIGHT = "frame_height"
         internal const val EXTRA_FRAME_MODE = "frame_mode"
@@ -189,6 +191,8 @@ class EditService : Service() {
                 putExtra(EXTRA_ENDS, spec.keepRanges.map { it.endUs }.toLongArray())
                 putExtra(EXTRA_CUT_MODE, spec.cutMode.name)
                 putExtra(EXTRA_CONCAT_STRATEGY, spec.concatStrategy.name)
+                putExtra(EXTRA_REMOVE_AUDIO, spec.removeAudio)
+                putExtra(EXTRA_TURN, spec.turn.name)
                 when (val layout = spec.effects.frameLayout) {
                     FrameLayout.Original -> Unit
                     is FrameLayout.Ratio -> {
@@ -233,6 +237,7 @@ class EditService : Service() {
             val concatStrategy = intent.getStringExtra(EXTRA_CONCAT_STRATEGY)?.let {
                 runCatching { ConcatStrategy.valueOf(it) }.getOrNull()
             } ?: ConcatStrategy.SINGLE_COMPOSITION
+            val turn = QuarterTurn.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_TURN) } ?: QuarterTurn.NONE
             if (starts.size != ends.size) return null
             val layout = decodeLayout(intent) ?: return null
             val flips = decodeFlips(intent) ?: return null
@@ -244,7 +249,15 @@ class EditService : Service() {
             } catch (_: InvalidEffectException) {
                 return null
             }
-            return EditSpec(inputPath, starts.indices.map { TimeRange(starts[it], ends[it]) }, cutMode, effects, concatStrategy)
+            return EditSpec(
+                inputPath = inputPath,
+                keepRanges = starts.indices.map { TimeRange(starts[it], ends[it]) },
+                cutMode = cutMode,
+                effects = effects,
+                concatStrategy = concatStrategy,
+                removeAudio = intent.getBooleanExtra(EXTRA_REMOVE_AUDIO, false),
+                turn = turn,
+            )
         }
 
         fun start(context: Context, spec: EditSpec) {

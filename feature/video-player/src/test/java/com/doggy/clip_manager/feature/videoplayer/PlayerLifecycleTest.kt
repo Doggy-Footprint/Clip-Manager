@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain

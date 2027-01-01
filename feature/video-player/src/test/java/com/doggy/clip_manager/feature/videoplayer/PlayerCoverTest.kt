@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.feature.videoplayer.engine.GifClip
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -65,7 +65,7 @@ class PlayerCoverTest {
         player.press("적용")
         player.await { !player.shows(PREVIEW) }
 
-        assertEquals(listOf<Any>(FakeExporter.Frame(first, 9_000)), fixture.exporter.calls)
+        assertEquals(listOf<Any>(FakeExporter.Frame(first, 9_000, maxSide = 1_280)), fixture.exporter.calls)
         assertNotNull(coverPath(first))
         assertTrue(ShadowTrackPlayer.playing)
     }

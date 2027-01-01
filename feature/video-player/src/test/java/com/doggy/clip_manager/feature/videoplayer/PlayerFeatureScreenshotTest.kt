@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.videoplayer
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -100,7 +100,7 @@ class PlayerFeatureScreenshotTest {
             harnessBaseState.copy(shuffle = true, groupPlace = GroupPlace(1, 3), tracks = fixtureTracks),
             Calls(),
             withFileActions = true,
-            fileMenu = FileMenu(onEditInfo = {}, onRename = {}, onMerge = {}, onChangeCover = {}, onSaveSound = {}),
+            fileMenu = FileMenu(onEditInfo = {}, onRename = {}, onMerge = {}, onChangeCover = {}, onSaveScene = {}, onSaveSound = {}),
         )
         rule.onNode(desc(Desc.MORE)).performClick()
         rule.waitForIdle()

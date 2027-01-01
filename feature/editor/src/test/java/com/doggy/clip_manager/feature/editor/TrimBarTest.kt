@@ -17,7 +17,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,11 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.core.extension.ClipRange
-import com.doggy.clip_manager.feature.editor.engine.CopyBlock
-import com.doggy.clip_manager.feature.editor.engine.CopyContainer
 import com.doggy.clip_manager.feature.editor.engine.CutMode
 import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
-import com.doggy.clip_manager.feature.editor.engine.StreamCopy
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.feature.editor.engine.UnreadableSource
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -122,7 +119,7 @@ class TrimBarTest {
     fun aRangeFromThePlayerOnAPhone_showsTheFramesAndTheWebmNote() {
         val viewModel = editorWith(ClipRange(3 * SEC, 7 * SEC), CutMode.FAST)
 
-        capturePanel("phoneLosslessWebm", viewModel, StreamCopy.Possible(CopyContainer.WEBM))
+        capturePanel("phoneLosslessWebm", viewModel, sourceOf("clip.webm", "video/x-vnd.on2.vp9", "audio/opus"))
 
         rule.onNodeWithText("구간 0:03 ~ 0:07").assertExists()
         rule.onNodeWithText("다시 인코딩하지 않고 webm 파일로 저장합니다. 시작이 조금 앞당겨질 수 있습니다.").assertExists()
@@ -133,7 +130,7 @@ class TrimBarTest {
     fun aFileThatCannotBeCutLosslessly_saysWhyAndCannotBeExportedThatWay() {
         val viewModel = editorWith(ClipRange(3 * SEC, 7 * SEC), CutMode.FAST)
 
-        capturePanel("phoneLosslessBlocked", viewModel, StreamCopy.Blocked(CopyBlock.Audio("audio/mpeg")))
+        capturePanel("phoneLosslessBlocked", viewModel, sourceOf("clip.mp4", "video/avc", "audio/mpeg"))
 
         rule.onNodeWithText("화질 그대로 자를 수 없는 파일입니다 (음성 MP3). '정확하게'를 고르세요.").assertExists()
         rule.onNodeWithText("내보내기").assertIsNotEnabled()
@@ -162,7 +159,7 @@ class TrimBarTest {
         val viewModel = editorWith(ClipRange(3 * SEC, 7 * SEC), CutMode.FAST)
         viewModel.addFlip(horizontal = true, vertical = false)
 
-        showPanel(viewModel, StreamCopy.Blocked(CopyBlock.SeveralAudioTracks))
+        showPanel(viewModel, sourceOf("clip.webm", "video/x-vnd.on2.vp9", "audio/opus", "audio/opus"))
 
         rule.onNodeWithText("넣은 효과가 있어 다시 인코딩합니다").assertExists()
         rule.onNodeWithText("내보내기").assertIsEnabled()
@@ -173,7 +170,7 @@ class TrimBarTest {
     fun theFullscreenPanelOnALandscapeTablet_spreadsTheFramesOverItsWidth() {
         val viewModel = editorWith(ClipRange(2 * SEC, 8 * SEC), CutMode.PRECISE)
 
-        capturePanel("tabletPrecise", viewModel, StreamCopy.Possible(CopyContainer.MP4))
+        capturePanel("tabletPrecise", viewModel, AacMp4)
 
         rule.onAllNodesWithTag(TRIM_FRAME_TAG, useUnmergedTree = true).assertCountEquals(MAX_TRIM_FRAMES)
     }
@@ -197,9 +194,9 @@ class TrimBarTest {
         }
     }
 
-    private fun showPanel(viewModel: EditorViewModel, verdict: SourceVerdict, modifier: Modifier = Modifier) {
+    private fun showPanel(viewModel: EditorViewModel, source: SourceVerdict, modifier: Modifier = Modifier) {
         rule.setContent {
-            WithEditorSources(frames = ColoredTrimFrames, verdict = verdict) {
+            WithEditorSources(frames = ColoredTrimFrames, source = source) {
                 Box(Modifier.fillMaxSize().background(colorResource(R.color.feature_editor_background))) {
                     EditorToolPanel(viewModel, emptyList(), modifier.fillMaxWidth().testTag(PANEL_TAG))
                 }
@@ -207,8 +204,8 @@ class TrimBarTest {
         }
     }
 
-    private fun capturePanel(name: String, viewModel: EditorViewModel, verdict: SourceVerdict) {
-        showPanel(viewModel, verdict, Modifier.height(PANEL_HEIGHT_DP.dp))
+    private fun capturePanel(name: String, viewModel: EditorViewModel, source: SourceVerdict) {
+        showPanel(viewModel, source, Modifier.height(PANEL_HEIGHT_DP.dp))
         rule.onNodeWithTag(PANEL_TAG).captureRoboImage("src/test/screenshots/TrimBar_$name.png")
     }
 }

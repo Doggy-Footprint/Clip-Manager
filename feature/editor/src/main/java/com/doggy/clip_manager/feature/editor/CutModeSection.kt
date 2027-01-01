@@ -13,17 +13,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.feature.editor.engine.CopyBlock
 import com.doggy.clip_manager.feature.editor.engine.CutMode
-import com.doggy.clip_manager.feature.editor.engine.ProbedStreamCopyCheck
+import com.doggy.clip_manager.feature.editor.engine.EditPlanner
+import com.doggy.clip_manager.feature.editor.engine.EditSpec
+import com.doggy.clip_manager.feature.editor.engine.ProbedSourceCheck
+import com.doggy.clip_manager.feature.editor.engine.ReadableSource
+import com.doggy.clip_manager.feature.editor.engine.SourceCheck
 import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.StreamCopy
-import com.doggy.clip_manager.feature.editor.engine.StreamCopyCheck
 import com.doggy.clip_manager.feature.editor.engine.UnreadableSource
 
-internal val LocalStreamCopyCheck = staticCompositionLocalOf<StreamCopyCheck> { ProbedStreamCopyCheck }
+internal val LocalSourceCheck = staticCompositionLocalOf<SourceCheck> { ProbedSourceCheck }
 
 internal sealed interface CutOutcome {
     data object Reencoded : CutOutcome
     data object ReencodedForEffects : CutOutcome
+    data object ReencodedForTurn : CutOutcome
     data object Checking : CutOutcome
     data class Copied(val extension: String) : CutOutcome
     data class Blocked(val block: CopyBlock) : CutOutcome
@@ -33,12 +37,15 @@ internal sealed interface CutOutcome {
         get() = this is Blocked || this is Unreadable
 }
 
-internal fun cutOutcome(requested: CutMode, effective: CutMode, verdict: SourceVerdict?): CutOutcome = when {
-    verdict == UnreadableSource -> CutOutcome.Unreadable
-    requested == CutMode.PRECISE -> CutOutcome.Reencoded
-    effective == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
-    verdict is StreamCopy.Possible -> CutOutcome.Copied(verdict.container.extension)
-    verdict is StreamCopy.Blocked -> CutOutcome.Blocked(verdict.block)
+internal fun cutOutcome(spec: EditSpec, source: SourceVerdict?): CutOutcome = when {
+    source == UnreadableSource -> CutOutcome.Unreadable
+    spec.cutMode == CutMode.PRECISE -> CutOutcome.Reencoded
+    EditPlanner.effectiveCutMode(spec.cutMode, spec.effects) == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
+    source is ReadableSource -> when (val copy = source.streamCopy(spec.removeAudio, spec.turn)) {
+        is StreamCopy.Possible -> CutOutcome.Copied(copy.container.extension)
+        is StreamCopy.Blocked -> CutOutcome.Blocked(copy.block)
+        StreamCopy.LosesTurn -> CutOutcome.ReencodedForTurn
+    }
     else -> CutOutcome.Checking
 }
 
@@ -72,6 +79,7 @@ internal fun CutModeSection(
 internal fun outcomeNote(outcome: CutOutcome): String? = when (outcome) {
     CutOutcome.Reencoded, CutOutcome.Checking -> null
     CutOutcome.ReencodedForEffects -> stringResource(R.string.feature_editor_lossless_effects)
+    CutOutcome.ReencodedForTurn -> stringResource(R.string.feature_editor_lossless_turn)
     is CutOutcome.Copied -> stringResource(R.string.feature_editor_lossless_ready, outcome.extension)
     is CutOutcome.Blocked -> losslessBlockedText(outcome.block)
     CutOutcome.Unreadable -> stringResource(R.string.feature_editor_unreadable)

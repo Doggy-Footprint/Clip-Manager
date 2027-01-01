@@ -8,15 +8,15 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import kotlin.math.min
 
-internal enum class Orientation(val quarterTurns: Int, val mirrored: Boolean) {
-    NORMAL(0, mirrored = false),
-    MIRRORED(0, mirrored = true),
-    ROTATED_90(1, mirrored = false),
-    ROTATED_90_MIRRORED(1, mirrored = true),
-    ROTATED_180(2, mirrored = false),
-    ROTATED_180_MIRRORED(2, mirrored = true),
-    ROTATED_270(3, mirrored = false),
-    ROTATED_270_MIRRORED(3, mirrored = true),
+internal enum class Orientation(val exif: Int, val quarterTurns: Int, val mirrored: Boolean) {
+    NORMAL(ExifInterface.ORIENTATION_NORMAL, 0, mirrored = false),
+    MIRRORED(ExifInterface.ORIENTATION_FLIP_HORIZONTAL, 0, mirrored = true),
+    ROTATED_90(ExifInterface.ORIENTATION_ROTATE_90, 1, mirrored = false),
+    ROTATED_90_MIRRORED(ExifInterface.ORIENTATION_TRANSPOSE, 1, mirrored = true),
+    ROTATED_180(ExifInterface.ORIENTATION_ROTATE_180, 2, mirrored = false),
+    ROTATED_180_MIRRORED(ExifInterface.ORIENTATION_FLIP_VERTICAL, 2, mirrored = true),
+    ROTATED_270(ExifInterface.ORIENTATION_ROTATE_270, 3, mirrored = false),
+    ROTATED_270_MIRRORED(ExifInterface.ORIENTATION_TRANSVERSE, 3, mirrored = true),
     ;
 
     val degrees: Int get() = quarterTurns * 90
@@ -50,18 +50,7 @@ internal enum class Orientation(val quarterTurns: Int, val mirrored: Boolean) {
     companion object {
         fun of(quarterTurns: Int, mirrored: Boolean): Orientation = entries.first { it.quarterTurns == quarterTurns && it.mirrored == mirrored }
 
-        fun fromExif(tag: Int): Orientation? = EXIF[tag]
-
-        private val EXIF = mapOf(
-            ExifInterface.ORIENTATION_NORMAL to NORMAL,
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL to MIRRORED,
-            ExifInterface.ORIENTATION_ROTATE_180 to ROTATED_180,
-            ExifInterface.ORIENTATION_FLIP_VERTICAL to ROTATED_180_MIRRORED,
-            ExifInterface.ORIENTATION_TRANSPOSE to ROTATED_90_MIRRORED,
-            ExifInterface.ORIENTATION_ROTATE_90 to ROTATED_90,
-            ExifInterface.ORIENTATION_TRANSVERSE to ROTATED_270_MIRRORED,
-            ExifInterface.ORIENTATION_ROTATE_270 to ROTATED_270,
-        )
+        fun fromExif(tag: Int): Orientation? = entries.firstOrNull { it.exif == tag }
     }
 }
 

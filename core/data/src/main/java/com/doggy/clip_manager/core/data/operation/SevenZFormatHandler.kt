@@ -13,6 +13,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.Date
 
 internal fun lzmaMemoryLimitKb(maxHeapBytes: Long = Runtime.getRuntime().maxMemory()): Int = (maxHeapBytes / 4 * 3 / 1024).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
@@ -112,13 +113,13 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
         val file = open(archive, password, NonCancellable)
         val entries = file.namedEntries(archive).associate { (name, entry) -> ArchivePaths.normalize(name) to entry }
         return object : ArchiveEntryReader {
-            override fun open(path: String): InputStream = try {
-                file.getInputStream(entries[ArchivePaths.normalize(path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
+            override fun open(entry: RawArchiveEntry): InputStream = try {
+                file.getInputStream(entries[ArchivePaths.normalize(entry.path)] ?: throw ArchiveException(ArchiveFailure.CORRUPT))
             } catch (e: MemoryLimitException) {
                 throw ArchiveException(ArchiveFailure.NOT_ENOUGH_MEMORY)
             }
 
-            override fun storedCrc(path: String): Long? = entries[ArchivePaths.normalize(path)]?.takeIf { it.hasCrc }?.crcValue
+            override fun storedCrc(entry: RawArchiveEntry): Long? = entries[ArchivePaths.normalize(entry.path)]?.takeIf { it.hasCrc }?.crcValue
 
             override fun close() = file.close()
         }
@@ -133,6 +134,7 @@ internal object SevenZFormatHandler : ArchiveFormatHandler {
             }
             for (entry in entries) {
                 val archiveEntry = SevenZArchiveEntry()
+                entry.modifiedMillis?.let { archiveEntry.lastModifiedDate = Date(it) }
                 when (entry) {
                     is WritableArchiveEntry.Folder -> {
                         archiveEntry.name = entry.path.trimEnd('/') + "/"

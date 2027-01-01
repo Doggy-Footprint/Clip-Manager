@@ -2,10 +2,12 @@ package com.doggy.clip_manager.feature.editor.engine
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Build
 import java.io.File
 
 internal data class ProbedTrack(val index: Int, val format: MediaFormat) {
+    val rotation: Int
+        get() = format.intOrZero(MediaFormat.KEY_ROTATION)
+
     fun source(): SourceTrack = SourceTrack(
         mime = format.getString(MediaFormat.KEY_MIME).orEmpty(),
         channels = format.intOrZero(MediaFormat.KEY_CHANNEL_COUNT),
@@ -21,8 +23,7 @@ internal data class ProbeResult(
     val video: ProbedTrack,
     val audio: List<ProbedTrack>,
 ) {
-    fun streamCopy(): StreamCopy =
-        planStreamCopy(path, video.source(), audio.map { it.source() }, Build.VERSION.SDK_INT)
+    fun source(): ReadableSource = ReadableSource(path, video.source(), audio.map { it.source() })
 }
 
 internal data class VideoScan(val frameTimesUs: List<Long>, val keyframesUs: List<Long>) {
@@ -46,6 +47,11 @@ internal fun pickTracks(tracks: List<TrackSummary>): TrackPick {
 
 internal fun MediaFormat.intOrZero(key: String): Int = if (containsKey(key)) getInteger(key) else 0
 
+internal fun shownSize(width: Int, height: Int, rotationDegrees: Int): OutputSize =
+    if (rotationDegrees % HALF_TURN_DEGREES == 0) OutputSize(width, height) else OutputSize(height, width)
+
+private const val HALF_TURN_DEGREES = 180
+
 private val CONFIG_KEYS = listOf("csd-0", "csd-1")
 
 internal object MediaProbe {
@@ -68,13 +74,14 @@ internal object MediaProbe {
                 },
             )
             val videoTrack = pick.videoTrack ?: throw InputNotReadableException("no video track: $path")
-            val videoFormat = formats[videoTrack]
+            val video = ProbedTrack(videoTrack, formats[videoTrack])
+            val shown = shownSize(video.format.getInteger(MediaFormat.KEY_WIDTH), video.format.getInteger(MediaFormat.KEY_HEIGHT), video.rotation)
             return ProbeResult(
                 path = path,
                 durationUs = pick.durationUs,
-                width = videoFormat.getInteger(MediaFormat.KEY_WIDTH),
-                height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT),
-                video = ProbedTrack(videoTrack, videoFormat),
+                width = shown.width,
+                height = shown.height,
+                video = video,
                 audio = pick.audioTracks.map { ProbedTrack(it, formats[it]) },
             )
         } catch (e: InputNotReadableException) {

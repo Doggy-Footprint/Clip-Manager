@@ -20,6 +20,8 @@ import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+internal data class TarPlace(val header: Int, val content: Int?)
+
 internal data class RawArchiveEntry(
     val path: String,
     val isDirectory: Boolean,
@@ -27,20 +29,27 @@ internal data class RawArchiveEntry(
     val symlinkTarget: String? = null,
     val modifiedMillis: Long? = null,
     val crc: Long? = null,
+    val tarPlace: TarPlace? = null,
 )
+
+internal class EntryOrigin(val entry: RawArchiveEntry, val reader: ArchiveEntryReader)
 
 internal sealed interface WritableArchiveEntry {
     val path: String
+    val origin: EntryOrigin?
 
-    data class Folder(override val path: String) : WritableArchiveEntry
+    data class Folder(override val path: String, override val origin: EntryOrigin? = null) : WritableArchiveEntry
 
     class Data(
         override val path: String,
         val size: Long,
         val meter: TransferMeter,
+        override val origin: EntryOrigin? = null,
         val open: () -> InputStream,
     ) : WritableArchiveEntry
 }
+
+internal val WritableArchiveEntry.modifiedMillis: Long? get() = origin?.entry?.modifiedMillis
 
 internal suspend fun WritableArchiveEntry.Data.writeTo(output: OutputStream) {
     meter.startFile(path.substringAfterLast('/'))
@@ -49,9 +58,9 @@ internal suspend fun WritableArchiveEntry.Data.writeTo(output: OutputStream) {
 }
 
 internal interface ArchiveEntryReader : Closeable {
-    fun open(path: String): InputStream
+    fun open(entry: RawArchiveEntry): InputStream
 
-    fun storedCrc(path: String): Long?
+    fun storedCrc(entry: RawArchiveEntry): Long?
 }
 
 internal enum class ArchiveFormat { ZIP, SEVEN_Z, TAR, TAR_GZ, TAR_XZ }
@@ -245,9 +254,9 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
         ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { out ->
             for (entry in entries) {
                 when (entry) {
-                    is WritableArchiveEntry.Folder -> out.putNextEntry(ZipEntry(entry.path.trimEnd('/') + "/"))
+                    is WritableArchiveEntry.Folder -> out.putNextEntry(entry.zipEntry(entry.path.trimEnd('/') + "/"))
                     is WritableArchiveEntry.Data -> {
-                        out.putNextEntry(ZipEntry(entry.path))
+                        out.putNextEntry(entry.zipEntry(entry.path))
                         entry.writeTo(out)
                     }
                 }
@@ -255,6 +264,8 @@ internal object ZipFormatHandler : ArchiveFormatHandler {
             }
         }
     }
+
+    private fun WritableArchiveEntry.zipEntry(name: String) = ZipEntry(name).also { zipped -> modifiedMillis?.let { zipped.time = it } }
 }
 
 private class ZipEntryReader(private val zipFile: ZipFile, private val hasPassword: Boolean) : ArchiveEntryReader {
@@ -266,8 +277,8 @@ private class ZipEntryReader(private val zipFile: ZipFile, private val hasPasswo
         }
     }
 
-    override fun open(path: String): InputStream {
-        val header = header(path)
+    override fun open(entry: RawArchiveEntry): InputStream {
+        val header = header(entry.path)
         if (header.isEncrypted && !hasPassword) throw ArchiveException(ArchiveFailure.PASSWORD_REQUIRED)
         return try {
             zipFile.getInputStream(header)
@@ -276,7 +287,7 @@ private class ZipEntryReader(private val zipFile: ZipFile, private val hasPasswo
         }
     }
 
-    override fun storedCrc(path: String): Long? = header(path).knownCrc
+    override fun storedCrc(entry: RawArchiveEntry): Long? = header(entry.path).knownCrc
 
     override fun close() = zipFile.close()
 

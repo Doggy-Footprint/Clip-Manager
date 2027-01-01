@@ -23,6 +23,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import java.io.File
 import java.util.Optional
 import javax.inject.Inject
 
@@ -66,6 +67,9 @@ internal class VideoViewer @Inject constructor(
                         infoEditor = infoEditor.orElse(null),
                         onStartEdit = videoEditor.rememberStartEditingRange(),
                         onRename = operations::rename,
+                        onSaveScene = { (file, positionMs) ->
+                            startExport(ExportRequest(ExportFormat.JPG, listOf(File(file.path)), positionMs = positionMs))
+                        },
                         onSaveSound = { file, audioStream -> startExport(ExportRequest(ExportFormat.MP3, listOf(file), audioStream)) },
                     ),
                     modifier = modifier,

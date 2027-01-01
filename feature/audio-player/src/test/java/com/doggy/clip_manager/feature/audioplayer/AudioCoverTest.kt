@@ -4,11 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,7 +30,7 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-160dpi")
 class AudioCoverTest {
     @get:Rule
-    val rule = mainThreadComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val lesson = audio("lesson.mp3")
     private val bed = AudioTestBed()

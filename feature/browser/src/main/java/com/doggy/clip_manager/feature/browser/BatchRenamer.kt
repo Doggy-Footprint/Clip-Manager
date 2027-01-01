@@ -130,7 +130,7 @@ internal class BatchRenamer @Inject constructor(
     private fun isMounted(file: File): Boolean = file.startsWith(files.rootDir) || files.removableVolumes.value.holding(file) != null
 
     private suspend fun move(from: String, to: String): NameChange = try {
-        repository.rename(File(from), File(to).name)
+        repository.renameExactly(File(from), File(to).name)
     } catch (e: IOException) {
         failed(e)
     } catch (e: SecurityException) {
