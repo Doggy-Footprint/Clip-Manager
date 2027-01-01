@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
@@ -70,18 +69,29 @@ class BrowserScreenFastScrollTest {
 
     private fun scrollAndStop() {
         composeTestRule.mainClock.autoAdvance = false
-        composeTestRule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) }
-        composeTestRule.mainClock.advanceTimeBy(1_000)
+        composeTestRule.onNode(hasScrollToIndexAction()).performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, -12f)) }
+            advanceEventTime(300)
+            move()
+            up()
+        }
+        composeTestRule.mainClock.advanceTimeBy(200)
+    }
+
+    private fun menuButtons() = composeTestRule.onAllNodes(hasContentDescription(" 메뉴", substring = true))
+
+    private fun menuButtonBesideTheBar(): Int? {
+        val bar = composeTestRule.onNodeWithContentDescription(BAR).assertIsDisplayed().getUnclippedBoundsInRoot()
+        return menuButtons().fetchSemanticsNodes().indices.firstOrNull { index ->
+            menuButtons()[index].getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 in bar.top..bar.bottom }
+        }
     }
 
     private fun openTheMenuBesideTheBar() {
-        val bar = composeTestRule.onNodeWithContentDescription(BAR).assertIsDisplayed().getUnclippedBoundsInRoot()
-        val menus = composeTestRule.onAllNodes(hasContentDescription(" 메뉴", substring = true))
-        val beside = menus.fetchSemanticsNodes().indices.last { index ->
-            menus[index].getUnclippedBoundsInRoot().let { it.top < bar.bottom && it.bottom > bar.top }
-        }
+        val beside = generateSequence { scrollAndStop() }.take(20).firstNotNullOf { menuButtonBesideTheBar() }
 
-        menus[beside].performClick()
+        menuButtons()[beside].performClick()
         composeTestRule.mainClock.advanceTimeBy(500)
 
         composeTestRule.onNodeWithText("정보").assertExists()
@@ -90,7 +100,6 @@ class BrowserScreenFastScrollTest {
     @Test
     fun whileTheBarShows_theMenuButtonBesideItInTheListStillOpens() {
         show()
-        scrollAndStop()
 
         openTheMenuBesideTheBar()
     }
@@ -98,7 +107,6 @@ class BrowserScreenFastScrollTest {
     @Test
     fun whileTheBarShows_theMenuButtonBesideItInTheGridStillOpens() {
         show(EntryLayout.GRID)
-        scrollAndStop()
 
         openTheMenuBesideTheBar()
     }
@@ -106,7 +114,6 @@ class BrowserScreenFastScrollTest {
     @Test
     fun whileTheBarShows_theMenuButtonBesideItInSearchResultsStillOpens() {
         show(search = FolderSearch("f", results = entries, complete = true))
-        scrollAndStop()
 
         openTheMenuBesideTheBar()
     }
