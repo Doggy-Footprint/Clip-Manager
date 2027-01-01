@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Constraints
 import com.doggy.clip_manager.core.data.ListingOptions
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
 import com.doggy.clip_manager.core.designsystem.icon.ClipIcons
+import com.doggy.clip_manager.core.designsystem.R as DesignR
 import com.doggy.clip_manager.core.model.StorageVolume
 import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.SelectionTopBar
@@ -85,7 +86,7 @@ internal fun BrowserHeader(
                         onNavigateUp = onUp,
                     )
                     onUp != null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        IconButton(onClick = onUp) { Icon(ClipIcons.ArrowBack, contentDescription = null) }
+                        IconButton(onClick = onUp) { Icon(ClipIcons.ArrowBack, contentDescription = stringResource(DesignR.string.clip_navigate_up)) }
                     }
                 }
             },
