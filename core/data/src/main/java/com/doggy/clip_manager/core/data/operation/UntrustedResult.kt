@@ -8,4 +8,6 @@ internal inline fun <T> untrustedResult(block: () -> T): Result<T> = try {
     throw e
 } catch (e: Exception) {
     Result.failure(e)
+} catch (e: StackOverflowError) {
+    Result.failure(ArchiveException(ArchiveFailure.CORRUPT))
 }
