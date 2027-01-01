@@ -180,6 +180,24 @@ class OperationViewModelHiddenTransferTest {
     }
 
     @Test
+    fun aRefusedConsent_isStillToldWhenTheRestOfTheDeleteEnds() {
+        Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
+        val uri = TestConsentContentProvider.register("refused", "payload".toByteArray())
+        val photo = source("photo.jpg")
+        viewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "refused.bin"), photo))
+        afterAWhile()
+        trashGoesOn.countDown()
+        awaitRunningMain(TIMEOUT_MS) { viewModel.consentRequest.value != null }
+
+        viewModel.onConsentResult(granted = false)
+        awaitIdle()
+
+        assertFalse(photo.file.exists())
+        assertTrue(TestConsentContentProvider.stillPresent("refused"))
+        assertEquals(TransferStatus.Ended(TransferKind.DELETE, "권한 동의가 거부되었습니다"), watch.status.value)
+    }
+
+    @Test
     fun cancelFromTheWatch_stopsTheTransferAfterTheItemInHand() {
         val (first, second) = listOf(source("first.jpg"), source("second.jpg"))
         viewModel.delete(listOf(first, second))
