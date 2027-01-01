@@ -2,6 +2,7 @@
     <string name="feature_video_player_open_failed">파일을 열 수 없습니다</string>
     <string name="feature_video_player_play">재생</string>
     <string name="feature_video_player_pause">일시정지</string>
+    <string name="feature_video_player_sound_refused">통화 중이거나 다른 앱이 소리를 쓰고 있어 재생하지 않았습니다</string>
     <string name="feature_video_player_rewind">5초 뒤로</string>
     <string name="feature_video_player_forward">5초 앞으로</string>
     <string name="feature_video_player_previous">이전 파일</string>

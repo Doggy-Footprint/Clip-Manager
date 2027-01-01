@@ -145,6 +145,11 @@ private fun PlayerContent(
         Toast.makeText(context, failure.message, Toast.LENGTH_SHORT).show()
         tracks.consumeFileFailure()
     }
+    LaunchedEffect(playback.soundRefused) {
+        if (!playback.soundRefused) return@LaunchedEffect
+        Toast.makeText(context, R.string.feature_video_player_sound_refused, Toast.LENGTH_SHORT).show()
+        playback.consumeSoundRefusal()
+    }
 
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionCount by remember { mutableIntStateOf(0) }
