@@ -41,8 +41,15 @@ internal class PlayerFixture(val recents: RecentPlaybackRepository = TestRecentP
     val settings = PlayerSettingsRepository(InMemoryPreferences())
     val appSettings = TestAppSettingsRepository()
 
-    fun viewModel() =
-        PlayerViewModel(identities, recents, PlaybackSpeedSession(), settings, MergedVideos(groups, fileInfo), appSettings)
+    fun viewModel() = PlayerViewModel(
+        identities,
+        recents,
+        PlaybackSpeedSession(),
+        settings,
+        MergedVideos(groups, fileInfo),
+        appSettings,
+        SoundFocus(ApplicationProvider.getApplicationContext()),
+    )
 
     val library = mutableListOf<File>()
 
