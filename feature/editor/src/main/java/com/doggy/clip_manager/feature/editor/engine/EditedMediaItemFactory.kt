@@ -42,7 +42,7 @@ object EditedMediaItemFactory {
                         .build(),
                 )
                 .build()
-            val videoEffects = buildVideoEffects(spec.effects.frameLayout, sourceWidth, sourceHeight, segment) + overlayFactory.create(segmentOverlays)
+            val videoEffects = buildVideoEffects(spec, sourceWidth, sourceHeight, segment) + overlayFactory.create(segmentOverlays)
             val builder = EditedMediaItem.Builder(mediaItem)
                 .setRemoveAudio(spec.removeAudio)
                 .setEffects(Effects(emptyList(), videoEffects))
@@ -63,17 +63,30 @@ object EditedMediaItemFactory {
     }
 
     private fun buildVideoEffects(
-        frameLayout: FrameLayout,
+        spec: EditSpec,
         sourceWidth: Int,
         sourceHeight: Int,
         segment: EditSegment,
     ): List<Effect> {
-        val effects = buildFrameLayoutEffects(frameLayout, sourceWidth, sourceHeight).toMutableList()
+        val effects = buildFrameEffects(spec, sourceWidth, sourceHeight).toMutableList()
         effects += ScaleAndRotateTransformation.Builder()
             .setScale(if (segment.horizontalFlip) -1f else 1f, if (segment.verticalFlip) -1f else 1f)
             .build()
         return effects
     }
+
+    private fun buildFrameEffects(spec: EditSpec, sourceWidth: Int, sourceHeight: Int): List<Effect> {
+        val turned = shownSize(sourceWidth, sourceHeight, spec.turn.degrees)
+        return buildTurnEffects(spec.turn) + buildFrameLayoutEffects(spec.effects.frameLayout, turned.width, turned.height)
+    }
+
+    private fun buildTurnEffects(turn: QuarterTurn): List<Effect> =
+        if (turn == QuarterTurn.NONE) {
+            emptyList()
+        } else {
+            val counterclockwiseDegrees = -turn.degrees.toFloat()
+            listOf(ScaleAndRotateTransformation.Builder().setRotationDegrees(counterclockwiseDegrees).build())
+        }
 
     private fun buildFrameLayoutEffects(
         frameLayout: FrameLayout,
@@ -160,7 +173,7 @@ object EditedMediaItemFactory {
             audioProcessors += speedChange.first
             videoEffects += speedChange.second
         }
-        videoEffects += buildFrameLayoutEffects(effects.frameLayout, sourceWidth, sourceHeight)
+        videoEffects += buildFrameEffects(spec, sourceWidth, sourceHeight)
         videoEffects += TimeBasedFlip(keepRange, effects.flips, effects.speeds)
         videoEffects += overlayFactory.create(effects.overlays)
 

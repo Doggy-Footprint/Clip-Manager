@@ -27,6 +27,7 @@ internal val LocalSourceCheck = staticCompositionLocalOf<SourceCheck> { ProbedSo
 internal sealed interface CutOutcome {
     data object Reencoded : CutOutcome
     data object ReencodedForEffects : CutOutcome
+    data object ReencodedForTurn : CutOutcome
     data object Checking : CutOutcome
     data class Copied(val extension: String) : CutOutcome
     data class Blocked(val block: CopyBlock) : CutOutcome
@@ -40,9 +41,10 @@ internal fun cutOutcome(spec: EditSpec, source: SourceVerdict?): CutOutcome = wh
     source == UnreadableSource -> CutOutcome.Unreadable
     spec.cutMode == CutMode.PRECISE -> CutOutcome.Reencoded
     EditPlanner.effectiveCutMode(spec.cutMode, spec.effects) == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
-    source is ReadableSource -> when (val copy = source.streamCopy(spec.removeAudio)) {
+    source is ReadableSource -> when (val copy = source.streamCopy(spec.removeAudio, spec.turn)) {
         is StreamCopy.Possible -> CutOutcome.Copied(copy.container.extension)
         is StreamCopy.Blocked -> CutOutcome.Blocked(copy.block)
+        StreamCopy.LosesTurn -> CutOutcome.ReencodedForTurn
     }
     else -> CutOutcome.Checking
 }
@@ -77,6 +79,7 @@ internal fun CutModeSection(
 internal fun outcomeNote(outcome: CutOutcome): String? = when (outcome) {
     CutOutcome.Reencoded, CutOutcome.Checking -> null
     CutOutcome.ReencodedForEffects -> stringResource(R.string.feature_editor_lossless_effects)
+    CutOutcome.ReencodedForTurn -> stringResource(R.string.feature_editor_lossless_turn)
     is CutOutcome.Copied -> stringResource(R.string.feature_editor_lossless_ready, outcome.extension)
     is CutOutcome.Blocked -> losslessBlockedText(outcome.block)
     CutOutcome.Unreadable -> stringResource(R.string.feature_editor_unreadable)

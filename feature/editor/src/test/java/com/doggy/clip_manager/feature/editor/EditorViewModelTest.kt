@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.doggy.clip_manager.feature.editor.engine.CutMode
+import com.doggy.clip_manager.feature.editor.engine.QuarterTurn
 import com.doggy.clip_manager.feature.editor.engine.TextOverlay
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.extension.ClipRange
@@ -45,17 +46,18 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun begin_onAnotherClip_keepsItsSoundAgain() {
+    fun begin_onAnotherClip_keepsItsSoundAndDirectionAgain() {
         val viewModel = EditorViewModel(SavedStateHandle())
         viewModel.begin("/in.mp4", 10 * SEC)
         viewModel.chooseRemoveAudio(true)
+        viewModel.turnRight()
 
         viewModel.begin("/in.mp4", 10 * SEC)
-        val reopened = viewModel.exportSpec()?.removeAudio
+        val reopened = viewModel.exportSpec()
         viewModel.begin("/other.mp4", 10 * SEC)
 
-        assertEquals(true, reopened)
-        assertEquals(false, viewModel.exportSpec()?.removeAudio)
+        assertEquals(true to QuarterTurn.RIGHT, reopened?.let { it.removeAudio to it.turn })
+        assertEquals(false to QuarterTurn.NONE, viewModel.exportSpec()?.let { it.removeAudio to it.turn })
     }
 
     @Test

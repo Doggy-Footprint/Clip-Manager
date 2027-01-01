@@ -110,6 +110,7 @@ internal fun EditorToolPanel(
             )
 
             RemoveAudioRow(source, viewModel.removeAudio, contentColor, viewModel::chooseRemoveAudio)
+            TurnRow(viewModel.turn, contentColor, viewModel::turnRight)
 
             Row(horizontalArrangement = Arrangement.spacedBy(padding), verticalAlignment = Alignment.CenterVertically) {
                 RatioPreset.entries.forEach { preset ->

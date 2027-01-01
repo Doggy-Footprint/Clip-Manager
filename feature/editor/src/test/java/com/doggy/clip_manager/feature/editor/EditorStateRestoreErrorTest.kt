@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import com.doggy.clip_manager.feature.editor.engine.CutMode
 import com.doggy.clip_manager.feature.editor.engine.FrameMode
+import com.doggy.clip_manager.feature.editor.engine.QuarterTurn
 import com.doggy.clip_manager.feature.editor.engine.TimeRange
 import com.doggy.clip_manager.core.model.ImageAsset
 import com.doggy.clip_manager.core.model.ImageSource
@@ -44,6 +45,7 @@ class EditorStateRestoreErrorTest {
         assertTrue(viewModel.flips.isEmpty())
         assertTrue(viewModel.speeds.isEmpty())
         assertFalse(viewModel.removeAudio)
+        assertEquals(QuarterTurn.NONE, viewModel.turn)
         assertEquals(RatioPreset.ORIGINAL, viewModel.ratioPreset)
         assertEquals(FrameMode.CROP, viewModel.frameMode)
         assertNull(viewModel.exportSpec())
@@ -61,6 +63,7 @@ class EditorStateRestoreErrorTest {
         populated.addFlip(horizontal = true, vertical = false)
         populated.addSpeed(1.5f)
         populated.chooseRemoveAudio(true)
+        populated.turnRight()
         populated.addTextOverlay("hello")
         populated.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
         val textId = populated.overlays.value.first().id
@@ -126,6 +129,7 @@ class EditorStateRestoreErrorTest {
             assertOriginalOrDefault("flips", restored.flips, originalFlips, emptyList())
             assertOriginalOrDefault("speeds", restored.speeds, originalSpeeds, emptyList())
             assertOriginalOrDefault("removeAudio", restored.removeAudio, populated.removeAudio, false)
+            assertOriginalOrDefault("turn", restored.turn, populated.turn, QuarterTurn.NONE)
             assertOriginalOrDefault("overlays", restored.overlays.value, originalOverlays, emptyList())
             assertOriginalOrDefault("stowedOverlayIds", restored.stowedOverlayIds, originalStowed, emptySet())
             assertOriginalOrDefault("selectedOverlayId", restored.selectedOverlayId, originalSelectedOverlayId, null)

@@ -1,7 +1,6 @@
 package com.doggy.clip_manager.feature.editor
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.view.Surface
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
@@ -10,7 +9,7 @@ import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.EditedMediaItemSequence
 import com.doggy.clip_manager.feature.editor.engine.EditSpec
 import com.doggy.clip_manager.feature.editor.engine.EditedMediaItemFactory
-import java.io.File
+import com.doggy.clip_manager.feature.editor.engine.MediaProbe
 
 @UnstableApi
 class OverlayPreviewPlayer(private val context: Context) {
@@ -18,15 +17,13 @@ class OverlayPreviewPlayer(private val context: Context) {
 
     fun show(spec: EditSpec, durationUs: Long, surface: Surface, size: Size): Result<Unit> =
         runCatching {
-            val input = File(spec.inputPath)
-            require(input.isFile) { "input does not exist: ${spec.inputPath}" }
-            val (sourceWidth, sourceHeight) = probeSize(spec.inputPath)
+            val source = MediaProbe.probe(spec.inputPath)
             val items = EditedMediaItemFactory.buildPreview(
                 context = context,
                 spec = spec,
                 durationUs = durationUs,
-                sourceWidth = sourceWidth,
-                sourceHeight = sourceHeight,
+                sourceWidth = source.width,
+                sourceHeight = source.height,
             )
             release()
             val composition = Composition.Builder(listOf(EditedMediaItemSequence.Builder(items).build())).build()
@@ -43,17 +40,5 @@ class OverlayPreviewPlayer(private val context: Context) {
     fun release() {
         player?.release()
         player = null
-    }
-
-    private fun probeSize(inputPath: String): Pair<Int, Int> {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(inputPath)
-            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            return width to height
-        } finally {
-            retriever.release()
-        }
     }
 }
