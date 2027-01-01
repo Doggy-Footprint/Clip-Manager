@@ -19,8 +19,10 @@ class SharedFilesProvider : ContentProvider() {
     companion object {
         const val AUTHORITY = "com.example.chat.files"
         private val shared = ConcurrentHashMap<String, Shared>()
+        private val opened = CopyOnWriteArrayList<String>()
         private val named = CopyOnWriteArrayList<String>()
 
+        val filesOpened: List<String> get() = opened
         val namesRead: List<String> get() = named
 
         fun share(
@@ -43,6 +45,7 @@ class SharedFilesProvider : ContentProvider() {
 
         fun revokeAll() {
             shared.clear()
+            opened.clear()
             named.clear()
         }
     }
@@ -67,6 +70,7 @@ class SharedFilesProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val file = uri.lastPathSegment?.let(shared::get) ?: throw FileNotFoundException("no such attachment: $uri")
+        opened += file.name
         file.opensAfter.await()
         return ParcelFileDescriptor.open(file.file, ParcelFileDescriptor.MODE_READ_ONLY)
     }

@@ -52,6 +52,7 @@ class IncomingViewModelTest {
         val opened = mutableListOf<Incoming>()
         scope.launch { incoming.routes.collect { opened += it } }
         incoming.receive(view(late))
+        awaitRunningMain(TIMEOUT_MS) { "late.txt" in SharedFilesProvider.filesOpened }
         incoming.receive(view(newer))
         awaitRunningMain(TIMEOUT_MS) { opened.isNotEmpty() }
 
