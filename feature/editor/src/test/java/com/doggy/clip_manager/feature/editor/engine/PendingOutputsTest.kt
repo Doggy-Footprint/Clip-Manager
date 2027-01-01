@@ -29,7 +29,7 @@ class PendingOutputsTest {
     fun workThatThrows_leavesNothingBehind() {
         assertThrows(IOException::class.java) {
             runBlocking {
-                PendingOutputs.use(context, folder.root) { pending ->
+                PendingOutputs.use(context, folder.root) { pending, _ ->
                     pending.writeText("half")
                     throw IOException("disk went away")
                 }
@@ -50,6 +50,17 @@ class PendingOutputsTest {
     }
 
     @Test
+    fun theWorkFolderOfAKilledApp_isDeletedOnTheNextStartAndTheRestOfTheCacheStays() {
+        val leftover = File(context.cacheDir, "editor_job_0a1b2c3d-0000-4000-8000-00000000abcd").apply { mkdirs() }
+        leftover.resolve("segment_0.mp4").writeText("half")
+        val other = File(context.cacheDir, "thumbnail").apply { writeText("other") }
+
+        PendingOutputs.discardLeftovers(context)
+
+        assertEquals(false to true, leftover.exists() to other.exists())
+    }
+
+    @Test
     fun aRecordThatNamesAnotherFile_neverDeletesIt() {
         recordFromAKilledApp(folder.newFile("clip.mp4"))
 
@@ -60,7 +71,7 @@ class PendingOutputsTest {
 
     @Test
     fun aFileThatIsBeingWritten_survivesTheCleanup() = runBlocking {
-        PendingOutputs.use(context, folder.root) { pending ->
+        PendingOutputs.use(context, folder.root) { pending, _ ->
             pending.writeText("half")
             PendingOutputs.discardLeftovers(context)
             assertEquals("half", pending.readText())
