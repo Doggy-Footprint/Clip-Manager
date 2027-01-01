@@ -34,6 +34,7 @@ internal fun AudioPlayerScreen(
     val metadata = now?.metadata ?: MediaMetadata.EMPTY
     val artwork = rememberEmbeddedArtwork(metadata)
     val positionMs by playback.positionMs.collectAsStateWithLifecycle(0L)
+    val sleep by playback.sleepTimer.sleep.collectAsStateWithLifecycle()
     val coverPicker = rememberCoverPicker(covers)
     val floatingToggle = rememberFloatingToggle(floating)
     var bookmarksOpen by rememberSaveable { mutableStateOf(false) }
@@ -61,6 +62,7 @@ internal fun AudioPlayerScreen(
                 canEditInfo = infoEditor != null && path != null,
                 subtitles = now?.voice?.subtitles.orEmpty(),
                 subtitle = now?.voice?.subtitle,
+                sleep = now?.let { SleepTools(sleep, trackLeftMs(it.playback, positionMs, it.speed)) },
             ),
             lines = now?.voice?.lines.orEmpty(),
             lineIndex = now?.lineIndex ?: -1,
@@ -76,6 +78,11 @@ internal fun AudioPlayerScreen(
             onToggleFloating = floatingToggle.onToggle,
             onEditInfo = { editedPath = path },
             onChooseSubtitle = playback::chooseSubtitle,
+            sleep = SleepActions(
+                onStartIn = playback.sleepTimer::startIn,
+                onStartAtTheEndOfTheTrack = playback.sleepTimer::startAtTheEndOfTheTrack,
+                onCancel = playback.sleepTimer::cancel,
+            ),
         ),
         modifier = modifier,
     )

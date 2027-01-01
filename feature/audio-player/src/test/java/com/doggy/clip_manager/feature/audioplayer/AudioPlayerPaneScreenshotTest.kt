@@ -84,6 +84,12 @@ class AudioPlayerPaneScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h740dp-420dpi")
+    fun phone_aRunningSleepTimer_showsTheTimeLeft() {
+        capture("phone_sleepTimer", tagged.copy(tools = tools.copy(sleep = SleepTools(Sleep.In(1_785_000), trackLeftMs = null))))
+    }
+
+    @Test
     @Config(qualifiers = "w891dp-h411dp-420dpi")
     fun phoneLandscape_artworkShrinksToFit() {
         capture("S3_phoneLandscape_artworkShrinks", tagged.copy(playback = PlaybackState.Playing(185_000)))
