@@ -77,7 +77,7 @@ CONF
     printf '%s\n%s\n' "$TEST_PASSWORD" "$TEST_PASSWORD" |
         pdbedit --configfile="$home/smb.conf" --create --password-from-stdin --user="$OWNER" >/dev/null ||
         fail "the $name server did not take the made-up account"
-    smbd --foreground --no-process-group --configfile="$home/smb.conf" >"$home/console.log" 2>&1 &
+    smbd --foreground --configfile="$home/smb.conf" >"$home/console.log" 2>&1 &
     SERVERS+=("$!")
     wait_for_server "$name" "$port" "$!"
     echo "$name.port=$port" >> "$WORK/servers.properties"
@@ -106,8 +106,25 @@ show_logs() {
 start_server signed off
 start_server sealed required
 
+count_tests() {
+    python3 -I - "$1" <<'PY'
+import glob
+import sys
+import xml.etree.ElementTree as tree
+
+suites = [tree.parse(path).getroot() for path in glob.glob(sys.argv[1] + "/TEST-*SambaTest.xml")]
+skipped = sum(int(suite.get("skipped")) for suite in suites)
+ran = sum(int(suite.get("tests")) for suite in suites) - skipped
+print(f"Samba tests: {ran} ran, {skipped} skipped")
+sys.exit(0 if ran else 1)
+PY
+}
+
 cd "$REPO_ROOT"
+RESULTS="feature/network/build/test-results/testDebugUnitTest"
+rm -f "$RESULTS"/TEST-*SambaTest.xml
 if ! ./gradlew :feature:network:testDebugUnitTest "-Pclip.samba=$WORK/servers.properties"; then
     show_logs
     fail "the SMB tests against Samba failed"
 fi
+count_tests "$RESULTS" || fail "no test ran against Samba"
