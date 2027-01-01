@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

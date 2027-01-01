@@ -48,6 +48,7 @@ internal data class TrackTools(
     val canEditInfo: Boolean = false,
     val subtitles: List<Subtitle> = emptyList(),
     val subtitle: Subtitle? = null,
+    val sleep: SleepTools? = null,
 )
 
 internal data class TrackToolActions(
@@ -59,6 +60,7 @@ internal data class TrackToolActions(
     val onToggleFloating: () -> Unit = {},
     val onEditInfo: () -> Unit = {},
     val onChooseSubtitle: (Subtitle) -> Unit = {},
+    val sleep: SleepActions = SleepActions(),
 )
 
 @Composable
@@ -81,6 +83,7 @@ internal fun TrackToolRow(speed: Float, onSetSpeed: (Float) -> Unit, tools: Trac
                 Icon(ClipIcons.Edit, contentDescription = stringResource(R.string.feature_audio_player_edit_info))
             }
         }
+        if (tools.sleep != null) SleepButton(tools.sleep, actions.sleep)
     }
 }
 

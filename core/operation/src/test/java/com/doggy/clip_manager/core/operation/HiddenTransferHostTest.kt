@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +28,7 @@ import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
 import com.doggy.clip_manager.core.model.FileOperationSource
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import com.doggy.clip_manager.core.testing.compose.waitRunningMain
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
