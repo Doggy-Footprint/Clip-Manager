@@ -133,4 +133,33 @@ class FileOperationRepositoryArchiveStreamingTest {
         assertTrue("the paste must stop when cancelled", cancelled)
         assertArrayEquals(bytes, source.readBytes())
     }
+
+    @Test
+    fun moveFolderIntoArchive_aFileThatArrivesOrGrowsMeanwhile_staysAtTheSource() = runTest {
+        val archive = ArchiveFixtures.buildZip(tempFolder.newFile("box.zip"), mapOf("keep.bin" to payload(64)))
+        val folder = tempFolder.newFolder("camera")
+        listOf("1.jpg", "2.jpg").forEach { File(folder, it).writeText("taken before") }
+        val grown = mutableListOf<String>()
+        val meter = TransferMeter { progress ->
+            if (progress.filesDone == 1 && grown.isEmpty()) {
+                File(folder, "3.jpg").writeText("taken during the move")
+                grown += checkNotNull(progress.currentName)
+                File(folder, grown.single()).appendText(" and edited")
+            }
+        }
+
+        val outcome = repository.copyOrMove(
+            listOf(FileOperationSource.Local(folder)),
+            OperationDestination.ArchiveDirectory(archive, ""),
+            move = true,
+            meter = meter,
+        ).single()
+
+        assertEquals(
+            mapOf("3.jpg" to "taken during the move", grown.single() to "taken before and edited"),
+            folder.listFiles().orEmpty().associate { it.name to it.readText() },
+        )
+        assertEquals(setOf("camera/1.jpg", "camera/2.jpg"), archives.list(archive, "camera").entries.map { it.path }.toSet())
+        assertEquals("복사했지만 원래 위치에 남은 파일이 있습니다", outcome.error)
+    }
 }
