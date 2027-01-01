@@ -32,4 +32,6 @@
     <dimen name="feature_browser_batch_row_padding">6dp</dimen>
     <dimen name="feature_browser_row_min_width">304dp</dimen>
     <dimen name="feature_browser_mark_padding">4dp</dimen>
+    <dimen name="feature_browser_filter_divider_height">24dp</dimen>
+    <dimen name="feature_browser_filter_min_window_height_with_keyboard">480dp</dimen>
 </resources>

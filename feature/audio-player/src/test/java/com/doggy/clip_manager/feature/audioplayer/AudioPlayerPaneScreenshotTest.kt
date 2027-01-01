@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaMetadata
 import com.doggy.clip_manager.core.designsystem.theme.ClipTheme
@@ -36,6 +37,20 @@ class AudioPlayerPaneScreenshotTest {
     @get:Rule
     val rule = mainThreadComposeRule()
 
+    private val lesson = NowPlaying(
+        queue = listOf(audio("lesson.mp3")),
+        current = audio("lesson.mp3"),
+        fingerprint = "fp",
+        playback = PlaybackState.Playing(185_000),
+        canPrevious = false,
+        canNext = true,
+        repeat = RepeatMode.OFF,
+        shuffle = false,
+        speed = 1f,
+        metadata = MediaMetadata.EMPTY,
+        subtitleLine = "안녕하세요, 오늘은 두 줄이 넘어갈 만큼 긴 자막이 나옵니다",
+        details = TrackDetails(),
+    )
     private val tools = TrackTools(canKeepInfo = true, floating = false, canEditInfo = true)
     private val tagged = pausedPane.copy(
         tags = AudioTags(title = "Orange Tone", artist = "Clip Manager", album = "Fixtures"),
@@ -118,34 +133,26 @@ class AudioPlayerPaneScreenshotTest {
         captureCard("floatingCard_dark", dark = true) { FloatingCard() }
     }
 
+    @Test
+    fun wideMiniBar_addsPreviousAndNext() {
+        captureCard("wideMiniBar") { MiniBars("아주 긴 제목이 붙어서 한 줄에는 도저히 다 들어가지 않는 트랙", width = 440.dp, skips = true) }
+    }
+
     @Composable
-    private fun MiniBars() {
+    private fun MiniBars(title: String = "Orange Tone, the long version", width: Dp = 272.dp, skips: Boolean = false) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.padding(16.dp).width(272.dp).height(56.dp),
+            modifier = Modifier.padding(16.dp).width(width).height(56.dp),
         ) {
-            MiniPlayerBar("Orange Tone, the long version", PlaybackState.Playing(185_000), onReturn = {}, onToggle = {}, onClose = {})
+            val titled = lesson.copy(metadata = MediaMetadata.Builder().setTitle(title).build())
+            MiniPlayerBar(titled, RecordingControls(), skips, onReturn = {}, onClose = {})
         }
     }
 
     @Composable
     private fun FloatingCard() {
-        val now = NowPlaying(
-            queue = listOf(audio("lesson.mp3")),
-            current = audio("lesson.mp3"),
-            fingerprint = "fp",
-            playback = PlaybackState.Playing(185_000),
-            canPrevious = false,
-            canNext = true,
-            repeat = RepeatMode.OFF,
-            shuffle = false,
-            speed = 1f,
-            metadata = MediaMetadata.EMPTY,
-            subtitleLine = "안녕하세요, 오늘은 두 줄이 넘어갈 만큼 긴 자막이 나옵니다",
-            details = TrackDetails(),
-        )
-        Box(Modifier.padding(16.dp)) { FloatingPlayerCard(now, RecordingControls(), onOpenApp = {}, onTurnOff = {}) }
+        Box(Modifier.padding(16.dp)) { FloatingPlayerCard(lesson, RecordingControls(), onOpenApp = {}, onTurnOff = {}) }
     }
 
     private fun capture(name: String, state: AudioPaneState, dark: Boolean = false) {

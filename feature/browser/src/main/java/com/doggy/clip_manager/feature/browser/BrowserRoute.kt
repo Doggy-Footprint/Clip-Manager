@@ -174,6 +174,7 @@ fun BrowserScreenRoute(
             onRevealed = { reveal = emptySet() },
             search = search,
             onSearchChange = viewModel::setSearch,
+            onSearchFiltersChange = viewModel::setSearchFilters,
             onPlaceClick = viewModel::goTo,
             scrollMemory = viewModel.scrollMemory,
             nameRequests = viewModel.nameRequests,

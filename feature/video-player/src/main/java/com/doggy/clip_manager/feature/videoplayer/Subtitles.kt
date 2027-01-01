@@ -17,7 +17,8 @@ private val LEGACY_KOREAN_CHARSETS = listOf("x-windows-949", "MS949", "EUC-KR")
 private val TIMING = Regex("""^(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{1,2}):(\d{1,2})[,.](\d{1,3})""")
 private val INDEX = Regex("""^\d+$""")
 private val MARKUP = Regex("""<[^>]*>|\{\\[^}]*\}""")
-private val ENTITY = Regex("""&([A-Za-z]+);""")
+private val ENTITY = Regex("""&(?:([A-Za-z]+)|#(\d+)|#[xX]([0-9A-Fa-f]+));""")
+private val SURROGATES = Character.MIN_SURROGATE.code..Character.MAX_SURROGATE.code
 private val NAMED_ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "nbsp" to " ", "quot" to "\"", "apos" to "'", "lrm" to "", "rlm" to "")
 
 internal data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)
@@ -164,4 +165,15 @@ internal fun MatchResult.millis(first: Int): Long {
     return ((h.ifEmpty { "0" }.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1_000 + fraction.padEnd(3, '0').toLong()
 }
 
-internal fun decodeEntities(text: String): String = ENTITY.replace(text) { NAMED_ENTITIES[it.groupValues[1].lowercase()] ?: it.value }
+internal fun decodeEntities(text: String): String = ENTITY.replace(text) { entity ->
+    val (name, decimal, hex) = entity.destructured
+    when {
+        decimal.isNotEmpty() -> decimal.toIntOrNull()?.let(::characterOf)
+        hex.isNotEmpty() -> hex.toIntOrNull(16)?.let(::characterOf)
+        else -> NAMED_ENTITIES[name.lowercase()]
+    } ?: entity.value
+}
+
+private fun characterOf(codePoint: Int): String? = codePoint
+    .takeIf { it in 1..Character.MAX_CODE_POINT && it !in SURROGATES }
+    ?.let { String(Character.toChars(it)) }

@@ -86,6 +86,21 @@ class BrowserViewModelRestoreTest {
     }
 
     @Test
+    fun restore_bringsBackTheSearchFilters() = runTest {
+        val filters = SearchFilters(setOf(EntryType.VIDEO, EntryType.COMIC), ModifiedWithin.WEEK, MinSize.MB_100)
+        val saved = SavedStateHandle()
+        val before = browse(saved)
+        before.setSearch("")
+        before.setSearchFilters(filters)
+
+        val after = browse(afterProcessDeath(saved))
+
+        val search = after.search.first { it != null }
+        assertEquals("", search?.query)
+        assertEquals(filters, search?.filters)
+    }
+
+    @Test
     fun restore_aFolderThatIsGoneStartsAtTheRootWithNoSearch() = runTest {
         val saved = SavedStateHandle()
         val before = browse(saved)

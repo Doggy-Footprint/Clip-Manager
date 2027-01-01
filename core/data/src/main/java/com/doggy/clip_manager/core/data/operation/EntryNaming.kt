@@ -40,8 +40,9 @@ internal sealed interface ParsedName {
     data class Invalid(val reason: InvalidNameReason) : ParsedName
 }
 
-internal fun parseEntryName(raw: String): ParsedName {
-    val name = raw.trim()
+internal fun parseEntryName(raw: String): ParsedName = parseExactName(raw.trim())
+
+internal fun parseExactName(name: String): ParsedName {
     val reason = when {
         name.isEmpty() -> InvalidNameReason.EMPTY
         name == "." || name == ".." -> InvalidNameReason.RESERVED

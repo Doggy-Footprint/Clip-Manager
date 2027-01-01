@@ -51,6 +51,7 @@ internal fun QuickMenuSheet(
     onAudioTrackChange: (streamIndex: Int) -> Unit,
     onSubtitleChange: (SubtitleChoice) -> Unit,
     onSubtitleOffsetChange: (offsetMs: Long) -> Unit,
+    onSubtitleLookChange: (SubtitleLook.() -> SubtitleLook) -> Unit,
     onOpenSubtitleFile: () -> Unit,
     onAspectModeChange: (AspectMode) -> Unit,
     onSpeedChange: (Float) -> Unit,
@@ -65,9 +66,10 @@ internal fun QuickMenuSheet(
             fileActions?.let { FileActionsRow(it, onDismiss) }
             FileMenuRows(fileMenu, uiState.groupPlace, onOpenAbRepeat, onDismiss)
             SectionTitle(R.string.feature_video_player_speed_title)
-            SpeedChoices(uiState.speed, onSpeedChange)
+            ChoiceChips(PLAYBACK_SPEEDS, uiState.speed, label = { speedLabel(it) }, onSelect = onSpeedChange)
             AudioTrackSection(uiState.tracks, onAudioTrackChange)
             SubtitleSection(uiState.tracks, onSubtitleChange, onSubtitleOffsetChange, onOpenSubtitleFile)
+            if (uiState.tracks.subtitle != SubtitleChoice.Off) SubtitleLookSection(uiState.subtitleLook, onSubtitleLookChange)
             SectionTitle(R.string.feature_video_player_repeat_title)
             Column(Modifier.selectableGroup()) {
                 RepeatMode.entries.forEach { mode ->
@@ -159,14 +161,25 @@ internal fun ChoiceRow(title: String, summary: String?, selected: Boolean, enabl
 }
 
 @Composable
-private fun SpeedChoices(current: Float, onSpeedChange: (Float) -> Unit) {
+internal fun <T> ChoiceChips(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    leadingIcon: (@Composable (T) -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
     val padding = dimensionResource(R.dimen.feature_video_player_quick_menu_padding)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(padding / 2),
         modifier = Modifier.fillMaxWidth().padding(horizontal = padding).selectableGroup(),
     ) {
-        PLAYBACK_SPEEDS.forEach { speed ->
-            FilterChip(selected = speed == current, onClick = { onSpeedChange(speed) }, label = { Text(speedLabel(speed)) })
+        options.forEach { option ->
+            FilterChip(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                label = { Text(label(option)) },
+                leadingIcon = if (leadingIcon == null) null else ({ leadingIcon(option) }),
+            )
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -44,7 +45,8 @@ import com.doggy.clip_manager.core.model.ViewerKind
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-private val BAR_MAX_WIDTH = 360.dp
+private val BAR_MAX_WIDTH = 440.dp
+private val BAR_WIDTH_WITH_SKIPS = 360.dp
 private val BAR_HEIGHT = 56.dp
 private val RAIL_CLEARANCE = 80.dp
 private val EDGE = 8.dp
@@ -59,12 +61,12 @@ internal class MiniPlayer @Inject constructor(private val playback: AudioPlaybac
         val now by playback.state.collectAsStateWithLifecycle()
         val screenOpen by playback.screenOpen.collectAsStateWithLifecycle()
         val minimized = now?.takeUnless { screenOpen || navigator.isFullscreen } ?: return
-        MovableBar {
+        MovableBar { width ->
             MiniPlayerBar(
-                title = minimized.title,
-                playback = minimized.playback,
+                now = minimized,
+                controls = playback,
+                skips = width >= BAR_WIDTH_WITH_SKIPS,
                 onReturn = { navigator.open(minimized.current, minimized.queue) },
-                onToggle = playback::toggle,
                 onClose = playback::close,
             )
         }
@@ -87,7 +89,7 @@ private fun PauseWhenAVideoOpens(playback: AudioPlayback, navigator: ExtensionNa
 }
 
 @Composable
-private fun MovableBar(bar: @Composable () -> Unit) {
+private fun MovableBar(bar: @Composable (width: Dp) -> Unit) {
     var movedX by rememberSaveable { mutableFloatStateOf(0f) }
     var movedY by rememberSaveable { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(EDGE)) {
@@ -116,13 +118,12 @@ private fun MovableBar(bar: @Composable () -> Unit) {
                         movedY = (movedY.coerceIn(-roomUp, roomDown) + amount.y).coerceIn(-roomUp, roomDown)
                     }
                 },
-            content = bar,
-        )
+        ) { bar(width) }
     }
 }
 
 @Composable
-internal fun MiniPlayerBar(title: String, playback: PlaybackState, onReturn: () -> Unit, onToggle: () -> Unit, onClose: () -> Unit) {
+internal fun MiniPlayerBar(now: NowPlaying, controls: AudioControls, skips: Boolean, onReturn: () -> Unit, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -134,14 +135,16 @@ internal fun MiniPlayerBar(title: String, playback: PlaybackState, onReturn: () 
         ) {
             Icon(ClipIcons.Audio, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                title,
+                now.title,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
-        IconButton(onClick = onToggle, enabled = playback is PlaybackState.Loaded) { PlayPauseIcon(playback) }
+        if (skips) SkipButton(SkipTo.PREVIOUS, now.canPrevious, controls::previous)
+        IconButton(onClick = controls::toggle, enabled = now.playback is PlaybackState.Loaded) { PlayPauseIcon(now.playback) }
+        if (skips) SkipButton(SkipTo.NEXT, now.canNext, controls::next)
         IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.feature_audio_player_close)) }
     }
 }
