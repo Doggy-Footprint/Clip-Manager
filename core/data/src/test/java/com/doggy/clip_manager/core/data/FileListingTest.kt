@@ -4,7 +4,6 @@ import com.doggy.clip_manager.core.model.ChildCount
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -120,18 +119,11 @@ class FileListingTest {
 
     @Test
     fun list_unreadableDirectoryReturnsEmptyListWithoutThrowing() {
-        val dir = tempFolder.newFolder("unreadable")
-        File(dir, "child.txt").createNewFile()
-        val madeUnreadable = dir.setReadable(false, false)
-        try {
-            Assume.assumeTrue(madeUnreadable)
-            Assume.assumeTrue(dir.listFiles() == null)
-
-            val entries = FileListing.list(dir)
-
-            assertTrue(entries.isEmpty())
-        } finally {
-            dir.setReadable(true, false)
+        val folder = tempFolder.newFolder("unreadable")
+        val unreadable = object : File(folder.path) {
+            override fun listFiles(): Array<File>? = null
         }
+
+        assertTrue(FileListing.list(unreadable).isEmpty())
     }
 }
