@@ -188,7 +188,7 @@ class TrashRepository @Inject constructor(
     }
 
     suspend fun deleteForever(ids: Set<String>): Result<Int> = editLedger {
-        val results = takeOut(ids, DELETE_FAILED) { payload, _ -> if (!payload.deleteRecursively()) throw UserFacingException(DELETE_FAILED) }
+        val results = removeForever(ids)
         val deleted = results.count { it.isSuccess }
         val failure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
         if (deleted == 0 && failure != null) Result.failure(failure) else Result.success(deleted)
@@ -238,13 +238,20 @@ class TrashRepository @Inject constructor(
             .first { !File(destDir, it).exists() }
     }
 
-    suspend fun empty(): Result<Unit> = editLedger {
+    private fun removeForever(ids: Set<String>): List<Result<Unit>> =
+        takeOut(ids, DELETE_FAILED) { payload, _ -> if (!payload.deleteRecursively()) throw UserFacingException(DELETE_FAILED) }
+
+    suspend fun empty(listed: Set<String>): Result<Unit> = editLedger {
         runCatching {
-            trashDirs().filter { it.isDirectory }.forEach { trashDir ->
-                trashDir.listFiles()?.forEach { file -> if (file != metadataFileOf(trashDir)) file.deleteRecursively() }
-                writeMetadata(trashDir, emptyList())
-            }
+            val trashDirs = trashDirs().filter { it.isDirectory }
+            val listsEverything = trashDirs.flatMap(::readLedger).all { it.id in listed }
+            if (listsEverything) trashDirs.forEach(::wipe) else removeForever(listed).forEach { it.getOrThrow() }
         }.withUserMessage(EMPTY_FAILED)
+    }
+
+    private fun wipe(trashDir: File) {
+        trashDir.listFiles()?.forEach { file -> if (file != metadataFileOf(trashDir)) file.deleteRecursively() }
+        writeMetadata(trashDir, emptyList())
     }
 
     suspend fun expire(): Int = editLedger { expireLocked(clock()) }

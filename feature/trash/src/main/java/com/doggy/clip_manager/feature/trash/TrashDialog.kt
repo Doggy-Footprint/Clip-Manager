@@ -116,7 +116,7 @@ internal fun TrashDialog(
     onChoose: (Set<String>) -> Unit,
     onRestore: (List<String>) -> Unit,
     onDeleteForever: (List<String>) -> Unit,
-    onEmpty: () -> Unit,
+    onEmpty: (List<String>) -> Unit,
     onDismiss: () -> Unit,
     now: Long = System.currentTimeMillis(),
 ) {
@@ -141,7 +141,7 @@ internal fun TrashDialog(
             enabled = !busy,
             onConfirm = {
                 choose(emptySet())
-                if (everything) onEmpty() else onDeleteForever(chosenIds)
+                if (everything) onEmpty(entries.map { it.id }) else onDeleteForever(chosenIds)
             },
             onDismiss = { confirming = null },
         )

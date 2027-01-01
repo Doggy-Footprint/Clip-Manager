@@ -250,6 +250,7 @@ class OperationViewModel @Inject constructor(
             if (!paused && !trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell || work.leftItsScreen)
             selection.drop(sources.take(done))
             filesChanged()
+            if (trash.shown.value) viewModelScope.launch { trash.reload() }
             if (paused) work.waitForAnAnswer() else work.end()
         }
     }
@@ -272,8 +273,10 @@ class OperationViewModel @Inject constructor(
 
     internal fun takeShellUndo() = trashUndo.takeFromShell()
 
-    suspend fun rename(file: File, newName: String): NameChange =
-        fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) filesChanged() }
+    suspend fun rename(file: File, newName: String): NameChange {
+        if (work.running) return NameChange.Busy
+        return fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) filesChanged() }
+    }
 
     suspend fun createFolder(parent: File, name: String): NameChange =
         fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) filesChanged() }
@@ -368,9 +371,9 @@ class OperationViewModel @Inject constructor(
         launchWork(TransferKind.DELETE_FOREVER) { trash.deleteForever(ids)?.let { tell(it, inShell = true) } }
     }
 
-    fun emptyTrash() {
+    fun emptyTrash(listed: List<String>) {
         if (refusedWhileBusy(inShell = true)) return
-        launchWork(TransferKind.EMPTY_TRASH) { trash.empty()?.let { tell(it, inShell = true) } }
+        launchWork(TransferKind.EMPTY_TRASH) { trash.empty(listed)?.let { tell(it, inShell = true) } }
     }
 
     fun consumeMessage() = messages.consume()

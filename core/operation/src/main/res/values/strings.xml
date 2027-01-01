@@ -1,4 +1,5 @@
 <resources>
+    <string name="core_operation_name_busy">다른 작업이 끝난 뒤에 다시 하세요</string>
     <string name="core_operation_name_taken">같은 이름의 항목이 이미 있습니다</string>
     <string name="core_operation_name_empty">이름을 입력하세요</string>
     <string name="core_operation_name_reserved">이 이름은 쓸 수 없습니다</string>

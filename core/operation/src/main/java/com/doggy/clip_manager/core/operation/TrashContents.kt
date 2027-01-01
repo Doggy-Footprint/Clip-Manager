@@ -60,8 +60,8 @@ internal class TrashContents(
         return "${left}개를 완전히 삭제하지 못했습니다".takeIf { left > 0 }
     }
 
-    suspend fun empty(): String? {
-        val failure = repository.empty().exceptionOrNull()
+    suspend fun empty(listed: List<String>): String? {
+        val failure = repository.empty(listed.toSet()).exceptionOrNull()
         reload()
         return failure?.let { it.message ?: "휴지통 비우기 실패" }
     }

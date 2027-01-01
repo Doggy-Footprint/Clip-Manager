@@ -81,7 +81,7 @@ class TrashRepositoryVolumeTest {
         assertEquals("card", File(File(card, ".clip_trash"), payloadsIn(card).single()).readText())
         assertEquals(setOf("note.txt", "song.mp3"), repository.list().map { it.name }.toSet())
 
-        assertTrue(repository.empty().isSuccess)
+        assertTrue(repository.empty(repository.list().map { it.id }.toSet()).isSuccess)
 
         assertTrue(repository.list().isEmpty())
         assertEquals(emptyList<String>(), payloadsIn(card))
