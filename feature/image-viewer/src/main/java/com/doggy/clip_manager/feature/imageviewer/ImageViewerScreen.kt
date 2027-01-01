@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -17,9 +18,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -60,6 +63,8 @@ internal fun ImageViewerScreen(
     var infoShown by remember { mutableStateOf(false) }
     var editing by rememberSaveable(request) { mutableStateOf(false) }
     var turns by remember(request) { mutableIntStateOf(0) }
+    var slideshow by rememberSaveable { mutableStateOf(false) }
+    val stopSlideshow = { slideshow = false }
     val actions = @Composable {
         latest?.stored?.let { stored ->
             FavoriteToggle(stored.info.favorite, enabled = onScreen != null, onToggle = { onScreen?.let(viewModel::toggleFavorite) })
@@ -72,8 +77,28 @@ internal fun ImageViewerScreen(
         IconButton(onClick = { turns++ }) {
             Icon(Icons.Outlined.Rotate90DegreesCw, contentDescription = stringResource(R.string.feature_image_viewer_rotate))
         }
+        if (queue.pages.size > 1) {
+            IconButton(
+                onClick = {
+                    if (queue.index == queue.pages.lastIndex) navigator.openAdjacent(request, -queue.index)
+                    slideshow = true
+                },
+            ) {
+                Icon(Icons.Outlined.Slideshow, contentDescription = stringResource(R.string.feature_image_viewer_slideshow))
+            }
+        }
         IconButton(onClick = { infoShown = true }) {
             Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.feature_image_viewer_info))
+        }
+    }
+    val pictures = rememberMovable {
+        ImagePager(
+            queue,
+            onSettled = { page -> navigator.openAdjacent(request, page - queue.index) },
+            slideshow = slideshow,
+            onSlideshowEnd = stopSlideshow,
+        ) { page, isCurrent ->
+            ImagePage(shown, page, isCurrent, turns = if (page == request) turns else 0)
         }
     }
     val backgroundColor = background.color()
@@ -82,23 +107,29 @@ internal fun ImageViewerScreen(
             val besideTitle = maxWidth >= dimensionResource(R.dimen.feature_image_viewer_actions_beside_title_min_width)
             ViewerFrame(
                 ViewerState.Ready(queue),
-                onClose = navigator::closeOverlay,
+                onClose = if (slideshow) stopSlideshow else navigator::closeOverlay,
                 title = latest?.title.orEmpty(),
+                immersive = slideshow,
                 actions = { if (besideTitle) actions() },
-            ) { pages ->
+            ) {
                 Column {
                     Box(Modifier.weight(1f)) {
-                        ImagePager(pages, onSettled = { page -> navigator.openAdjacent(request, page - pages.index) }) { page, isCurrent ->
-                            ImagePage(shown, page, isCurrent, turns = if (page == request) turns else 0)
-                        }
+                        pictures()
+                        if (slideshow) SlideshowCover(onStop = stopSlideshow)
                     }
-                    if (!besideTitle) Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { actions() }
+                    if (!besideTitle && !slideshow) Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { actions() }
                 }
             }
         }
     }
     if (infoShown) ImageInfoDialog(shown, request, onDismiss = { infoShown = false })
     if (editing && editor != null && onScreen != null) editor.Content(onScreen.path, MediaKind.IMAGE, onDismiss = { editing = false })
+}
+
+@Composable
+private fun rememberMovable(content: @Composable () -> Unit): @Composable () -> Unit {
+    val latest by rememberUpdatedState(content)
+    return remember { movableContentOf { latest() } }
 }
 
 @Composable

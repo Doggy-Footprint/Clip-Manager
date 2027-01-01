@@ -2,6 +2,8 @@
     <string name="feature_image_viewer_favorite">즐겨찾기</string>
     <string name="feature_image_viewer_edit_file_info">태그, 배우, 별칭 편집</string>
     <string name="feature_image_viewer_rotate">회전</string>
+    <string name="feature_image_viewer_slideshow">슬라이드쇼</string>
+    <string name="feature_image_viewer_slideshow_stop">슬라이드쇼 멈추기</string>
     <string name="feature_image_viewer_info">정보</string>
     <string name="feature_image_viewer_info_close">닫기</string>
     <string name="feature_image_viewer_info_name">이름</string>
