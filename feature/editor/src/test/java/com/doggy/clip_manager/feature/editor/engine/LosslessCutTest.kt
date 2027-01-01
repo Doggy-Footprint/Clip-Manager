@@ -193,6 +193,24 @@ class LosslessCutTest {
     }
 
     @Test
+    fun theWorkFolderOfARunningCut_survivesTheCleanupAndIsGoneAfterwards() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun workFolders() = context.cacheDir.list().orEmpty().count { it.startsWith("editor_job_") }
+        var whileWriting = 0
+        ShadowRecordingMuxer.beforeStop = {
+            PendingOutputs.discardLeftovers(context)
+            whileWriting = workFolders()
+        }
+        ShadowSampleExtractor.tracks = listOf(
+            FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), framesWithKeyframeEverySecond(seconds = 1)),
+        )
+
+        assertTrue(cut("clip.mp4", TimeRange(0L, SEC)) is EditState.Completed)
+
+        assertEquals(1 to 0, whileWriting to workFolders())
+    }
+
+    @Test
     @Config(sdk = [24])
     fun reorderedFramesOnTheReleaseWhoseWriterRejectsThem_failWithTheReason() {
         ShadowSampleExtractor.tracks = listOf(FakeTrack(videoFormat(MediaFormat.MIMETYPE_VIDEO_AVC), reorderedFrames()))

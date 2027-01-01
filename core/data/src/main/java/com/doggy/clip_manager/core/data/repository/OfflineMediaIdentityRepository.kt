@@ -35,7 +35,14 @@ internal class OfflineMediaIdentityRepository(
         current.fingerprint
     }
 
-    override suspend fun onMoved(from: String, to: String) = transactions.movePaths(from, to)
+    override suspend fun onMoved(from: String, to: String) = withContext(Dispatchers.IO) {
+        val known = identities.getByPath(to)
+        val isOfAReplacedFile = known != null && identify(to, known) { false } != known
+        if (isOfAReplacedFile) transactions.forgetPaths(listOf(to))
+        transactions.movePaths(from, to)
+    }
+
+    override suspend fun onGone(paths: Collection<String>) = transactions.forgetPaths(paths)
 
     suspend fun reconcile(files: Collection<FileStamp>) = withContext(Dispatchers.IO) {
         val knownSizes = identities.knownSizes().toSet()

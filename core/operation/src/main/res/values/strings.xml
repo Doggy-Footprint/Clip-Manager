@@ -1,4 +1,5 @@
 <resources>
+    <string name="core_operation_name_busy">다른 작업이 끝난 뒤에 다시 하세요</string>
     <string name="core_operation_name_taken">같은 이름의 항목이 이미 있습니다</string>
     <string name="core_operation_name_empty">이름을 입력하세요</string>
     <string name="core_operation_name_reserved">이 이름은 쓸 수 없습니다</string>
@@ -15,6 +16,17 @@
     <string name="core_operation_move_here">여기로 이동</string>
     <string name="core_operation_copy_here">여기에 복사</string>
     <string name="core_operation_undo">실행 취소</string>
+    <string name="core_operation_preparing">준비 중…</string>
+    <string name="core_operation_hide">숨기기</string>
+    <string name="core_operation_files_done">파일 %1$d/%2$d</string>
+    <string name="core_operation_percent">%1$d%%</string>
+    <string name="core_operation_per_second">%1$s/초</string>
+    <string name="core_operation_seconds_left">%1$d초 남음</string>
+    <string name="core_operation_minutes_left">%1$d분 남음</string>
+    <string name="core_operation_hours_left">%1$d시간 %2$d분 남음</string>
+    <string name="core_operation_channel">파일 작업</string>
+    <string name="core_operation_needs_answer">확인이 필요합니다</string>
+    <string name="core_operation_open_to_answer">앱을 열어 계속할지 고르세요</string>
     <string name="core_operation_confirm">확인</string>
     <string name="core_operation_zip_title">ZIP 만들기</string>
     <string name="core_operation_zip_location">%1$s에 저장됩니다</string>

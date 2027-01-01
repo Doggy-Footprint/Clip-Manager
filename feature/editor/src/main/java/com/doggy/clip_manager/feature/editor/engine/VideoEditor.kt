@@ -63,7 +63,6 @@ class VideoEditor(
         fun begin(probeResult: Result<ProbeResult>, keepRangesResult: Result<List<TimeRange>>) {
             coroutineJob = scope.launch {
                 val startMs = clock()
-                val tempDir = File(context.cacheDir, "editor_job_$id")
                 try {
                     ensureActive()
                     val probe = probeResult.getOrElse { cause ->
@@ -83,7 +82,6 @@ class VideoEditor(
 
                     _state.value = EditState.Running(0f, SlowState.NORMAL)
 
-                    tempDir.mkdirs()
                     val input = File(spec.inputPath)
                     val extension = (losslessCut?.container ?: CopyContainer.MP4).extension
 
@@ -92,7 +90,7 @@ class VideoEditor(
                         _state.value = EditState.Running(fraction, slowState)
                     }
 
-                    val output = PendingOutputs.use(context, input.parentFile) { pending ->
+                    val output = PendingOutputs.use(context, input.parentFile) { pending, workFolder ->
                         if (losslessCut != null) {
                             FastMuxEditor.edit(probe, losslessCut.container, losslessCut.keepRanges, spec.removeAudio, spec.turn, pending.path, onProgress)
                         } else {
@@ -104,7 +102,7 @@ class VideoEditor(
                                 probe.height,
                                 overlays,
                                 pending.path,
-                                tempDir,
+                                workFolder,
                                 timeModel,
                                 onProgress,
                             )
@@ -124,8 +122,6 @@ class VideoEditor(
                     _state.value = EditState.Failed(e)
                 } catch (e: Exception) {
                     _state.value = EditState.Failed(EncodingFailedException(e))
-                } finally {
-                    tempDir.deleteRecursively()
                 }
             }
         }

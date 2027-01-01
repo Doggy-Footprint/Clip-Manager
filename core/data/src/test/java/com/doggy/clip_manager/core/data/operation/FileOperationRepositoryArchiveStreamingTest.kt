@@ -133,4 +133,98 @@ class FileOperationRepositoryArchiveStreamingTest {
         assertTrue("the paste must stop when cancelled", cancelled)
         assertArrayEquals(bytes, source.readBytes())
     }
+
+    @Test
+    fun moveFolderIntoArchive_aFileThatArrivesOrGrowsMeanwhile_staysAtTheSource() = runTest {
+        val archive = ArchiveFixtures.buildZip(tempFolder.newFile("box.zip"), mapOf("keep.bin" to payload(64)))
+        val folder = tempFolder.newFolder("camera")
+        listOf("1.jpg", "2.jpg").forEach { File(folder, it).writeText("taken before") }
+        val grown = mutableListOf<String>()
+        val meter = TransferMeter { progress ->
+            if (progress.filesDone == 1 && grown.isEmpty()) {
+                File(folder, "3.jpg").writeText("taken during the move")
+                grown += checkNotNull(progress.currentName)
+                File(folder, grown.single()).appendText(" and edited")
+            }
+        }
+
+        val outcome = repository.copyOrMove(
+            listOf(FileOperationSource.Local(folder)),
+            OperationDestination.ArchiveDirectory(archive, ""),
+            move = true,
+            meter = meter,
+        ).single()
+
+        assertEquals(
+            mapOf("3.jpg" to "taken during the move", grown.single() to "taken before and edited"),
+            folder.listFiles().orEmpty().associate { it.name to it.readText() },
+        )
+        assertEquals(setOf("camera/1.jpg", "camera/2.jpg"), archives.list(archive, "camera").entries.map { it.path }.toSet())
+        assertEquals("복사했지만 원래 위치에 남은 파일이 있습니다", outcome.error)
+    }
+
+    private suspend fun moveInto(archive: File, source: FileOperationSource, policy: ConflictPolicy = ConflictPolicy.ASK) =
+        repository.copyOrMove(listOf(source), OperationDestination.ArchiveDirectory(archive, ""), policy, move = true).single()
+
+    private suspend fun treeOf(archive: File): Set<String> {
+        val folder = repository.extract(archive, password = null).getOrThrow()
+        return folder.walkTopDown().filter { it != folder }
+            .map { it.relativeTo(folder).invariantSeparatorsPath + if (it.isDirectory) "/" else "" }.toSet()
+    }
+
+    @Test
+    fun moveFolderIntoArchive_keepsItsEmptyFolders() = runTest {
+        val kept = mapOf("a.txt" to payload(4))
+        val archives = listOf(
+            ArchiveFixtures.buildZip(tempFolder.newFile("zip.zip"), kept),
+            ArchiveFixtures.buildTar(tempFolder.newFile("tar.tar"), kept),
+            ArchiveFixtures.build7z(tempFolder.newFile("seven.7z"), kept),
+        )
+
+        val trees = archives.associate { archive ->
+            val project = tempFolder.newFolder("project").also { File(it, "readme.txt").writeText("readme") }
+            File(project, "inbox/later").mkdirs()
+            val outcomes = listOf(project, tempFolder.newFolder("nothing")).map { moveInto(archive, FileOperationSource.Local(it)) }
+            assertTrue("move failed: $outcomes", outcomes.all { it.succeeded })
+            archive.name to treeOf(archive)
+        }
+
+        val expected = setOf("a.txt", "project/", "project/readme.txt", "project/inbox/", "project/inbox/later/", "nothing/")
+        assertEquals(archives.associate { it.name to expected }, trees)
+    }
+
+    @Test
+    fun moveFolderFromOneArchiveIntoAnother_keepsItsEmptyFolders() = runTest {
+        val from = ArchiveFixtures.buildTar(tempFolder.newFile("from.tar"), mapOf("project/inbox/" to ByteArray(0), "project/readme.txt" to payload(5)))
+        val into = ArchiveFixtures.buildZip(tempFolder.newFile("into.zip"), mapOf("a.txt" to payload(4)))
+
+        val outcome = moveInto(into, FileOperationSource.Archived(from, "project"))
+
+        assertTrue("move failed: ${outcome.error}", outcome.succeeded)
+        assertEquals(setOf("a.txt", "project/", "project/readme.txt", "project/inbox/"), treeOf(into))
+    }
+
+    @Test
+    fun moveFileIntoArchive_overAFolderThatHoldsFiles_isRefusedAndKeepsBoth() = runTest {
+        val archive = ArchiveFixtures.buildZip(tempFolder.newFile("pack.zip"), mapOf("photos/2024/1.jpg" to payload(5)))
+        val before = archive.readBytes()
+        val source = tempFolder.newFile("photos").apply { writeText("a file without an extension") }
+
+        val outcome = moveInto(archive, FileOperationSource.Local(source), ConflictPolicy.REPLACE)
+
+        assertArrayEquals(before, archive.readBytes())
+        assertEquals("a file without an extension", source.readText())
+        assertEquals("같은 이름의 폴더에 파일이 들어 있어 덮어쓸 수 없습니다", outcome.error)
+    }
+
+    @Test
+    fun moveFolderIntoArchive_overAFileOfTheSameName_replacesTheFile() = runTest {
+        val archive = ArchiveFixtures.buildZip(tempFolder.newFile("pack.zip"), mapOf("photos" to payload(5), "a.txt" to payload(4)))
+        val source = tempFolder.newFolder("photos").also { File(it, "1.jpg").writeText("one") }
+
+        val outcome = moveInto(archive, FileOperationSource.Local(source), ConflictPolicy.REPLACE)
+
+        assertTrue("move failed: ${outcome.error}", outcome.succeeded)
+        assertEquals(setOf("a.txt", "photos/", "photos/1.jpg"), treeOf(archive))
+    }
 }

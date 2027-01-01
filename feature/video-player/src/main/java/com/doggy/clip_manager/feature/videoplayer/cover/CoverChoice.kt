@@ -5,6 +5,7 @@ import com.doggy.clip_manager.feature.videoplayer.engine.GifClip
 import java.io.File
 
 private const val COVER_GIF_MAX_SIDE = 320
+internal const val COVER_FRAME_MAX_SIDE = 1_280
 internal const val LONGEST_COVER_SECONDS = 10
 internal const val SHORT_COVER_SECONDS = 3
 internal const val LONG_COVER_SECONDS = 5

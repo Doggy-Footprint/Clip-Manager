@@ -10,6 +10,7 @@ internal val ExportFormat.runningTitle: Int
     get() = when (this) {
         ExportFormat.GIF -> R.string.feature_video_player_export_gif_running
         ExportFormat.MP3 -> R.string.feature_video_player_export_mp3_running
+        ExportFormat.JPG -> R.string.feature_video_player_export_scene_running
     }
 
 @StringRes
@@ -23,7 +24,7 @@ internal fun ExportStatus.failureText(@StringRes nothingToExport: Int): Int = wh
 @get:StringRes
 private val ExportFormat.nothingToExport: Int
     get() = when (this) {
-        ExportFormat.GIF -> R.string.feature_video_player_export_no_picture
+        ExportFormat.GIF, ExportFormat.JPG -> R.string.feature_video_player_export_no_picture
         ExportFormat.MP3 -> R.string.feature_video_player_export_no_sound
     }
 

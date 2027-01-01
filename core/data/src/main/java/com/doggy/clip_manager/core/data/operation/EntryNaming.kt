@@ -1,6 +1,7 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.text.Normalizer
 import java.util.TreeSet
 
 enum class InvalidNameReason { EMPTY, RESERVED, ILLEGAL_CHARACTER, TOO_LONG }
@@ -9,6 +10,7 @@ sealed interface NameChange {
     data class Done(val file: File) : NameChange
     data object AlreadyExists : NameChange
     data class InvalidName(val reason: InvalidNameReason) : NameChange
+    data object Busy : NameChange
     data object Failed : NameChange
 }
 
@@ -20,7 +22,9 @@ private fun Char.refusedOnSharedStorage(): Boolean = this < ' ' || this == '\u00
 
 internal fun onDiskName(name: String): String = String(CharArray(name.length) { if (name[it].refusedOnSharedStorage()) '_' else name[it] })
 
-internal fun caseInsensitiveNames(names: Iterable<String>): MutableSet<String> = names.toCollection(TreeSet(String.CASE_INSENSITIVE_ORDER))
+private val sameNameOnSharedStorage: Comparator<String> = compareBy(String.CASE_INSENSITIVE_ORDER) { Normalizer.normalize(it, Normalizer.Form.NFC) }
+
+internal fun caseInsensitiveNames(names: Iterable<String>): MutableSet<String> = names.toCollection(TreeSet(sameNameOnSharedStorage))
 
 internal class DiskPaths {
     private val mapped = HashMap<String, String>()
@@ -53,10 +57,11 @@ internal fun parseExactName(name: String): ParsedName {
     return ParsedName.Invalid(reason)
 }
 
-fun nextFreeName(name: String, taken: Set<String>, folder: Boolean = false): String {
-    if (name !in taken) return name
+fun nextFreeName(name: String, taken: Set<String>, folder: Boolean = false): String = numberedNames(name, folder).first { it !in taken }
+
+internal fun numberedNames(name: String, folder: Boolean): Sequence<String> {
     val dot = if (folder) -1 else name.lastIndexOf('.')
     val base = if (dot > 0) name.substring(0, dot) else name
     val ext = if (dot > 0) name.substring(dot) else ""
-    return generateSequence(2) { it + 1 }.map { "$base ($it)$ext" }.first { it !in taken }
+    return sequenceOf(name) + generateSequence(2) { it + 1 }.map { "$base ($it)$ext" }
 }

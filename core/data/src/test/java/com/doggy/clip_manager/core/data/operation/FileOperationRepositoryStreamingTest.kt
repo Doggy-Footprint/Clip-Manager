@@ -36,6 +36,7 @@ class FileOperationRepositoryStreamingTest {
     private val acrossVolumes = object : FileOperationRepository(context, archives) {
         override fun moveWithinVolume(from: File, to: File): Boolean = false
     }
+    private val leftBehind = "복사했지만 원래 위치에 남은 파일이 있습니다"
 
     @Test
     fun copy_holdsAtMostOneBufferBetweenReadingTheSourceAndWritingTheDestination() = runTest {
@@ -221,4 +222,102 @@ class FileOperationRepositoryStreamingTest {
     }
 
     private fun fileKey(file: File): Any = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).fileKey()
+
+    private fun filesUnder(root: File): Map<String, String> =
+        root.walkTopDown().filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to it.readText() }
+
+    private fun folderOf(name: String, vararg files: Pair<String, String>): File = tempFolder.newFolder(name).also { folder ->
+        files.forEach { (path, text) -> File(folder, path).apply { parentFile?.mkdirs() }.writeText(text) }
+    }
+
+    private suspend fun FileOperationRepository.move(source: File, destination: File, meter: TransferMeter = TransferMeter()) =
+        copyOrMove(listOf(FileOperationSource.Local(source)), OperationDestination.Directory(destination), move = true, meter = meter).single()
+
+    @Test
+    fun moveFolderAcrossVolumes_removesTheWholeFolderFromTheSource() = runTest {
+        val source = folderOf("camera", "1.jpg" to "one", "deep/2.jpg" to "two").also { File(it, "empty").mkdir() }
+        val card = tempFolder.newFolder("card")
+
+        val outcome = acrossVolumes.move(source, card)
+
+        assertTrue("move failed: ${outcome.error}", outcome.succeeded)
+        assertFalse(source.exists())
+        assertEquals(mapOf("camera/1.jpg" to "one", "camera/deep/2.jpg" to "two"), filesUnder(card))
+        assertTrue(File(card, "camera/empty").isDirectory)
+    }
+
+    @Test
+    fun moveFolderAcrossVolumes_aFileThatArrivesMeanwhile_staysAtTheSource() = runTest {
+        val source = folderOf("camera", "1.jpg" to "one", "2.jpg" to "two")
+        val card = tempFolder.newFolder("card")
+        val meter = TransferMeter { if (it.filesDone == 2) File(source, "3.jpg").writeText("taken during the move") }
+
+        val outcome = acrossVolumes.move(source, card, meter)
+
+        assertEquals(mapOf("3.jpg" to "taken during the move"), filesUnder(source))
+        assertEquals(mapOf("camera/1.jpg" to "one", "camera/2.jpg" to "two"), filesUnder(card))
+        assertEquals(leftBehind, outcome.error)
+    }
+
+    @Test
+    fun moveFolderAcrossVolumes_aFileThatGrowsMeanwhile_stopsTheMoveAndChangesNothing() = runTest {
+        val source = folderOf("logs", "a.txt" to "start")
+        val card = tempFolder.newFolder("card")
+        val meter = TransferMeter { if (it.filesDone == 1) File(source, "a.txt").appendText(" and the rest") }
+
+        val outcome = acrossVolumes.move(source, card, meter)
+
+        assertEquals(mapOf("a.txt" to "start and the rest"), filesUnder(source))
+        assertEquals(emptyMap<String, String>(), filesUnder(card))
+        assertFalse(outcome.succeeded)
+    }
+
+    @Test
+    fun moveAcrossVolumes_aFileThatGrowsAfterItWasVerified_staysAtTheSource() = runTest {
+        val folder = folderOf("logs", "a.txt" to "start", "b.txt" to "other")
+        val file = folderOf("single", "c.txt" to "start").resolve("c.txt")
+        val card = tempFolder.newFolder("card")
+        val growing = object : FileOperationRepository(context, archives) {
+            override fun moveWithinVolume(from: File, to: File): Boolean = false
+            public override suspend fun verify(source: FileOperationSource, destination: File): Boolean = super.verify(source, destination).also {
+                val verified = (source as FileOperationSource.Local).file
+                if (verified.readText() == "start") verified.appendText(" and the rest")
+            }
+        }
+
+        val outcomes = listOf(folder, file).map { growing.move(it, card) }
+
+        assertEquals(mapOf("a.txt" to "start and the rest"), filesUnder(folder))
+        assertEquals("start and the rest", file.readText())
+        assertEquals(listOf(leftBehind, leftBehind), outcomes.map { it.error })
+    }
+
+    @Test
+    fun moveAcrossVolumes_fromAFolderThatRefusesDeletion_saysThatTheSourceIsStillThere() = runTest {
+        val locked = folderOf("locked", "clip.mp4" to "bytes")
+        val card = tempFolder.newFolder("card")
+        locked.setWritable(false)
+
+        val outcome = acrossVolumes.move(File(locked, "clip.mp4"), card)
+        locked.setWritable(true)
+
+        assertEquals(mapOf("clip.mp4" to "bytes"), filesUnder(locked))
+        assertEquals(mapOf("clip.mp4" to "bytes"), filesUnder(card))
+        assertEquals(leftBehind, outcome.error)
+    }
+
+    @Test
+    fun moveFolderAcrossVolumes_withALinkToAnotherFolder_leavesTheLinkedFolderAlone() = runTest {
+        val precious = folderOf("precious", "letter.txt" to "precious")
+        val album = folderOf("album", "1.jpg" to "one")
+        Files.createSymbolicLink(File(album, "link").toPath(), precious.toPath())
+        val card = tempFolder.newFolder("card")
+
+        val outcome = acrossVolumes.move(album, card)
+
+        assertTrue("move failed: ${outcome.error}", outcome.succeeded)
+        assertEquals(mapOf("letter.txt" to "precious"), filesUnder(precious))
+        assertEquals(mapOf("album/1.jpg" to "one", "album/link/letter.txt" to "precious"), filesUnder(card))
+        assertFalse(album.exists())
+    }
 }

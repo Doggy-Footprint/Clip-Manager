@@ -12,12 +12,14 @@ import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class SharedFilesProvider : ContentProvider() {
     private class Shared(val name: String, val type: String, val file: File, val answersQueries: Boolean, val opensAfter: CountDownLatch)
 
     companion object {
         const val AUTHORITY = "com.example.chat.files"
+        private const val LONGEST_WAIT_SECONDS = 20L
         private val shared = ConcurrentHashMap<String, Shared>()
         private val opened = CopyOnWriteArrayList<String>()
         private val named = CopyOnWriteArrayList<String>()
@@ -71,7 +73,7 @@ class SharedFilesProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val file = uri.lastPathSegment?.let(shared::get) ?: throw FileNotFoundException("no such attachment: $uri")
         opened += file.name
-        file.opensAfter.await()
+        if (!file.opensAfter.await(LONGEST_WAIT_SECONDS, TimeUnit.SECONDS)) throw AssertionError("no test released ${file.name}")
         return ParcelFileDescriptor.open(file.file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 

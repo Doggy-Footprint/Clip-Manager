@@ -47,15 +47,14 @@ open class FileOperationRepository @Inject constructor(
         var finalName = baseName
         if (existingNames.contains(baseName)) {
             when (conflictPolicy) {
-                ConflictPolicy.ASK -> return OperationOutcome(source, conflict = true)
-                ConflictPolicy.SKIP -> return OperationOutcome(source, skipped = true)
+                ConflictPolicy.ASK, ConflictPolicy.SKIP -> return nameTaken(source, conflictPolicy)
                 ConflictPolicy.AUTO_RENAME -> finalName = nextFreeName(baseName, existingNames)
                 ConflictPolicy.REPLACE -> Unit
             }
         }
         return outcomeOf(source) {
             when (destination) {
-                is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, move, meter)
+                is OperationDestination.Directory -> intoDirectory(source, destination.directory, finalName, conflictPolicy, move, meter)
                 is OperationDestination.ArchiveDirectory -> intoArchive(source, destination, finalName, move, meter)
             }
         }
@@ -63,8 +62,8 @@ open class FileOperationRepository @Inject constructor(
 
     suspend fun finishMove(source: FileOperationSource): OperationOutcome = withContext(Dispatchers.IO) {
         outcomeOf(source) {
-            deleteSource(source)
-            OperationOutcome(source)
+            deleteSource(source, Originals())
+            movedOutcome(source)
         }
     }
 
@@ -72,38 +71,48 @@ open class FileOperationRepository @Inject constructor(
         source: FileOperationSource,
         directory: File,
         name: String,
+        policy: ConflictPolicy,
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
-        val target = File(directory, name)
-        if (move && source is FileOperationSource.Local && moveWithinVolume(source.file, target)) {
-            reportMove(source.file, target)
-            return OperationOutcome(source, destinationName = target.name)
+        val wanted = File(directory, name)
+        val mayRename = policy == ConflictPolicy.REPLACE || !wanted.exists()
+        if (move && source is FileOperationSource.Local && mayRename && moveWithinVolume(source.file, wanted)) {
+            reportMove(source.file, wanted)
+            return OperationOutcome(source, destinationName = name)
         }
-        if (source is FileOperationSource.Local && source.file.isDirectory && target.canonicalFile.startsWith(source.file.canonicalFile)) {
-            throw UserFacingException(INTO_ITSELF)
-        }
+        refuseOverlap(source, wanted)
         directory.mkdirs()
-        val verified = withPartial(directory) { staging ->
+        val originals = Originals()
+        val target = withPartial(directory) { staging ->
             val staged = File(staging.apply { mkdir() }, name)
-            materialize(source, staged, meter)
-            verify(source, staged).also { verified ->
-                currentCoroutineContext().ensureActive()
-                if (verified) moveIntoPlace(staged, target)
-            }
-        }
-        if (!verified) return OperationOutcome(source, error = "복사한 내용이 원본과 다릅니다")
-        if (move) {
+            materialize(source, staged, meter, originals)
+            val matches = if (move && source is FileOperationSource.Local) matchesEach(originals, source.file, staged) else verify(source, staged)
             currentCoroutineContext().ensureActive()
-            deleteSource(source)
-            if (source is FileOperationSource.Local) reportMove(source.file, target)
+            if (!matches) throw UserFacingException("복사한 내용이 원본과 다릅니다")
+            land(staged, wanted, policy) { identities.onGone(placesOf(staged, it)) }
+        } ?: return nameTaken(source, policy)
+        if (!move) return OperationOutcome(source, destinationName = target.name)
+        currentCoroutineContext().ensureActive()
+        val moved = deleteSource(source, originals)
+        if (source is FileOperationSource.Local) {
+            if (source.file.exists()) moved.forEach { reportMove(it, it.movedFrom(source.file, target)) } else reportMove(source.file, target)
         }
-        return OperationOutcome(source, destinationName = target.name)
+        return movedOutcome(source, target.name)
     }
+
+    private fun nameTaken(source: FileOperationSource, policy: ConflictPolicy): OperationOutcome =
+        OperationOutcome(source, conflict = policy == ConflictPolicy.ASK, skipped = policy == ConflictPolicy.SKIP)
+
+    private suspend fun matchesEach(originals: Originals, root: File, staged: File): Boolean =
+        originals.files.all { verify(FileOperationSource.Local(it), it.movedFrom(root, staged)) }
+
+    private fun movedOutcome(source: FileOperationSource, name: String? = null): OperationOutcome =
+        OperationOutcome(source, destinationName = name, error = LEFT_BEHIND.takeIf { source is FileOperationSource.Local && source.file.exists() })
 
     private suspend fun reportMove(from: File, to: File) {
         if (from == to) return
-        identities.onMoved(from.path, to.path)
+        followUp("the file identity") { identities.onMoved(from.path, to.path) }
         moveObservers.report(from.path, to.path)
     }
 
@@ -114,60 +123,56 @@ open class FileOperationRepository @Inject constructor(
         move: Boolean,
         meter: TransferMeter,
     ): OperationOutcome {
-        if (landsInside(source, destination, name)) throw UserFacingException(INTO_ITSELF)
+        refuseOverlap(source, destination, name)
+        val originals = Originals()
         val staging = Files.createTempDirectory("clip_stage").toFile()
         try {
             val payload = (source as? FileOperationSource.Local)?.file
                 ?: File(staging, name).also { materialize(source, it, TransferMeter()) }
-            editArchive(destination.archive, pasteEdits(payload, destination.path, name), meter)
+            editArchive(destination.archive, pasteEdits(payload, destination.path, name, originals), meter)
         } finally {
             staging.deleteRecursively()
         }
-        if (move) {
-            currentCoroutineContext().ensureActive()
-            deleteSource(source)
-        }
-        return OperationOutcome(source, destinationName = name)
+        if (!move) return OperationOutcome(source, destinationName = name)
+        currentCoroutineContext().ensureActive()
+        deleteSource(source, originals)
+        return movedOutcome(source, name)
     }
 
-    private fun landsInside(source: FileOperationSource, destination: OperationDestination.ArchiveDirectory, name: String): Boolean =
-        when (source) {
-            is FileOperationSource.Local -> destination.archive.canonicalFile.startsWith(source.file.canonicalFile)
-            is FileOperationSource.Content -> false
-            is FileOperationSource.Archived -> source.archive.canonicalFile == destination.archive.canonicalFile &&
-                ArchivePaths.isUnder(ArchivePaths.normalize("${destination.path}/$name"), source.path)
-        }
-
-    private suspend fun materialize(source: FileOperationSource, target: File, meter: TransferMeter) = when (source) {
-        is FileOperationSource.Local -> copyLocal(source.file, target, meter)
+    private suspend fun materialize(
+        source: FileOperationSource,
+        target: File,
+        meter: TransferMeter,
+        originals: Originals = Originals(),
+    ) = when (source) {
+        is FileOperationSource.Local -> copyLocal(source.file, target, meter, originals)
         is FileOperationSource.Content -> transferFile(target, meter) {
             resolver.openInputStream(Uri.parse(source.uri)) ?: throw UserFacingException("파일을 열 수 없습니다")
         }
         is FileOperationSource.Archived -> archives.unpack(source.archive, source.path, source.password, target, meter)
     }
 
-    private suspend fun copyLocal(file: File, target: File, meter: TransferMeter) {
-        if (!file.isDirectory) return transferFile(target, meter, file.lastModified()) { file.inputStream() }
-        val root = file.canonicalFile
+    private suspend fun copyLocal(root: File, target: File, meter: TransferMeter, originals: Originals) {
         val folders = mutableListOf<Pair<File, Long>>()
         root.walkTopDown().forEach { item ->
-            val out = File(target, item.relativeTo(root).path)
+            val out = item.movedFrom(root, target)
+            val asRead = originals.reading(item)
             if (item.isDirectory) {
-                out.mkdirs()
-                folders += out to item.lastModified()
+                Files.createDirectories(out.toPath())
+                folders += out to asRead.mtimeMs
             } else {
-                transferFile(out, meter, item.lastModified()) { item.inputStream() }
+                transferFile(out, meter, asRead.mtimeMs) { item.inputStream() }
             }
         }
         folders.forEach { (out, millis) -> out.keepModified(millis) }
     }
 
-    private fun pasteEdits(payload: File, targetDir: String, name: String): List<ArchiveEdit> {
-        if (!payload.isDirectory) return listOf(ArchiveEdit.Paste(targetDir, name, payload))
-        val base = if (targetDir.isEmpty()) name else "$targetDir/$name"
-        return payload.walkTopDown().filter { it.isFile }.map { file ->
-            val path = "$base/${file.relativeTo(payload).invariantSeparatorsPath}"
-            ArchiveEdit.Paste(path.substringBeforeLast('/'), path.substringAfterLast('/'), file)
+    private fun pasteEdits(payload: File, targetDir: String, name: String, originals: Originals): List<ArchiveEdit> {
+        val target = File(targetDir, name)
+        return payload.walkTopDown().map { item ->
+            originals.reading(item)
+            val path = item.movedFrom(payload, target)
+            if (item.isDirectory) ArchiveEdit.PasteFolder(path.invariantSeparatorsPath) else ArchiveEdit.Paste(path.parent.orEmpty(), path.name, item)
         }.toList()
     }
 
@@ -186,8 +191,7 @@ open class FileOperationRepository @Inject constructor(
         if (name == file.name) return NameChange.Done(file)
         val parent = file.absoluteFile.parentFile ?: return NameChange.Failed
         val target = File(parent, name)
-        val caseOnly = name.equals(file.name, ignoreCase = true) &&
-            target.exists() && file.exists() && Files.isSameFile(file.toPath(), target.toPath())
+        val caseOnly = name.equals(file.name, ignoreCase = true) && file.isSameAs(target)
         if (target.exists() && !caseOnly) return NameChange.AlreadyExists
         val renamed = if (caseOnly) renameThroughTemporary(file, target) else file.renameTo(target)
         if (!renamed) return NameChange.Failed
@@ -281,17 +285,18 @@ open class FileOperationRepository @Inject constructor(
             caseInsensitiveNames(archives.list(destination.archive, destination.path).entries.map { it.path.substringAfterLast('/') })
     }
 
-    private suspend fun deleteSource(source: FileOperationSource) {
+    private suspend fun deleteSource(source: FileOperationSource, originals: Originals): List<File> {
         when (source) {
-            is FileOperationSource.Local -> source.file.deleteRecursively()
+            is FileOperationSource.Local -> return originals.deleteUnchanged(source.file)
             is FileOperationSource.Content -> resolver.deleteWithConsent(Uri.parse(source.uri))
             is FileOperationSource.Archived -> editArchive(source.archive, listOf(ArchiveEdit.Delete(source.path)))
         }
+        return emptyList()
     }
 
     private suspend fun editArchive(archive: File, edits: List<ArchiveEdit>, meter: TransferMeter = TransferMeter()) {
         archives.edit(archive, edits, meter).exceptionOrNull()?.let { throw it }
-        identities.resolve(archive.path)
+        followUp("the file identity") { identities.resolve(archive.path) }
     }
 
     suspend fun zip(sources: List<FileOperationSource>, target: File, onProgress: (TransferProgress) -> Unit = {}): Result<File> =
@@ -311,11 +316,10 @@ open class FileOperationRepository @Inject constructor(
             val files = payloads.flatMap { (_, payload) -> payload.walkTopDown().filter { it.isFile }.toList() }
             val meter = TransferMeter(files.sumOf { it.length() }, files.size, onProgress)
             val entries = payloads.flatMap { (name, payload) -> zipEntries(name, payload, meter) }
-            withPartial(parent) { partial ->
+            return withPartial(parent) { partial ->
                 ZipFormatHandler.write(partial, entries)
-                moveIntoPlace(partial, target)
+                landUnderFreeName(partial, target)
             }
-            return target
         } finally {
             staging.deleteRecursively()
         }
@@ -362,7 +366,9 @@ private inline fun outcomeOf(source: FileOperationSource, block: () -> Operation
     OperationOutcome(source, error = userMessageOf(e))
 }
 
-private const val INTO_ITSELF = "폴더를 그 안으로 복사할 수 없습니다"
+private fun File.movedFrom(root: File, target: File): File = File(target, relativeTo(root).path)
+
+private const val LEFT_BEHIND = "복사했지만 원래 위치에 남은 파일이 있습니다"
 private const val ZIP_FAILED = "ZIP 파일을 만들지 못했습니다"
 
 internal object NoOpMediaIdentityRepository : MediaIdentityRepository {

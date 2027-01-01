@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.core.operation
 
+import com.doggy.clip_manager.core.data.operation.RestoredItem
 import com.doggy.clip_manager.core.data.operation.TrashEntry
 import com.doggy.clip_manager.core.data.operation.TrashRepository
 import java.io.IOException
@@ -44,24 +45,33 @@ internal class TrashContents(
         }
     }
 
-    suspend fun putBack(ids: List<String>, inShell: Boolean) {
+    suspend fun putBack(ids: List<String>): String? {
         val results = repository.restore(ids.toSet())
+        return listOfNotNull(failuresAmong(results), strayedAmong(results)).takeIf { it.isNotEmpty() }?.joinToString(". ")
+    }
+
+    private fun failuresAmong(results: List<Result<RestoredItem>>): String? {
         val failures = results.mapNotNull { it.exceptionOrNull() }
-        if (failures.isEmpty()) return
-        val reason = failures.first().message ?: "복원 실패"
-        messages.say(if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason", inShell)
+        val reason = failures.ifEmpty { return null }.first().message ?: "복원 실패"
+        return if (results.size == 1) reason else "${results.size}개 중 ${failures.size}개를 복원하지 못했습니다: $reason"
     }
 
-    suspend fun deleteForever(ids: List<String>) {
-        val chosen = ids.toSet()
-        repository.deleteForever(chosen)
-        reload()
-        val left = _entries.value.count { it.id in chosen }
-        if (left > 0) messages.say("${left}개를 완전히 삭제하지 못했습니다", inShell = true)
+    private fun strayedAmong(results: List<Result<RestoredItem>>): String? {
+        val folders = results.mapNotNull { it.getOrNull()?.strayedTo }.ifEmpty { return null }
+        val where = folders.distinct().joinToString { "‘$it’" }
+        return if (results.size == 1) "원래 폴더 대신 $where 폴더로 복원했습니다" else "${folders.size}개는 원래 폴더 대신 $where 폴더로 복원했습니다"
     }
 
-    suspend fun empty() {
-        repository.empty().exceptionOrNull()?.let { messages.say(it.message ?: "휴지통 비우기 실패", inShell = true) }
+    suspend fun deleteForever(ids: List<String>): String? {
+        val left = repository.deleteForever(ids.toSet()).count { it.isFailure }
         reload()
+        return "${left}개를 완전히 삭제하지 못했습니다".takeIf { left > 0 }
+    }
+
+    suspend fun empty(): String? {
+        val listed = _entries.value.map { it.id }.toSet()
+        val failure = repository.empty(listed).exceptionOrNull()
+        reload()
+        return failure?.let { it.message ?: "휴지통 비우기 실패" }
     }
 }
