@@ -1,6 +1,9 @@
 package com.doggy.clip_manager.core.data.operation
 
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
 import java.text.Normalizer
 import java.util.TreeSet
 
@@ -14,6 +17,7 @@ sealed interface NameChange {
 }
 
 private const val MAX_NAME_BYTES = 255
+private const val MAX_EXTENSION_BYTES = 100
 
 const val REFUSED_NAME_SYMBOLS = "\"*/:<>?\\|"
 
@@ -50,7 +54,7 @@ internal fun parseExactName(name: String): ParsedName {
         name.isEmpty() -> InvalidNameReason.EMPTY
         name == "." || name == ".." -> InvalidNameReason.RESERVED
         name.any { it.refusedOnSharedStorage() } -> InvalidNameReason.ILLEGAL_CHARACTER
-        name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> InvalidNameReason.TOO_LONG
+        name.bytesOnDisk > MAX_NAME_BYTES -> InvalidNameReason.TOO_LONG
         else -> return ParsedName.Valid(name)
     }
     return ParsedName.Invalid(reason)
@@ -58,9 +62,20 @@ internal fun parseExactName(name: String): ParsedName {
 
 fun nextFreeName(name: String, taken: Set<String>, folder: Boolean = false): String = numberedNames(name, folder).first { it !in taken }
 
-internal fun numberedNames(name: String, folder: Boolean): Sequence<String> {
+internal fun numberedNames(name: String, folder: Boolean): Sequence<String> =
+    sequenceOf(name) + generateSequence(2) { it + 1 }.map { shortened(name, folder, mark = " ($it)") }
+
+internal fun shortened(name: String, folder: Boolean = false, mark: String = ""): String {
     val dot = if (folder) -1 else name.lastIndexOf('.')
-    val base = if (dot > 0) name.substring(0, dot) else name
-    val ext = if (dot > 0) name.substring(dot) else ""
-    return sequenceOf(name) + generateSequence(2) { it + 1 }.map { "$base ($it)$ext" }
+    val extension = if (dot > 0) name.substring(dot).takeIf { it.bytesOnDisk <= MAX_EXTENSION_BYTES }.orEmpty() else ""
+    val ending = mark + extension
+    return name.removeSuffix(extension).fittingIn(MAX_NAME_BYTES - ending.bytesOnDisk) + ending
+}
+
+private val String.bytesOnDisk: Int get() = toByteArray(Charsets.UTF_8).size
+
+private fun String.fittingIn(bytes: Int): String {
+    val unread = CharBuffer.wrap(this)
+    Charsets.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPLACE).encode(unread, ByteBuffer.allocate(bytes), true)
+    return substring(0, unread.position())
 }
