@@ -236,6 +236,32 @@ class EditorToolPanelScreenshotTest {
     }
 
     @Test
+    fun turning_goesRoundInQuarterTurnsAndSaysWhereItIs() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
+        show(viewModel)
+        rule.onNodeWithText("회전 없음").assertExists()
+
+        listOf("오른쪽으로 90° 회전", "180° 회전", "왼쪽으로 90° 회전", "회전 없음").forEach { shown ->
+            rule.onNodeWithText("90° 돌리기").performClick()
+
+            rule.onNodeWithText(shown).assertExists()
+        }
+    }
+
+    @Test
+    fun aTurnedWebm_saysThatItIsEncodedAgain() {
+        val viewModel = EditorViewModel(SavedStateHandle()).apply {
+            begin(CLIP_PATH, 10 * SEC)
+            chooseCutMode(CutMode.FAST)
+            turnRight()
+        }
+        show(viewModel, source = sourceOf("clip.webm", "video/x-vnd.on2.vp9", "audio/opus"))
+
+        rule.onNodeWithText("이 형식은 돌린 방향을 담지 못해 다시 인코딩합니다").assertExists()
+        rule.onNodeWithText("내보내기").assertIsEnabled()
+    }
+
+    @Test
     fun theTopOfThePanel_namesTheFileAndEndsTheEditing() {
         val viewModel = EditorViewModel(SavedStateHandle()).apply { begin(CLIP_PATH, 10 * SEC) }
         show(viewModel)
