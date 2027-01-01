@@ -39,6 +39,7 @@ import com.doggy.clip_manager.core.operation.OperationViewModel
 import com.doggy.clip_manager.core.operation.PropertiesHost
 import com.doggy.clip_manager.core.operation.SelectionBottomBar
 import com.doggy.clip_manager.core.operation.SelectionTopBar
+import com.doggy.clip_manager.core.ui.FastScrollbar
 import com.doggy.clip_manager.core.ui.RoomyGridCells
 import java.io.File
 
@@ -88,6 +89,7 @@ internal fun MediaGridScreen(
                 onSelect = { operations.enterSelection() },
                 onExit = { operations.clearSelection() },
                 onSelectAll = success?.let { shown -> { operations.selectAll(shown.cards.flatMap { it.sources }) } },
+                onInvert = success?.let { shown -> { operations.selectAll(shown.cards.sourcesOutside(operations.selected.value)) } },
             )
         } else if (success != null) {
             val active = filter.knownIn(success.choices)
@@ -191,6 +193,7 @@ private fun CardGrid(
 ) {
     val gap = dimensionResource(R.dimen.feature_media_grid_image_cell_spacing)
     val side = dimensionResource(if (compact) R.dimen.feature_media_grid_strip_padding else R.dimen.feature_media_grid_side_padding)
+    var lastTouchedUri by rememberSaveable { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = when (layout) {
@@ -204,17 +207,26 @@ private fun CardGrid(
             modifier = Modifier.fillMaxSize(),
         ) {
             items(shown.cards, key = { it.entry.uri }) { card ->
-                val sources = remember(card) { card.sources }
-                val picked = sources.all { it in selected }
+                val picked = card.isIn(selected)
                 MediaGridCell(
                     card = card,
                     parts = shown.parts,
                     layout = layout,
                     selected = card.files.any { it.entry.uri in openUris } || picked,
                     onClick = {
-                        if (operations != null && selectionMode) operations.toggleTogether(sources, selected) else onOpen(card)
+                        if (operations != null && selectionMode) {
+                            operations.toggleTogether(card.sources, selected)
+                            lastTouchedUri = card.entry.uri
+                        } else {
+                            onOpen(card)
+                        }
                     },
-                    onLongClick = operations?.let { { sources.forEach(it::beginSelection) } },
+                    onLongClick = operations?.let {
+                        {
+                            it.selectAll(it.selected.value + shown.cards.sourcesUpTo(card, lastTouchedUri, it.selected.value))
+                            lastTouchedUri = card.entry.uri
+                        }
+                    },
                     onFavorite = onFavorite?.takeIf { !selectionMode && card.files.all { it.entry.filePath != null } }?.let { { it(card) } },
                     marked = picked.takeIf { selectionMode },
                     played = shown.played[card.entry.uri],

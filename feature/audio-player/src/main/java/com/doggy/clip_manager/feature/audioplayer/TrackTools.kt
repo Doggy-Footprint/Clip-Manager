@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Subtitles
@@ -52,6 +53,7 @@ internal data class TrackTools(
 internal data class TrackToolActions(
     val onAddBookmark: () -> Unit = {},
     val onOpenBookmarks: () -> Unit = {},
+    val onOpenQueue: () -> Unit = {},
     val onChooseCover: () -> Unit = {},
     val onClearCover: () -> Unit = {},
     val onToggleFloating: () -> Unit = {},
@@ -63,6 +65,9 @@ internal data class TrackToolActions(
 internal fun TrackToolRow(speed: Float, onSetSpeed: (Float) -> Unit, tools: TrackTools, actions: TrackToolActions) {
     FlowRow(horizontalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
         SpeedButton(speed, onSetSpeed)
+        IconButton(onClick = actions.onOpenQueue) {
+            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = stringResource(R.string.feature_audio_player_queue))
+        }
         BookmarkButton(tools.canKeepInfo, actions.onAddBookmark, actions.onOpenBookmarks)
         if (tools.subtitles.size > 1) SubtitleButton(tools.subtitles, tools.subtitle, actions.onChooseSubtitle)
         CoverButton(tools, actions)

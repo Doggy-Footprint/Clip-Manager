@@ -97,3 +97,7 @@ build_ffmpeg_test media_export_test AudioDecoder.cpp KeyframeIndex.cpp ../export
 bash "$TEST_DIR/media_export_fixtures.sh" "$TMP_DIR/media"
 mkdir "$TMP_DIR/exports"
 "$TMP_DIR/media_export_test" "$TMP_DIR/media" "$TMP_DIR/exports"
+build_ffmpeg_test media_input_test
+bash "$TEST_DIR/media_input_fixtures.sh" "$TMP_DIR/formats" \
+    "$REPO_ROOT/core/model/src/main/java/com/doggy/clip_manager/core/model/ViewerKind.kt"
+"$TMP_DIR/media_input_test" "$TMP_DIR/formats"
