@@ -45,9 +45,9 @@ internal class TrashContents(
         }
     }
 
-    suspend fun putBack(ids: List<String>, inShell: Boolean) {
+    suspend fun putBack(ids: List<String>): String? {
         val results = repository.restore(ids.toSet())
-        listOfNotNull(failuresAmong(results), strayedAmong(results)).takeIf { it.isNotEmpty() }?.let { messages.say(it.joinToString(". "), inShell) }
+        return listOfNotNull(failuresAmong(results), strayedAmong(results)).takeIf { it.isNotEmpty() }?.joinToString(". ")
     }
 
     private fun failuresAmong(results: List<Result<RestoredItem>>): String? {
@@ -62,16 +62,17 @@ internal class TrashContents(
         return if (results.size == 1) "원래 폴더 대신 $where 폴더로 복원했습니다" else "${folders.size}개는 원래 폴더 대신 $where 폴더로 복원했습니다"
     }
 
-    suspend fun deleteForever(ids: List<String>) {
+    suspend fun deleteForever(ids: List<String>): String? {
         val chosen = ids.toSet()
         repository.deleteForever(chosen)
         reload()
         val left = _entries.value.count { it.id in chosen }
-        if (left > 0) messages.say("${left}개를 완전히 삭제하지 못했습니다", inShell = true)
+        return "${left}개를 완전히 삭제하지 못했습니다".takeIf { left > 0 }
     }
 
-    suspend fun empty() {
-        repository.empty().exceptionOrNull()?.let { messages.say(it.message ?: "휴지통 비우기 실패", inShell = true) }
+    suspend fun empty(): String? {
+        val failure = repository.empty().exceptionOrNull()
         reload()
+        return failure?.let { it.message ?: "휴지통 비우기 실패" }
     }
 }

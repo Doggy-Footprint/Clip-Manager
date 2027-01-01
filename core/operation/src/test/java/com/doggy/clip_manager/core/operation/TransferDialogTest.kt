@@ -3,13 +3,13 @@ package com.doggy.clip_manager.core.operation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertIsDisplayed
-import com.doggy.clip_manager.core.testing.compose.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.data.operation.TransferProgress
-import com.doggy.clip_manager.core.testing.compose.waitRunningMain
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,14 +65,14 @@ class TransferDialogTest {
 
         composeRule.onNodeWithText("압축하는 중").assertIsDisplayed()
         composeRule.onNodeWithText("huge.bin").assertIsDisplayed()
-        composeRule.onNodeWithText("백그라운드에서 계속").assertDoesNotExist()
+        composeRule.onNodeWithText("숨기기").assertIsDisplayed()
         composeRule.onNodeWithText("취소").performClick()
 
         assertTrue(cancelled)
     }
 
     @Test
-    fun offersToKeepGoingInTheBackgroundForWorkThatCannotStopHalfway() {
+    fun offersOnlyToHideWorkThatCannotStopHalfway() {
         var hidden = false
         composeRule.setContent {
             TransferDialog(TransferProgress(currentName = "photo.jpg"), TransferKind.RESTORE, onCancel = {}, onHide = { hidden = true })
@@ -81,28 +81,42 @@ class TransferDialogTest {
         composeRule.onNodeWithText("복원 중").assertIsDisplayed()
         composeRule.onNodeWithText("photo.jpg").assertIsDisplayed()
         composeRule.onNodeWithText("취소").assertDoesNotExist()
-        composeRule.onNodeWithText("백그라운드에서 계속").performClick()
+        composeRule.onNodeWithText("숨기기").performClick()
 
         assertTrue(hidden)
     }
 
     @Test
-    fun hiddenProgress_staysHiddenWhileItsJobRuns_andTheNextJobShowsAgain() {
-        var progress by mutableStateOf<TransferProgress?>(TransferProgress(currentName = "photo.jpg"))
-        composeRule.setContent { TransferProgressHost(progress, TransferKind.RESTORE, onCancel = {}) }
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("백그라운드에서 계속").performClick()
+    fun saysHowFastItIsAndHowLongItTakes() {
+        val halfway = TransferProgress(bytesDone = 50, bytesTotal = 100, filesTotal = 1, currentName = "clip.mp4")
+        composeRule.setContent { TransferDialog(halfway, TransferKind.COPY, onCancel = {}, onHide = {}, TransferPace(bytesPerSecond = 2_000_000, secondsLeft = 3_700)) }
 
-        progress = TransferProgress(currentName = "photo.jpg", filesDone = 1)
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onNodeWithText("복원 중").assertDoesNotExist()
+        composeRule.onNodeWithText("/초 · 1시간 2분 남음", substring = true).assertIsDisplayed()
+    }
 
-        progress = null
-        composeRule.waitForIdle()
-        progress = TransferProgress(currentName = "more.jpg")
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.waitRunningMain(TIMEOUT_MS) { composeRule.onAllNodesWithText("more.jpg").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("백그라운드에서 계속").assertExists()
+    @Test
+    fun hidesTheTimeLeftUntilTheTotalIsKnown() {
+        composeRule.setContent { TransferDialog(TransferProgress(bytesDone = 50), TransferKind.ZIP, onCancel = {}, onHide = {}, TransferPace(2_000_000, secondsLeft = null)) }
+
+        composeRule.onNodeWithText("/초", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("남음", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun quickWorkShowsNoProgressAtAll() {
+        var running by mutableStateOf(true)
+        var shown = false
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { shown = rememberLongEnoughToShow(running) || shown }
+
+        composeRule.mainClock.advanceTimeBy(SHOW_AFTER_MILLIS / 2)
+        Snapshot.withMutableSnapshot { running = false }
+        composeRule.mainClock.advanceTimeBy(SHOW_AFTER_MILLIS * 2)
+        assertFalse(shown)
+
+        Snapshot.withMutableSnapshot { running = true }
+        composeRule.mainClock.advanceTimeBy(SHOW_AFTER_MILLIS * 2)
+        assertTrue(shown)
     }
 
     @Test
@@ -111,9 +125,5 @@ class TransferDialogTest {
 
         composeRule.onNodeWithText("압축 푸는 중").assertIsDisplayed()
         composeRule.onNodeWithText("page.png").assertIsDisplayed()
-    }
-
-    private companion object {
-        const val TIMEOUT_MS = 5_000L
     }
 }
