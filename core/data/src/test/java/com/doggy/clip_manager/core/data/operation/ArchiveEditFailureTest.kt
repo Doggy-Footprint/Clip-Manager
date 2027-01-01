@@ -88,6 +88,16 @@ class ArchiveEditFailureTest {
         assertEquals("압축 파일이 손상되었거나 형식이 올바르지 않습니다", ArchiveRepository().deleteMessage(archive))
     }
 
+    @Test
+    fun edit_ofAFileThatIsNoZipOrWasCutShort_saysTheArchiveIsCorrupt() = runTest {
+        val whole = zipIn(tempFolder.newFolder()).readBytes()
+        val damaged = listOf("plain text".toByteArray(), ByteArray(0), whole.copyOf(whole.size / 2), whole.copyOf(whole.size - 10))
+
+        val messages = damaged.map { bytes -> ArchiveRepository().deleteMessage(File(tempFolder.newFolder(), "damaged.zip").apply { writeBytes(bytes) }) }
+
+        assertEquals(damaged.map { "압축 파일이 손상되었거나 형식이 올바르지 않습니다" }, messages)
+    }
+
     @Test(expected = CancellationException::class)
     fun edit_cancelledWhileReplacing_staysCancelled() = runTest {
         repositoryWhoseReplaceThrows(CancellationException("stop")).edit(zipIn(tempFolder.newFolder()), listOf(ArchiveEdit.Delete("gone.txt")))
