@@ -30,7 +30,11 @@ class ExportViewModel @Inject internal constructor(
 
     internal fun start(request: ExportRequest): Boolean {
         inBackground = false
-        return jobs.start(request).also { started -> if (started) ExportService.start(context) }
+        return jobs.start(request).also { started ->
+            if (!started) return@also
+            inBackground = request.format == ExportFormat.JPG
+            ExportService.start(context)
+        }
     }
 
     internal fun cancel() = jobs.cancel()
