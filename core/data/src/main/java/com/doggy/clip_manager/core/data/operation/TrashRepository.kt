@@ -168,6 +168,7 @@ class TrashRepository @Inject constructor(
             }
             is FileOperationSource.Content -> {
                 val uri = Uri.parse(source.uri)
+                resolver.requireDeletable(uri)
                 val input = resolver.openInputStream(uri) ?: throw UserFacingException("URI를 열 수 없습니다")
                 input.use { from -> writingTrash { payload.outputStream().use { from.copyTo(it) } } }
                 resolver.deleteWithConsent(uri)

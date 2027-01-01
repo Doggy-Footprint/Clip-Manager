@@ -2,17 +2,21 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.doggy.clip_manager.core.model.FileOperationSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 @Singleton
 class SourceReader @Inject constructor(
@@ -37,6 +41,14 @@ class SourceReader @Inject constructor(
         }
     }
 
+    suspend fun openSeekable(source: FileOperationSource): ParcelFileDescriptor? = withContext(Dispatchers.IO) {
+        when (source) {
+            is FileOperationSource.Local -> ParcelFileDescriptor.open(source.file, ParcelFileDescriptor.MODE_READ_ONLY)
+            is FileOperationSource.Content -> wholeFileBehind(Uri.parse(source.uri))
+            is FileOperationSource.Archived -> null
+        }
+    }
+
     fun isCopy(file: File): Boolean = file.startsWith(copies)
 
     suspend fun uri(source: FileOperationSource): String = when (source) {
@@ -50,6 +62,19 @@ class SourceReader @Inject constructor(
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
             ?: throw UserFacingException("파일을 열 수 없습니다")
         is FileOperationSource.Archived -> archives.open(source.archive, source.path, source.password).toString(Charsets.UTF_8)
+    }
+
+    private fun wholeFileBehind(uri: Uri): ParcelFileDescriptor? {
+        val descriptor = try {
+            context.contentResolver.openFileDescriptor(uri, "r")
+        } catch (e: FileNotFoundException) {
+            null
+        } catch (e: RuntimeException) {
+            null
+        }
+        if (descriptor == null || descriptor.statSize >= 0) return descriptor
+        descriptor.close()
+        return null
     }
 
     private fun contentVersionOf(uri: Uri): String? = try {

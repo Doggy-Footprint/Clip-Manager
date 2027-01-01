@@ -20,6 +20,10 @@ class TestMediaContentProvider : ContentProvider() {
         private val deniedIds = mutableSetOf<String>()
         private val readOnlyIds = mutableSetOf<String>()
         private val streamed = mutableMapOf<String, File>()
+        private val documentFlags = mutableMapOf<String, Int>()
+        private val idsWithoutKnownSize = mutableSetOf<String>()
+        var timesOpened = 0
+            private set
 
         fun registerStream(id: String, file: File): Uri {
             streamed[id] = file
@@ -43,6 +47,16 @@ class TestMediaContentProvider : ContentProvider() {
             return register(id, displayName, bytes)
         }
 
+        fun registerWithoutKnownSize(id: String, displayName: String, bytes: ByteArray): Uri {
+            idsWithoutKnownSize += id
+            return register(id, displayName, bytes)
+        }
+
+        fun registerDocument(id: String, displayName: String, bytes: ByteArray, flags: Int): Uri {
+            documentFlags[id] = flags
+            return register(id, displayName, bytes)
+        }
+
         fun stillPresent(id: String): Boolean = storage.containsKey(id)
 
         fun missingUri(id: String): Uri = Uri.parse("content://$AUTHORITY/media/$id")
@@ -53,6 +67,9 @@ class TestMediaContentProvider : ContentProvider() {
             deniedIds.clear()
             readOnlyIds.clear()
             streamed.clear()
+            documentFlags.clear()
+            idsWithoutKnownSize.clear()
+            timesOpened = 0
         }
     }
 
@@ -68,20 +85,25 @@ class TestMediaContentProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor? {
         val entry = storage[idOf(uri)] ?: return null
-        return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)).apply {
-            addRow(arrayOf<Any>(entry.first, entry.second.size, modifiedMillis[idOf(uri)] ?: 0L))
-        }
+        val row = linkedMapOf<String, Any>(
+            OpenableColumns.DISPLAY_NAME to entry.first,
+            OpenableColumns.SIZE to entry.second.size,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED to (modifiedMillis[idOf(uri)] ?: 0L),
+        )
+        documentFlags[idOf(uri)]?.let { row[DocumentsContract.Document.COLUMN_FLAGS] = it }
+        return MatrixCursor(row.keys.toTypedArray()).apply { addRow(row.values) }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val id = idOf(uri)
+        timesOpened++
         if (id in deniedIds) throw SecurityException("permission denied for $id")
         streamed[id]?.let { return ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
         val entry = storage[id] ?: throw FileNotFoundException("no such content: $uri")
         val temp = File.createTempFile("provider-$id", ".bin")
         temp.deleteOnExit()
         temp.writeBytes(entry.second)
-        return ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY)
+        return ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).also { if (id in idsWithoutKnownSize) it.close() }
     }
 
     override fun getType(uri: Uri): String = "application/octet-stream"

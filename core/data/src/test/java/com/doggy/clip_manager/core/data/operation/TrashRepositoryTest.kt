@@ -2,6 +2,7 @@ package com.doggy.clip_manager.core.data.operation
 
 import android.content.Context
 import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.model.FileOperationSource
 import java.io.File
@@ -192,6 +193,38 @@ class TrashRepositoryTest {
         assertEquals("이 파일을 보낸 앱이 삭제를 허용하지 않습니다", (outcome as TrashOutcome.Failed).error)
         assertTrue(TestMediaContentProvider.stillPresent("attachment"))
         assertTrue(repository.list().isEmpty())
+        TestMediaContentProvider.reset()
+    }
+
+    @Test
+    fun delete_ofADocumentWhoseOwnerForbidsIt_failsBeforeTheFileIsRead() = runTest {
+        TestMediaContentProvider.reset()
+        Robolectric.buildContentProvider(TestMediaContentProvider::class.java).create(TestMediaContentProvider.AUTHORITY)
+        val uri = TestMediaContentProvider.registerDocument("remote", "movie.mkv", "movie-bytes".toByteArray(), flags = 0)
+        val repository = newRepository()
+
+        val outcome = repository.delete(listOf(FileOperationSource.Content(uri.toString(), "movie.mkv"))).single()
+
+        assertEquals("이 파일을 보낸 앱이 삭제를 허용하지 않습니다", (outcome as TrashOutcome.Failed).error)
+        assertEquals(0, TestMediaContentProvider.timesOpened)
+        assertTrue(repository.list().isEmpty())
+        TestMediaContentProvider.reset()
+    }
+
+    @Test
+    fun delete_ofADocumentWhoseOwnerAllowsIt_putsItInTheTrash() = runTest {
+        TestMediaContentProvider.reset()
+        Robolectric.buildContentProvider(TestMediaContentProvider::class.java).create(TestMediaContentProvider.AUTHORITY)
+        val uri = TestMediaContentProvider.registerDocument(
+            "own",
+            "movie.mkv",
+            "movie-bytes".toByteArray(),
+            flags = DocumentsContract.Document.FLAG_SUPPORTS_DELETE or DocumentsContract.Document.FLAG_SUPPORTS_WRITE,
+        )
+
+        val outcome = newRepository().delete(listOf(FileOperationSource.Content(uri.toString(), "movie.mkv"))).single()
+
+        assertTrue("$outcome", outcome is TrashOutcome.Trashed)
         TestMediaContentProvider.reset()
     }
 
