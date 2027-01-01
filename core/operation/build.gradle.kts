@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
 
     testImplementation(projects.core.testing)
+    testImplementation(libs.commons.compress)
+    testImplementation(libs.zip4j)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
