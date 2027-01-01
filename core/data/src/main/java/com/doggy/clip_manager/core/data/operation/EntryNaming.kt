@@ -10,6 +10,7 @@ sealed interface NameChange {
     data class Done(val file: File) : NameChange
     data object AlreadyExists : NameChange
     data class InvalidName(val reason: InvalidNameReason) : NameChange
+    data object Busy : NameChange
     data object Failed : NameChange
 }
 

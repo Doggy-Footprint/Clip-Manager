@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.ConflictPolicy
 import com.doggy.clip_manager.core.data.operation.FileOperationRepository
+import com.doggy.clip_manager.core.data.operation.NameChange
 import com.doggy.clip_manager.core.data.operation.OperationDestination
 import com.doggy.clip_manager.core.data.operation.TransferProgress
 import com.doggy.clip_manager.core.data.operation.TrashRepository
@@ -19,6 +20,7 @@ import java.io.File
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -119,6 +121,21 @@ class OperationViewModelHiddenTransferTest {
     }
 
     @Test
+    fun renamingDuringAHiddenDelete_isRefusedSoThatNoOtherFileTakesTheName() {
+        val (first, second, keeper) = listOf("1.jpg", "2.jpg", "3.jpg").map(::source)
+        viewModel.delete(listOf(first, second), offerUndo = true)
+        viewModel.hideTransfer()
+
+        val during = runBlocking { listOf(viewModel.rename(second.file, "old.jpg"), viewModel.rename(keeper.file, "2.jpg")) }
+        trashGoesOn.countDown()
+        awaitIdle()
+
+        assertEquals(listOf(NameChange.Busy, NameChange.Busy), during)
+        assertEquals(listOf("3.jpg"), tempFolder.root.listFiles().orEmpty().filter { it.isFile }.map { it.name })
+        assertEquals(NameChange.Done(File(tempFolder.root, "2.jpg")), runBlocking { viewModel.rename(keeper.file, "2.jpg") })
+    }
+
+    @Test
     fun hideTransfer_withNothingRunning_hidesNothing() {
         viewModel.hideTransfer()
 
@@ -177,6 +194,24 @@ class OperationViewModelHiddenTransferTest {
 
         assertEquals(TransferStatus.Ended(TransferKind.DELETE, message = null), watch.status.value)
         assertFalse(TestConsentContentProvider.stillPresent("asks"))
+    }
+
+    @Test
+    fun aRefusedConsent_isStillToldWhenTheRestOfTheDeleteEnds() {
+        Robolectric.buildContentProvider(TestConsentContentProvider::class.java).create(TestConsentContentProvider.AUTHORITY)
+        val uri = TestConsentContentProvider.register("refused", "payload".toByteArray())
+        val photo = source("photo.jpg")
+        viewModel.delete(listOf(FileOperationSource.Content(uri.toString(), "refused.bin"), photo))
+        afterAWhile()
+        trashGoesOn.countDown()
+        awaitRunningMain(TIMEOUT_MS) { viewModel.consentRequest.value != null }
+
+        viewModel.onConsentResult(granted = false)
+        awaitIdle()
+
+        assertFalse(photo.file.exists())
+        assertTrue(TestConsentContentProvider.stillPresent("refused"))
+        assertEquals(TransferStatus.Ended(TransferKind.DELETE, "권한 동의가 거부되었습니다"), watch.status.value)
     }
 
     @Test

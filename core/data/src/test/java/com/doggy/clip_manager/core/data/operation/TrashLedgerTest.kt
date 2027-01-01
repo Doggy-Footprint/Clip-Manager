@@ -101,12 +101,25 @@ class TrashLedgerTest {
     }
 
     @Test
+    fun empty_keepsAnItemThatWasTrashedAfterTheListWasRead() = runTest {
+        trash("listed.txt")
+        val listed = repository.list().map { it.id }.toSet()
+        trash("later.txt")
+
+        assertTrue(repository.empty(listed).isSuccess)
+
+        val kept = repository.list().single()
+        assertEquals("later.txt", kept.name)
+        assertEquals("later.txt", repository.restore(kept.id).getOrThrow().name)
+    }
+
+    @Test
     fun empty_afterTheLedgerBroke_leavesNothingBehind() = runTest {
         trash("first.txt")
         ledger.writeText("not json")
-        repository.list()
+        val listed = repository.list().map { it.id }.toSet()
 
-        assertTrue(repository.empty().isSuccess)
+        assertTrue(repository.empty(listed).isSuccess)
 
         assertEquals(setOf("metadata.json", "expiry-start"), trashDir.list().orEmpty().toSet())
         assertEquals(emptyList<TrashEntry>(), repository.list())

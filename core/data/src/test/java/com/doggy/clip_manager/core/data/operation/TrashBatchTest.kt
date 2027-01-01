@@ -43,7 +43,7 @@ class TrashBatchTest {
     fun deleteForever_removesTheChosenItemsAndKeepsTheOthers() = runTest {
         val (first, folder, kept) = trashed(file("first.txt"), folderWithFiles("folder"), file("kept.txt"))
 
-        assertEquals(2, repository.deleteForever(setOf(first.id, folder.id)).getOrThrow())
+        assertEquals(2, repository.deleteForever(setOf(first.id, folder.id)).count { it.isSuccess })
 
         assertEquals(listOf("kept.txt"), listedNames())
         assertFalse(payloadOf(first).exists())
@@ -56,7 +56,7 @@ class TrashBatchTest {
         val (gone) = trashed(file("gone.txt"))
         payloadOf(gone).delete()
 
-        assertEquals(1, repository.deleteForever(setOf(gone.id)).getOrThrow())
+        assertEquals(1, repository.deleteForever(setOf(gone.id)).count { it.isSuccess })
 
         assertEquals(emptyList<String>(), listedNames())
     }
@@ -65,7 +65,7 @@ class TrashBatchTest {
     fun deleteForever_ofAnItemThatIsNotInTheTrash_removesNothing() = runTest {
         trashed(file("kept.txt"))
 
-        assertEquals(0, repository.deleteForever(setOf("unknown")).getOrThrow())
+        assertEquals(0, repository.deleteForever(setOf("unknown")).count { it.isSuccess })
 
         assertEquals(listOf("kept.txt"), listedNames())
     }
@@ -76,14 +76,14 @@ class TrashBatchTest {
         payloadOf(stuck).setWritable(false)
 
         try {
-            assertEquals(1, repository.deleteForever(setOf(stuck.id, gone.id)).getOrThrow())
-            assertTrue(repository.deleteForever(setOf(stuck.id)).isFailure)
+            assertEquals(1, repository.deleteForever(setOf(stuck.id, gone.id)).count { it.isSuccess })
+            assertTrue(repository.deleteForever(setOf(stuck.id)).single().isFailure)
             assertEquals(listOf("stuck"), listedNames())
         } finally {
             payloadOf(stuck).setWritable(true)
         }
 
-        assertEquals(1, repository.deleteForever(setOf(stuck.id)).getOrThrow())
+        assertEquals(1, repository.deleteForever(setOf(stuck.id)).count { it.isSuccess })
         assertEquals(emptyList<String>(), listedNames())
     }
 
@@ -95,7 +95,7 @@ class TrashBatchTest {
 
         val results = repository.restore(setOf(one.id, lost.id, two.id, "unknown"))
 
-        assertEquals(setOf(first, second), results.mapNotNull { it.getOrNull() }.toSet())
+        assertEquals(setOf(first, second), results.mapNotNull { it.getOrNull()?.file }.toSet())
         assertEquals(
             setOf("복원할 파일이 없습니다", "휴지통 항목을 찾을 수 없습니다"),
             results.mapNotNull { it.exceptionOrNull()?.message }.toSet(),
@@ -109,7 +109,7 @@ class TrashBatchTest {
         val (first) = trashed(source)
         val (second) = trashed(source.apply { writeText("newer") })
 
-        val restored = repository.restore(setOf(first.id, second.id)).map { it.getOrThrow() }
+        val restored = repository.restore(setOf(first.id, second.id)).map { it.getOrThrow().file }
 
         assertEquals(setOf("same.txt", "newer"), restored.map { it.readText() }.toSet())
         assertEquals(2, restored.toSet().size)

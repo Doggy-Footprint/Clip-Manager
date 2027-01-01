@@ -250,6 +250,7 @@ class OperationViewModel @Inject constructor(
             if (!paused && !trashed.isNullOrEmpty()) trashUndo.offer(trashed, undoInShell || work.leftItsScreen)
             selection.drop(sources.take(done))
             filesChanged()
+            if (trash.shown.value) viewModelScope.launch { trash.reload() }
             if (paused) work.waitForAnAnswer() else work.end()
         }
     }
@@ -272,8 +273,10 @@ class OperationViewModel @Inject constructor(
 
     internal fun takeShellUndo() = trashUndo.takeFromShell()
 
-    suspend fun rename(file: File, newName: String): NameChange =
-        fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) filesChanged() }
+    suspend fun rename(file: File, newName: String): NameChange {
+        if (work.running) return NameChange.Busy
+        return fileOperationRepository.rename(file, newName).also { if (it is NameChange.Done) filesChanged() }
+    }
 
     suspend fun createFolder(parent: File, name: String): NameChange =
         fileOperationRepository.createFolder(parent, name).also { if (it is NameChange.Done) filesChanged() }
@@ -386,7 +389,12 @@ class OperationViewModel @Inject constructor(
                 if (!granted) session.dropNext()
                 pasteJob = viewModelScope.launch { runPasteQueue(session, null) }
             }
-            is PendingConsent.DeleteRetry -> startDelete(if (granted) pending.sources else pending.sources.drop(1), pending.restorable, pending.undoInShell)
+            is PendingConsent.DeleteRetry -> {
+                if (refusedWhileBusy(inShell = pending.undoInShell)) return
+                val left = if (granted) pending.sources else pending.sources.drop(1)
+                work.resume(TransferProgress(filesTotal = left.size))
+                stoppable = viewModelScope.launch { runDeleteQueue(left, pending.restorable, pending.undoInShell) }
+            }
         }
     }
 }
