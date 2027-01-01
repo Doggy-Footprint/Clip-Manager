@@ -53,6 +53,18 @@ class TestMetadataStoreTest {
     }
 
     @Test
+    fun pathsThatAreGone_loseTheirFileButTheLabelsStayWithTheContent() = runTest {
+        metadata.toggleFavorite("fpA", MediaKind.VIDEO)
+        identities.setFingerprint("/v 2/c.mp4", "fpC")
+
+        identities.onGone(listOf("/v", "/w/b.mp4"))
+        assertEquals(setOf("/v 2/c.mp4"), info.observeByPath().first().keys)
+
+        identities.setFingerprint("/restored/a.mp4", "fpA")
+        assertEquals(true, info.observeByPath().first().getValue("/restored/a.mp4").favorite)
+    }
+
+    @Test
     fun renameToANameInUse_mergesTagsAndActors() = runTest {
         val typo = tags.create(MediaKind.VIDEO, named("trvel"))
         val right = tags.create(MediaKind.VIDEO, named("travel"))

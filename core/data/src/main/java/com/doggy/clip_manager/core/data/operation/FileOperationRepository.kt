@@ -88,7 +88,10 @@ open class FileOperationRepository @Inject constructor(
             materialize(source, staged, meter, originals)
             val matches = if (move && source is FileOperationSource.Local) matchesEach(originals, source.file, staged) else verify(source, staged)
             currentCoroutineContext().ensureActive()
-            if (matches) moveIntoPlace(staged, target)
+            if (matches) {
+                identities.onGone(placesOf(staged, target))
+                moveIntoPlace(staged, target)
+            }
             matches
         }
         if (!verified) return OperationOutcome(source, error = "복사한 내용이 원본과 다릅니다")

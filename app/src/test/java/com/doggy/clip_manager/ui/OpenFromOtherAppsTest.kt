@@ -97,16 +97,16 @@ class OpenFromOtherAppsTest {
         val arrival = CountDownLatch(1)
         val stuck = SharedFilesProvider.share("stuck.txt", "text/plain", "stuck attachment".toByteArray(), opensAfter = arrival)
         val next = SharedFilesProvider.share("next.txt", "text/plain", "next attachment".toByteArray())
-        val activity = launch(view(stuck, "text/plain"))
-        compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.filesOpened }
         try {
+            val activity = launch(view(stuck, "text/plain"))
+            compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.filesOpened }
             activity.newIntent(view(next, "text/plain"))
 
             shows("next attachment")
         } finally {
             arrival.countDown()
-            compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.namesRead }
         }
+        compose.waitRunningMain(TIMEOUT_MS) { "stuck.txt" in SharedFilesProvider.namesRead }
     }
 
     @Test
