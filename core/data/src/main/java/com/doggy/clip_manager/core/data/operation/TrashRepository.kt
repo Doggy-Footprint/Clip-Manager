@@ -53,6 +53,14 @@ private const val DELETE_FAILED = "삭제하지 못했습니다"
 private const val RESTORE_FAILED = "복원하지 못했습니다"
 private const val EMPTY_FAILED = "휴지통을 비우지 못했습니다"
 private const val NOT_IN_TRASH = "휴지통 항목을 찾을 수 없습니다"
+private const val MAX_NAME_BYTES = 255
+private const val LONGEST_EXTENSION = 16
+
+private fun isPayloadName(name: String): Boolean = name == File(name).name && name !in setOf("", ".", "..") &&
+    !name.startsWith(LEDGER_NAME, ignoreCase = true) && !name.startsWith(EXPIRY_START_NAME, ignoreCase = true)
+
+private fun String.cutToBytes(limit: Int): String =
+    generateSequence(this) { it.dropLast(if (it.last().isLowSurrogate()) 2 else 1) }.first { it.isEmpty() || it.toByteArray().size <= limit }
 
 private inline fun <T> writingTrash(write: () -> T): T = try {
     write()
@@ -196,6 +204,7 @@ class TrashRepository @Inject constructor(
         if (!payload.exists()) throw UserFacingException("복원할 파일이 없습니다")
         val destDir = if (entry.archiveOrigin != null) File(entry.archiveOrigin).parentFile else File(entry.originalParent)
         if (destDir == null) throw UserFacingException("복원 대상 폴더를 확인할 수 없습니다")
+        if (!mayRestoreInto(destDir, payload.parentFile)) throw UserFacingException("이 폴더로는 복원할 수 없습니다")
         destDir.mkdirs()
         val target = File(destDir, restoreName(onDiskName(entry.name), destDir))
         if (!payload.renameTo(target)) {
@@ -205,18 +214,20 @@ class TrashRepository @Inject constructor(
         return target
     }
 
+    private fun mayRestoreInto(destDir: File, trashDir: File?): Boolean {
+        val target = destDir.canonicalFile
+        if (trashDir != internalTrash) return trashDir?.parentFile?.let { target.startsWith(it.canonicalFile) } ?: false
+        return listOf(Environment.getDataDirectory(), context.dataDir).none { target.startsWith(it.canonicalFile) }
+    }
+
     private fun restoreName(name: String, destDir: File): String {
         if (!File(destDir, name).exists()) return name
-        val dot = name.lastIndexOf('.')
-        val base = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var candidate = "${base}_restore$ext"
-        var index = 2
-        while (File(destDir, candidate).exists()) {
-            candidate = "${base}_restore$index$ext"
-            index++
-        }
-        return candidate
+        val dot = name.lastIndexOf('.').takeIf { it > 0 && name.length - it <= LONGEST_EXTENSION } ?: name.length
+        val (base, ext) = name.take(dot) to name.drop(dot)
+        return generateSequence(1) { it + 1 }
+            .map { if (it == 1) "_restore$ext" else "_restore$it$ext" }
+            .map { ending -> base.cutToBytes(MAX_NAME_BYTES - ending.toByteArray().size) + ending }
+            .first { !File(destDir, it).exists() }
     }
 
     suspend fun empty(): Result<Unit> = editLedger {
@@ -281,25 +292,25 @@ class TrashRepository @Inject constructor(
         val ledger = metadataFileOf(trashDir)
         if (!ledger.exists()) return emptyList()
         return try {
-            val rows = rowsIn(ledger.readText())
+            val rows = rowsIn(ledger.readText(), fallbackParentOf(trashDir))
             if (null in rows) mendLedger(trashDir, rows.filterNotNull()) else rows.filterNotNull()
         } catch (e: IOException) {
             throw UserFacingException(LEDGER_UNREADABLE, e)
         }
     }
 
-    private fun rowsIn(text: String): List<TrashEntry?> = try {
+    private fun rowsIn(text: String, fallbackParent: String): List<TrashEntry?> = try {
         val rows = JSONArray(text)
-        (0 until rows.length()).map { index -> rows.optJSONObject(index)?.let(::entryIn) }
+        (0 until rows.length()).map { index -> rows.optJSONObject(index)?.let { entryIn(it, fallbackParent) } }
     } catch (e: JSONException) {
         listOf(null)
     }
 
-    private fun entryIn(row: JSONObject): TrashEntry? = try {
+    private fun entryIn(row: JSONObject, fallbackParent: String): TrashEntry? = try {
         TrashEntry(
-            id = row.getString("id"),
+            id = row.getString("id").also { if (!isPayloadName(it)) return null },
             name = row.getString("name"),
-            originalParent = row.getString("originalParent").ifEmpty { folderForAppFiles.absolutePath },
+            originalParent = row.getString("originalParent").ifEmpty { fallbackParent },
             archiveOrigin = row.optString("archiveOrigin", "").ifEmpty { null },
             deletedAtMillis = row.getLong("deletedAtMillis"),
         )
@@ -307,12 +318,15 @@ class TrashRepository @Inject constructor(
         null
     }
 
+    private fun fallbackParentOf(trashDir: File): String =
+        if (trashDir == internalTrash) folderForAppFiles.absolutePath else File(trashDir.parentFile, Environment.DIRECTORY_DOWNLOADS).absolutePath
+
     private fun mendLedger(trashDir: File, intact: List<TrashEntry>): List<TrashEntry> {
         keepBrokenLedger(trashDir)
         val listed = intact.mapTo(HashSet()) { payloadOf(trashDir, it) }
         val unlisted = trashDir.listFiles().orEmpty()
-            .filter { it !in listed && !it.name.startsWith(LEDGER_NAME) && !it.name.startsWith(EXPIRY_START_NAME) }
-            .map { TrashEntry(it.name, it.name, folderForAppFiles.absolutePath, archiveOrigin = null, deletedAtMillis = clock()) }
+            .filter { it !in listed && isPayloadName(it.name) }
+            .map { TrashEntry(it.name, it.name, fallbackParentOf(trashDir), archiveOrigin = null, deletedAtMillis = clock()) }
         return (intact + unlisted).also { writeMetadata(trashDir, it) }
     }
 
