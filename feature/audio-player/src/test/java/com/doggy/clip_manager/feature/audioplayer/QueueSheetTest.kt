@@ -20,9 +20,9 @@ import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.media3.common.Player
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -95,7 +95,7 @@ class QueueSheetTest {
             repeat(20) { moveBy(Offset(0f, rows * rowHeight / 20)) }
         }
         rule.mainClock.advanceTimeBy(heldMs)
-        rule.onRoot().performTouchInput { up() }
+        handle.performTouchInput { up() }
         rule.waitForIdle()
     }
 
@@ -205,7 +205,7 @@ class QueueSheetTest {
     fun anEditedQueue_survivesTheMiniPlayer() {
         open(one)
         remove(two)
-        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
         rule.waitForIdle()
         rule.onNodeWithContentDescription("최소화").performClick()
         rule.waitForIdle()

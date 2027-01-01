@@ -53,13 +53,19 @@ internal class RowDrag(tracks: List<OpenRequest.File>, private val list: LazyLis
 
     private fun settle() {
         val track = held ?: return
-        val row = heldRow()?.takeIf { tracks.getOrNull(it.index) == track } ?: return
+        val row = heldRow() ?: return
         val top = topInside(row)
         val rows = list.layoutInfo.visibleItemsInfo
-        val target = rows.lastOrNull { it.index > row.index && top + row.size > it.middle }
-            ?: rows.firstOrNull { it.index < row.index && top < it.middle }
-            ?: return
-        tracks = tracks.moved(track, target.index)
+        val others = tracks - track
+        val passedBelow = rows.lastOrNull { it.index > row.index && top + row.size > it.middle }
+        val passedAbove = rows.firstOrNull { it.index < row.index && top < it.middle }
+        val to = when {
+            passedBelow != null -> others.indexOfFirst { it.mediaId == passedBelow.key } + 1
+            passedAbove != null -> others.indexOfFirst { it.mediaId == passedAbove.key }
+            else -> return
+        }
+        if (tracks.getOrNull(to) == track) return
+        tracks = tracks.moved(track, to)
         list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
     }
 

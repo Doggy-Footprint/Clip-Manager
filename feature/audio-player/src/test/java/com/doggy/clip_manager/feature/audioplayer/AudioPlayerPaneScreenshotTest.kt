@@ -135,17 +135,17 @@ class AudioPlayerPaneScreenshotTest {
 
     @Test
     fun wideMiniBar_addsPreviousAndNext() {
-        captureCard("wideMiniBar") { MiniBars(width = 440.dp, skips = true) }
+        captureCard("wideMiniBar") { MiniBars("아주 긴 제목이 붙어서 한 줄에는 도저히 다 들어가지 않는 트랙", width = 440.dp, skips = true) }
     }
 
     @Composable
-    private fun MiniBars(width: Dp = 272.dp, skips: Boolean = false) {
+    private fun MiniBars(title: String = "Orange Tone, the long version", width: Dp = 272.dp, skips: Boolean = false) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.padding(16.dp).width(width).height(56.dp),
         ) {
-            val titled = lesson.copy(metadata = MediaMetadata.Builder().setTitle("Orange Tone, the long version").build())
+            val titled = lesson.copy(metadata = MediaMetadata.Builder().setTitle(title).build())
             MiniPlayerBar(titled, RecordingControls(), skips, onReturn = {}, onClose = {})
         }
     }
