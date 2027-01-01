@@ -198,4 +198,30 @@ class FileMoveReportTest {
             db.close()
         }
     }
+
+    @Test
+    fun folderThatLeavesAFileBehind_isReportedFileByFile() = runTest {
+        val folder = folderWithFiles("camera")
+        val card = tmp.newFolder("card")
+        val meter = TransferMeter { if (it.filesDone == 2) File(folder, "late.cbz").writeText("late") }
+
+        repository(observer, withinVolume = false)
+            .copyOrMove(listOf(FileOperationSource.Local(folder)), OperationDestination.Directory(card), move = true, meter = meter)
+
+        val moved = listOf("a.cbz", "deep/b.cbz").map { File(folder, it).path to File(card, "camera/$it").path }.toSet()
+        assertEquals("identities", moved, identities.seen.toSet())
+        assertEquals("observer", moved, observer.seen.toSet())
+    }
+
+    @Test
+    fun fileThatIsCopiedButCannotBeDeleted_isNotReported() = runTest {
+        val locked = tmp.newFolder("locked")
+        val source = File(locked, "book.cbz").apply { writeText("pages") }
+        locked.setWritable(false)
+
+        repository(observer, withinVolume = false).transfer(source, tmp.newFolder("card"), move = true)
+        locked.setWritable(true)
+
+        assertReported()
+    }
 }
