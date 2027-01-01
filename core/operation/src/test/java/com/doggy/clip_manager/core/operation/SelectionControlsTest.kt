@@ -410,10 +410,12 @@ class SelectionControlsTest {
 
     @Test
     fun selectionTopBar_withInvertInThePhoneLandscapeStrip_keepsAllThreeWhole() {
-        showInvertibleTopBarAt(96.dp)
+        showInvertibleTopBarAt(92.dp)
 
         assertEveryButtonWholeInsideTheBar()
         assertEquals(setOf("전체 선택", "반전", "선택 해제 (12)"), reachableLabels())
+        val tops = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertEquals(2, tops.distinct().size)
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.doggy.clip_manager.core.operation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -79,9 +78,11 @@ fun SelectionTopBar(
     }
     val invertLabel = stringResource(R.string.core_operation_invert)
     val exitLabel = "선택 해제 ($count)"
-    val icons = @Composable {
+    val chooseIcons = @Composable {
         if (onSelectAll != null) IconButton(onClick = onSelectAll) { Icon(Icons.Rounded.SelectAll, contentDescription = "전체 선택") }
         if (onInvert != null) IconButton(onClick = onInvert) { Icon(Icons.AutoMirrored.Rounded.Rule, contentDescription = invertLabel) }
+    }
+    val exitIcon = @Composable {
         IconButton(onClick = onExit) { Icon(Icons.Rounded.Close, contentDescription = exitLabel) }
     }
     FirstFitting(
@@ -96,10 +97,23 @@ fun SelectionTopBar(
             @Composable {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     Text("$count", style = MaterialTheme.typography.labelLarge)
-                    icons()
+                    chooseIcons()
+                    exitIcon()
                 }
             },
-            @Composable { FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { icons() } },
+            @Composable {
+                if (onSelectAll == null || onInvert == null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        chooseIcons()
+                        exitIcon()
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                        Row { chooseIcons() }
+                        exitIcon()
+                    }
+                }
+            },
         ),
         modifier.fillMaxWidth(),
     )
