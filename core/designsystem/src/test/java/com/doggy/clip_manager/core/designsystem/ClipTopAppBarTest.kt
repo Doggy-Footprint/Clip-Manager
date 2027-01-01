@@ -1,7 +1,7 @@
 package com.doggy.clip_manager.core.designsystem
 
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import com.doggy.clip_manager.core.testing.compose.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.doggy.clip_manager.core.designsystem.component.ClipTopAppBar
