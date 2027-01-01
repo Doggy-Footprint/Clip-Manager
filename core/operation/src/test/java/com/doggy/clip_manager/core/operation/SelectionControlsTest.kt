@@ -392,6 +392,40 @@ class SelectionControlsTest {
         assertEquals(setOf("선택 해제 (12)"), reachableLabels())
     }
 
+    private fun showInvertibleTopBarAt(width: Dp, fontScale: Float = 1f, onInvert: () -> Unit = {}) = showAt(width, fontScale) {
+        SelectionTopBar(selectionMode = true, count = 12, onSelect = {}, onExit = {}, onSelectAll = {}, onInvert = onInvert)
+    }
+
+    @Test
+    fun selectionTopBar_withInvert_showsItBetweenSelectAllAndExit() {
+        var inverted = 0
+        showInvertibleTopBarAt(360.dp) { inverted++ }
+
+        assertEveryButtonWholeInsideTheBar()
+        val inBar = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().sortedBy { it.boundsInRoot.left }.map(::labelOf)
+        assertEquals(listOf("전체 선택", "반전", "선택 해제 (12)"), inBar)
+        composeTestRule.onNodeWithText("반전").performClick()
+        assertEquals(1, inverted)
+    }
+
+    @Test
+    fun selectionTopBar_withInvertInThePhoneLandscapeStrip_keepsAllThreeWhole() {
+        showInvertibleTopBarAt(92.dp)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("전체 선택", "반전", "선택 해제 (12)"), reachableLabels())
+        val tops = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertEquals(2, tops.distinct().size)
+    }
+
+    @Test
+    fun selectionTopBar_withInvertAndLargeText_keepsAllThreeWhole() {
+        showInvertibleTopBarAt(200.dp, fontScale = 2f)
+
+        assertEveryButtonWholeInsideTheBar()
+        assertEquals(setOf("전체 선택", "반전", "선택 해제 (12)"), reachableLabels())
+    }
+
     @Test
     fun transferBar_saysHowManyAreMovedOrCopied_andReportsTheChosenButton() {
         val chosen = mutableListOf<String>()
