@@ -16,6 +16,14 @@ enum class ViewerKind(val extensions: Set<String>) {
     UNSUPPORTED(emptySet()),
     ;
 
+    val mediaKind: MediaKind?
+        get() = when (this) {
+            VIDEO -> MediaKind.VIDEO
+            AUDIO -> MediaKind.AUDIO
+            IMAGE -> MediaKind.IMAGE
+            PDF, TEXT, CBZ, UNSUPPORTED -> null
+        }
+
     companion object {
         private val BY_EXTENSION: Map<String, ViewerKind> = entries.flatMap { kind -> kind.extensions.map { it to kind } }.toMap()
 

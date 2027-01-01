@@ -49,4 +49,12 @@ class ViewerKindTest {
 
         assertEquals(declared, declared.map { (name, _) -> name to ViewerKind.of(name) })
     }
+
+    @Test
+    fun mediaKind_isSetOnlyForVideoAudioAndImages() {
+        val expected = mapOf("clip.mp4" to MediaKind.VIDEO, "song.FLAC" to MediaKind.AUDIO, "photo.heic" to MediaKind.IMAGE) +
+            listOf("book.pdf", "notes.txt", "comic.cbz", "archive.bin", "Makefile").associateWith { null }
+
+        assertEquals(expected, expected.mapValues { (name, _) -> ViewerKind.of(name).mediaKind })
+    }
 }
