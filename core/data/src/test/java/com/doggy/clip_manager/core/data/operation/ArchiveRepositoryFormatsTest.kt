@@ -1,6 +1,9 @@
 package com.doggy.clip_manager.core.data.operation
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +13,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -82,5 +87,24 @@ class ArchiveRepositoryFormatsTest {
             assertTrue("expected $path to be extracted under ${destination}", extracted.exists())
             assertEquals(bytes.toList(), extracted.readBytes().toList())
         }
+    }
+
+    @Test
+    fun list_tarWhoseCompressedStreamIsInTwoParts_showsTheEntriesOfBoth() = runTest {
+        val tar = ArchiveFixtures.buildTarBytes(linkedMapOf("a.txt" to "hello-a".toByteArray(), "b.txt" to "hello-b".toByteArray()))
+        val parts = listOf(tar.copyOfRange(0, BYTES_OF_THE_FIRST_ENTRY), tar.copyOfRange(BYTES_OF_THE_FIRST_ENTRY, tar.size))
+        val gzip = tempFolder.newFile("parts.tar.gz").apply { outputStream().use { out -> parts.forEach { part -> out.write(compressed(part, ::GZIPOutputStream)) } } }
+        val xz = tempFolder.newFile("parts.tar.xz").apply { outputStream().use { out -> parts.forEach { part -> out.write(compressed(part) { XZOutputStream(it, LZMA2Options()) }) } } }
+
+        val listed = listOf(gzip, xz).map { archive -> repository.list(archive).entries.map { it.path } }
+
+        assertEquals(listOf(listOf("a.txt", "b.txt"), listOf("a.txt", "b.txt")), listed)
+    }
+
+    private fun compressed(bytes: ByteArray, compressor: (OutputStream) -> OutputStream): ByteArray =
+        ByteArrayOutputStream().also { out -> compressor(out).use { it.write(bytes) } }.toByteArray()
+
+    private companion object {
+        const val BYTES_OF_THE_FIRST_ENTRY = 1024
     }
 }
