@@ -2,8 +2,12 @@ package com.doggy.clip_manager.feature.browser
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -12,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +33,7 @@ import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepositor
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -168,6 +174,71 @@ class BrowserScreenRouteSearchTest {
 
         assertEquals(emptyList<FileOperationSource>(), selectedHidden())
         assertFalse(shows("선택 해제 (1)"))
+    }
+
+    @Test
+    fun filter_withNoQuery_listsEveryMatchingFileUntilItIsClearedFromTheEmptyState() {
+        search("")
+        tap("폴더")
+        composeTestRule.waitRunningMain(5_000) { shows("photos") && shows("Trip2025") && !shows("trip-notes.txt") }
+
+        composeTestRule.onNodeWithText("1GB 이상").performScrollTo().performClick()
+        composeTestRule.waitRunningMain(5_000) { shows("조건에 맞는 항목이 없습니다") }
+        tap("필터 지우기")
+
+        composeTestRule.waitRunningMain(5_000) { !shows("조건에 맞는 항목이 없습니다") && !shows("photos") }
+        assertFalse(composeTestRule.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty())
+        composeTestRule.onNode(hasSetTextAction()).performTextInput("trip*")
+        composeTestRule.waitRunningMain(5_000) { shows("trip-notes.txt") && shows("trip.pdf") && shows("Trip2025") }
+    }
+
+    @Test
+    fun filter_changingIt_leavesNoHiddenResultSelected() {
+        search("trip")
+        longPress("trip.pdf")
+        composeTestRule.waitRunningMain(5_000) { shows("선택 해제 (1)") }
+
+        tap("폴더")
+        composeTestRule.waitRunningMain(5_000) { shows("Trip2025") && !shows("trip.pdf") }
+
+        assertEquals(emptyList<FileOperationSource>(), selectedHidden())
+        assertFalse(shows("선택 해제 (1)"))
+    }
+
+    private fun showKeyboard(visible: Boolean) {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, if (visible) 200 else 0))
+            .setVisible(WindowInsetsCompat.Type.ime(), visible)
+            .build()
+        composeTestRule.runOnUiThread {
+            val view = composeTestRule.activity.window.decorView
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w800dp-h360dp-mdpi")
+    fun filter_inALowWindow_theChipsMakeRoomWhileTheKeyboardIsOpen() {
+        search("trip")
+        composeTestRule.waitRunningMain(5_000) { shows("문서") }
+
+        showKeyboard(true)
+        composeTestRule.waitRunningMain(5_000) { !shows("문서") }
+
+        showKeyboard(false)
+        composeTestRule.waitRunningMain(5_000) { shows("문서") }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp-mdpi")
+    fun filter_inATallWindow_theChipsStayWhileTheKeyboardIsOpen() {
+        search("trip")
+        composeTestRule.waitRunningMain(5_000) { shows("문서") }
+
+        showKeyboard(true)
+
+        assertTrue(shows("문서"))
     }
 
     @Test

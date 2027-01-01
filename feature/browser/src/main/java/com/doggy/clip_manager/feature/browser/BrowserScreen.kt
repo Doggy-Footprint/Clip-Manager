@@ -82,6 +82,7 @@ internal fun BrowserScreen(
     onRevealed: () -> Unit = {},
     search: FolderSearch? = null,
     onSearchChange: ((String?) -> Unit)? = null,
+    onSearchFiltersChange: ((SearchFilters) -> Unit)? = null,
     onPlaceClick: (Place) -> Unit = {},
     scrollMemory: ScrollMemory = remember { ScrollMemory() },
     nameRequests: MutableState<NameRequest?> = remember { mutableStateOf(null) },
@@ -94,7 +95,7 @@ internal fun BrowserScreen(
     val shown = search?.results ?: success?.entries.orEmpty()
     val internalLabel = stringResource(R.string.feature_browser_storage_root)
 
-    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query).toString()
+    val place = listOf(success?.currentDir?.path, success?.archive?.path, search?.query, search?.filters).toString()
     var selectionPlace by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(place) {
         if (selectionPlace != place) operations?.leaveScreen()
@@ -202,6 +203,7 @@ internal fun BrowserScreen(
             onOpenComic = onOpenComic,
             search = search,
             onSearchChange = onSearchChange,
+            onSearchFiltersChange = onSearchFiltersChange,
             favorites = favorites,
         )
         if (search?.complete == false) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -218,8 +220,14 @@ internal fun BrowserScreen(
                 success == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                search != null && shown.isEmpty() -> if (search.complete && search.query.isNotBlank()) {
-                    EmptyState(icon = Icons.Rounded.SearchOff, title = stringResource(R.string.feature_browser_search_empty))
+                search != null && shown.isEmpty() -> if (search.complete && search.asksForSomething) {
+                    val filtered = search.filters.active
+                    EmptyState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(if (filtered) R.string.feature_browser_filter_empty else R.string.feature_browser_search_empty),
+                        actionLabel = stringResource(R.string.feature_browser_filter_clear).takeIf { filtered },
+                        onAction = onSearchFiltersChange?.let { change -> { change(SearchFilters()) } },
+                    )
                 }
                 shown.isEmpty() -> Column(Modifier.padding(listPadding)) {
                     storageHeader?.invoke()

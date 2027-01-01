@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -42,6 +43,8 @@ import javax.inject.Inject
 fun interface LocalFiles {
     suspend fun of(source: FileOperationSource): File
 }
+
+private data class SearchRequest(val query: String, val filters: SearchFilters = SearchFilters())
 
 private sealed interface Opened {
     data class Inside(val location: ArchiveLocation) : Opened
@@ -67,7 +70,7 @@ class BrowserViewModel @Inject constructor(
     private val reloadCount = MutableStateFlow(0)
     private val options = MutableStateFlow(optionsStore.load())
     private val layout = MutableStateFlow(optionsStore.loadLayout())
-    private val searchQuery = MutableStateFlow(restoredDir?.let { savedState.get<String>(KEY_QUERY) })
+    private val searchRequest = MutableStateFlow(restoredDir?.let { savedState.searchRequest() })
     internal val scrollMemory = ScrollMemory()
     internal val nameRequests = mutableStateOf<NameRequest?>(null)
     internal val favorites = EntryFavorites(viewModelScope, fileInfos, identities)
@@ -95,11 +98,11 @@ class BrowserViewModel @Inject constructor(
         val savedArchive = savedState.archiveSource()
         if (restoredDir != null && savedArchive != null) openSource(savedArchive, null, savedState.get<String>(KEY_ARCHIVE_PATH).orEmpty())
         viewModelScope.launch {
-            combine(currentDir, archiveState, _openingArchive, searchQuery) { dir, archive, opening, query ->
+            combine(currentDir, archiveState, _openingArchive, searchRequest) { dir, archive, opening, request ->
                 savedState[KEY_DIR] = dir.path
                 savedState.keepArchiveSource(archive?.source ?: opening?.source)
                 savedState[KEY_ARCHIVE_PATH] = archive?.path ?: opening?.path
-                savedState[KEY_QUERY] = query
+                savedState.keepSearchRequest(request)
             }.collect()
         }
         viewModelScope.launch {
@@ -132,16 +135,16 @@ class BrowserViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowserUiState.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val search: StateFlow<FolderSearch?> = combine(searchQuery, currentDir, options) { query, dir, options ->
-        query?.let { Triple(it, dir, options) }
-    }.flatMapLatest { request ->
-        request?.let { (query, dir, options) -> searchKeepingResults(dir, query, options) } ?: flowOf(null)
+    val search: StateFlow<FolderSearch?> = combine(searchRequest, currentDir, options) { request, dir, options ->
+        request?.let { Triple(it, dir, options) }
+    }.flatMapLatest { search ->
+        search?.let { (request, dir, options) -> searchKeepingResults(dir, request, options) } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private fun searchKeepingResults(dir: File, query: String, options: ListingOptions): Flow<FolderSearch> = channelFlow {
+    private fun searchKeepingResults(dir: File, request: SearchRequest, options: ListingOptions): Flow<FolderSearch> = channelFlow {
         var shown: FolderSearch? = null
         reloadCount.collectLatest {
-            val walk = shown?.let { refreshSearch(it, dir, options, fileRepository::list) } ?: searchFolder(dir, query, options, fileRepository::list)
+            val walk = shown?.let { refreshSearch(it, dir, options, fileRepository::list) } ?: searchFolder(dir, request.query, options, request.filters, fileRepository::list)
             walk.collect {
                 shown = it
                 send(it)
@@ -161,7 +164,11 @@ class BrowserViewModel @Inject constructor(
         (dir.startsWith(fileRepository.rootDir) || volumes.holding(dir) != null) && dir.isDirectory
 
     fun setSearch(query: String?) {
-        searchQuery.value = query
+        searchRequest.update { open -> query?.let { open?.copy(query = it) ?: SearchRequest(it) } }
+    }
+
+    fun setSearchFilters(filters: SearchFilters) {
+        searchRequest.update { it?.copy(filters = filters) }
     }
 
     fun setOptions(next: ListingOptions) {
@@ -273,7 +280,7 @@ class BrowserViewModel @Inject constructor(
         val root = fileRepository.removableVolumes.value.holding(dir)?.root ?: fileRepository.rootDir
         if (dir.absolutePath == root.absolutePath) return false
         cancelArchiveOpening()
-        searchQuery.value = null
+        searchRequest.value = null
         currentDir.value = dir.parentFile ?: root
         return true
     }
@@ -306,7 +313,7 @@ class BrowserViewModel @Inject constructor(
 
     private fun moveTo(dir: File, archive: ArchiveLocation?) {
         cancelArchiveOpening()
-        searchQuery.value = null
+        searchRequest.value = null
         scrollMemory.enter(from = archiveState.value?.location ?: currentDir.value, to = archive?.location ?: dir)
         currentDir.value = dir
         archiveState.value = archive
@@ -328,6 +335,9 @@ private const val KEY_RECEIVED_URI = "browser.receivedUri"
 private const val KEY_RECEIVED_NAME = "browser.receivedName"
 private const val KEY_ARCHIVE_PATH = "browser.archivePath"
 private const val KEY_QUERY = "browser.query"
+private const val KEY_TYPES = "browser.filterTypes"
+private const val KEY_MODIFIED = "browser.filterModified"
+private const val KEY_MIN_SIZE = "browser.filterMinSize"
 private const val SOURCE_UNREADABLE = "보낸 앱에서 파일을 읽지 못했습니다"
 
 private fun SavedStateHandle.archiveSource(): FileOperationSource? {
@@ -340,4 +350,22 @@ private fun SavedStateHandle.keepArchiveSource(source: FileOperationSource?) {
     set(KEY_ARCHIVE, (source as? FileOperationSource.Local)?.file?.path)
     set(KEY_RECEIVED_URI, (source as? FileOperationSource.Content)?.uri)
     set(KEY_RECEIVED_NAME, (source as? FileOperationSource.Content)?.name)
+}
+
+private fun SavedStateHandle.searchRequest(): SearchRequest? {
+    val query = get<String>(KEY_QUERY) ?: return null
+    val types = get<ArrayList<String>>(KEY_TYPES).orEmpty()
+    val filters = SearchFilters(
+        types = EntryType.entries.filterTo(HashSet()) { it.name in types },
+        modified = ModifiedWithin.entries.firstOrNull { it.name == get<String>(KEY_MODIFIED) },
+        minSize = MinSize.entries.firstOrNull { it.name == get<String>(KEY_MIN_SIZE) },
+    )
+    return SearchRequest(query, filters)
+}
+
+private fun SavedStateHandle.keepSearchRequest(request: SearchRequest?) {
+    set(KEY_QUERY, request?.query)
+    set(KEY_TYPES, request?.filters?.types?.mapTo(ArrayList()) { it.name })
+    set(KEY_MODIFIED, request?.filters?.modified?.name)
+    set(KEY_MIN_SIZE, request?.filters?.minSize?.name)
 }
