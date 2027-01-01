@@ -55,10 +55,7 @@ private fun ContentResolver.pickedFile(uri: Uri): FileOperationSource.Content {
     return FileOperationSource.Content(uri.toString(), if (isUnnamedZip) "$name.zip" else name)
 }
 
-private fun ContentResolver.displayName(uri: Uri): String? = try {
+private fun ContentResolver.displayName(uri: Uri): String? =
     query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
     }
-} catch (_: RuntimeException) {
-    null
-}
