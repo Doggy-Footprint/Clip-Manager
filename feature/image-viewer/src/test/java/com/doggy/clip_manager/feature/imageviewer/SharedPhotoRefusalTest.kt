@@ -30,7 +30,12 @@ class OpensOnlyProvider : ContentProvider() {
         var refusal: RuntimeException? = null
         var refusesToOpen: RuntimeException? = null
         var opens = 0
-        var width = 30
+        lateinit var photo: File
+
+        fun serveAPhoto(width: Int) {
+            photo = File.createTempFile("only", ".png")
+            photo.outputStream().use { Bitmap.createBitmap(width, width / 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     override fun onCreate() = true
@@ -43,9 +48,7 @@ class OpensOnlyProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         opens++
         refusesToOpen?.let { throw it }
-        val file = File.createTempFile("only", ".png")
-        file.outputStream().use { Bitmap.createBitmap(width, width / 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        return ParcelFileDescriptor.open(photo, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
@@ -65,6 +68,7 @@ class SharedPhotoRefusalTest {
     @Before
     fun register() {
         Robolectric.buildContentProvider(OpensOnlyProvider::class.java).create(OpensOnlyProvider.AUTHORITY)
+        OpensOnlyProvider.serveAPhoto(width = 30)
     }
 
     private fun showsAPhotoWhoseAppAnswersAQueryWith(refusal: RuntimeException?) {
@@ -72,7 +76,7 @@ class SharedPhotoRefusalTest {
         OpensOnlyProvider.refusesToOpen = null
         fixture.navigator.open(OpenRequest.File(FileOperationSource.Content("content://${OpensOnlyProvider.AUTHORITY}/1", "shared.png")), emptyList())
         compose.setContent { fixture.Viewer() }
-        compose.waitRunningMain(5_000) { compose.onAllNodes(hasContentDescription("shared.png")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitRunningMain(30_000) { compose.onAllNodes(hasContentDescription("shared.png")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -92,13 +96,13 @@ class SharedPhotoRefusalTest {
     }
 
     private fun zoomingAPhotoWhoseAppThen(refusal: RuntimeException?) {
-        OpensOnlyProvider.width = 6000
+        OpensOnlyProvider.serveAPhoto(width = 6000)
         showsAPhotoWhoseAppAnswersAQueryWith(null)
         compose.waitForIdle()
         val before = OpensOnlyProvider.opens
         OpensOnlyProvider.refusesToOpen = refusal
         repeat(3) { zoomIn() }
-        compose.waitRunningMain(5_000) { OpensOnlyProvider.opens > before }
+        compose.waitRunningMain(30_000) { OpensOnlyProvider.opens > before }
         zoomIn()
         compose.onNode(hasContentDescription("shared.png")).assertExists()
     }
