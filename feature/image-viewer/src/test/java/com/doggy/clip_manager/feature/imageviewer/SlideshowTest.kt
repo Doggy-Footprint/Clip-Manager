@@ -1,5 +1,6 @@
 package com.doggy.clip_manager.feature.imageviewer
 
+import android.media.ExifInterface
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.doggy.clip_manager.core.extension.OpenRequest
@@ -217,7 +219,26 @@ class SlideshowTest {
         assertFalse(navigator.isFullscreen)
     }
 
+    @Test
+    fun aTurnThatIsNotSaved_isOfferedForSavingOnlyOutsideTheShow() {
+        val queue = listOf("a.jpg", "b.jpg").map { name ->
+            val file = File(temp.root, name).apply { writeBytes(cameraPhoto(ExifInterface.ORIENTATION_NORMAL)) }
+            fixture.readable(file.path, "print of $name")
+            OpenRequest.File(FileOperationSource.Local(file))
+        }
+        show(queue[0], queue)
+        composeTestRule.onNodeWithContentDescription(ROTATE).performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText(SAVE), 5_000)
+
+        play()
+        composeTestRule.onNodeWithText(SAVE).assertDoesNotExist()
+
+        touch()
+        composeTestRule.onNodeWithText(SAVE).assertExists()
+    }
+
     private companion object {
+        const val SAVE = "회전 저장"
         const val PLAY = "슬라이드쇼"
         const val STOP = "슬라이드쇼 멈추기"
         const val CLOSE = "뒤로"

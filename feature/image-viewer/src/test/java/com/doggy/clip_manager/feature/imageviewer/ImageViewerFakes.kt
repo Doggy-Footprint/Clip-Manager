@@ -10,9 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ApplicationProvider
+import com.doggy.clip_manager.core.data.ContentFingerprint
 import com.doggy.clip_manager.core.data.operation.ArchiveRepository
 import com.doggy.clip_manager.core.data.operation.SourceReader
 import com.doggy.clip_manager.core.data.repository.MediaIdentityRepository
+import com.doggy.clip_manager.core.data.repository.MediaMetadataRepository
 import com.doggy.clip_manager.core.extension.ExtensionNavigator
 import com.doggy.clip_manager.core.extension.FileInfoEditor
 import com.doggy.clip_manager.core.extension.LocalExtensionNavigator
@@ -24,10 +26,12 @@ import com.doggy.clip_manager.core.testing.repository.TestFileInfoRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaIdentityRepository
 import com.doggy.clip_manager.core.testing.repository.TestMediaMetadataRepository
 import com.doggy.clip_manager.core.testing.repository.TestMetadataStore
+import com.doggy.clip_manager.core.testing.repository.TestTagRepository
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 
-internal class ImageViewerFixture {
+internal class ImageViewerFixture(private val knowsFilesByContent: Boolean = false) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val store = TestMetadataStore()
     private val identities = TestMediaIdentityRepository(store = store)
@@ -35,15 +39,20 @@ internal class ImageViewerFixture {
     private val heldIdentities = object : MediaIdentityRepository by identities {
         override suspend fun resolve(path: String): String? {
             held[path]?.await()
-            return identities.resolve(path)
+            return if (knowsFilesByContent) contents.resolve(path) else identities.resolve(path)
         }
     }
     val navigator = QueueNavigator()
     val fileInfo = TestFileInfoRepository(store)
     val metadata = TestMediaMetadataRepository(store)
     val appSettings = TestAppSettingsRepository()
+    val tags = TestTagRepository(store)
+    val messages = mutableListOf<String>()
+    var saver = RotationSaver(context)
+    var onRefresh: (File) -> Unit = {}
+    private val contents = ContentIdentities(metadata)
     private val sources = SourceReader(context, ArchiveRepository())
-    private val viewModel by lazy { PhotoViewModel(context, heldIdentities, fileInfo, metadata, appSettings) }
+    private val viewModel by lazy { PhotoViewModel(context, heldIdentities, fileInfo, metadata, saver, { onRefresh(it) }, appSettings) }
 
     fun readable(path: String, fingerprint: String) = identities.setFingerprint(path, fingerprint)
 
@@ -52,10 +61,30 @@ internal class ImageViewerFixture {
     @Composable
     fun Viewer(modifier: Modifier = Modifier, editor: FileInfoEditor? = null) {
         CompositionLocalProvider(LocalExtensionNavigator provides navigator) {
-            navigator.openState.overlay?.let { ImageViewerScreen(viewModel, sources, editor, it, modifier) }
+            navigator.openState.overlay?.let { ImageViewerScreen(viewModel, sources, editor, it, { message -> messages += message }, modifier) }
         }
     }
 }
+
+private class ContentIdentities(private val metadata: MediaMetadataRepository) : MediaIdentityRepository {
+    private data class Known(val size: Long, val modified: Long, val fingerprint: String)
+
+    private val known = ConcurrentHashMap<String, Known>()
+
+    override suspend fun resolve(path: String): String? {
+        val file = File(path).takeIf { it.isFile } ?: return null
+        val before = known[path]
+        if (before != null && before.size == file.length() && before.modified == file.lastModified()) return before.fingerprint
+        val now = contentFingerprintOf(file)
+        known[path] = Known(file.length(), file.lastModified(), now)
+        if (before != null) metadata.copyTo(before.fingerprint, now) { it }
+        return now
+    }
+
+    override suspend fun onMoved(from: String, to: String) = Unit
+}
+
+internal fun contentFingerprintOf(file: File): String = ContentFingerprint.of(file.length()) { file.inputStream() }
 
 internal class QueueNavigator : ExtensionNavigator {
     var closed = 0

@@ -151,12 +151,8 @@ class ImageOrientationTest {
     }
 
     private fun seen(name: String): Seen {
-        composeTestRule.waitForIdle()
-        val bounds = composeTestRule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInWindow
-        val root = composeTestRule.activity.window.decorView
-        val window = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
-        val pixels = Bitmap.createBitmap(window, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt())
-        val painted = (0 until pixels.height).flatMap { y -> (0 until pixels.width).map { x -> x to y } }
+        val pixels = composeTestRule.pixelsOf(name)
+        val painted = pixels.positions()
             .filter { (x, y) -> Swatch.of(pixels.getPixel(x, y)) != null }
         val left = painted.minOf { it.first }
         val right = painted.maxOf { it.first }
