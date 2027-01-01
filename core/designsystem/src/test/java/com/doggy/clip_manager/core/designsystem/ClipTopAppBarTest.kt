@@ -19,11 +19,11 @@ class ClipTopAppBarTest {
     val compose = createComposeRule()
 
     @Test
-    fun theBackButton_isNamedForScreenReaders() {
+    fun theUpButton_isNamedForScreenReaders() {
         var clicks = 0
         compose.setContent { ClipTopAppBar(title = "여행", onNavigateUp = { clicks++ }) }
 
-        compose.onNodeWithContentDescription("뒤로").assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription("상위 폴더로").assertHasClickAction().performClick()
 
         assertEquals(1, clicks)
     }
