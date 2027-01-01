@@ -41,6 +41,7 @@ class EditorStateRestoreTest {
         assertEquals(original.frameMode, restored.frameMode)
         assertEquals(original.flips, restored.flips)
         assertEquals(original.speeds, restored.speeds)
+        assertEquals(original.removeAudio, restored.removeAudio)
         assertEquals(original.overlays.value, restored.overlays.value)
         assertEquals(original.stowedOverlayIds, restored.stowedOverlayIds)
         assertEquals(original.selectedOverlayId, restored.selectedOverlayId)
@@ -138,6 +139,18 @@ class EditorStateRestoreTest {
         original.begin("/a.mp4", 10 * SEC)
         original.setSelection(0L, 4 * SEC)
         original.addSpeed(1.5f)
+
+        val restored = restoredFrom(handle)
+
+        assertFullyRestored(original, restored)
+    }
+
+    @Test
+    fun restore_removeAudioNonDefaultIsRestored() {
+        val handle = SavedStateHandle()
+        val original = EditorViewModel(handle)
+        original.begin("/a.mp4", 10 * SEC)
+        original.chooseRemoveAudio(true)
 
         val restored = restoredFrom(handle)
 

@@ -20,7 +20,12 @@ internal sealed interface SourceVerdict
 
 internal data object UnreadableSource : SourceVerdict
 
-internal sealed interface StreamCopy : SourceVerdict {
+internal data class ReadableSource(val path: String, val video: SourceTrack, val audio: List<SourceTrack>) : SourceVerdict {
+    fun streamCopy(removeAudio: Boolean, sdk: Int = Build.VERSION.SDK_INT): StreamCopy =
+        planStreamCopy(path, video, if (removeAudio) emptyList() else audio, sdk)
+}
+
+internal sealed interface StreamCopy {
     data class Possible(val container: CopyContainer) : StreamCopy
     data class Blocked(val block: CopyBlock) : StreamCopy
 }
@@ -113,14 +118,14 @@ internal fun planStreamCopy(path: String, video: SourceTrack, audio: List<Source
     return plans.firstOrNull { it is StreamCopy.Possible } ?: plans.first()
 }
 
-internal fun interface StreamCopyCheck {
+internal fun interface SourceCheck {
     suspend fun check(path: String): SourceVerdict
 }
 
-internal object ProbedStreamCopyCheck : StreamCopyCheck {
+internal object ProbedSourceCheck : SourceCheck {
     override suspend fun check(path: String): SourceVerdict = withContext(Dispatchers.IO) {
         try {
-            MediaProbe.probe(path).streamCopy()
+            MediaProbe.probe(path).source()
         } catch (_: InputNotReadableException) {
             UnreadableSource
         }

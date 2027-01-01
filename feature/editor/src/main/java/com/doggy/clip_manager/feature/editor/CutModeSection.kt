@@ -13,13 +13,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.doggy.clip_manager.feature.editor.engine.CopyBlock
 import com.doggy.clip_manager.feature.editor.engine.CutMode
-import com.doggy.clip_manager.feature.editor.engine.ProbedStreamCopyCheck
+import com.doggy.clip_manager.feature.editor.engine.EditPlanner
+import com.doggy.clip_manager.feature.editor.engine.EditSpec
+import com.doggy.clip_manager.feature.editor.engine.ProbedSourceCheck
+import com.doggy.clip_manager.feature.editor.engine.ReadableSource
+import com.doggy.clip_manager.feature.editor.engine.SourceCheck
 import com.doggy.clip_manager.feature.editor.engine.SourceVerdict
 import com.doggy.clip_manager.feature.editor.engine.StreamCopy
-import com.doggy.clip_manager.feature.editor.engine.StreamCopyCheck
 import com.doggy.clip_manager.feature.editor.engine.UnreadableSource
 
-internal val LocalStreamCopyCheck = staticCompositionLocalOf<StreamCopyCheck> { ProbedStreamCopyCheck }
+internal val LocalSourceCheck = staticCompositionLocalOf<SourceCheck> { ProbedSourceCheck }
 
 internal sealed interface CutOutcome {
     data object Reencoded : CutOutcome
@@ -33,12 +36,14 @@ internal sealed interface CutOutcome {
         get() = this is Blocked || this is Unreadable
 }
 
-internal fun cutOutcome(requested: CutMode, effective: CutMode, verdict: SourceVerdict?): CutOutcome = when {
-    verdict == UnreadableSource -> CutOutcome.Unreadable
-    requested == CutMode.PRECISE -> CutOutcome.Reencoded
-    effective == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
-    verdict is StreamCopy.Possible -> CutOutcome.Copied(verdict.container.extension)
-    verdict is StreamCopy.Blocked -> CutOutcome.Blocked(verdict.block)
+internal fun cutOutcome(spec: EditSpec, source: SourceVerdict?): CutOutcome = when {
+    source == UnreadableSource -> CutOutcome.Unreadable
+    spec.cutMode == CutMode.PRECISE -> CutOutcome.Reencoded
+    EditPlanner.effectiveCutMode(spec.cutMode, spec.effects) == CutMode.PRECISE -> CutOutcome.ReencodedForEffects
+    source is ReadableSource -> when (val copy = source.streamCopy(spec.removeAudio)) {
+        is StreamCopy.Possible -> CutOutcome.Copied(copy.container.extension)
+        is StreamCopy.Blocked -> CutOutcome.Blocked(copy.block)
+    }
     else -> CutOutcome.Checking
 }
 

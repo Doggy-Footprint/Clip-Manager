@@ -43,6 +43,7 @@ class EditorStateRestoreErrorTest {
         assertFalse(viewModel.fullscreen)
         assertTrue(viewModel.flips.isEmpty())
         assertTrue(viewModel.speeds.isEmpty())
+        assertFalse(viewModel.removeAudio)
         assertEquals(RatioPreset.ORIGINAL, viewModel.ratioPreset)
         assertEquals(FrameMode.CROP, viewModel.frameMode)
         assertNull(viewModel.exportSpec())
@@ -59,6 +60,7 @@ class EditorStateRestoreErrorTest {
         populated.chooseFrameMode(FrameMode.FIT)
         populated.addFlip(horizontal = true, vertical = false)
         populated.addSpeed(1.5f)
+        populated.chooseRemoveAudio(true)
         populated.addTextOverlay("hello")
         populated.addImageOverlay(ImageAsset(ImageSource("content://img"), "img"))
         val textId = populated.overlays.value.first().id
@@ -123,6 +125,7 @@ class EditorStateRestoreErrorTest {
             assertOriginalOrDefault("frameMode", restored.frameMode, originalFrameMode, FrameMode.CROP)
             assertOriginalOrDefault("flips", restored.flips, originalFlips, emptyList())
             assertOriginalOrDefault("speeds", restored.speeds, originalSpeeds, emptyList())
+            assertOriginalOrDefault("removeAudio", restored.removeAudio, populated.removeAudio, false)
             assertOriginalOrDefault("overlays", restored.overlays.value, originalOverlays, emptyList())
             assertOriginalOrDefault("stowedOverlayIds", restored.stowedOverlayIds, originalStowed, emptySet())
             assertOriginalOrDefault("selectedOverlayId", restored.selectedOverlayId, originalSelectedOverlayId, null)

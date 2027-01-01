@@ -2,7 +2,6 @@ package com.doggy.clip_manager.feature.editor.engine
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Build
 import java.io.File
 
 internal data class ProbedTrack(val index: Int, val format: MediaFormat) {
@@ -21,8 +20,7 @@ internal data class ProbeResult(
     val video: ProbedTrack,
     val audio: List<ProbedTrack>,
 ) {
-    fun streamCopy(): StreamCopy =
-        planStreamCopy(path, video.source(), audio.map { it.source() }, Build.VERSION.SDK_INT)
+    fun source(): ReadableSource = ReadableSource(path, video.source(), audio.map { it.source() })
 }
 
 internal data class VideoScan(val frameTimesUs: List<Long>, val keyframesUs: List<Long>) {

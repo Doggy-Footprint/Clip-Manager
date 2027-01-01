@@ -23,10 +23,8 @@ class OverlayPreviewPlayer(private val context: Context) {
             val (sourceWidth, sourceHeight) = probeSize(spec.inputPath)
             val items = EditedMediaItemFactory.buildPreview(
                 context = context,
-                inputPath = spec.inputPath,
+                spec = spec,
                 durationUs = durationUs,
-                keepRanges = spec.keepRanges,
-                effects = spec.effects,
                 sourceWidth = sourceWidth,
                 sourceHeight = sourceHeight,
             )

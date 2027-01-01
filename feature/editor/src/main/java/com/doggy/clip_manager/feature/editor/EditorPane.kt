@@ -51,6 +51,7 @@ private data class EditorPreviewSnapshot(
     val frameLayout: FrameLayout,
     val flips: List<FlipRange>,
     val speeds: List<SpeedRange>,
+    val removeAudio: Boolean,
 )
 
 @UnstableApi
@@ -86,6 +87,7 @@ fun EditorPane(
                     frameLayout = viewModel.frameLayout,
                     flips = viewModel.flips,
                     speeds = viewModel.speeds,
+                    removeAudio = viewModel.removeAudio,
                 )
             },
             viewModel.overlays,

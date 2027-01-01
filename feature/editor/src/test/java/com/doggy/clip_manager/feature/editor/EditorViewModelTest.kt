@@ -45,6 +45,20 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun begin_onAnotherClip_keepsItsSoundAgain() {
+        val viewModel = EditorViewModel(SavedStateHandle())
+        viewModel.begin("/in.mp4", 10 * SEC)
+        viewModel.chooseRemoveAudio(true)
+
+        viewModel.begin("/in.mp4", 10 * SEC)
+        val reopened = viewModel.exportSpec()?.removeAudio
+        viewModel.begin("/other.mp4", 10 * SEC)
+
+        assertEquals(true, reopened)
+        assertEquals(false, viewModel.exportSpec()?.removeAudio)
+    }
+
+    @Test
     fun exportSpec_isNullWithoutAnInput() {
         assertNull(EditorViewModel(SavedStateHandle()).exportSpec())
     }

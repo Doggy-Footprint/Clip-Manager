@@ -12,6 +12,8 @@
     <string name="feature_editor_lossless_block_audio">음성 %1$s</string>
     <string name="feature_editor_lossless_block_audio_tracks">음성 트랙 여러 개</string>
     <string name="feature_editor_lossless_block_reordered">B프레임 영상</string>
+    <string name="feature_editor_remove_audio">소리 없애기</string>
+    <string name="feature_editor_remove_audio_silent">소리가 없는 영상입니다</string>
     <string name="feature_editor_add_text">텍스트 추가</string>
     <string name="feature_editor_remove">삭제</string>
     <string name="feature_editor_text_item">텍스트 \"%1$s\" (%2$s~%3$s)</string>

@@ -127,6 +127,7 @@ internal fun editorExportSpec(
     frameLayout: FrameLayout,
     flips: List<FlipRange>,
     speeds: List<SpeedRange>,
+    removeAudio: Boolean = false,
 ): EditSpec {
     val keepRanges = listOf(selection)
     return EditSpec(
@@ -140,6 +141,7 @@ internal fun editorExportSpec(
             overlays = toOutputOverlays(keepRanges, speeds, overlays.filterNot { it.isBlankText }),
         ),
         concatStrategy = ConcatStrategy.SEGMENT_CONCAT,
+        removeAudio = removeAudio,
     )
 }
 

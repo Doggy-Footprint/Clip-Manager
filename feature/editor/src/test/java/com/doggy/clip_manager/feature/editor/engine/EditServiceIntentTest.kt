@@ -113,6 +113,13 @@ class EditServiceIntentTest {
     }
 
     @Test
+    fun decodeStartSpec_aRequestToRemoveTheSoundRoundTrips() {
+        val spec = baseSpec(overlays = emptyList()).copy(removeAudio = true)
+
+        assertEquals(spec, roundTrip(spec))
+    }
+
+    @Test
     fun decodeStartSpec_emptyOverlayListRoundTripsAsEmptyList() {
         val spec = baseSpec(overlays = emptyList())
 

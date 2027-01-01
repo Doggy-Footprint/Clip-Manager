@@ -41,4 +41,5 @@ data class EditSpec(
     val cutMode: CutMode,
     val effects: EditEffects = EditEffects(),
     val concatStrategy: ConcatStrategy = ConcatStrategy.SINGLE_COMPOSITION,
+    val removeAudio: Boolean = false,
 )

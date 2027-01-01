@@ -113,6 +113,18 @@ class StreamCopyTest {
     }
 
     @Test
+    fun withoutItsSound_aFileIsJudgedByItsPictureOnly() {
+        val mp3InMp4 = ReadableSource("/sdcard/clip.mp4", SourceTrack(AVC), listOf(SourceTrack(MP3)))
+        val aacInWebm = ReadableSource("/sdcard/clip.webm", SourceTrack(VP9), listOf(SourceTrack(AAC)))
+        val mpeg2 = ReadableSource("/sdcard/clip.mp4", SourceTrack("video/mpeg2"), listOf(SourceTrack(AAC)))
+
+        assertEquals(blockedAudio(MP3), mp3InMp4.streamCopy(removeAudio = false, BAKLAVA))
+        assertEquals(StreamCopy.Possible(CopyContainer.MP4), mp3InMp4.streamCopy(removeAudio = true, BAKLAVA))
+        assertEquals(StreamCopy.Possible(CopyContainer.WEBM), aacInWebm.streamCopy(removeAudio = true, BAKLAVA))
+        assertEquals(blockedVideo("video/mpeg2"), mpeg2.streamCopy(removeAudio = true, BAKLAVA))
+    }
+
+    @Test
     fun aLargeVideoConfig_isBlockedOnReleasesWhoseMp4WriterAbortsOnIt() {
         val largest = SourceTrack(HEVC, configBytes = 78)
         val tooLarge = SourceTrack(HEVC, configBytes = 79)
