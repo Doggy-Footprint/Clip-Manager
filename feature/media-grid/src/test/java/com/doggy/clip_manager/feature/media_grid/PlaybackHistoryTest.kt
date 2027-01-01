@@ -23,6 +23,15 @@ class PlaybackHistoryTest {
     }
 
     @Test
+    fun watchState_isUnwatchedUntilAFewSecondsIn_andFinishedNearTheEnd() {
+        assertEquals(WatchState.UNWATCHED, null.watchState)
+        assertEquals(WatchState.UNWATCHED, Played(4_000, 100_000, 1).watchState)
+        assertEquals(WatchState.STARTED, Played(5_000, 100_000, 1).watchState)
+        assertEquals(WatchState.STARTED, Played(94_000, 100_000, 1).watchState)
+        assertEquals(WatchState.FINISHED, Played(95_000, 100_000, 1).watchState)
+    }
+
+    @Test
     fun aMovedFile_isRecognisedByItsContent_andTheNewestPlaybackCounts() {
         val moved = MediaCard(film, FileInfo(fingerprint = "same"))
         val history = PlaybackHistory(listOf(playback("film.mp4", 10_000, atMs = 1), playback("before.mp4", 70_000, atMs = 2, fingerprint = "same")))
