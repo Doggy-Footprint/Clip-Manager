@@ -2,7 +2,7 @@ package com.doggy.clip_manager.feature.audioplayer
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -179,6 +179,7 @@ class PlaybackStateTest {
             moveBy(Offset(-width / 6f, 0f))
             up()
         }
+        rule.waitRunningMain(5_000) { player.playback() != PlaybackState.Completed(3_000) }
 
         assertEquals(PlaybackState.Paused(3_000), player.playback())
         assertTrue(player.currentPosition in 500L..1_500L)

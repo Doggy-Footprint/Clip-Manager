@@ -5,14 +5,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -41,7 +40,6 @@ import dagger.multibindings.IntoSet
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -60,7 +58,6 @@ import org.robolectric.annotation.GraphicsMode
     qualifiers = "w1280dp-h800dp-mdpi",
     shadows = [ShadowNativePlayer::class],
 )
-@OptIn(ExperimentalTestApi::class)
 class SelectionActionTest {
 
     @get:Rule(order = 0)
@@ -70,7 +67,7 @@ class SelectionActionTest {
     val storage = GrantedStorage(ORIGINAL)
 
     @get:Rule(order = 2)
-    val compose = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
+    val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun dialogOfAnAction_staysAfterTheSelectionIsClearedAndTheActivityIsRecreated() {

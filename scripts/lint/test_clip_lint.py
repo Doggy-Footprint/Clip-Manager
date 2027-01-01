@@ -147,6 +147,37 @@ class RuleTest(unittest.TestCase):
         )
         self.assertEqual(self.repo.rules(), [])
 
+    def test_compose_rule_of_androidx_in_a_test(self):
+        builds = [
+            "import androidx.compose.ui.test.junit4.createComposeRule",
+            "import androidx.compose.ui.test.junit4.createAndroidComposeRule as activityRule",
+            "import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule",
+            "import androidx.compose.ui.test.junit4.*",
+            "val compose = androidx.compose.ui.test.junit4.createComposeRule()",
+            "val compose = AndroidComposeTestRule(ActivityScenarioRule(Screen::class.java)) { it.screen() }",
+            "fun shows() = runComposeUiTest { }",
+            "fun shows() = runAndroidComposeUiTest<Screen> { }",
+        ]
+        for source_set in ("test", "androidTest"):
+            for build in builds:
+                with self.subTest(build, source_set=source_set), tempfile.TemporaryDirectory() as tmp:
+                    repo = Repo(tmp)
+                    repo.write(f"feature/alpha/src/{source_set}/java/{PKG}/feature/alpha/RuleTest.kt", build + "\n")
+                    self.assertEqual(repo.rules(), ["fp/compose-rule"])
+
+    def test_compose_rule_of_core_testing_is_allowed(self):
+        self.repo.write(f"feature/alpha/src/test/java/{PKG}/feature/alpha/RuleTest.kt", """\
+            import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+            import androidx.compose.ui.test.junit4.StateRestorationTester
+            import com.doggy.clip_manager.core.testing.compose.createAndroidComposeRule
+            class RuleTest {
+                val compose = createAndroidComposeRule<Screen>()
+                fun AndroidComposeTestRule<*, Screen>.show() = Unit
+            }
+            class Harness(private val rule: AndroidComposeTestRule<*, Screen>)
+            """)
+        self.assertEqual(self.repo.rules(), [])
+
     def test_sleep_in_a_robolectric_test(self):
         self.repo.write(
             f"feature/alpha/src/test/java/{PKG}/feature/alpha/T.kt",
